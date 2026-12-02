@@ -3,3 +3,6 @@ node_modules
 coverage
 *.tsbuildinfo
 src/sql
+
+# nginx 配置模板不是 JS/Markdown，不参与 prettier 格式化
+deploy/nginx/
