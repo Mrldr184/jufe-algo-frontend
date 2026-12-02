@@ -1,17 +1,10 @@
-import { createRouter, createWebHistory } from "vue-router"
+import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router"
 import { useUserStore } from "@/stores/user"
-// 登录守卫路由
-const loginGuard = (to: any, from: any, next: any) => {
-  const userStore = useUserStore()
-  if (userStore.isLogin) {
-    next()
-  } else {
-    next({
-      name: "Login",
-      query: {
-        redirect: to.fullPath,
-      },
-    })
+
+declare module "vue-router" {
+  interface RouteMeta {
+    /** 仅登录页、注册页公开；其余页面都要求会话已完成初始化且已登录 */
+    public?: boolean
   }
 }
 
@@ -39,7 +32,7 @@ const coachGuard = (to: any, from: any, next: any) => {
   }
 }
 
-const routes = [
+const routes: RouteRecordRaw[] = [
   {
     path: "/",
     name: "Home",
@@ -49,13 +42,11 @@ const routes = [
     path: "/profile",
     name: "Profile",
     component: () => import("@/views/Profile.vue"),
-    beforeEnter: loginGuard,
   },
   {
     path: "/changeProfile",
     name: "ChangeProfile",
     component: () => import("@/views/ChangeProfile.vue"),
-    beforeEnter: loginGuard,
   },
   {
     path: "/allActivities",
@@ -71,11 +62,13 @@ const routes = [
     path: "/login",
     name: "Login",
     component: () => import("@/views/Login.vue"),
+    meta: { public: true },
   },
   {
     path: "/register",
     name: "Register",
     component: () => import("@/views/Register.vue"),
+    meta: { public: true },
   },
   // {
   //   path: '/rank',
@@ -131,7 +124,6 @@ const routes = [
     path: "/star",
     name: "Star",
     component: () => import("@/views/Star.vue"),
-    beforeEnter: loginGuard,
   },
   {
     path: "/problem",
@@ -142,7 +134,6 @@ const routes = [
     path: "/problem/upload",
     name: "Problem Upload",
     component: () => import("@/views/Problem/Upload.vue"),
-    beforeEnter: loginGuard,
   },
   {
     path: "/:pathMatch(.*)*",
@@ -154,6 +145,21 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
+})
+
+// 全局登录守卫：仅 meta.public（/login、/register）放行；
+// 其余路由先 await ensureInitialized()（并发去重），未登录跳 /login?redirect=...
+router.beforeEach(async (to) => {
+  if (to.meta.public) return true
+  const userStore = useUserStore()
+  const loggedIn = await userStore.ensureInitialized()
+  if (loggedIn) return true
+  return {
+    path: "/login",
+    query: {
+      redirect: to.fullPath,
+    },
+  }
 })
 
 export default router

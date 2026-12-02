@@ -373,7 +373,7 @@ onMounted(() => {
   updateClock()
   clockInterval = setInterval(updateClock, 60000)
   setTheme(getTheme())
-  userStore.syncStatus()
+  void userStore.ensureInitialized()
   AnnoStore.syncAnnos()
   if (Random.range(0, 1)) {
     Bot.getHitokoto()

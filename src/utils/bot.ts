@@ -2,7 +2,6 @@
  * 为用户简单分析数据，提出建议。
  */
 
-import JWT from "./jwt"
 import Toast from "./toast"
 import { useBotLogStore } from "@/stores/bot-log"
 import { useUserStore } from "@/stores/user"
@@ -28,7 +27,7 @@ const randomSay = (data: string[]) => {
 class Bot {
   static analyse = {
     period: (data: CoreStatisticPeriodData) => {
-      if (!JWT.isValid()) {
+      if (!useUserStore().isLogin) {
         return ""
       }
 
@@ -54,7 +53,7 @@ class Bot {
   }
   static tip = {
     timeTip: () => {
-      if (JWT.isValid()) {
+      if (useUserStore().isLogin) {
         let data: string[] = []
         const time = new Date().getHours()
         if (time >= 0 && time < 6) {
@@ -88,7 +87,7 @@ class Bot {
       return ""
     },
     loginTip: () => {
-      if (!JWT.isValid()) {
+      if (!useUserStore().isLogin) {
         return say("登录后可以查看您自己的数据哦")
       } else {
         return ""

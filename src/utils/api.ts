@@ -3,8 +3,7 @@
  * 统一响应结构(stdResponse)，简化错误处理
  */
 
-import axios from "axios"
-import JWT from "../utils/jwt"
+import { httpClient, logApiError } from "./http"
 import Validate from "../utils/validate"
 import { useUserStore } from "@/stores/user"
 import { hashPassword } from "@/utils/hash"
@@ -36,7 +35,6 @@ export function normalizeApiError(error: any, fallback: string): string {
   if (message) {
     const normalized = String(message).trim()
     if (/jwt|token/i.test(normalized) && /parse|expired|invalid|unauthorized/i.test(normalized)) {
-      JWT.clearToken()
       return "登录状态已失效，请重新登录"
     }
     return normalized
@@ -44,7 +42,6 @@ export function normalizeApiError(error: any, fallback: string): string {
 
   const status = Number(error?.response?.status || 0)
   if (status === 401) {
-    JWT.clearToken()
     return "登录状态已失效，请重新登录"
   }
   if (status === 403) return "权限不足，无法完成操作"
@@ -77,9 +74,23 @@ export interface UserAuthLoginRequest {
 }
 
 export interface UserAuthLoginResponse {
-  jwtToken: string
+  /** @deprecated 路线 A 后后端恒返回空串，前端不得再依赖 */
+  jwtToken?: string
   message: string
   success: boolean
+  [property: string]: any
+}
+
+/** GET /api/user/auth/me 返回的当前会话用户信息 */
+export interface UserAuthMeData {
+  userId: number
+  username: string
+  name: string
+  email: string
+  avatar: string
+  groupId: number
+  roleId: number
+  emailEnabled: boolean
   [property: string]: any
 }
 
@@ -833,7 +844,7 @@ async function apiCall<T>(
       stdRes.data = result.data
     }
   } catch (error: any) {
-    console.error(error)
+    logApiError(error)
     stdRes.message = normalizeApiError(error, errorMsg)
   }
   return stdRes
@@ -848,23 +859,25 @@ export default class API {
           success: false,
           data: null,
         }
-        if (JWT.isValid()) {
+        if (useUserStore().isLogin) {
           stdRes.message = "用户已登录"
           return stdRes
         }
         try {
-          const response = await axios.post<UserAuthLoginResponse>("/api/user/auth/login", request)
+          const response = await httpClient.post<UserAuthLoginResponse>(
+            "/api/user/auth/login",
+            request,
+          )
           if (response.data.success) {
             stdRes.success = true
             stdRes.message = response.data.message || "登录成功"
-            JWT.setNewToken(response.data.jwtToken)
-            const userStore = useUserStore()
-            userStore.syncStatus()
+            // 路线 A：会话由 HttpOnly Cookie 维护，登录成功后重新拉取当前用户
+            await useUserStore().ensureInitialized(true)
           } else {
             stdRes.message = response.data.message || "登录失败"
           }
         } catch (error: any) {
-          console.error(error)
+          logApiError(error)
           stdRes.message = normalizeApiError(error, "登录失败")
         }
         return stdRes
@@ -876,7 +889,7 @@ export default class API {
           data: null,
         }
 
-        if (JWT.isValid()) {
+        if (useUserStore().isLogin) {
           stdRes.message = "用户已登录"
           return stdRes
         }
@@ -898,6 +911,11 @@ export default class API {
           return stdRes
         }
 
+        if (request.password.length < 8) {
+          stdRes.message = "密码长度至少为 8 位"
+          return stdRes
+        }
+
         if (request.password !== request.passwordConfirm) {
           stdRes.message = "密码不一致"
           return stdRes
@@ -913,7 +931,7 @@ export default class API {
         }
 
         try {
-          const response = await axios.post<UserAuthRegisterResponse>(
+          const response = await httpClient.post<UserAuthRegisterResponse>(
             "/api/user/auth/register",
             payload,
           )
@@ -924,8 +942,51 @@ export default class API {
             stdRes.message = response.data.message || "注册失败"
           }
         } catch (error: any) {
-          console.error(error)
+          logApiError(error)
           stdRes.message = normalizeApiError(error, "注册失败")
+        }
+        return stdRes
+      },
+      /** 拉取当前会话用户（路线 A：HttpOnly Cookie + Redis Session） */
+      me: async (): Promise<stdResponse<UserAuthMeData>> => {
+        const stdRes: stdResponse<UserAuthMeData> = {
+          message: "",
+          success: false,
+          data: null as any,
+        }
+        try {
+          const response = await httpClient.get("/api/user/auth/me")
+          const body = response.data || {}
+          const payload = body.data ?? body
+          if (response.status === 200 && Number(payload?.userId) > 0) {
+            stdRes.success = true
+            stdRes.message = body.message || ""
+            stdRes.data = payload as UserAuthMeData
+          } else {
+            stdRes.message = body.message || "获取登录状态失败"
+          }
+        } catch (error: any) {
+          logApiError(error)
+          stdRes.message = normalizeApiError(error, "获取登录状态失败")
+        }
+        return stdRes
+      },
+      /** 退出登录：服务端销毁会话并清除 Cookie */
+      logout: async (): Promise<stdResponse> => {
+        const stdRes: stdResponse = {
+          message: "",
+          success: false,
+          data: null,
+        }
+        try {
+          const response = await httpClient.post("/api/user/auth/logout")
+          const body = response.data || {}
+          stdRes.success = body.success !== false
+          stdRes.message = body.message || "已退出登录"
+          stdRes.data = body.data ?? null
+        } catch (error: any) {
+          logApiError(error)
+          stdRes.message = normalizeApiError(error, "退出登录失败")
         }
         return stdRes
       },
@@ -934,9 +995,8 @@ export default class API {
       getById: async (id: number): Promise<stdResponse<UserProfileGetByIdResponse>> => {
         const result = await apiCall<UserProfileGetByIdResponse>(
           () =>
-            axios.get<UserProfileGetByIdResponse>("/api/user/profile/get-by-id", {
+            httpClient.get<UserProfileGetByIdResponse>("/api/user/profile/get-by-id", {
               params: { userId: id },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取用户信息失败" }
@@ -982,9 +1042,8 @@ export default class API {
       getByName: async (name: string): Promise<stdResponse<UserProfileGetByNameResponse>> => {
         return apiCall<UserProfileGetByNameResponse>(
           () =>
-            axios.get<UserProfileGetByNameResponse>("/api/user/profile/get-by-name", {
+            httpClient.get<UserProfileGetByNameResponse>("/api/user/profile/get-by-name", {
               params: { name },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取用户信息失败" }
@@ -1004,7 +1063,7 @@ export default class API {
           data: null,
         }
 
-        if (!JWT.isValid()) {
+        if (!useUserStore().isLogin) {
           stdRes.message = "用户未登录"
           return stdRes
         }
@@ -1025,18 +1084,13 @@ export default class API {
           : { ...request }
 
         try {
-          const response = await axios.post<UserProfileGetByIdResponse>(
+          const response = await httpClient.post<UserProfileGetByIdResponse>(
             "/api/user/profile/update",
             payload,
-            {
-              headers: {
-                Authorization: `Bearer ${JWT.token}`,
-              },
-            },
           )
           if (response.status === 200) {
             const userStore = useUserStore()
-            userStore.syncStatus()
+            void userStore.refreshProfile()
             stdRes.success = true
             stdRes.message = response.data.message || "更新用户资料成功"
             stdRes.data = response.data
@@ -1044,7 +1098,7 @@ export default class API {
             stdRes.message = response.data.message || "更新用户资料失败"
           }
         } catch (error: any) {
-          console.error(error)
+          logApiError(error)
           stdRes.message = normalizeApiError(error, "更新用户资料失败")
         }
 
@@ -1057,7 +1111,7 @@ export default class API {
           data: null,
         }
 
-        if (!JWT.isValid()) {
+        if (!useUserStore().isLogin) {
           stdRes.message = "用户未登录"
           return stdRes
         }
@@ -1068,18 +1122,13 @@ export default class API {
         }
 
         try {
-          const response = await axios.post<UserProfileUpdateResponse>(
+          const response = await httpClient.post<UserProfileUpdateResponse>(
             "/api/user/profile/update",
             {
               userId: Number(request.userId),
               name: request.name.trim(),
               email: request.email || "",
               avatar: request.avatar || "",
-            },
-            {
-              headers: {
-                Authorization: `Bearer ${JWT.token}`,
-              },
             },
           )
           if (response.status === 200) {
@@ -1090,7 +1139,7 @@ export default class API {
             stdRes.message = response.data.message || "更新昵称失败"
           }
         } catch (error: any) {
-          console.error(error)
+          logApiError(error)
           stdRes.message = normalizeApiError(error, "更新昵称失败")
         }
 
@@ -1103,7 +1152,7 @@ export default class API {
           data: null,
         }
 
-        if (!JWT.isValid()) {
+        if (!useUserStore().isLogin) {
           stdRes.message = "用户未登录"
           return stdRes
         }
@@ -1128,14 +1177,9 @@ export default class API {
         }
 
         try {
-          const response = await axios.post<UserProfileChangePasswordResponse>(
+          const response = await httpClient.post<UserProfileChangePasswordResponse>(
             "/api/user/profile/change-password",
             payload,
-            {
-              headers: {
-                Authorization: `Bearer ${JWT.token}`,
-              },
-            },
           )
           if (response.status === 200 && response.data.success) {
             stdRes.success = true
@@ -1147,7 +1191,7 @@ export default class API {
             stdRes.message = response.data.message || "修改密码失败"
           }
         } catch (error: any) {
-          console.error(error)
+          logApiError(error)
           stdRes.message = normalizeApiError(error, "修改密码失败")
         }
 
@@ -1156,13 +1200,9 @@ export default class API {
       delete: async (userId: number | string): Promise<stdResponse> => {
         return apiCall<UserProfileDeleteResponse>(
           () =>
-            axios.post<UserProfileDeleteResponse>(
-              "/api/user/profile/delete",
-              { userId: Number(userId) },
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+            httpClient.post<UserProfileDeleteResponse>("/api/user/profile/delete", {
+              userId: Number(userId),
+            }),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "删除用户失败" }
@@ -1176,9 +1216,8 @@ export default class API {
       list: async (page: number): Promise<stdResponse<UserProfileListResponse>> => {
         return apiCall<UserProfileListResponse>(
           () =>
-            axios.get<UserProfileListResponse>("/api/user/profile/list", {
+            httpClient.get<UserProfileListResponse>("/api/user/profile/list", {
               params: { pageNum: page, pageSize: 10 },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取用户列表失败" }
@@ -1195,9 +1234,11 @@ export default class API {
       moveGroup: async (request: UserProfileMoveGroupRequest): Promise<stdResponse> => {
         return apiCall(
           () =>
-            axios.post<UserProfileMoveGroupResponse>("/api/user/profile/move-group", request, {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+            httpClient.post<UserProfileMoveGroupResponse>(
+              "/api/user/profile/move-group",
+              request,
+              {},
+            ),
           (response) => {
             if (response.status !== 200) return { message: "移动用户组失败" }
             return { message: response.data.message || "移动用户组成功" }
@@ -1208,14 +1249,7 @@ export default class API {
       },
       setEmailEnabled: async (userId: number, enabled: boolean): Promise<stdResponse> => {
         return apiCall(
-          () =>
-            axios.post(
-              "/api/user/profile/set-email-enabled",
-              { userId, enabled },
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+          () => httpClient.post("/api/user/profile/set-email-enabled", { userId, enabled }),
           (response) => {
             if (response.status !== 200) return { message: "设置邮箱通知失败" }
             return { message: response.data.message || "设置邮箱通知成功" }
@@ -1228,10 +1262,7 @@ export default class API {
     role: {
       list: async (): Promise<stdResponse<UserRoleListResponse>> => {
         return apiCall<UserRoleListResponse>(
-          () =>
-            axios.get<UserRoleListResponse>("/api/user/role/list", {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.get<UserRoleListResponse>("/api/user/role/list", {}),
           (response) => {
             if (response.status !== 200) return { message: "获取角色列表失败" }
             return { data: response.data, message: "" }
@@ -1242,10 +1273,7 @@ export default class API {
       },
       setUserRole: async (request: UserRoleSetRequest): Promise<stdResponse> => {
         return apiCall(
-          () =>
-            axios.post<UserRoleSetResponse>("/api/user/role/set-user-role", request, {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.post<UserRoleSetResponse>("/api/user/role/set-user-role", request, {}),
           (response) => {
             if (response.status !== 200) return { message: "设置角色失败" }
             return { message: response.data.message || "设置角色成功" }
@@ -1259,9 +1287,8 @@ export default class API {
       list: async (page: number): Promise<stdResponse<UserGroupListResponse>> => {
         return apiCall<UserGroupListResponse>(
           () =>
-            axios.get<UserGroupListResponse>("/api/user/group/list", {
+            httpClient.get<UserGroupListResponse>("/api/user/group/list", {
               params: { pageNum: page, pageSize: 5 },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取分组列表失败" }
@@ -1279,10 +1306,7 @@ export default class API {
         request: UserGroupCreateRequest,
       ): Promise<stdResponse<UserGroupCreateResponse>> => {
         return apiCall<UserGroupCreateResponse>(
-          () =>
-            axios.post<UserGroupCreateResponse>("/api/user/group/create", request, {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.post<UserGroupCreateResponse>("/api/user/group/create", request, {}),
           (response) => {
             if (response.status !== 200) return { message: "创建分组失败" }
             return {
@@ -1296,14 +1320,7 @@ export default class API {
       },
       delete: async (id: number): Promise<stdResponse<UserGroupDeleteResponse>> => {
         return apiCall<UserGroupDeleteResponse>(
-          () =>
-            axios.post<UserGroupDeleteResponse>(
-              `/api/user/group/delete`,
-              { id },
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+          () => httpClient.post<UserGroupDeleteResponse>(`/api/user/group/delete`, { id }),
           (response) => {
             if (!response.data.success) return { message: "删除分组失败" }
             return { data: response.data, message: "删除分组成功" }
@@ -1316,10 +1333,7 @@ export default class API {
         request: UserGroupUpdateRequest,
       ): Promise<stdResponse<UserGroupUpdateResponse>> => {
         return apiCall<UserGroupUpdateResponse>(
-          () =>
-            axios.post<UserGroupUpdateResponse>(`/api/user/group/update`, request, {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.post<UserGroupUpdateResponse>(`/api/user/group/update`, request, {}),
           (response) => {
             if (response.status !== 200) return { message: "更新分组失败" }
             return { data: response.data, message: "更新分组成功" }
@@ -1331,9 +1345,8 @@ export default class API {
       get: async (id: number): Promise<stdResponse<UserGroupGetResponse>> => {
         return apiCall<UserGroupGetResponse>(
           () =>
-            axios.get<UserGroupGetResponse>(`/api/user/group/get`, {
+            httpClient.get<UserGroupGetResponse>(`/api/user/group/get`, {
               params: { id },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取分组失败" }
@@ -1348,9 +1361,8 @@ export default class API {
       detail: async (groupId: number): Promise<stdResponse<UserTeamDetailResponse>> => {
         return apiCall<UserTeamDetailResponse>(
           () =>
-            axios.get<UserTeamDetailResponse>("/api/user/team/detail", {
+            httpClient.get<UserTeamDetailResponse>("/api/user/team/detail", {
               params: { groupId },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取团队信息失败" }
@@ -1372,10 +1384,7 @@ export default class API {
         request: UserTeamCreateRequest,
       ): Promise<stdResponse<UserTeamCreateResponse>> => {
         return apiCall<UserTeamCreateResponse>(
-          () =>
-            axios.post<UserTeamCreateResponse>("/api/user/team/create", request, {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.post<UserTeamCreateResponse>("/api/user/team/create", request, {}),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "创建团队失败" }
@@ -1399,7 +1408,7 @@ export default class API {
         )
       },
       update: async (request: UserTeamUpdateRequest): Promise<stdResponse> => {
-        if (!JWT.isValid()) {
+        if (!useUserStore().isLogin) {
           return {
             message: "登录状态已失效，请重新登录",
             success: false,
@@ -1407,10 +1416,7 @@ export default class API {
           }
         }
         return apiCall(
-          () =>
-            axios.post("/api/user/team/update", request, {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.post("/api/user/team/update", request, {}),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "更新团队失败" }
@@ -1426,14 +1432,7 @@ export default class API {
       },
       invite: async (inviteeId: number): Promise<stdResponse> => {
         return apiCall(
-          () =>
-            axios.post(
-              "/api/user/team/invite",
-              { inviteeId },
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+          () => httpClient.post("/api/user/team/invite", { inviteeId }),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "发送邀请失败" }
@@ -1449,14 +1448,7 @@ export default class API {
       },
       removeMember: async (userId: number): Promise<stdResponse> => {
         return apiCall(
-          () =>
-            axios.post(
-              "/api/user/team/member/remove",
-              { userId },
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+          () => httpClient.post("/api/user/team/member/remove", { userId }),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "移除成员失败" }
@@ -1472,14 +1464,7 @@ export default class API {
       },
       transferOwner: async (userId: number): Promise<stdResponse> => {
         return apiCall(
-          () =>
-            axios.post(
-              "/api/user/team/owner/transfer",
-              { userId },
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+          () => httpClient.post("/api/user/team/owner/transfer", { userId }),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "转移队长失败" }
@@ -1495,14 +1480,7 @@ export default class API {
       },
       leave: async (): Promise<stdResponse> => {
         return apiCall(
-          () =>
-            axios.post(
-              "/api/user/team/leave",
-              {},
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+          () => httpClient.post("/api/user/team/leave", {}),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "退出团队失败" }
@@ -1518,14 +1496,7 @@ export default class API {
       },
       disband: async (): Promise<stdResponse> => {
         return apiCall(
-          () =>
-            axios.post(
-              "/api/user/team/disband",
-              {},
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+          () => httpClient.post("/api/user/team/disband", {}),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "解散团队失败" }
@@ -1541,10 +1512,7 @@ export default class API {
       },
       invites: async (): Promise<stdResponse<UserTeamInviteListResponse>> => {
         return apiCall<UserTeamInviteListResponse>(
-          () =>
-            axios.get("/api/user/team/invites", {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.get("/api/user/team/invites", {}),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "获取团队邀请失败" }
@@ -1557,14 +1525,7 @@ export default class API {
       },
       respondInvite: async (inviteId: number, accept: boolean): Promise<stdResponse> => {
         return apiCall(
-          () =>
-            axios.post(
-              "/api/user/team/invite/respond",
-              { inviteId, accept },
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+          () => httpClient.post("/api/user/team/invite/respond", { inviteId, accept }),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "处理邀请失败" }
@@ -1586,9 +1547,8 @@ export default class API {
       ): Promise<stdResponse<MessageConversationListResponse>> => {
         return apiCall<MessageConversationListResponse>(
           () =>
-            axios.get<MessageConversationListResponse>("/api/user/message/conversations", {
+            httpClient.get<MessageConversationListResponse>("/api/user/message/conversations", {
               params: { page, pageSize },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
@@ -1614,9 +1574,8 @@ export default class API {
       ): Promise<stdResponse<MessageThreadResponse>> => {
         return apiCall<MessageThreadResponse>(
           () =>
-            axios.get<MessageThreadResponse>("/api/user/message/thread", {
+            httpClient.get<MessageThreadResponse>("/api/user/message/thread", {
               params: { userId, page, pageSize },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
@@ -1647,13 +1606,7 @@ export default class API {
       ): Promise<stdResponse<MessageSendResponse>> => {
         return apiCall<MessageSendResponse>(
           () =>
-            axios.post<MessageSendResponse>(
-              "/api/user/message/send",
-              { receiverId, content },
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+            httpClient.post<MessageSendResponse>("/api/user/message/send", { receiverId, content }),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "发送私信失败" }
@@ -1681,14 +1634,7 @@ export default class API {
       },
       markRead: async (userId: number): Promise<stdResponse> => {
         return apiCall(
-          () =>
-            axios.post(
-              "/api/user/message/read",
-              { userId },
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+          () => httpClient.post("/api/user/message/read", { userId }),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "标记已读失败" }
@@ -1701,10 +1647,7 @@ export default class API {
       },
       unreadCount: async (): Promise<stdResponse<MessageUnreadCountResponse>> => {
         return apiCall<MessageUnreadCountResponse>(
-          () =>
-            axios.get<MessageUnreadCountResponse>("/api/user/message/unread-count", {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.get<MessageUnreadCountResponse>("/api/user/message/unread-count", {}),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "获取未读消息失败" }
@@ -1718,13 +1661,7 @@ export default class API {
       broadcast: async (content: string): Promise<stdResponse<MessageBroadcastResponse>> => {
         return apiCall<MessageBroadcastResponse>(
           () =>
-            axios.post<MessageBroadcastResponse>(
-              "/api/user/message/broadcast",
-              { content },
-              {
-                headers: { Authorization: `Bearer ${JWT.token}` },
-              },
-            ),
+            httpClient.post<MessageBroadcastResponse>("/api/user/message/broadcast", { content }),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "群发消息失败" }
@@ -1744,10 +1681,7 @@ export default class API {
         stdResponse<UserSystemRegisterInviteCodeResponse>
       > => {
         return apiCall<UserSystemRegisterInviteCodeResponse>(
-          () =>
-            axios.get("/api/user/system/register-invite-code", {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.get("/api/user/system/register-invite-code", {}),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "获取邀请码失败" }
@@ -1765,10 +1699,7 @@ export default class API {
         request: UserSystemRegisterInviteCodeRequest,
       ): Promise<stdResponse<UserSystemRegisterInviteCodeResponse>> => {
         return apiCall<UserSystemRegisterInviteCodeResponse>(
-          () =>
-            axios.post("/api/user/system/register-invite-code", request, {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.post("/api/user/system/register-invite-code", request, {}),
           (response) => {
             if (response.status !== 200 || !response.data.success) {
               return { message: response.data.message || "更新邀请码失败" }
@@ -1787,9 +1718,8 @@ export default class API {
       ): Promise<stdResponse<OperationLogResponse>> => {
         return apiCall<OperationLogResponse>(
           () =>
-            axios.get<OperationLogResponse>("/api/user/system/operation-logs", {
+            httpClient.get<OperationLogResponse>("/api/user/system/operation-logs", {
               params: request,
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取用户操作日志失败" }
@@ -1811,9 +1741,8 @@ export default class API {
     ): Promise<stdResponse<OperationLogResponse>> => {
       return apiCall<OperationLogResponse>(
         () =>
-          axios.get<OperationLogResponse>("/api/core/operation-logs", {
+          httpClient.get<OperationLogResponse>("/api/core/operation-logs", {
             params: request,
-            headers: { Authorization: `Bearer ${JWT.token}` },
           }),
         (response) => {
           if (response.status !== 200) return { message: "获取核心操作日志失败" }
@@ -1834,9 +1763,8 @@ export default class API {
       ): Promise<stdResponse<FeatureSnapshotResponse<T>>> => {
         return apiCall<FeatureSnapshotResponse<T>>(
           () =>
-            axios.get<FeatureSnapshotResponse<T>>("/api/core/snapshot", {
+            httpClient.get<FeatureSnapshotResponse<T>>("/api/core/snapshot", {
               params: { userId, kind, sourceHash },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取快照失败" }
@@ -1867,11 +1795,12 @@ export default class API {
       ): Promise<stdResponse<FeatureSnapshotResponse<T>>> => {
         return apiCall<FeatureSnapshotResponse<T>>(
           () =>
-            axios.post<FeatureSnapshotResponse<T>>(
-              "/api/core/snapshot",
-              { userId, kind, sourceHash, payload },
-              { headers: { Authorization: `Bearer ${JWT.token}` } },
-            ),
+            httpClient.post<FeatureSnapshotResponse<T>>("/api/core/snapshot", {
+              userId,
+              kind,
+              sourceHash,
+              payload,
+            }),
           (response) => {
             if (response.status !== 200) return { message: "保存快照失败" }
             return {
@@ -1898,9 +1827,10 @@ export default class API {
       globalSnapshot: async (): Promise<stdResponse<AchievementGlobalSnapshotResponse>> => {
         return apiCall<AchievementGlobalSnapshotResponse>(
           () =>
-            axios.get<AchievementGlobalSnapshotResponse>("/api/core/achievement/global-snapshot", {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+            httpClient.get<AchievementGlobalSnapshotResponse>(
+              "/api/core/achievement/global-snapshot",
+              {},
+            ),
           (response) => {
             if (response.status !== 200) return { message: "获取全站成就快照失败" }
             return {
@@ -1928,7 +1858,7 @@ export default class API {
       ): Promise<stdResponse<CoreSubmitLogGetByIdResponse>> => {
         return apiCall<CoreSubmitLogGetByIdResponse>(
           () =>
-            axios.get<CoreSubmitLogGetByIdResponse>("/api/core/submit-log/get-by-id", {
+            httpClient.get<CoreSubmitLogGetByIdResponse>("/api/core/submit-log/get-by-id", {
               params: { userId: id, limit, cursor },
             }),
           (response) => {
@@ -1951,7 +1881,7 @@ export default class API {
           data: null,
         }
 
-        if (!JWT.isValid()) {
+        if (!useUserStore().isLogin) {
           stdRes.message = "用户未登录"
           return stdRes
         }
@@ -1962,10 +1892,7 @@ export default class API {
         }
 
         return apiCall(
-          () =>
-            axios.post<CodeSpiderSetResponse>("/api/core/spider/set", request, {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.post<CodeSpiderSetResponse>("/api/core/spider/set", request, {}),
           (response) => {
             if (response.status !== 200) return { message: "绑定 OJ 账号失败" }
             return { message: response.data.message || "绑定 OJ 账号成功" }
@@ -1981,21 +1908,20 @@ export default class API {
           data: null,
         }
 
-        if (!JWT.isValid()) {
+        if (!useUserStore().isLogin) {
           stdRes.message = "用户未登录"
           return stdRes
         }
 
         return apiCall(
           () =>
-            axios.post<CodeSpiderUpdateResponse>(
+            httpClient.post<CodeSpiderUpdateResponse>(
               "/api/core/spider/update",
               { userId, platform },
               {
-                headers: {
-                  Authorization: `Bearer ${JWT.token}`,
-                  ...(platform ? { "X-Spider-Platform": platform } : {}),
-                },
+                ...(platform ? { headers: { "X-Spider-Platform": platform } } : {}),
+                // 爬虫刷新为长任务，单次放宽超时
+                timeout: 30000,
               },
             ),
           (response) => {
@@ -2012,9 +1938,8 @@ export default class API {
       job: async (jobId: number): Promise<stdResponse<SpiderJobResponse>> => {
         return apiCall<SpiderJobResponse>(
           () =>
-            axios.get<SpiderJobResponse>("/api/core/spider/job", {
+            httpClient.get<SpiderJobResponse>("/api/core/spider/job", {
               params: { jobId },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取抓取任务失败" }
@@ -2038,9 +1963,8 @@ export default class API {
       ): Promise<stdResponse<SpiderJobsResponse>> => {
         return apiCall<SpiderJobsResponse>(
           () =>
-            axios.get<SpiderJobsResponse>("/api/core/spider/jobs", {
+            httpClient.get<SpiderJobsResponse>("/api/core/spider/jobs", {
               params: request,
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取抓取任务列表失败" }
@@ -2055,10 +1979,7 @@ export default class API {
       },
       health: async (): Promise<stdResponse<SpiderHealthResponse>> => {
         return apiCall<SpiderHealthResponse>(
-          () =>
-            axios.get<SpiderHealthResponse>("/api/core/spider/health", {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.get<SpiderHealthResponse>("/api/core/spider/health", {}),
           (response) => {
             if (response.status !== 200) return { message: "获取抓取队列状态失败" }
             return {
@@ -2080,12 +2001,7 @@ export default class API {
       },
       retry: async (jobId: number): Promise<stdResponse<SpiderRetryResponse>> => {
         return apiCall<SpiderRetryResponse>(
-          () =>
-            axios.post<SpiderRetryResponse>(
-              "/api/core/spider/retry",
-              { jobId },
-              { headers: { Authorization: `Bearer ${JWT.token}` } },
-            ),
+          () => httpClient.post<SpiderRetryResponse>("/api/core/spider/retry", { jobId }),
           (response) => {
             if (response.status !== 200) return { message: "重试抓取任务失败" }
             return {
@@ -2100,9 +2016,8 @@ export default class API {
       status: async (userId: number): Promise<stdResponse<SpiderStatusResponse>> => {
         return apiCall<SpiderStatusResponse>(
           () =>
-            axios.get<SpiderStatusResponse>("/api/core/spider/status", {
+            httpClient.get<SpiderStatusResponse>("/api/core/spider/status", {
               params: { userId },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取数据可信度失败" }
@@ -2118,9 +2033,8 @@ export default class API {
       audit: async (userId: number): Promise<stdResponse<SpiderAuditResponse>> => {
         return apiCall<SpiderAuditResponse>(
           () =>
-            axios.get<SpiderAuditResponse>("/api/core/spider/audit", {
+            httpClient.get<SpiderAuditResponse>("/api/core/spider/audit", {
               params: { userId },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取抓取审计失败" }
@@ -2137,10 +2051,7 @@ export default class API {
     statistic: {
       explanation: async (): Promise<stdResponse<StatisticExplanationResponse>> => {
         return apiCall<StatisticExplanationResponse>(
-          () =>
-            axios.get<StatisticExplanationResponse>("/api/core/statistic/explanation", {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.get<StatisticExplanationResponse>("/api/core/statistic/explanation", {}),
           (response) => {
             if (response.status !== 200) return { message: "获取统计口径说明失败" }
             return {
@@ -2157,7 +2068,7 @@ export default class API {
       ): Promise<stdResponse<CoreStatisticHeatmapResponse>> => {
         return apiCall<CoreStatisticHeatmapResponse>(
           () =>
-            axios.get<CoreStatisticHeatmapResponse>("/api/core/statistic/heatmap", {
+            httpClient.get<CoreStatisticHeatmapResponse>("/api/core/statistic/heatmap", {
               params: request,
             }),
           (response) => {
@@ -2184,7 +2095,7 @@ export default class API {
         }
         return apiCall<CoreStatisticPeriodResponse>(
           () =>
-            axios.get<CoreStatisticPeriodResponse>("/api/core/statistic/period", {
+            httpClient.get<CoreStatisticPeriodResponse>("/api/core/statistic/period", {
               params: { userId },
             }),
           (response) => {
@@ -2203,10 +2114,12 @@ export default class API {
       ): Promise<stdResponse<CoreStatisticPlatformPeriodResponse>> => {
         return apiCall<CoreStatisticPlatformPeriodResponse>(
           () =>
-            axios.get<CoreStatisticPlatformPeriodResponse>("/api/core/statistic/platform-period", {
-              params: { userId },
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+            httpClient.get<CoreStatisticPlatformPeriodResponse>(
+              "/api/core/statistic/platform-period",
+              {
+                params: { userId },
+              },
+            ),
           (response) => {
             if (response.status !== 200) return { message: "获取平台统计数据失败" }
             return {
@@ -2233,9 +2146,8 @@ export default class API {
         }
         return apiCall<CoreStatisticTeamPeriodResponse>(
           () =>
-            axios.get<CoreStatisticTeamPeriodResponse>("/api/core/statistic/team-period", {
+            httpClient.get<CoreStatisticTeamPeriodResponse>("/api/core/statistic/team-period", {
               params: { userIds: userIds.join(",") },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取团队统计数据失败" }
@@ -2267,9 +2179,8 @@ export default class API {
       }): Promise<stdResponse<StatisticPlatformDetailResponse>> => {
         return apiCall<StatisticPlatformDetailResponse>(
           () =>
-            axios.get<StatisticPlatformDetailResponse>("/api/core/statistic/platform-detail", {
+            httpClient.get<StatisticPlatformDetailResponse>("/api/core/statistic/platform-detail", {
               params: request,
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取平台明细失败" }
@@ -2305,9 +2216,8 @@ export default class API {
       cacheStatus: async (userId = -1): Promise<stdResponse<StatisticCacheStatusResponse>> => {
         return apiCall<StatisticCacheStatusResponse>(
           () =>
-            axios.get<StatisticCacheStatusResponse>("/api/core/statistic/cache-status", {
+            httpClient.get<StatisticCacheStatusResponse>("/api/core/statistic/cache-status", {
               params: { userId },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取缓存状态失败" }
@@ -2323,11 +2233,9 @@ export default class API {
       clearCache: async (userId = -1): Promise<stdResponse<StatisticCacheClearResponse>> => {
         return apiCall<StatisticCacheClearResponse>(
           () =>
-            axios.post<StatisticCacheClearResponse>(
-              "/api/core/statistic/cache-clear",
-              { userId },
-              { headers: { Authorization: `Bearer ${JWT.token}` } },
-            ),
+            httpClient.post<StatisticCacheClearResponse>("/api/core/statistic/cache-clear", {
+              userId,
+            }),
           (response) => {
             if (response.status !== 200) return { message: "清理统计缓存失败" }
             return {
@@ -2346,7 +2254,7 @@ export default class API {
       ): Promise<stdResponse<CoreContestListResponse>> => {
         return apiCall<CoreContestListResponse>(
           () =>
-            axios.get<CoreContestListResponse>("/api/core/contest/list", {
+            httpClient.get<CoreContestListResponse>("/api/core/contest/list", {
               params: request,
             }),
           (response) => {
@@ -2366,7 +2274,7 @@ export default class API {
       ): Promise<stdResponse<CoreContestRankingResponse>> => {
         return apiCall<CoreContestRankingResponse>(
           () =>
-            axios.get<CoreContestRankingResponse>("/api/core/contest/ranking", {
+            httpClient.get<CoreContestRankingResponse>("/api/core/contest/ranking", {
               params: {
                 contest_id: request.contestId,
                 limit: request.limit,
@@ -2425,7 +2333,7 @@ export default class API {
           data: { data: [], total: 0, page, pageSize },
         }
         try {
-          const response = await axios.get("/api/core/bulletin/list", {
+          const response = await httpClient.get("/api/core/bulletin/list", {
             params: { page, pageSize },
           })
           if (String(response.data.code) === "0") {
@@ -2441,14 +2349,14 @@ export default class API {
             stdRes.message = response.data.message || "获取公告列表失败"
           }
         } catch (error: any) {
-          console.error(error)
+          logApiError(error)
           stdRes.message = normalizeApiError(error, "获取公告列表失败")
         }
         return stdRes
       },
       get: async (id: number): Promise<stdResponse<BulletinInfo>> => {
         return apiCall<BulletinInfo>(
-          () => axios.get("/api/core/bulletin/get", { params: { id } }),
+          () => httpClient.get("/api/core/bulletin/get", { params: { id } }),
           (response) => {
             if (String(response.data.code) !== "0")
               return { message: response.data.message || "获取公告失败" }
@@ -2476,10 +2384,7 @@ export default class API {
         isPinned?: boolean
       }): Promise<stdResponse<BulletinInfo>> => {
         return apiCall<BulletinInfo>(
-          () =>
-            axios.post("/api/core/bulletin/create", request, {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.post("/api/core/bulletin/create", request, {}),
           (response) => {
             if (String(response.data.code) !== "0")
               return { message: response.data.message || "创建公告失败" }
@@ -2508,10 +2413,7 @@ export default class API {
         isPinned?: boolean
       }): Promise<stdResponse<BulletinInfo>> => {
         return apiCall<BulletinInfo>(
-          () =>
-            axios.post("/api/core/bulletin/update", request, {
-              headers: { Authorization: `Bearer ${JWT.token}` },
-            }),
+          () => httpClient.post("/api/core/bulletin/update", request, {}),
           (response) => {
             if (String(response.data.code) !== "0")
               return { message: response.data.message || "更新公告失败" }
@@ -2536,9 +2438,8 @@ export default class API {
       delete: async (id: number): Promise<stdResponse> => {
         return apiCall(
           () =>
-            axios.delete("/api/core/bulletin/delete", {
+            httpClient.delete("/api/core/bulletin/delete", {
               params: { id },
-              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (String(response.data.code) !== "0")
@@ -2557,7 +2458,7 @@ export default class API {
       recent: async (userId: number): Promise<stdResponse<AgentSummaryRecentData>> => {
         return apiCall<AgentSummaryRecentData>(
           () =>
-            axios.get<AgentSummaryRecentResponse>("/api/agent/summary/recent", {
+            httpClient.get<AgentSummaryRecentResponse>("/api/agent/summary/recent", {
               params: { userId },
             }),
           (response) => {

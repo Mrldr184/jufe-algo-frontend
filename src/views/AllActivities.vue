@@ -54,7 +54,6 @@ import API from "@/utils/api"
 import Toast from "@/utils/toast"
 import type { CoreSubmitLogGetByIdData } from "@/utils/api"
 import { useRouter } from "vue-router"
-import JWT from "@/utils/jwt"
 import { useUserStore } from "@/stores/user"
 
 const route = useRoute()
@@ -85,7 +84,7 @@ watch(
 
 const getParams = async () => {
   requiresLoginMessage.value = false
-  if (!userStore.isLogin || !JWT.isValid()) {
+  if (!userStore.isLogin) {
     userId.value = -1
     title.value = ""
     requiresLoginMessage.value = true
@@ -113,7 +112,7 @@ const getParams = async () => {
 }
 
 const viewMyActivities = () => {
-  const currentUserId = JWT.getUserInfo()?.userId
+  const currentUserId = userStore.userId
   if (!userStore.isLogin || !currentUserId) {
     requiresLoginMessage.value = true
     activities.value = []

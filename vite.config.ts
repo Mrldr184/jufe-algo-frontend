@@ -81,10 +81,10 @@ export default defineConfig(() => {
     server: {
       // 指定端口 3000
       port: 3000,
-      // 将 /api 请求代理到 http://dev.algo.zhiyuansofts.cn/v1 上
+      // 本地联调：/api 统一代理到模块化单体（cmd/server）的 8000 端口，并重写为 /v1
       proxy: {
         "/api": {
-          target: "http://127.0.0.1:8080",
+          target: "http://127.0.0.1:8000",
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, "/v1"),
         },

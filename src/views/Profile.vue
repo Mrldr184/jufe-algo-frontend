@@ -910,7 +910,6 @@ import {
   watch,
 } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import JWT from "../utils/jwt"
 import Confirm from "@/components/confirm.vue"
 import LoadingOverlay from "@/components/LoadingOverlay.vue"
 import { useUserStore } from "@/stores/user"
@@ -955,9 +954,8 @@ const userStore = useUserStore()
 
 const currentData = ref(0)
 
-const jwtUserInfo = JWT.getUserInfo()
-const currentUserId = computed(() => Number(jwtUserInfo?.userId || 0))
-const currentRoleId = computed(() => Number(jwtUserInfo?.roleId || 0))
+const currentUserId = computed(() => userStore.userId)
+const currentRoleId = computed(() => userStore.roleId)
 const isCurrentUserAdmin = computed(() => currentRoleId.value === 1)
 
 const user = ref<User>({
@@ -2590,11 +2588,8 @@ const showLogoutConfirm = () => {
 }
 
 const logout = async () => {
-  JWT.clearToken()
-  userStore.syncStatus()
-
-  // 跳转到登录页面
-  router.push("/login")
+  // 服务端销毁会话并清除 Cookie，store 清空后跳转登录页
+  await userStore.logout()
 }
 
 onMounted(() => {
@@ -2604,7 +2599,7 @@ onMounted(() => {
   if (route.query.id) {
     user.value.userId = Number(route.query.id)
   } else {
-    user.value.userId = JWT.getUserInfo()!.userId
+    user.value.userId = userStore.userId
   }
   getUserInfo()
 })

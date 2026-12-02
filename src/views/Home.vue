@@ -501,7 +501,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import BaseLayout from "@/components/BaseLayout.vue"
 import Calendar from "@/components/Calendar.vue"
 // import Rank from '@/components/Rank.vue';
-import JWT from "@/utils/jwt"
 import API, {
   type CoreSubmitLogGetByIdData,
   type CoreStatisticHeatmapRequest,
@@ -597,7 +596,7 @@ const getHeatmapData = async () => {
   }
 
   if (isLogin.value) {
-    request.userId = JWT.getUserInfo()!.userId
+    request.userId = userStore.userId
   }
 
   const response1 = await API.core.statistic.heatmap(request)
@@ -693,7 +692,7 @@ const weeklyCacheKey = (userId: number, signature: string) =>
   `wust-weekly-report:${userId}:${signature}`
 
 const hasActiveSpiderRefresh = async (userId: number) => {
-  if (!userId || !JWT.isValid()) return false
+  if (!userId || !userStore.isLogin) return false
   const now = Date.now()
   if (now - spiderSnapshotState.value.checkedAt < 5000) {
     return spiderSnapshotState.value.active
@@ -712,7 +711,7 @@ const hasActiveSpiderRefresh = async (userId: number) => {
 }
 
 const buildWeeklySignature = () => {
-  const userId = Number(JWT.getUserInfo()?.userId || 0)
+  const userId = userStore.userId
   const newestLogTime = Math.max(0, ...recentSubmitLogs.value.map((item) => Number(item.time || 0)))
   const periodMarker = [
     periodData.value.ac.thisWeek,
@@ -736,7 +735,7 @@ const refreshWeeklyReport = async () => {
     weeklyReportSignature = ""
     return
   }
-  const userId = Number(JWT.getUserInfo()?.userId || 0)
+  const userId = userStore.userId
   const signature = buildWeeklySignature()
   if (!userId || signature === weeklyReportSignature) return
   if (await hasActiveSpiderRefresh(userId)) return
@@ -797,7 +796,7 @@ const handleSpiderRefreshDone = (event: StorageEvent) => {
   if (event.key !== spiderRefreshEventKey || !event.newValue) return
   try {
     const payload = JSON.parse(event.newValue)
-    const currentUserId = Number(JWT.getUserInfo()?.userId || 0)
+    const currentUserId = userStore.userId
     if (!currentUserId || Number(payload?.userId || 0) !== currentUserId) return
     refreshHomeAfterSpider()
   } catch {
@@ -835,7 +834,7 @@ const platformBreakdown = (metric: PeriodMetricKey) => {
 
 const getPeriodData = async () => {
   loadingStats.value = true
-  const userId = JWT.getUserInfo()?.userId || -1
+  const userId = userStore.userId || -1
   const response = await API.core.statistic.period(userId)
   Toast.stdResponse(response, false)
   if (response.success) {
@@ -854,7 +853,7 @@ const getPeriodData = async () => {
 const getWeeklySubmitLogs = async () => {
   if (!isLogin.value) return
   loadingWeekly.value = true
-  const userId = JWT.getUserInfo()?.userId || 0
+  const userId = userStore.userId
   const logs: CoreSubmitLogGetByIdData[] = []
   let cursor = -1
   const pageSize = 300
@@ -883,7 +882,7 @@ const getWeeklySubmitLogs = async () => {
 
 const getAiSummary = async () => {
   loadingAi.value = true
-  const userId = JWT.getUserInfo()?.userId
+  const userId = userStore.userId
   if (!userId) {
     aiSummary.value = ["登录后查看AI总结"]
     loadingAi.value = false
