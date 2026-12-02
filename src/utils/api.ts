@@ -435,6 +435,48 @@ export interface CoreStatisticPeriodItem {
   [property: string]: any
 }
 
+/** 批量排行榜请求（GET /core/statistic/ranking，后端一次聚合全站指标，替代逐人 N+1 请求）。 */
+export interface CoreStatisticRankingRequest {
+  mode?: "user" | "team"
+  page?: number
+  pageSize?: number
+  [property: string]: any
+}
+
+/** 排行榜行：用户模式含 userId/username/period；团队模式含 groupId/groupName/members。 */
+export interface CoreStatisticRankingItem {
+  id: number
+  userId?: number
+  username?: string
+  name: string
+  avatar: string
+  groupId: number
+  groupName?: string
+  describe?: string
+  acCount: number
+  submitCount: number
+  lastSubmitTime: number
+  members: number
+  period?: CoreStatisticPeriodData
+  [property: string]: any
+}
+
+export interface CoreStatisticRankingData {
+  mode: "user" | "team"
+  page: number
+  pageSize: number
+  total: number
+  list: CoreStatisticRankingItem[]
+  [property: string]: any
+}
+
+export interface CoreStatisticRankingResponse {
+  code: number
+  message: string
+  data: CoreStatisticRankingData
+  [property: string]: any
+}
+
 export interface UserProfileMoveGroupRequest {
   userId: number
   groupId: number
@@ -2107,6 +2149,36 @@ export default class API {
           },
           "获取统计数据失败",
           { code: "", data: { ac: emptyPeriodItem, submit: emptyPeriodItem } },
+        )
+      },
+      ranking: async (
+        request: CoreStatisticRankingRequest = {},
+      ): Promise<stdResponse<CoreStatisticRankingResponse>> => {
+        const mode = request.mode === "team" ? "team" : "user"
+        return apiCall<CoreStatisticRankingResponse>(
+          () =>
+            httpClient.get<CoreStatisticRankingResponse>("/api/core/statistic/ranking", {
+              params: request,
+            }),
+          (response) => {
+            if (response.status !== 200) return { message: "获取排行榜失败" }
+            return {
+              data: response.data,
+              message: response.data.message || "获取排行榜成功",
+            }
+          },
+          "获取排行榜失败",
+          {
+            code: 0,
+            message: "",
+            data: {
+              mode,
+              page: request.page || 1,
+              pageSize: request.pageSize || 10,
+              total: 0,
+              list: [],
+            },
+          },
         )
       },
       platformPeriod: async (

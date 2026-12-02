@@ -331,39 +331,26 @@
 </template>
 
 <script setup lang="ts">
-import API, {
-  type CoreStatisticPeriodData,
-  type Datum as DailyData,
-  type Group as UserGroupItem,
-  type List as ProfileListItem,
-} from "@/utils/api"
+import API, { type CoreStatisticPeriodData, type Datum as DailyData } from "@/utils/api"
 import Toast from "@/utils/toast"
 import LoadingOverlay from "@/components/LoadingOverlay.vue"
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue"
 import { useRouter } from "vue-router"
 import { useUserStore } from "@/stores/user"
-import { buildTrainingStatuses, type TrainingStatusBadge } from "@/utils/trainingStatus"
+import {
+  buildHeatmapRange,
+  calculateDataZoomRange,
+  formatHeatmapAxisDate,
+  mapTeamRankingRows,
+  mapUserRankingRows,
+  sortDailyData,
+  type RankingTableRow,
+} from "@/utils/statistics"
 
 const router = useRouter()
 const userStore = useUserStore()
 const showRanking = computed(() => userStore.isLogin)
 const AsyncLineChart = defineAsyncComponent(() => import("@/components/AsyncLineChart.vue"))
-
-export interface Response {
-  list: List[]
-  [property: string]: any
-}
-
-export interface List {
-  avatar: string
-  groupId: string
-  lastSubmit: string
-  name: string
-  roleId?: number | string
-  userId: string
-  username: string
-  [property: string]: any
-}
 
 const loadingStats = ref(true)
 const loadingChart = ref(true)
@@ -476,63 +463,36 @@ const syncScreenSize = () => {
   isCompactScreen.value = window.innerWidth <= 640
 }
 
-const padZero = (num: number): string => {
-  return num < 10 ? "0" + num : num.toString()
-}
-
 const getDailyData = async () => {
-  const dateObj = new Date()
-  const date = dateObj.getFullYear() + padZero(dateObj.getMonth() + 1) + padZero(dateObj.getDate())
-  const responseAc = await API.core.statistic.heatmap({
-    startDate: "20230101",
-    endDate: date,
-    isAc: true,
-  })
-  const responseSubmit = await API.core.statistic.heatmap({
-    startDate: "20230101",
-    endDate: date,
-    isAc: false,
-  })
-  Toast.stdResponse(responseAc, false)
-  Toast.stdResponse(responseAc, false)
-  if (responseAc.success && responseSubmit.success) {
-    acDataDaily.value = responseAc.data.data
-    submitDataDaily.value = responseSubmit.data.data
+  // 后端热力图要求 YYYY-MM-DD：旧代码传 20230101 会被 400，且轴标签解析为 Invalid Date。
+  const { startDate, endDate } = buildHeatmapRange()
+  const [responseAc, responseSubmit] = await Promise.all([
+    API.core.statistic.heatmap({ startDate, endDate, isAc: true }),
+    API.core.statistic.heatmap({ startDate, endDate, isAc: false }),
+  ])
+  // 同一响应只提示一次，避免重复 toast。
+  if (!responseAc.success) {
+    Toast.stdResponse(responseAc, false)
+    return
   }
-}
-
-const calculateDefaultRange = (dates: string[]) => {
-  if (dates.length <= 30) {
-    return {
-      startIndex: 0,
-      endIndex: dates.length - 1,
-    }
-  } else {
-    const endIndex = dates.length - 1
-    const startIndex = Math.max(0, endIndex - 29)
-    return {
-      startIndex,
-      endIndex,
-    }
+  if (!responseSubmit.success) {
+    Toast.stdResponse(responseSubmit, false)
+    return
   }
+  acDataDaily.value = responseAc.data.data
+  submitDataDaily.value = responseSubmit.data.data
 }
 
 const chartOption = computed(() => {
-  const sortedAcData = [...acDataDaily.value].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-  )
-  const sortedSubmitData = [...submitDataDaily.value].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-  )
+  const sortedAcData = sortDailyData(acDataDaily.value)
+  const sortedSubmitData = sortDailyData(submitDataDaily.value)
 
   const dates = sortedAcData.map((item) => item.date)
   const acValues = sortedAcData.map((item) => item.count)
   const submitValues = sortedSubmitData.map((item) => item.count)
 
-  const { startIndex, endIndex } = calculateDefaultRange(dates)
-
-  const startPercent = (startIndex / dates.length) * 100
-  const endPercent = (endIndex / dates.length) * 100
+  // 空数据/非法日期时必须得到有限数值，否则 dataZoom 的 NaN 会让 ECharts 抛错。
+  const { startPercent, endPercent } = calculateDataZoomRange(dates.length)
 
   return {
     darkmode: "auto",
@@ -572,8 +532,7 @@ const chartOption = computed(() => {
           hideOverlap: true,
           interval: isCompactScreen.value ? "auto" : 0,
           formatter: function (value: string) {
-            const date = new Date(value)
-            return date.getMonth() + 1 + "-" + date.getDate()
+            return formatHeatmapAxisDate(value)
           },
         },
         splitLine: {
@@ -629,38 +588,19 @@ const chartOption = computed(() => {
 
 type RankingMode = "user" | "team"
 
-interface RankingRow {
-  rank: number
-  id: number
-  avatar: string
-  name: string
-  subText: string
-  acTotal: number
-  submitTotal: number
-  lastSubmit: string
-  members: number
-  status?: TrainingStatusBadge
-  scoreMembers?: number
-  groupId?: number
-}
-
 const rankingMode = ref<RankingMode>("user")
-const userRankingRows = ref<RankingRow[]>([])
-const teamRankingRows = ref<RankingRow[]>([])
+// 服务端分页：只保存当前页数据与全站总数，不再一次性拉全站用户/团队。
+const rankingRows = ref<RankingTableRow[]>([])
+const rankingTotal = ref(0)
 const rankingPage = ref(1)
 const rankingJumpPage = ref(1)
 const rankingPageSize = 10
 
-const activeRankingRows = computed(() =>
-  rankingMode.value === "user" ? userRankingRows.value : teamRankingRows.value,
+const rankingTotalPage = computed(() =>
+  Math.max(1, Math.ceil(rankingTotal.value / rankingPageSize)),
 )
 
-const rankingTotalPage = computed(() => Math.ceil(activeRankingRows.value.length / rankingPageSize))
-
-const rankingPageRows = computed(() => {
-  const start = (rankingPage.value - 1) * rankingPageSize
-  return activeRankingRows.value.slice(start, start + rankingPageSize)
-})
+const rankingPageRows = computed(() => rankingRows.value)
 
 const rankingPages = computed(() => {
   const currentPage = rankingPage.value
@@ -670,18 +610,6 @@ const rankingPages = computed(() => {
   if (currentPage >= totalPage - 1) return [totalPage - 2, totalPage - 1, totalPage]
   return [currentPage - 1, currentPage, currentPage + 1]
 })
-
-const setRankingPage = (page: number) => {
-  const safePage = Math.min(Math.max(Number(page) || 1, 1), Math.max(rankingTotalPage.value, 1))
-  rankingPage.value = safePage
-  rankingJumpPage.value = safePage
-}
-
-const setRankingMode = (mode: RankingMode) => {
-  if (rankingMode.value === mode) return
-  rankingMode.value = mode
-  setRankingPage(1)
-}
 
 const getRankClass = (rank: number): string => {
   if (rank === 1) return "gold"
@@ -703,173 +631,54 @@ const formatDate = (timestamp: string): string => {
   })
 }
 
-const chunkedMap = async <T, R>(
-  items: T[],
-  size: number,
-  mapper: (item: T) => Promise<R>,
-): Promise<R[]> => {
-  const results: R[] = []
-  for (let i = 0; i < items.length; i += size) {
-    const chunk = items.slice(i, i + size)
-    results.push(...(await Promise.all(chunk.map(mapper))))
-  }
-  return results
-}
-
-const getAllUsers = async (): Promise<ProfileListItem[]> => {
-  const firstResponse = await API.user.profile.list(1)
-  Toast.stdResponse(firstResponse, false)
-  if (!firstResponse.success) return []
-
-  const totalPage = Math.ceil(firstResponse.data.total / 10)
-  const users = [...firstResponse.data.list]
-  if (totalPage <= 1) return users
-
-  const pageResponses = await chunkedMap(
-    Array.from({ length: totalPage - 1 }, (_, index) => index + 2),
-    4,
-    (page) => API.user.profile.list(page),
-  )
-
-  pageResponses.forEach((response) => {
-    if (response.success) {
-      users.push(...response.data.list)
-    }
-  })
-
-  return users
-}
-
-const getAllGroups = async (): Promise<UserGroupItem[]> => {
-  const firstResponse = await API.user.group.list(1)
-  if (!firstResponse.success) return []
-
-  const totalPage = Math.ceil(firstResponse.data.total / 5)
-  const groups = [...firstResponse.data.list]
-  if (totalPage <= 1) return groups
-
-  const pageResponses = await chunkedMap(
-    Array.from({ length: totalPage - 1 }, (_, index) => index + 2),
-    4,
-    (page) => API.user.group.list(page),
-  )
-
-  pageResponses.forEach((response) => {
-    if (response.success) {
-      groups.push(...response.data.list)
-    }
-  })
-
-  return groups
-}
-
-const getTeamAvatarMap = async (groups: UserGroupItem[]): Promise<Map<number, string>> => {
-  const teamGroups = groups.filter((group) => Number(group.id) > 0)
-  const details = await chunkedMap(teamGroups, 4, async (group) => {
-    const groupId = Number(group.id)
-    const response = await API.user.team.detail(groupId)
-    return {
-      groupId,
-      avatar: response.success ? response.data.avatar : group.avatar || "",
-    }
-  })
-  return new Map(details.map((item) => [item.groupId, item.avatar]))
-}
-
-const rankRows = (rows: RankingRow[]): RankingRow[] => {
-  return rows
-    .sort(
-      (a, b) =>
-        b.acTotal - a.acTotal ||
-        b.submitTotal - a.submitTotal ||
-        b.members - a.members ||
-        a.id - b.id,
-    )
-    .map((item, index) => ({ ...item, rank: index + 1 }))
-}
-
-const getLatestSubmit = (a: string, b: string): string => {
-  return Number(a) >= Number(b) ? a : b
-}
-
-const isSystemAdminAccount = (user: ProfileListItem): boolean => {
-  return user.username === "admin"
-}
-
 const getRankingData = async () => {
+  if (!showRanking.value) return
   loadingRanking.value = true
-  const [allUsers, groups] = await Promise.all([getAllUsers(), getAllGroups()])
-  const teamAvatars = await getTeamAvatarMap(groups)
-  const users = allUsers.filter((user) => !isSystemAdminAccount(user))
-  const rows = await chunkedMap(users, 6, async (user): Promise<RankingRow> => {
-    const response = await API.core.statistic.period(user.userId)
-    const period = response.success ? response.data.data : null
-    return {
-      rank: 0,
-      id: Number(user.userId),
-      avatar: user.avatar,
-      name: user.name || user.username,
-      subText: `@${user.username}`,
-      acTotal: period ? Number(period.ac.total) : 0,
-      submitTotal: period ? Number(period.submit.total) : 0,
-      lastSubmit: user.lastSubmit,
-      members: 1,
-      groupId: Number(user.groupId),
-      status: buildTrainingStatuses({
-        period,
-        lastSubmit: user.lastSubmit,
-        maxCount: 1,
-      })[0],
-    }
-  })
-
-  const teamRows = new Map<number, RankingRow>()
-  groups
-    .filter((group) => Number(group.id) !== 0)
-    .forEach((group) => {
-      const groupId = Number(group.id)
-      teamRows.set(groupId, {
-        rank: 0,
-        id: groupId,
-        avatar: teamAvatars.get(groupId) || group.avatar || "",
-        name: group.name || `团队 ${groupId}`,
-        subText: group.describe || "",
-        acTotal: 0,
-        submitTotal: 0,
-        lastSubmit: "",
-        members: group.users?.length || 0,
-        scoreMembers: 0,
-      })
+  try {
+    // 单次批量排行榜请求：后端一次聚合全站用户/团队指标（BIZ-03 / API-10），
+    // 替代旧实现"逐用户 period + 逐团队 detail"的 N+1 请求。
+    const response = await API.core.statistic.ranking({
+      mode: rankingMode.value,
+      page: rankingPage.value,
+      pageSize: rankingPageSize,
     })
-
-  rows.forEach((row) => {
-    const groupId = Number(row.groupId)
-    if (groupId === 0) return
-    const current = teamRows.get(groupId) || {
-      rank: 0,
-      id: groupId,
-      avatar: teamAvatars.get(groupId) || "",
-      name: `团队 ${groupId}`,
-      subText: "",
-      acTotal: 0,
-      submitTotal: 0,
-      lastSubmit: "",
-      members: 0,
-      scoreMembers: 0,
+    if (!response.success) {
+      Toast.stdResponse(response, false)
+      rankingRows.value = []
+      rankingTotal.value = 0
+      return
     }
-    current.acTotal += row.acTotal
-    current.submitTotal += row.submitTotal
-    current.lastSubmit = getLatestSubmit(current.lastSubmit, row.lastSubmit)
-    current.scoreMembers = (current.scoreMembers || 0) + 1
-    teamRows.set(groupId, current)
-  })
+    rankingTotal.value = Number(response.data.data.total) || 0
+    // 数据缩水导致当前页超出总页数时，回退到最后一页重新拉取（避免空白分页）。
+    if (rankingTotal.value > 0 && rankingPage.value > rankingTotalPage.value) {
+      rankingPage.value = rankingTotalPage.value
+      rankingJumpPage.value = rankingPage.value
+      return getRankingData()
+    }
+    const startRank = (rankingPage.value - 1) * rankingPageSize + 1
+    rankingRows.value =
+      rankingMode.value === "user"
+        ? mapUserRankingRows(response.data.data.list, startRank)
+        : mapTeamRankingRows(response.data.data.list, startRank)
+  } finally {
+    loadingRanking.value = false
+  }
+}
 
-  userRankingRows.value = rankRows(rows)
-  teamRankingRows.value = rankRows(
-    [...teamRows.values()].filter((row) => (row.scoreMembers || 0) > 0),
-  )
-  setRankingPage(1)
-  loadingRanking.value = false
+const setRankingPage = (page: number) => {
+  const safePage = Math.min(Math.max(Number(page) || 1, 1), Math.max(rankingTotalPage.value, 1))
+  if (safePage === rankingPage.value) return
+  rankingPage.value = safePage
+  rankingJumpPage.value = safePage
+  void getRankingData()
+}
+
+const setRankingMode = (mode: RankingMode) => {
+  if (rankingMode.value === mode) return
+  rankingMode.value = mode
+  rankingPage.value = 1
+  rankingJumpPage.value = 1
+  void getRankingData()
 }
 
 onMounted(async () => {
