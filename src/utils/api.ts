@@ -936,6 +936,7 @@ export default class API {
           () =>
             axios.get<UserProfileGetByIdResponse>("/api/user/profile/get-by-id", {
               params: { userId: id },
+              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取用户信息失败" }
@@ -983,6 +984,7 @@ export default class API {
           () =>
             axios.get<UserProfileGetByNameResponse>("/api/user/profile/get-by-name", {
               params: { name },
+              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取用户信息失败" }
@@ -1176,6 +1178,7 @@ export default class API {
           () =>
             axios.get<UserProfileListResponse>("/api/user/profile/list", {
               params: { pageNum: page, pageSize: 10 },
+              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取用户列表失败" }
@@ -1225,7 +1228,10 @@ export default class API {
     role: {
       list: async (): Promise<stdResponse<UserRoleListResponse>> => {
         return apiCall<UserRoleListResponse>(
-          () => axios.get<UserRoleListResponse>("/api/user/role/list"),
+          () =>
+            axios.get<UserRoleListResponse>("/api/user/role/list", {
+              headers: { Authorization: `Bearer ${JWT.token}` },
+            }),
           (response) => {
             if (response.status !== 200) return { message: "获取角色列表失败" }
             return { data: response.data, message: "" }
@@ -1344,6 +1350,7 @@ export default class API {
           () =>
             axios.get<UserTeamDetailResponse>("/api/user/team/detail", {
               params: { groupId },
+              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取团队信息失败" }
@@ -1891,7 +1898,9 @@ export default class API {
       globalSnapshot: async (): Promise<stdResponse<AchievementGlobalSnapshotResponse>> => {
         return apiCall<AchievementGlobalSnapshotResponse>(
           () =>
-            axios.get<AchievementGlobalSnapshotResponse>("/api/core/achievement/global-snapshot"),
+            axios.get<AchievementGlobalSnapshotResponse>("/api/core/achievement/global-snapshot", {
+              headers: { Authorization: `Bearer ${JWT.token}` },
+            }),
           (response) => {
             if (response.status !== 200) return { message: "获取全站成就快照失败" }
             return {
@@ -2128,7 +2137,10 @@ export default class API {
     statistic: {
       explanation: async (): Promise<stdResponse<StatisticExplanationResponse>> => {
         return apiCall<StatisticExplanationResponse>(
-          () => axios.get<StatisticExplanationResponse>("/api/core/statistic/explanation"),
+          () =>
+            axios.get<StatisticExplanationResponse>("/api/core/statistic/explanation", {
+              headers: { Authorization: `Bearer ${JWT.token}` },
+            }),
           (response) => {
             if (response.status !== 200) return { message: "获取统计口径说明失败" }
             return {
@@ -2193,6 +2205,7 @@ export default class API {
           () =>
             axios.get<CoreStatisticPlatformPeriodResponse>("/api/core/statistic/platform-period", {
               params: { userId },
+              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取平台统计数据失败" }
@@ -2222,6 +2235,7 @@ export default class API {
           () =>
             axios.get<CoreStatisticTeamPeriodResponse>("/api/core/statistic/team-period", {
               params: { userIds: userIds.join(",") },
+              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取团队统计数据失败" }
@@ -2255,6 +2269,7 @@ export default class API {
           () =>
             axios.get<StatisticPlatformDetailResponse>("/api/core/statistic/platform-detail", {
               params: request,
+              headers: { Authorization: `Bearer ${JWT.token}` },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取平台明细失败" }

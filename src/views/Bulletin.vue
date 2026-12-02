@@ -163,7 +163,7 @@
                     <div
                       v-if="expandedId === item.id"
                       class="card-content"
-                      v-html="item.content"
+                      v-html="sanitizeHtml(item.content)"
                     ></div>
                   </transition>
                 </div>
@@ -266,6 +266,9 @@ import API, {
   type UserTeamInvite,
 } from "@/utils/api"
 import Toast from "@/utils/toast"
+import DOMPurify from "dompurify"
+
+const sanitizeHtml = (html: string) => DOMPurify.sanitize(html ?? "")
 
 const route = useRoute()
 const userStore = useUserStore()
