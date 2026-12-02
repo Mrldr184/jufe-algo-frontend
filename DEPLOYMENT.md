@@ -1,10 +1,11 @@
-# WUST Algo Frontend Deployment
+# JUXFE Algo Frontend Deployment
 
-This repository contains the Vue/Vite frontend deployment files for WUST Algo.
+This repository contains the Vue/Vite frontend deployment files for JUXFE Algo.
 
 ## Prerequisites
 
-Run the backend deployment first so the gateway is available at `127.0.0.1:8080`.
+Run the backend deployment first so the gateway is available at `127.0.0.1:18080`
+(`GATEWAY_ADDR` in the backend `deploy/.env`).
 
 The default deployment user is `acm_tracker`, matching the backend deployment templates.
 
@@ -12,7 +13,7 @@ The default deployment user is `acm_tracker`, matching the backend deployment te
 
 ```bash
 cd /opt/wust-algo
-git clone https://github.com/WUSTACM/WUST-Algo-Frontend.git frontend
+git clone https://github.com/Mrldr184/juxfe-algo-frontend.git frontend
 cd /opt/wust-algo/frontend
 
 cp deploy/.env.example deploy/.env

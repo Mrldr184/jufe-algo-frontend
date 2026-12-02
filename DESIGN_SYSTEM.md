@@ -1,4 +1,4 @@
-# WUST Algo Design System
+# JUXFE Algo Design System
 
 本项目的界面目标是：**克制、清晰、统一、有训练系统的专业感**。新增功能时优先复用设计系统组件和变量，不要在页面里重新发明按钮、输入框、弹窗和分页。
 
@@ -69,7 +69,7 @@ import AppButton from "@/components/ui/AppButton.vue"
 
 每次新增或修改前端功能，请遵守下面这段提示：
 
-> 新增 UI 必须遵循 WUST Algo Design System。按钮使用 `AppButton`，颜色使用主题变量，字体继承全局字体，hover 使用当前主题色，危险操作使用 danger 样式。不要新增局部按钮视觉类，不要硬编码主题外颜色。页面需要兼容四个主题和移动端断点，表格在小屏使用内部滚动或卡片化。错误提示使用 `Toast.stdResponse` 或 `normalizeApiError`，不要吞掉后端错误原因。
+> 新增 UI 必须遵循 JUXFE Algo Design System。按钮使用 `AppButton`，颜色使用主题变量，字体继承全局字体，hover 使用当前主题色，危险操作使用 danger 样式。不要新增局部按钮视觉类，不要硬编码主题外颜色。页面需要兼容四个主题和移动端断点，表格在小屏使用内部滚动或卡片化。错误提示使用 `Toast.stdResponse` 或 `normalizeApiError`，不要吞掉后端错误原因。
 
 > 卡片布局必须遵循“内容在卡片内”的原则：普通卡片只允许使用 `min-height` 作为视觉下限，不要固定 `height`；内容变多时卡片自动撑开。确实不可换行的宽内容，例如统计明细表、热力图和长字段，必须放在卡片内部滚动容器中，不能溢出到相邻卡片或页面外。
 
