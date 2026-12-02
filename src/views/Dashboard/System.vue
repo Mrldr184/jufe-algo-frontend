@@ -136,7 +136,7 @@
           <div class="field">
             <label>注册邀请码</label>
             <input v-model="inviteCode" type="text" placeholder="请输入注册邀请码" />
-            <div class="hint">默认邀请码为 <code>juxfe2026</code>，只有管理员可以修改。</div>
+            <div class="hint">邀请码请联系枫零社老师或管理人员获取</div>
           </div>
           <div class="actions">
             <button class="action-btn" :disabled="loading" @click="saveInviteCode">

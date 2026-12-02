@@ -26,6 +26,7 @@
         <div class="form-item">
           <label>邀请码</label>
           <input type="text" v-model="formData.inviteCode" placeholder="请输入邀请码" />
+          <div class="hint">邀请码请联系枫零社老师或管理人员获取</div>
         </div>
         <div class="form-actions">
           <div class="to-register">已有账号？<router-link to="/login">立即登录</router-link></div>
