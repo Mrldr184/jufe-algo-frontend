@@ -6,7 +6,11 @@
           <h4>JUXFE - Algo</h4>
           <p class="description">JUXFE - Algo，算法训练数据监测平台。</p>
           <div class="social-icons">
-            <a href="https://github.com/Mrldr184/juxfe-algo-frontend" target="_blank" title="GitHub">
+            <a
+              href="https://github.com/Mrldr184/juxfe-algo-frontend"
+              target="_blank"
+              title="GitHub"
+            >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -31,13 +35,19 @@
         <span class="footer-column-title">友情链接: </span>
 
         <span style="margin-left: 10px; font-size: var(--text-sm)">
-          <a href="https://github.com/Mrldr184/juxfe-algo-backend" target="_blank" rel="noopener noreferrer"
+          <a
+            href="https://github.com/Mrldr184/juxfe-algo-backend"
+            target="_blank"
+            rel="noopener noreferrer"
             >后端仓库</a
           >
         </span>
 
         <span style="margin-left: 10px; font-size: var(--text-sm)">
-          <a href="https://github.com/Mrldr184/juxfe-algo-frontend" target="_blank" rel="noopener noreferrer"
+          <a
+            href="https://github.com/Mrldr184/juxfe-algo-frontend"
+            target="_blank"
+            rel="noopener noreferrer"
             >前端仓库</a
           >
         </span>

@@ -281,36 +281,28 @@
             </div>
             <div class="audit-metrics">
               <div>
-                <b>{{ item.lastRawFetchedCount || 0 }}</b
-                ><span>本次原始</span>
+                <b>{{ item.lastRawFetchedCount || 0 }}</b><span>本次原始</span>
               </div>
               <div>
-                <b>{{ item.lastFetchedCount || 0 }}</b
-                ><span>本次有效</span>
+                <b>{{ item.lastFetchedCount || 0 }}</b><span>本次有效</span>
               </div>
               <div>
-                <b>{{ item.rawSubmitCount }}</b
-                ><span>库内原始</span>
+                <b>{{ item.rawSubmitCount }}</b><span>库内原始</span>
               </div>
               <div>
-                <b>{{ item.distinctSubmitCount }}</b
-                ><span>去重提交</span>
+                <b>{{ item.distinctSubmitCount }}</b><span>去重提交</span>
               </div>
               <div>
-                <b>{{ item.acceptedSubmitCount }}</b
-                ><span>AC 提交</span>
+                <b>{{ item.acceptedSubmitCount }}</b><span>AC 提交</span>
               </div>
               <div>
-                <b>{{ item.distinctAcCount }}</b
-                ><span>去重 AC</span>
+                <b>{{ item.distinctAcCount }}</b><span>去重 AC</span>
               </div>
               <div>
-                <b>{{ item.filteredDuplicateCount || 0 }}</b
-                ><span>去重过滤</span>
+                <b>{{ item.filteredDuplicateCount || 0 }}</b><span>去重过滤</span>
               </div>
               <div>
-                <b>{{ item.filteredAbnormalCount || 0 }}</b
-                ><span>异常/跳过</span>
+                <b>{{ item.filteredAbnormalCount || 0 }}</b><span>异常/跳过</span>
               </div>
             </div>
             <div class="audit-notes">

@@ -1,13 +1,7 @@
 import type { CoreStatisticPeriodData, CoreSubmitLogGetByIdData } from "@/utils/api"
 
 export type TrainingStatusTone =
-  | "steady"
-  | "rising"
-  | "warning"
-  | "intense"
-  | "night"
-  | "explore"
-  | "neutral"
+  "steady" | "rising" | "warning" | "intense" | "night" | "explore" | "neutral"
 
 export interface TrainingStatusBadge {
   label: string

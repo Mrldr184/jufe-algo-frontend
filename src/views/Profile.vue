@@ -788,28 +788,22 @@
         <LoadingOverlay :show="loadingPlatformDetail" />
         <div class="detail-summary" v-if="platformDetail">
           <div>
-            <strong>{{ platformDetail.summary.distinctAc }}</strong
-            ><span>去重 AC</span>
+            <strong>{{ platformDetail.summary.distinctAc }}</strong><span>去重 AC</span>
           </div>
           <div>
-            <strong>{{ platformDetail.summary.acceptedSubmits }}</strong
-            ><span>AC 提交</span>
+            <strong>{{ platformDetail.summary.acceptedSubmits }}</strong><span>AC 提交</span>
           </div>
           <div>
-            <strong>{{ platformDetail.summary.distinctSubmitted }}</strong
-            ><span>去重提交题</span>
+            <strong>{{ platformDetail.summary.distinctSubmitted }}</strong><span>去重提交题</span>
           </div>
           <div>
-            <strong>{{ platformDetail.summary.rawSubmits }}</strong
-            ><span>原始提交</span>
+            <strong>{{ platformDetail.summary.rawSubmits }}</strong><span>原始提交</span>
           </div>
           <div>
-            <strong>{{ platformDetail.summary.filteredDuplicate }}</strong
-            ><span>去重过滤</span>
+            <strong>{{ platformDetail.summary.filteredDuplicate }}</strong><span>去重过滤</span>
           </div>
           <div>
-            <strong>{{ platformDetail.summary.filteredInvalid }}</strong
-            ><span>异常记录</span>
+            <strong>{{ platformDetail.summary.filteredInvalid }}</strong><span>异常记录</span>
           </div>
         </div>
         <div class="detail-tabs">
