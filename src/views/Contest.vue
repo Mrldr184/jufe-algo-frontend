@@ -226,8 +226,9 @@ const pages = computed(() => {
   return [currentPage - 1, currentPage, currentPage + 1]
 })
 
+// FE-11 同类收口：外链统一带 noopener,noreferrer，避免新窗口持有 window.opener 并泄露 Referer。
 const toContest = (url: string) => {
-  window.open(url)
+  window.open(url, "_blank", "noopener,noreferrer")
 }
 
 const openContestDetails = (contestId: number) => {

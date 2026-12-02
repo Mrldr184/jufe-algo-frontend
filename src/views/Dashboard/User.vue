@@ -432,16 +432,20 @@ const pages = computed(() => {
 
 const getData = async (page: number) => {
   loading.value = true
-  const response = await API.user.profile.list(page)
-  Toast.stdResponse(response, false)
+  try {
+    const response = await API.user.profile.list(page)
+    Toast.stdResponse(response, false)
 
-  if (response.success) {
-    jumppage.value = page
-    data.value = response.data
-    data.value.currentPage = page
-    data.value.totalPage = Math.ceil(data.value.total / 10)
+    if (response.success) {
+      jumppage.value = page
+      data.value = response.data
+      data.value.currentPage = page
+      data.value.totalPage = Math.ceil(data.value.total / 10)
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading，避免列表永久显示加载态。
+    loading.value = false
   }
-  loading.value = false
 }
 
 const getRoleName = (roleId: number | undefined) => {
@@ -479,11 +483,25 @@ const openEditModal = async (user: User) => {
   }
 }
 
+// BIZ-15：分组下拉原来只取第 1 页（每页 5 条），分组多时看不全；
+// 这里先取第 1 页拿到总页数，再并行拉取其余页，合并成全量分组。
 const loadGroups = async () => {
-  const resp = await API.user.group.list(1)
-  if (resp.success) {
-    groups.value = resp.data.list.map((g: any) => ({ id: g.id, name: g.name }))
+  const first = await API.user.group.list(1)
+  if (!first.success) {
+    Toast.stdResponse(first, false)
+    return
   }
+  const totalPage = Number(first.data.totalPage) || 0
+  const restPages = Array.from({ length: Math.max(0, totalPage - 1) }, (_, index) => index + 2)
+  const rest = await Promise.all(restPages.map((page) => API.user.group.list(page)))
+  const failed = rest.find((item) => !item.success)
+  if (failed) {
+    Toast.stdResponse(failed, false)
+  }
+  const allGroups = [first, ...rest]
+    .filter((item) => item.success)
+    .flatMap((item) => item.data.list)
+  groups.value = allGroups.map((g: any) => ({ id: g.id, name: g.name }))
 }
 
 const closeRoleModal = () => {
@@ -495,15 +513,19 @@ const closeRoleModal = () => {
 const handleRoleConfirm = async () => {
   if (!selectedUser.value) return
   roleLoading.value = true
-  const response = await API.user.role.setUserRole({
-    userId: Number(selectedUser.value.userId),
-    roleId: selectedRoleId.value,
-  })
-  Toast.stdResponse(response)
-  roleLoading.value = false
-  if (response.success) {
-    closeRoleModal()
-    refresh()
+  try {
+    const response = await API.user.role.setUserRole({
+      userId: Number(selectedUser.value.userId),
+      roleId: selectedRoleId.value,
+    })
+    Toast.stdResponse(response)
+    if (response.success) {
+      closeRoleModal()
+      refresh()
+    }
+  } finally {
+    // BIZ-06：失败也恢复按钮。
+    roleLoading.value = false
   }
 }
 
@@ -516,15 +538,19 @@ const closeGroupModal = () => {
 const handleGroupConfirm = async () => {
   if (!selectedUser.value) return
   groupLoading.value = true
-  const response = await API.user.profile.moveGroup({
-    userId: Number(selectedUser.value.userId),
-    groupId: selectedGroupId.value,
-  })
-  Toast.stdResponse(response)
-  groupLoading.value = false
-  if (response.success) {
-    closeGroupModal()
-    refresh()
+  try {
+    const response = await API.user.profile.moveGroup({
+      userId: Number(selectedUser.value.userId),
+      groupId: selectedGroupId.value,
+    })
+    Toast.stdResponse(response)
+    if (response.success) {
+      closeGroupModal()
+      refresh()
+    }
+  } finally {
+    // BIZ-06：失败也恢复按钮。
+    groupLoading.value = false
   }
 }
 
@@ -549,35 +575,43 @@ const closePasswordModal = () => {
 const handlePasswordConfirm = async () => {
   if (!selectedPasswordUser.value) return
   passwordLoading.value = true
-  const response = await API.user.profile.changePassword({
-    userId: Number(selectedPasswordUser.value.userId),
-    newPassword: passwordForm.value.newPassword,
-    newPasswordConfirm: passwordForm.value.newPasswordConfirm,
-  })
-  Toast.stdResponse(response)
-  passwordLoading.value = false
-  if (response.success) {
-    closePasswordModal()
+  try {
+    const response = await API.user.profile.changePassword({
+      userId: Number(selectedPasswordUser.value.userId),
+      newPassword: passwordForm.value.newPassword,
+      newPasswordConfirm: passwordForm.value.newPasswordConfirm,
+    })
+    Toast.stdResponse(response)
+    if (response.success) {
+      closePasswordModal()
+    }
+  } finally {
+    // BIZ-06：失败也恢复按钮。
+    passwordLoading.value = false
   }
 }
 
 const openNicknameModal = async (user: User) => {
   selectedNicknameUser.value = user
   nicknameLoading.value = true
-  const response = await API.user.profile.getById(Number(user.userId))
-  nicknameLoading.value = false
-  if (!response.success) {
-    Toast.stdResponse(response)
-    selectedNicknameUser.value = null
-    return
+  try {
+    const response = await API.user.profile.getById(Number(user.userId))
+    if (!response.success) {
+      Toast.stdResponse(response)
+      selectedNicknameUser.value = null
+      return
+    }
+    nicknameForm.value = {
+      userId: Number(response.data.userId),
+      name: response.data.name || "",
+      email: response.data.email || "",
+      avatar: response.data.avatar || "",
+    }
+    showNicknameModal.value = true
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    nicknameLoading.value = false
   }
-  nicknameForm.value = {
-    userId: Number(response.data.userId),
-    name: response.data.name || "",
-    email: response.data.email || "",
-    avatar: response.data.avatar || "",
-  }
-  showNicknameModal.value = true
 }
 
 const closeNicknameModal = () => {
@@ -599,17 +633,21 @@ const handleNicknameConfirm = async () => {
   }
 
   nicknameLoading.value = true
-  const response = await API.user.profile.updateNickname({
-    userId: nicknameForm.value.userId,
-    name: nicknameForm.value.name.trim(),
-    email: nicknameForm.value.email,
-    avatar: nicknameForm.value.avatar,
-  })
-  Toast.stdResponse(response)
-  nicknameLoading.value = false
-  if (response.success) {
-    closeNicknameModal()
-    refresh()
+  try {
+    const response = await API.user.profile.updateNickname({
+      userId: nicknameForm.value.userId,
+      name: nicknameForm.value.name.trim(),
+      email: nicknameForm.value.email,
+      avatar: nicknameForm.value.avatar,
+    })
+    Toast.stdResponse(response)
+    if (response.success) {
+      closeNicknameModal()
+      refresh()
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    nicknameLoading.value = false
   }
 }
 
@@ -630,11 +668,15 @@ const handleBroadcastConfirm = async () => {
     return
   }
   broadcastLoading.value = true
-  const response = await API.user.message.broadcast(content)
-  Toast.stdResponse(response)
-  broadcastLoading.value = false
-  if (response.success) {
-    closeBroadcastModal()
+  try {
+    const response = await API.user.message.broadcast(content)
+    Toast.stdResponse(response)
+    if (response.success) {
+      closeBroadcastModal()
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    broadcastLoading.value = false
   }
 }
 
@@ -655,18 +697,25 @@ const handleDeleteUser = async (user: User) => {
   }
 
   deleteLoadingUserId.value = userId
-  const response = await API.user.profile.delete(userId)
-  Toast.stdResponse(response)
-  deleteLoadingUserId.value = null
-  if (response.success) {
-    const currentPage = data.value?.currentPage || 1
-    const shouldBackPage = data.value.list.length === 1 && currentPage > 1
-    await getData(shouldBackPage ? currentPage - 1 : currentPage)
+  try {
+    const response = await API.user.profile.delete(userId)
+    Toast.stdResponse(response)
+    if (response.success) {
+      const currentPage = data.value?.currentPage || 1
+      const shouldBackPage = data.value.list.length === 1 && currentPage > 1
+      await getData(shouldBackPage ? currentPage - 1 : currentPage)
+    }
+  } finally {
+    // BIZ-06：失败也复位删除按钮 loading。
+    deleteLoadingUserId.value = null
   }
 }
 
 const formatDate = (date: string) => {
-  return new Date(Number(date) * 1000).toLocaleString("sv-SE", {
+  const timestamp = Number(date)
+  // BIZ-11：空 lastSubmit（0/空串/非法值）原来会显示 1970 年，改为"暂无记录"。
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return "暂无记录"
+  return new Date(timestamp * 1000).toLocaleString("sv-SE", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -679,17 +728,21 @@ const formatDate = (date: string) => {
 
 const fetchSpiderJobs = async () => {
   taskLoading.value = true
-  const response = await API.core.spider.jobs({
-    scope: "all",
-    status: taskStatusFilter.value,
-    page: 1,
-    pageSize: 20,
-  })
-  Toast.stdResponse(response, false)
-  if (response.success) {
-    spiderJobs.value = response.data.data
+  try {
+    const response = await API.core.spider.jobs({
+      scope: "all",
+      status: taskStatusFilter.value,
+      page: 1,
+      pageSize: 20,
+    })
+    Toast.stdResponse(response, false)
+    if (response.success) {
+      spiderJobs.value = response.data.data
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    taskLoading.value = false
   }
-  taskLoading.value = false
 }
 
 const setTaskFilter = (status: string) => {

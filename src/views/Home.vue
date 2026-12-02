@@ -300,6 +300,11 @@
               </div>
             </div>
 
+            <!-- BIZ-14：明确热力图与卡片的统计口径，避免把"AC 次数"误读成"去重 AC 题数"。 -->
+            <div class="heatmap-hint">
+              热力图按每日提交/AC 次数统计；上方卡片中的 AC 为去重题目数，两者口径不同。
+            </div>
+
             <div class="section-secondary-container" style="position: relative">
               <LoadingOverlay :show="loadingHeatmap" />
               <Calendar
@@ -586,33 +591,37 @@ const padZero = (num: number): string => {
 
 const getHeatmapData = async () => {
   loadingHeatmap.value = true
-  const dateObj = new Date()
-  const date = dateObj.getFullYear() + padZero(dateObj.getMonth() + 1) + padZero(dateObj.getDate())
+  try {
+    const dateObj = new Date()
+    const date =
+      dateObj.getFullYear() + padZero(dateObj.getMonth() + 1) + padZero(dateObj.getDate())
 
-  let request: CoreStatisticHeatmapRequest = {
-    startDate: "20230101",
-    endDate: date,
-    isAc: false,
-  }
+    const baseRequest: CoreStatisticHeatmapRequest = {
+      startDate: "20230101",
+      endDate: date,
+      isAc: false,
+    }
 
-  if (isLogin.value) {
-    request.userId = userStore.userId
-  }
+    if (isLogin.value) {
+      baseRequest.userId = userStore.userId
+    }
 
-  const response1 = await API.core.statistic.heatmap(request)
-  Toast.stdResponse(response1, false)
+    // 提交/AC 两张热力图互相独立，并行请求，避免串行等待。
+    const [response1, response2] = await Promise.all([
+      API.core.statistic.heatmap({ ...baseRequest, isAc: false }),
+      API.core.statistic.heatmap({ ...baseRequest, isAc: true }),
+    ])
+    Toast.stdResponse(response1, false)
+    Toast.stdResponse(response2, false)
 
-  if (response1.success) {
-    submitData.value = response1.data.data.filter((item) => item.count > 0)
-  }
-
-  request.isAc = true
-
-  const response2 = await API.core.statistic.heatmap(request)
-  Toast.stdResponse(response2, false)
-
-  if (response2.success) {
-    acData.value = response2.data.data.filter((item) => item.count > 0)
+    if (response1.success) {
+      submitData.value = response1.data.data.filter((item) => item.count > 0)
+    }
+    if (response2.success) {
+      acData.value = response2.data.data.filter((item) => item.count > 0)
+    }
+  } finally {
+    // BIZ-06：任一请求失败/抛错也要结束 loading，避免永久转圈。
     loadingHeatmap.value = false
   }
 }
@@ -834,19 +843,23 @@ const platformBreakdown = (metric: PeriodMetricKey) => {
 
 const getPeriodData = async () => {
   loadingStats.value = true
-  const userId = userStore.userId || -1
-  const response = await API.core.statistic.period(userId)
-  Toast.stdResponse(response, false)
-  if (response.success) {
-    periodData.value = response.data.data
-    analyse.value = Analyse.period(response.data.data)
-  }
-  loadingStats.value = false
+  try {
+    const userId = userStore.userId || -1
+    const response = await API.core.statistic.period(userId)
+    Toast.stdResponse(response, false)
+    if (response.success) {
+      periodData.value = response.data.data
+      analyse.value = Analyse.period(response.data.data)
+    }
 
-  const platformResponse = await API.core.statistic.platformPeriod(userId)
-  Toast.stdResponse(platformResponse, false)
-  if (platformResponse.success) {
-    platformPeriodData.value = platformResponse.data.data
+    const platformResponse = await API.core.statistic.platformPeriod(userId)
+    Toast.stdResponse(platformResponse, false)
+    if (platformResponse.success) {
+      platformPeriodData.value = platformResponse.data.data
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loadingStats.value = false
   }
 }
 
@@ -856,7 +869,9 @@ const getWeeklySubmitLogs = async () => {
   const userId = userStore.userId
   const logs: CoreSubmitLogGetByIdData[] = []
   let cursor = -1
-  const pageSize = 300
+  // 后端单页上限 200（API-05/SEC-13）：传 300 会被截断成 200，前端按"不足一页"判定结束，
+  // 实际只拉到第一页；改成 200 才能真正分页（BIZ-10 同类问题）。
+  const pageSize = 200
   const maxLogs = 1000
   const minTime = Math.floor(Date.now() / 1000) - 21 * 86400
 
@@ -882,16 +897,21 @@ const getWeeklySubmitLogs = async () => {
 
 const getAiSummary = async () => {
   loadingAi.value = true
-  const userId = userStore.userId
-  if (!userId) {
-    aiSummary.value = ["登录后查看AI总结"]
+  try {
+    const userId = userStore.userId
+    if (!userId) {
+      aiSummary.value = ["登录后查看AI总结"]
+      return
+    }
+    const response = await API.agent.summary.recent(userId)
+    Toast.stdResponse(response, false)
+    if (response.success) {
+      aiSummary.value = response.data.msg
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
     loadingAi.value = false
-    return
   }
-  const response = await API.agent.summary.recent(userId)
-  Toast.stdResponse(response, false)
-  aiSummary.value = response.data.msg
-  loadingAi.value = false
 }
 
 /*
@@ -1257,6 +1277,13 @@ onBeforeUnmount(() => {
 .heatmap-home-section .section-secondary-container {
   overflow: hidden;
   min-width: 0;
+}
+
+.heatmap-hint {
+  padding: 0 10px;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--text-light-color);
 }
 
 .weekly-home-section {

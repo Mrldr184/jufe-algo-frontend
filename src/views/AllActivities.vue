@@ -155,65 +155,68 @@ const getNewSubmit = async (currentCursor: number) => {
   if (requiresLoginMessage.value) return
   if (loading.value || noMoreData.value) return
   loading.value = true
-  // console.log("获取数据中");
+  try {
+    // console.log("获取数据中");
 
-  const response = await API.core.submitLog.getById(userId.value, currentCursor)
-  Toast.stdResponse(response, false)
+    const response = await API.core.submitLog.getById(userId.value, currentCursor)
+    Toast.stdResponse(response, false)
 
-  if (response.success && response.data.data.length > 0) {
-    const newActivities: ActivityItem[] = []
+    if (response.success && response.data.data.length > 0) {
+      const newActivities: ActivityItem[] = []
 
-    // 内部使用了 await，所以这里不能使用 forEach
-    // 使用forEach会因为users更新不及时造成大量重复网络请求
-    for (const item of response.data.data) {
-      const platform = item.platform
-      const lang = item.lang
-      const contest = item.contest
-      const problem = item.problem
-      const status = item.status
-      const time = new Date(Number(item.time) * 1000).toLocaleString("sv-SE", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      })
+      // 内部使用了 await，所以这里不能使用 forEach
+      // 使用forEach会因为users更新不及时造成大量重复网络请求
+      for (const item of response.data.data) {
+        const platform = item.platform
+        const lang = item.lang
+        const contest = item.contest
+        const problem = item.problem
+        const status = item.status
+        const time = new Date(Number(item.time) * 1000).toLocaleString("sv-SE", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+        })
 
-      const user = await getUserInfo(item.userId)
+        const user = await getUserInfo(item.userId)
 
-      newActivities.push({
-        name: user.name,
-        title: ` 在 ${platform} 使用 ${lang} 解决 ${problem || contest}：`,
-        status: status,
-        link: Link.getSubmitLink(platform, contest, item.submitId),
-        time: time,
-        timeRaw: item.time,
-        avatar: user.avatar,
-        userId: item.userId,
-      })
-    }
-
-    // 添加新数据
-    activities.value = [...activities.value, ...newActivities]
-
-    if (response.data.data.length > 0) {
-      // 更新游标为最后一条数据的时间戳
-      const lastItem: CoreSubmitLogGetByIdData | undefined =
-        response.data.data[response.data.data.length - 1]
-      if (lastItem) {
-        // console.log(`时间戳更新：${cursor.value} -> ${lastItem.time}`);
-
-        cursor.value = Number(lastItem.time)
+        newActivities.push({
+          name: user.name,
+          title: ` 在 ${platform} 使用 ${lang} 解决 ${problem || contest}：`,
+          status: status,
+          link: Link.getSubmitLink(platform, contest, item.submitId),
+          time: time,
+          timeRaw: item.time,
+          avatar: user.avatar,
+          userId: item.userId,
+        })
       }
-    }
-  } else {
-    // 没有更多数据
-    noMoreData.value = true
-  }
 
-  loading.value = false
+      // 添加新数据
+      activities.value = [...activities.value, ...newActivities]
+
+      if (response.data.data.length > 0) {
+        // 更新游标为最后一条数据的时间戳
+        const lastItem: CoreSubmitLogGetByIdData | undefined =
+          response.data.data[response.data.data.length - 1]
+        if (lastItem) {
+          // console.log(`时间戳更新：${cursor.value} -> ${lastItem.time}`);
+
+          cursor.value = Number(lastItem.time)
+        }
+      }
+    } else {
+      // 没有更多数据
+      noMoreData.value = true
+    }
+  } finally {
+    // BIZ-06：请求失败也要结束 loading，避免滚动加载永久卡住。
+    loading.value = false
+  }
 }
 
 const getUserInfo = async (userId: number) => {

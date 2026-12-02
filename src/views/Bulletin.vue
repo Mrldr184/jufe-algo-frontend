@@ -333,24 +333,28 @@ const openSystemMessages = async () => {
 
 const fetchBulletins = async (page: number) => {
   loading.value = true
-  const [bulletinResponse, inviteResponse] = await Promise.all([
-    API.core.bulletin.list(page, pageSize),
-    userStore.isLogin ? API.user.team.invites() : Promise.resolve(null),
-  ])
-  Toast.stdResponse(bulletinResponse, false)
-  if (bulletinResponse.success) {
-    bulletins.value = bulletinResponse.data.data
-    total.value = bulletinResponse.data.total
-    totalPage.value = Math.ceil(bulletinResponse.data.total / pageSize)
-    currentPage.value = page
-    jumpPage.value = page
+  try {
+    const [bulletinResponse, inviteResponse] = await Promise.all([
+      API.core.bulletin.list(page, pageSize),
+      userStore.isLogin ? API.user.team.invites() : Promise.resolve(null),
+    ])
+    Toast.stdResponse(bulletinResponse, false)
+    if (bulletinResponse.success) {
+      bulletins.value = bulletinResponse.data.data
+      total.value = bulletinResponse.data.total
+      totalPage.value = Math.ceil(bulletinResponse.data.total / pageSize)
+      currentPage.value = page
+      jumpPage.value = page
+    }
+    if (inviteResponse?.success) {
+      invites.value = inviteResponse.data.list
+    } else {
+      invites.value = []
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loading.value = false
   }
-  if (inviteResponse?.success) {
-    invites.value = inviteResponse.data.list
-  } else {
-    invites.value = []
-  }
-  loading.value = false
 }
 
 const fetchConversations = async () => {

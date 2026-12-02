@@ -865,8 +865,32 @@ export interface BulletinListResponse {
   pageSize: number
 }
 
+/** 业务成功码：0 / "0" / 空串（历史接口默认值），其余视为业务失败（FE-02） */
+const isSuccessBusinessCode = (code: unknown): boolean => code === 0 || code === "0" || code === ""
+
+/**
+ * 解析响应体的业务失败信息（FE-02）。
+ * 后端 1A 起统一返回 `{code: 0}`；模块化单体新接口失败时返回 `{code: 4xx, message}`，
+ * 旧接口则可能返回 `{success: false, message}`。
+ */
+const readBusinessFailure = (body: unknown): { failed: boolean; message: string } => {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { failed: false, message: "" }
+  }
+  const record = body as Record<string, unknown>
+  const failedByCode =
+    record.code !== undefined && record.code !== null && !isSuccessBusinessCode(record.code)
+  const failedBySuccess = record.success === false
+  if (!failedByCode && !failedBySuccess) {
+    return { failed: false, message: "" }
+  }
+  const candidates = [record.message, record.msg, record.error, record.reason]
+  const message = candidates.find((value) => typeof value === "string" && value.trim())
+  return { failed: true, message: message ? String(message).trim() : "" }
+}
+
 // 通用 API 请求辅助函数
-async function apiCall<T>(
+export async function apiCall<T>(
   request: () => Promise<any>,
   onSuccess: (response: any) => { data?: T; message?: string },
   errorMsg: string,
@@ -879,9 +903,23 @@ async function apiCall<T>(
   }
   try {
     const response = await request()
-    const result = onSuccess(response)
-    stdRes.success = true
-    stdRes.message = result.message || ""
+    const failure = readBusinessFailure(response?.data)
+    let result: { data?: T; message?: string } = {}
+    try {
+      result = onSuccess(response) || {}
+    } catch (callbackError) {
+      // 业务失败时后端可能没有可解析数据（例如 AI 总结仍在生成），回调异常不应覆盖业务错误
+      if (!failure.failed) throw callbackError
+    }
+
+    if (failure.failed) {
+      // FE-02：HTTP 2xx 但业务码非 0 / success=false 时同样判失败，并透传后端 message
+      stdRes.success = false
+      stdRes.message = failure.message || result.message || errorMsg
+    } else {
+      stdRes.success = true
+      stdRes.message = result.message || ""
+    }
     if (result.data !== undefined) {
       stdRes.data = result.data
     }

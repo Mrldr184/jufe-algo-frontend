@@ -369,36 +369,39 @@ const getRankData = async (page: number | string) => {
     loadingInfo.value = true
   }
 
-  const limit = 10
-  const offset = (targetPage - 1) * limit
+  try {
+    const limit = 10
+    const offset = (targetPage - 1) * limit
 
-  const request: any = {
-    contestId: id.toString(),
-    limit,
-    offset,
-  }
-  if (selectedGroupId.value !== -1) {
-    request.groupId = selectedGroupId.value
-  }
+    const request: any = {
+      contestId: id.toString(),
+      limit,
+      offset,
+    }
+    if (selectedGroupId.value !== -1) {
+      request.groupId = selectedGroupId.value
+    }
 
-  const response = await API.core.contest.ranking(request)
-  Toast.stdResponse(response, false)
+    const response = await API.core.contest.ranking(request)
+    Toast.stdResponse(response, false)
 
-  if (response.success) {
-    rankRows.value = response.data.data || []
-    problems.value = response.data.problems || []
+    if (response.success) {
+      rankRows.value = response.data.data || []
+      problems.value = response.data.problems || []
 
-    const total = response.data.total || response.data.data.length
-    data.value.total = total
-    data.value.totalPage = Math.max(1, Math.ceil(total / limit))
-    data.value.currentPage = targetPage
-    jumppage.value = targetPage
+      const total = response.data.total || response.data.data.length
+      data.value.total = total
+      data.value.totalPage = Math.max(1, Math.ceil(total / limit))
+      data.value.currentPage = targetPage
+      jumppage.value = targetPage
 
-    info.value = response.data.contest
+      info.value = response.data.contest
+    }
+  } finally {
+    // BIZ-06：请求失败也要结束加载态，避免整页 loading 永久遮挡。
     loadingInfo.value = false
+    loadingRank.value = false
   }
-
-  loadingRank.value = false
 }
 
 const getProblemResult = (

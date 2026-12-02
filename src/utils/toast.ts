@@ -9,37 +9,40 @@ const normalizeMessage = (message: string, fallback: string) => {
   return value || fallback
 }
 
+type ToastType = "success" | "info" | "warn" | "error"
+
+/** 自增 toast id（BIZ-13）：同一毫秒内连续触发也不会产生重复 id */
+let toastSequence = 0
+
+/** 生成全局唯一（单调递增）的 toast id，供通知组件作为列表 key 与定时器标识 */
+export const nextToastId = (): number => {
+  toastSequence += 1
+  return toastSequence
+}
+
+const emitToast = (message: string, type: ToastType, fallback: string) => {
+  window.dispatchEvent(
+    new CustomEvent("show-toast", {
+      detail: { id: nextToastId(), message: normalizeMessage(message, fallback), type },
+    }),
+  )
+}
+
 export default class Toast {
   static success = (message: string) => {
-    window.dispatchEvent(
-      new CustomEvent("show-toast", {
-        detail: { message: normalizeMessage(message, "操作成功"), type: "success" },
-      }),
-    )
+    emitToast(message, "success", "操作成功")
   }
 
   static info = (message: string) => {
-    window.dispatchEvent(
-      new CustomEvent("show-toast", {
-        detail: { message: normalizeMessage(message, "提示"), type: "info" },
-      }),
-    )
+    emitToast(message, "info", "提示")
   }
 
   static warn = (message: string) => {
-    window.dispatchEvent(
-      new CustomEvent("show-toast", {
-        detail: { message: normalizeMessage(message, "请注意"), type: "warn" },
-      }),
-    )
+    emitToast(message, "warn", "请注意")
   }
 
   static error = (message: string) => {
-    window.dispatchEvent(
-      new CustomEvent("show-toast", {
-        detail: { message: normalizeMessage(message, "操作失败"), type: "error" },
-      }),
-    )
+    emitToast(message, "error", "操作失败")
   }
 
   /**

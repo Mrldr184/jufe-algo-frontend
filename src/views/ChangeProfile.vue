@@ -132,30 +132,44 @@
 </template>
 <script setup lang="ts">
 import BaseLayout from "@/components/BaseLayout.vue"
-import { computed, ref, watch } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 import { useRouter, useRoute } from "vue-router"
 import API from "@/utils/api"
 import type { UserProfileUpdateRequest as FormData } from "@/utils/api"
 import Toast from "@/utils/toast"
 import type { platform } from "@/utils/link"
 import { useUserStore } from "@/stores/user"
-import type { User } from "@/utils/type"
 
 const router = useRouter()
 const route = useRoute()
 
 const userStore = useUserStore()
 
-// 该页面配置了路由守卫，user一定不为null
-const user = computed(() => userStore.info as User)
+// FE-03：硬刷新时 /auth/me 可能尚未返回、userStore.info 仍为 null。
+// 旧代码在 setup 里直接读 userStore.info.userId，null 会抛错导致整页白屏；
+// 这里先用安全默认值建表单，挂载后 await ensureInitialized() 再回填。
 const oj = route.query.oj
 
 const formData = ref<FormData>({
-  userId: user.value.userId,
-  name: user.value.name,
-  email: user.value.email,
-  avatar: user.value.avatar,
+  userId: 0,
+  name: "",
+  email: "",
+  avatar: "",
 })
+
+// 把 store 中的用户资料同步到表单（登录态就绪、或之后刷新资料时调用）。
+const applyUserToForm = () => {
+  const current = userStore.info
+  if (!current) return
+  formData.value = {
+    userId: current.userId,
+    name: current.name,
+    email: current.email,
+    avatar: current.avatar,
+  }
+  emailEnabled.value = current.emailEnabled ?? false
+  ojData.value.userId = current.userId
+}
 
 const passwordForm = ref({
   oldPassword: "",
@@ -235,11 +249,17 @@ const handleAvatarFileChange = async (event: Event) => {
   input.value = ""
 }
 
-const emailEnabled = ref<boolean>(user.value.emailEnabled ?? false)
+// 默认关闭，登录态就绪后由 applyUserToForm() 回填真实值。
+const emailEnabled = ref(false)
 
 const handleEmailToggle = async () => {
+  const current = userStore.info
+  if (!current) {
+    Toast.error("登录状态已失效，请重新登录")
+    return
+  }
   const newValue = !emailEnabled.value
-  const response = await API.user.profile.setEmailEnabled(user.value.userId, newValue)
+  const response = await API.user.profile.setEmailEnabled(current.userId, newValue)
   Toast.stdResponse(response)
   if (response.success) {
     emailEnabled.value = newValue
@@ -247,7 +267,7 @@ const handleEmailToggle = async () => {
 }
 
 const ojData = ref({
-  userId: user.value.userId,
+  userId: 0,
   platform: "" as platform,
   username: "",
 })
@@ -284,42 +304,60 @@ const handleCancel = () => {
 
 const handleConfirm = async () => {
   wait.value = true
-
-  const response = await API.user.profile.update(formData.value)
-  Toast.stdResponse(response)
-
-  wait.value = false
+  try {
+    const response = await API.user.profile.update(formData.value)
+    Toast.stdResponse(response)
+  } finally {
+    // BIZ-06：请求失败也要恢复按钮，避免永久禁用。
+    wait.value = false
+  }
 }
 
 const handlePasswordConfirm = async () => {
-  wait.value = true
-
-  const response = await API.user.profile.changePassword({
-    userId: user.value.userId,
-    oldPassword: passwordForm.value.oldPassword,
-    newPassword: passwordForm.value.newPassword,
-    newPasswordConfirm: passwordForm.value.newPasswordConfirm,
-  })
-  Toast.stdResponse(response)
-  if (response.success) {
-    passwordForm.value = {
-      oldPassword: "",
-      newPassword: "",
-      newPasswordConfirm: "",
-    }
+  const current = userStore.info
+  if (!current) {
+    Toast.error("登录状态已失效，请重新登录")
+    return
   }
-
-  wait.value = false
+  wait.value = true
+  try {
+    const response = await API.user.profile.changePassword({
+      userId: current.userId,
+      oldPassword: passwordForm.value.oldPassword,
+      newPassword: passwordForm.value.newPassword,
+      newPasswordConfirm: passwordForm.value.newPasswordConfirm,
+    })
+    Toast.stdResponse(response)
+    if (response.success) {
+      passwordForm.value = {
+        oldPassword: "",
+        newPassword: "",
+        newPasswordConfirm: "",
+      }
+    }
+  } finally {
+    // BIZ-06：请求失败也要恢复按钮。
+    wait.value = false
+  }
 }
 
 const handleOjConfirm = async () => {
   wait.value = true
-
-  const response = await API.core.spider.set(ojData.value)
-  Toast.stdResponse(response)
-
-  wait.value = false
+  try {
+    const response = await API.core.spider.set(ojData.value)
+    Toast.stdResponse(response)
+  } finally {
+    // BIZ-06：请求失败也要恢复按钮。
+    wait.value = false
+  }
 }
+
+onMounted(async () => {
+  // 路由守卫已 await 过一次初始化；硬刷新/并发场景在这里兜底再等一次
+  // （ensureInitialized 内部并发去重，不会重复请求 /auth/me）。
+  await userStore.ensureInitialized()
+  applyUserToForm()
+})
 </script>
 <style scoped>
 .addOj,

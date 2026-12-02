@@ -3,6 +3,15 @@ import type {
   CoreStatisticPlatformPeriodItem,
   CoreSubmitLogGetByIdData,
 } from "@/utils/api"
+import {
+  formatShanghaiDateKey,
+  formatShanghaiMonthKey,
+  getShanghaiHour,
+  getShanghaiMinute,
+  shanghaiDateParts,
+  shanghaiWeekStartSeconds,
+} from "@/utils/date"
+import { isAcceptedStatus } from "@/utils/verdict"
 
 export interface AchievementBadge {
   key: string
@@ -87,16 +96,6 @@ const toNumber = (value: unknown): number => {
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
-const isAccepted = (status: string): boolean => {
-  const normalized = status.trim().toLowerCase()
-  return (
-    normalized === "ac" ||
-    normalized.includes("accepted") ||
-    normalized.includes("答案正确") ||
-    normalized.includes("通过")
-  )
-}
-
 const isCompileError = (status: string): boolean => {
   const normalized = status.trim().toLowerCase()
   return (
@@ -131,7 +130,7 @@ const logsBetween = (logs: CoreSubmitLogGetByIdData[], start: number, end: numbe
 const uniqueAcCount = (logs: CoreSubmitLogGetByIdData[]): number => {
   const accepted = new Set<string>()
   logs.forEach((log) => {
-    if (isAccepted(log.status)) {
+    if (isAcceptedStatus(log.status)) {
       accepted.add(problemKey(log))
     }
   })
@@ -139,8 +138,8 @@ const uniqueAcCount = (logs: CoreSubmitLogGetByIdData[]): number => {
 }
 
 const activeDayCount = (logs: CoreSubmitLogGetByIdData[]): number => {
-  return new Set(logs.map((log) => new Date(toNumber(log.time) * 1000).toISOString().slice(0, 10)))
-    .size
+  // BIZ-08：按 Asia/Shanghai 自然日去重，禁止用 UTC 的 toISOString().slice(0, 10)
+  return new Set(logs.map((log) => localDateKey(toNumber(log.time)))).size
 }
 
 const topPlatform = (logs: CoreSubmitLogGetByIdData[]): string => {
@@ -173,15 +172,9 @@ const clampProgress = (value: number, target: number) => {
   return Math.max(0, Math.min(100, Math.round((value / target) * 100)))
 }
 
-const localDateKey = (time: number) => {
-  const date = new Date(time * 1000)
-  const year = date.getFullYear()
-  const month = `${date.getMonth() + 1}`.padStart(2, "0")
-  const day = `${date.getDate()}`.padStart(2, "0")
-  return `${year}-${month}-${day}`
-}
+const localDateKey = (time: number) => formatShanghaiDateKey(time)
 
-const localMonthKey = (time: number) => localDateKey(time).slice(0, 7)
+const localMonthKey = (time: number) => formatShanghaiMonthKey(time)
 
 const dayNumberFromKey = (key: string) => {
   const [year, month, day] = key.split("-").map(Number)
@@ -194,7 +187,7 @@ const groupLogsByDay = (logs: CoreSubmitLogGetByIdData[]) => {
     const key = localDateKey(toNumber(log.time))
     const current = days.get(key) || { submit: 0, ac: 0, wa: 0 }
     current.submit += 1
-    if (isAccepted(log.status)) current.ac += 1
+    if (isAcceptedStatus(log.status)) current.ac += 1
     if (isWrongAnswer(log.status)) current.wa += 1
     days.set(key, current)
   })
@@ -240,13 +233,13 @@ const hasGapThenAc = (
   for (const log of sorted) {
     const currentTime = toNumber(log.time)
     if (
-      isAccepted(log.status) &&
+      isAcceptedStatus(log.status) &&
       previousTime !== null &&
       currentTime - previousTime >= gapDays * 86400
     ) {
       return true
     }
-    if (gapType === "submit" || isAccepted(log.status)) {
+    if (gapType === "submit" || isAcceptedStatus(log.status)) {
       previousTime = currentTime
     }
   }
@@ -286,7 +279,9 @@ const qixiDateByYear: Record<number, string> = {
 
 const hasThreeLineLoveLetter = (logs: CoreSubmitLogGetByIdData[]) => {
   const acDates = new Set(
-    logs.filter((log) => isAccepted(log.status)).map((log) => localDateKey(toNumber(log.time))),
+    logs
+      .filter((log) => isAcceptedStatus(log.status))
+      .map((log) => localDateKey(toNumber(log.time))),
   )
   return Object.entries(qixiDateByYear).some(
     ([year, qixi]) =>
@@ -296,9 +291,9 @@ const hasThreeLineLoveLetter = (logs: CoreSubmitLogGetByIdData[]) => {
 
 const hasNewYearAc = (logs: CoreSubmitLogGetByIdData[]) => {
   return logs.some((log) => {
-    if (!isAccepted(log.status)) return false
-    const date = new Date(toNumber(log.time) * 1000)
-    return date.getMonth() === 0 && date.getDate() === 1 && date.getHours() === 0
+    if (!isAcceptedStatus(log.status)) return false
+    const parts = shanghaiDateParts(new Date(toNumber(log.time) * 1000))
+    return parts.month === 1 && parts.day === 1 && parts.hour === 0
   })
 }
 
@@ -317,7 +312,7 @@ const groupLogsByProblem = (logs: CoreSubmitLogGetByIdData[]) => {
 
 const hasWaThenAc = (groups: Map<string, CoreSubmitLogGetByIdData[]>, minWa: number) => {
   for (const logs of groups.values()) {
-    const firstAcIndex = logs.findIndex((log) => isAccepted(log.status))
+    const firstAcIndex = logs.findIndex((log) => isAcceptedStatus(log.status))
     if (firstAcIndex <= 0) continue
     const waBeforeAc = logs.slice(0, firstAcIndex).filter((log) => isWrongAnswer(log.status)).length
     if (waBeforeAc >= minWa) return true
@@ -349,7 +344,7 @@ const hasManySubmitsInWindow = (
 const hasLongFightAc = (groups: Map<string, CoreSubmitLogGetByIdData[]>, seconds: number) => {
   for (const logs of groups.values()) {
     const first = logs[0]
-    const firstAc = logs.find((log) => isAccepted(log.status))
+    const firstAc = logs.find((log) => isAcceptedStatus(log.status))
     if (first && firstAc && toNumber(firstAc.time) - toNumber(first.time) >= seconds) return true
   }
   return false
@@ -361,7 +356,7 @@ const hasFirstWaToFirstAcGap = (
 ) => {
   for (const logs of groups.values()) {
     const firstWa = logs.find((log) => isWrongAnswer(log.status))
-    const firstAc = logs.find((log) => isAccepted(log.status))
+    const firstAc = logs.find((log) => isAcceptedStatus(log.status))
     if (
       firstWa &&
       firstAc &&
@@ -377,7 +372,7 @@ const hasFirstWaToFirstAcGap = (
 const hasFirstTryAc = (groups: Map<string, CoreSubmitLogGetByIdData[]>) => {
   for (const logs of groups.values()) {
     const first = logs[0]
-    if (first && isAccepted(first.status)) return true
+    if (first && isAcceptedStatus(first.status)) return true
   }
   return false
 }
@@ -389,10 +384,9 @@ const hasAcInHourRange = (
   endMinute = 60,
 ) => {
   return logs.some((log) => {
-    if (!isAccepted(log.status)) return false
-    const date = new Date(toNumber(log.time) * 1000)
-    const hour = date.getHours()
-    const minute = date.getMinutes()
+    if (!isAcceptedStatus(log.status)) return false
+    const hour = getShanghaiHour(toNumber(log.time))
+    const minute = getShanghaiMinute(toNumber(log.time))
     if (startHour === endHour) return hour === startHour && minute < endMinute
     return hour >= startHour && hour < endHour
   })
@@ -400,7 +394,7 @@ const hasAcInHourRange = (
 
 const maxAcInOneHour = (logs: CoreSubmitLogGetByIdData[]) => {
   const acTimes = logs
-    .filter((log) => isAccepted(log.status))
+    .filter((log) => isAcceptedStatus(log.status))
     .map((log) => toNumber(log.time))
     .sort((a, b) => a - b)
   let best = 0
@@ -475,15 +469,15 @@ const maxConsecutiveStatus = (
 
 const nightAcceptedCount = (logs: CoreSubmitLogGetByIdData[]) => {
   return logs.filter((log) => {
-    if (!isAccepted(log.status)) return false
-    const hour = new Date(toNumber(log.time) * 1000).getHours()
+    if (!isAcceptedStatus(log.status)) return false
+    const hour = getShanghaiHour(toNumber(log.time))
     return hour >= 0 && hour < 5
   }).length
 }
 
 const hasRetirementFailed = (logs: CoreSubmitLogGetByIdData[]) => {
   const sortedAc = logs
-    .filter((log) => isAccepted(log.status))
+    .filter((log) => isAcceptedStatus(log.status))
     .sort((a, b) => toNumber(a.time) - toNumber(b.time))
   for (let index = 1; index < sortedAc.length; index += 1) {
     const current = sortedAc[index]
@@ -523,18 +517,18 @@ export const buildAchievementBadges = (
   const acInOneHour = maxAcInOneHour(submitLogs)
   const waInOneHour = maxWaInOneHour(submitLogs)
   const waInFiveMinutes = maxWaInWindow(submitLogs, 5 * 60)
-  const consecutiveAc = maxConsecutiveStatus(submitLogs, isAccepted)
+  const consecutiveAc = maxConsecutiveStatus(submitLogs, isAcceptedStatus)
   const consecutiveWa = maxConsecutiveStatus(submitLogs, isWrongAnswer)
   const dayStats = groupLogsByDay(submitLogs)
   const maxDailyAc = maxDailyValue(dayStats, "ac")
   const maxDailyWa = maxDailyValue(dayStats, "wa")
   const maxDailySubmit = maxDailyValue(dayStats, "submit")
   const midnightSubmitCount = submitLogs.filter((log) => {
-    const hour = new Date(toNumber(log.time) * 1000).getHours()
+    const hour = getShanghaiHour(toNumber(log.time))
     return hour >= 0 && hour < 5
   }).length
   const totalSubmit = toNumber(period?.submit?.total) || submitLogs.length
-  const acceptedSubmit = submitLogs.filter((log) => isAccepted(log.status)).length
+  const acceptedSubmit = submitLogs.filter((log) => isAcceptedStatus(log.status)).length
   const acceptRatePercent = totalSubmit > 0 ? Math.round((acceptedSubmit / totalSubmit) * 100) : 0
   const teamAcTotal =
     teamContext?.members.reduce((sum, item) => sum + toNumber(item.acTotal), 0) || 0
@@ -700,10 +694,8 @@ export const buildAchievementBadges = (
       description: "这不是自律，这是故事。",
       condition: "全期任意一天 04:00-05:00 有提交记录。",
       icon: "???",
-      unlocked: submitLogs.some((log) => new Date(toNumber(log.time) * 1000).getHours() === 4),
-      progress: submitLogs.some((log) => new Date(toNumber(log.time) * 1000).getHours() === 4)
-        ? 100
-        : 0,
+      unlocked: submitLogs.some((log) => getShanghaiHour(toNumber(log.time)) === 4),
+      progress: submitLogs.some((log) => getShanghaiHour(toNumber(log.time)) === 4) ? 100 : 0,
       tone: "blue",
       hidden: true,
     },
@@ -1134,8 +1126,10 @@ export const buildWeeklyReport = (
   platformStats: CoreStatisticPlatformPeriodItem[] = [],
 ): WeeklyReport => {
   const now = nowSeconds()
-  const currentStart = now - 7 * 86400
-  const previousStart = now - 14 * 86400
+  // BIZ-04：与后端 ac.thisWeek / ac.lastWeek（周一 00:00 Asia/Shanghai 自然周）保持一致，
+  // 不再把“滚动 7 天”与日历周混用。
+  const currentStart = shanghaiWeekStartSeconds(new Date(now * 1000))
+  const previousStart = currentStart - 7 * 86400
   const currentLogs = logsBetween(recentLogs, currentStart, now + 1)
   const previousLogs = logsBetween(recentLogs, previousStart, currentStart)
   const currentAc = toNumber(period?.ac?.thisWeek) || uniqueAcCount(currentLogs)
@@ -1144,13 +1138,14 @@ export const buildWeeklyReport = (
   const activeDays = activeDayCount(currentLogs)
   const growth = currentAc - previousAc
   const totalAc = toNumber(period?.ac?.total)
-  const currentAcceptedLogs = currentLogs.filter((log) => isAccepted(log.status))
+  const currentAcceptedLogs = currentLogs.filter((log) => isAcceptedStatus(log.status))
   const currentWaLogs = currentLogs.filter((log) => isWrongAnswer(log.status))
-  const acceptRate = currentSubmit > 0 ? currentAc / currentSubmit : 0
+  // BIZ-02：与页面“AC率”同口径（去重 AC 题数 / 提交次数）
+  const acceptRate = currentSubmit > 0 ? Math.min(1, currentAc / currentSubmit) : 0
   const nightRatio =
     currentLogs.length > 0
       ? currentLogs.filter((log) => {
-          const hour = new Date(toNumber(log.time) * 1000).getHours()
+          const hour = getShanghaiHour(toNumber(log.time))
           return hour >= 23 || hour < 6
         }).length / currentLogs.length
       : 0
@@ -1225,7 +1220,7 @@ export const buildWeeklyReport = (
   const lastAccepted = [...currentAcceptedLogs].sort(
     (a, b) => toNumber(b.time) - toNumber(a.time),
   )[0]
-  if (lastValidSubmit && isAccepted(lastValidSubmit.status)) {
+  if (lastValidSubmit && isAcceptedStatus(lastValidSubmit.status)) {
     scenes.push({
       title: "最后一发入魂",
       text: `本周最后一次有效提交在 ${platformLabel(String(lastValidSubmit.platform || ""))} 拿到 AC。`,
@@ -1276,7 +1271,7 @@ export const buildWeeklyReport = (
     metrics: [
       { label: "本周 AC", value: `${currentAc}`, hint: `累计 ${totalAc} 题` },
       { label: "本周提交", value: `${currentSubmit}`, hint: "包含所有平台" },
-      { label: "活跃天数", value: `${activeDays}`, hint: "近 7 天" },
+      { label: "活跃天数", value: `${activeDays}`, hint: "本周（周一至今）" },
       { label: "较上周", value: growth > 0 ? `+${growth}` : `${growth}`, hint: "AC 变化" },
     ],
     scenes: scenes.slice(0, 3),

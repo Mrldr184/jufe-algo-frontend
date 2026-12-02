@@ -1,316 +1,130 @@
 # JUXFE Algo Frontend
 
-JUXFE Algo 是校队算法训练数据平台的前端项目，基于 Vue 3、TypeScript 和 Vite 构建。项目用于展示 OJ 绑定、刷题动态、个人资料、团队、消息、数据统计与后台管理等功能。
+[![Frontend CI](https://github.com/Mrldr184/juxfe-algo-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/Mrldr184/juxfe-algo-frontend/actions/workflows/ci.yml)
+[![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-后端仓库：`https://github.com/Mrldr184/juxfe-algo-backend`
-
-> 本项目基于 [WUSTACM/WUST-Algo-Frontend](https://github.com/WUSTACM/WUST-Algo-Frontend)（MIT License）修改，源自 CWXU-Algo 开源项目。原始版权声明见 [LICENSE](./LICENSE)。
-
-当前稳定版本：`v1.1.5`。版本变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
-
-版本规则：
-
-- 小修小补：`v1.1.2 -> v1.1.3`
-- 一组新功能：`v1.1.2 -> v1.2.0`
-- 大改架构：`v1.x.x -> v2.0.0`
+> **校队算法训练数据平台（JUXFE Algo / 枫零社）前端**：基于 Vue 3 + TypeScript + Vite，提供训练热力图、
+> 多平台统计明细、比赛逐题矩阵、成就与训练周报、团队看板、站内私信与后台运维面板。
+>
+> 后端仓库：[juxfe-algo-backend](https://github.com/Mrldr184/juxfe-algo-backend) ｜ 版本变更：[CHANGELOG.md](./CHANGELOG.md)
 
 ## 功能概览
 
-- 设计系统：提供统一字体、按钮尺寸、圆角、悬停反馈、历史按钮兼容层和错误提示兜底，减少页面之间的 UI 偏差；详细规范见 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)。
-- 首页统计：总 AC、今日/本周/本月/今年数据，以及 AtCoder、牛客、洛谷、CodeForces、QOJ 平台拆分统计。
-- OJ 绑定：支持 AtCoder、NowCoder、LuoGu、CodeForces、QOJ。
-- 个人资料：头像链接、邮箱通知、密码修改、团队信息、成员刷题数据、训练画像、成就徽章预览与详情抽屉、最近 30 天总结、各平台题数/提交数和 OJ 同步状态。
-- 团队系统：创建团队、邀请成员、编辑团队名称和头像、队长管理成员、转移队长、队员退出团队、队长解散团队，并提供团队训练看板。
-- 消息页：默认展示私信会话，支持发送私信、未读提醒、系统消息和团队邀请处理入口。
-- 数据统计：公开统计页、用户排名、团队排名、提交趋势图，并展示统一统计口径说明。
-- 数据明细追溯：个人页每个平台统计支持查看 AC 题列表、提交记录、是否计入 AC、problem key 和分页明细。
-- 训练画像：根据近期提交、AC 增长、AC 率、最后提交时间、深夜提交比例和平台覆盖自动生成训练标签、简短总结和建议。
-- 抓取队列可视化：手动更新 OJ 数据后展示排队中、抓取中、完成和失败；后台可查看近期抓取任务、失败重试和抓取审计信息。
-- 后台管理：用户管理、角色/分组调整、密码重置、运维总览、服务探测、抓取任务查看、失败任务摘要、统计缓存管理、教练/管理员群发站内消息、系统邀请码配置。
-- 运维审计：后台系统设置页展示用户服务与核心数据服务操作日志，便于回溯改角色、删用户、清缓存、重爬数据、团队变更等操作。
-- 主题与布局：支持多主题、响应式统计页、统一页脚。
-- 访问控制：未登录用户不可查看动态、比赛和排名数据；统计概览仍可公开查看。
-
-## v1.1.5 更新
-
-v1.1.5 聚焦移动端最终巡检和页面性能小修：
-
-- 个人资料页：移动端去除高成本 emoji 背景渲染，改为轻量渐变背景，降低低性能设备卡顿。
-- 编辑个人资料页：补齐 390px/430px/768px 布局，头像上传、资料表单、密码修改和 OJ 绑定在手机端纵向展示。
-- 平台明细弹窗：打开时锁定页面背景滚动，弹窗内部独立滚动，避免背景和弹窗抢滚动。
-- 成就抽屉：长列表卡片启用延迟渲染，并优化 390px/430px 下的按钮、标题和卡片间距。
-- 团队编辑：移动端团队编辑、邀请、危险操作和成员按钮改为纵向布局，避免按钮挤压。
-- 消息页：优化 390px/430px/768px 下的会话列表高度、聊天气泡、输入框和聊天面板高度。
-- 数据统计：优化移动端统计排行榜卡片、排名切换按钮、分页和图表高度。
-- 比赛详情页：逐题矩阵补齐移动端适配，用户行展示 `@用户名`，最近更新栏新增比赛详情页更新消息。
-- 卡片边界：补齐全站卡片/表格/弹窗的防溢出兜底，普通卡片随内容增高，超宽内容在卡片内部滚动。
-- 首页更新：最近更新栏展示近期功能更新，方便用户了解页面能力变化。
-- 后台运维：系统设置页新增“运维审计”，合并展示 user/core-data 操作日志。
-- 性能优化：Profile 和 Statistics 图表改为异步加载，非图表区域可先渲染。
-- 性能优化：ECharts 从通用 vendor 中拆出，按 `core/zrender/vue` 等异步块加载，降低非图表页面首屏包体。
-- 快照缓存：训练周报优先读取后端快照，成就数据会在签名变化后静默保存快照，降低重复计算和跨设备不一致。
-- 快照缓存：成就全站解锁比例改为读取后端全站快照，不再由浏览器遍历全站用户和提交日志计算。
-- 版本展示：左下角状态栏版本号更新为 `v1.1.5`。
-
-## v1.1.3 更新
-
-v1.1.3 聚焦工程质量修复，不改变核心业务功能：
-
-- 设计系统：新增 `AppButton` 统一按钮组件，作为后续页面按钮迁移的标准入口。
-- 按钮组件：确认弹窗迁移到统一按钮样式，减少局部按钮样式漂移。
-- 全站兼容：新增 `design-system.css`，让历史 `.btn`、团队按钮、成就按钮、分页按钮和消息按钮统一继承网站标准。
-- 开发提示：新增 `DESIGN_SYSTEM.md` 和 `AGENTS.md`，后续前端开发必须遵循统一设计思路。
-- 错误提示：新增 API 错误解析兜底，优先展示后端 `message/error/reason/code`，避免只提示“失败”。
-- Toast 兜底：空错误、空成功消息自动降级为可读文案，避免出现空白提示。
-- 版本展示：左下角状态栏版本号更新为 `v1.1.3`，便于区分工程质量修复版本。
-- CI/CD：新增前端 GitHub Actions，自动安装依赖、运行 Vitest、执行生产构建。
-- 抓取交互：单平台刷新加入本地倒计时和失败任务重试入口，避免重复点击造成重复抓取。
-- 训练画像：平台列表和最近活跃平台摘要统一按 `AtCoder -> 牛客 -> 洛谷 -> CodeForces -> QOJ` 固定顺序展示，避免不同用户之间顺序跳动。
-
-## v1.1.2 更新
-
-v1.1.2 聚焦团队权限闭环和成就体验打磨：
-
-- 团队权限：队长可转移队长、解散团队；普通队员可退出团队。
-- 团队管理：个人资料团队面板支持“设为队长”“移除成员”等队长操作，普通成员只看到符合权限的按钮。
-- 成就体验：成就预览、详情抽屉、筛选按钮和关闭按钮统一为网站标准按钮字体、圆角和尺寸。
-- 版本展示：左下角状态栏版本号更新为 `v1.1.2`，便于区分本轮功能。
-
-## v1.1 能力
-
-v1.1 聚焦训练反馈和团队氛围，新增三个前端规则型模块，均基于真实提交数据和现有统计接口生成，不使用假数据：
-
-- 成就徽章：根据总 AC、多平台覆盖、WA 后 AC、CE、深夜提交、团队贡献占比、团队 WA 占比、站内提交/AC 率分位和本机改密码次数等真实行为自动点亮徽章；个人页只展示精选预览，点击“查看全部”打开详情抽屉，未解锁隐藏成就不暴露条件，所有已触发成就都会在本机永久保留解锁状态。
-- 团队训练看板：在个人资料页团队卡中展示团队本周 AC、本月 AC、活跃成员、本周贡献条和本周火力位。
-- 训练周报：位于首页热力图下方，展示近 7 天 AC、提交、活跃天数、较上周变化、主要活跃平台和规则型训练建议。
-
-当前徽章和周报使用 `src/utils/v11Features.ts` 生成，AC 口径为 `platform + problem` 去重；当题目名为空时回退到提交 ID，跨平台同名题不会合并。
-
-## 当前功能边界
-
-当前版本不包含“两人数据对比”页面，左侧栏没有数据对比入口，个人资料页也不提供“与 TA 对比”按钮。若访问 `/compare`，前端会进入通用 NotFound 页面。
+- **全站登录态**：HttpOnly Cookie 会话（`juxfe_sid`），路由守卫读取 `/auth/me` 恢复登录态，401 统一回登录页；前端不保存任何令牌。
+- **首页训练看板**：总 AC / 今日 / 本周 / 本月 / 全年统计与平台拆分、按上海自然日的热力图、训练周报与成就徽章。
+- **个人资料**：5 大 OJ（CodeForces / AtCoder / NowCoder / LuoGu / QOJ）绑定与同步状态、平台明细（AC 题列表 / 提交记录 / 抓取审计）、训练画像。
+- **数据统计与排名**：周期统计、单请求批量用户/团队排行榜、提交趋势图与统一统计口径说明。
+- **比赛**：比赛列表、比赛详情与逐题矩阵（含官方排名合并与移动端适配）。
+- **团队与消息**：团队看板、邀请处理、站内私信、系统消息与教练/管理员群发。
+- **后台管理**：用户 / 角色 / 分组、统计缓存状态与清理、抓取任务与抓取审计、操作日志、服务状态。
 
 ## 技术栈
 
-- Vue 3
-- TypeScript
-- Vite
-- Pinia
-- Vue Router
-- Axios
-- ECharts
-- Font Awesome
+Vue 3（`<script setup>` + TypeScript 5.9）· Vite · Pinia · Vue Router · Axios · ECharts + vue-echarts · DOMPurify · 纯 CSS 主题变量（无 UI 组件库、无预处理器）
 
-## 本地开发
+## 快速开始
 
-要求 Node.js `^20.19.0 || >=22.12.0`。
+### 环境要求
+
+- Node.js `^20.19.0 || >=22.12.0`
+- 可选：本地运行后端 `juxfe-algo`（`http://127.0.0.1:8000`，见后端 `deploy/QUICKSTART.md`）
+
+### 本地开发
 
 ```bash
-npm install
-npm run dev
+npm ci          # CI 环境用 ci，不要用 install 生成与 lockfile 不一致的依赖树
+npm run dev     # 开发服务器 http://127.0.0.1:3000
 ```
 
-生产构建：
+`vite.config.ts` 已把 `/api/*` 代理到 `http://127.0.0.1:8000` 并改写为 `/v1/*`。
+浏览器只与同源 `/api` 通信，开发态 HttpOnly Cookie 会话可直接生效。
 
-```bash
-npm run build
-```
+### 常用脚本
 
-运行前端测试：
+| 命令                   | 说明                                        |
+| ---------------------- | ------------------------------------------- |
+| `npm run dev`          | 开发服务器（端口与代理见 `vite.config.ts`） |
+| `npm run build`        | 类型检查 + 生产构建（输出 `dist/`）         |
+| `npm run test`         | Vitest 单元测试                             |
+| `npm run lint`         | ESLint                                      |
+| `npm run format:check` | Prettier 只检查（CI 会跑）                  |
+| `npm run preview`      | 预览构建产物                                |
 
-```bash
-npm run test
-```
+## 部署与反向代理约定
 
-仅预览构建产物：
+前端由 Nginx 直接托管 `dist/`，API 请求按前缀反代到单进程后端 `127.0.0.1:8000`：
 
-```bash
-npm run preview
-```
+| 前端路径       | 后端路径      | 说明                                  |
+| -------------- | ------------- | ------------------------------------- |
+| `/api/user/*`  | `/v1/user/*`  | 认证与会话、资料、角色、团队、私信    |
+| `/api/core/*`  | `/v1/core/*`  | 抓取、提交、统计、比赛、公告          |
+| `/api/agent/*` | `/v1/agent/*` | 可选 AI 总结（后端 `ENABLE_AGENT=1`） |
 
-## CI/CD
-
-仓库内置 `Frontend CI` 工作流，push、pull request 或手动触发时会执行：
-
-```bash
-npm ci
-npm run test
-npm run build
-```
-
-构建完成后会上传 `wust-algo-frontend-dist` artifact，便于在 GitHub 页面下载和核对构建产物。
-
-正式发布由后端仓库的 `Manual Deploy` 工作流统一完成：它会同时拉取前端和后端源码，上传到服务器并调用 `deploy-release.sh` 完成备份、构建、重启和健康检查。
-
-## 部署
-
-部署脚本默认配合后端仓库的 `/opt/wust-algo` 目录结构：
-
-```text
-/opt/wust-algo/
-├── frontend/
-├── tracker/
-├── bin/
-├── conf/
-└── infra/
-```
-
-准备配置：
+- 站点、限流与安全头模板位于 `deploy/nginx/`，由发布脚本渲染；不要手工修改服务器上的 `/etc/nginx`。
+- `deploy/.env` 关键变量：`DOMAIN`、`NGINX_PORT`（未启用 HTTPS 时的兜底端口）、`API_UPSTREAM`（默认 `127.0.0.1:8000`）、`ACME_WEBROOT`、`SSL_CERT_PATH`、`SSL_KEY_PATH`。
+- 正式发布由后端仓库 `deploy/scripts/deploy-release.sh` 统一调度（备份 → 构建 → 部署 → 401 探针 → 失败自动回滚）。
 
 ```bash
 cd /opt/wust-algo/frontend
 cp deploy/.env.example deploy/.env
 nano deploy/.env
-```
-
-关键配置：
-
-- `DOMAIN`：站点域名或 IP。
-- `NGINX_PORT`：Nginx 监听端口。
-- `USER_UPSTREAM`：用户服务地址，默认 `127.0.0.1:8000`。
-- `CORE_UPSTREAM`：核心数据服务地址，默认 `127.0.0.1:8001`。
-- `BACKEND_UPSTREAM`：后端 gateway 地址。
-
-执行部署：
-
-```bash
 bash deploy/scripts/deploy-frontend.sh
 ```
 
-脚本会执行依赖安装、生产构建、渲染 Nginx 配置并 reload Nginx。
+## 目录结构与设计规范
 
-## 后端接口约定
+| 目录              | 职责                                                 |
+| ----------------- | ---------------------------------------------------- |
+| `src/views/`      | 页面级组件（一路由一文件，`Dashboard/` 为后台页）    |
+| `src/components/` | 可复用组件；`components/ui/` 为 AppButton 等原子组件 |
+| `src/stores/`     | Pinia：登录态与消息日志                              |
+| `src/router/`     | 路由表与 `loginGuard` / `adminGuard` 守卫            |
+| `src/utils/`      | API 封装、Toast、校验与训练规则计算                  |
+| `src/assets/css/` | 主题变量、响应式字号与全局样式                       |
+| `deploy/`         | Nginx 模板与前端发布脚本                             |
 
-生产环境 Nginx 会把前端请求反代到后端：
+- UI 强制规范见 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)：按钮统一使用 `AppButton`、颜色用主题变量、保持现有外观与布局不变。
+- 协作者与 AI 开发规范见 [AGENTS.md](./AGENTS.md)；发布与分支约定以该文件为准。
 
-- `/api/user/*` -> 用户服务 `/v1/user/*`
-- `/api/core/*` -> 核心数据服务 `/v1/core/*`
-- `/api/agent/*` -> AI 总结服务 `/v1/agent/*`
+## 相关文档
 
-前端会对密码进行 SHA-256 后提交，后端存储和校验的也是哈希值。
+- 设计系统与 UI 强制规范：[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
+- 协作者与 AI 开发规范：[AGENTS.md](./AGENTS.md)
+- 变更日志：[CHANGELOG.md](./CHANGELOG.md)
 
-## 私信与消息
+## 开源协议与致谢
 
-消息入口位于左侧栏“消息”。默认进入“私信”页签，可搜索用户并发起会话；“系统消息”页签保留团队邀请和系统通知。
+本项目以 **MIT License** 开源（见 [LICENSE](./LICENSE)，原始版权行 `Copyright (c) 2020 go-kratos` 完整保留）。
 
-前端使用的私信接口：
+### 上游溯源
 
-- `GET /api/user/message/conversations`：会话列表。
-- `GET /api/user/message/thread?userId=<id>`：与指定用户的聊天记录。
-- `POST /api/user/message/send`：发送私信。
-- `POST /api/user/message/read`：标记会话已读。
-- `GET /api/user/message/unread-count`：未读数量。
-- `POST /api/user/message/broadcast`：教练和管理员群发站内消息。
+- 前端基于 [WUSTACM/WUST-Algo-Frontend](https://github.com/WUSTACM/WUST-Algo-Frontend) 二次开发，上游源自 **CWXU-Algo** 前端工程。
+- 配套后端基于 [WUSTACM/WUST-Algo-tracker](https://github.com/WUSTACM/WUST-Algo-tracker) 二次开发。
 
-首页消息卡会显示最近私信提醒；个人资料页查看他人主页时提供“发消息”入口。
+### 第三方依赖与许可证（SPDX，与 `package.json` 同步）
 
-## 团队权限
+| 项目 / 组件                                                                                                                                    | 用途                                  | 许可证（SPDX）          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------- |
+| [WUSTACM/WUST-Algo-Frontend](https://github.com/WUSTACM/WUST-Algo-Frontend)（源自 CWXU-Algo）                                                  | 上游基础前端工程                      | MIT（见 `LICENSE`）     |
+| [vuejs/core](https://github.com/vuejs/core)（Vue 3）                                                                                           | 视图框架                              | `MIT`                   |
+| [vuejs/vue-router](https://github.com/vuejs/vue-router)                                                                                        | 单页路由与登录守卫                    | `MIT`                   |
+| [vuejs/pinia](https://github.com/vuejs/pinia)                                                                                                  | 状态管理                              | `MIT`                   |
+| [vitejs/vite](https://github.com/vitejs/vite)                                                                                                  | 开发服务器与生产构建                  | `MIT`                   |
+| [axios/axios](https://github.com/axios/axios)                                                                                                  | HTTP 客户端（Cookie 凭证与 401 拦截） | `MIT`                   |
+| [apache/echarts](https://github.com/apache/echarts)                                                                                            | 统计趋势图与数据可视化                | `Apache-2.0`            |
+| [ecomfe/vue-echarts](https://github.com/ecomfe/vue-echarts)                                                                                    | ECharts 的 Vue 组件封装               | `MIT`                   |
+| [cure53/DOMPurify](https://github.com/cure53/DOMPurify)                                                                                        | 公告富文本二次 XSS 防护               | `MPL-2.0 OR Apache-2.0` |
+| [brix/crypto-js](https://github.com/brix/crypto-js)                                                                                            | 登录 / 改密前 SHA-256 摘要            | `MIT`                   |
+| [FortAwesome/vue-fontawesome](https://github.com/FortAwesome/vue-fontawesome)                                                                  | 图标组件                              | `MIT`                   |
+| [FortAwesome/Font-Awesome](https://github.com/FortAwesome/Font-Awesome)（free-solid-svg-icons）                                                | 图标资源                              | `(CC-BY-4.0 AND MIT)`   |
+| [fontsource/jetbrains-mono](https://github.com/fontsource/fontsource)                                                                          | 等宽字体                              | `OFL-1.1`               |
+| [Maple Font](https://github.com/subframe7536/maple-font)（maple-mono-cn）                                                                      | 中文等宽字体                          | `MIT`                   |
+| [prettier](https://github.com/prettier/prettier) · [ESLint](https://github.com/eslint/eslint) · [Vitest](https://github.com/vitest-dev/vitest) | 开发期格式化 / 检查 / 测试            | `MIT`                   |
 
-团队入口位于个人资料页左侧团队卡片。
+### 致谢
 
-- 无团队用户可创建团队，创建者自动成为队长。
-- 队长可编辑团队名称和头像、邀请无团队成员、移除非队长成员、将队长转移给其他成员。
-- 队长可解散团队；解散后所有成员变为无团队，待处理团队邀请会失效。
-- 普通队员可在自己的个人资料页点击“退出团队”；队长不能直接退出，需要先解散团队。
-- 查看其他用户个人资料时，只展示团队信息和成员数据，不展示管理按钮。
+- 感谢 WUSTACM 与 CWXU-Algo 开源社区提供的原始前端工程。
+- 项目隶属关系与学校全称以负责人确认为准，此处使用通用表述「校队算法训练数据平台」。
 
-## 页面访问规则
-
-- 未登录访问 `/allActivities` 时显示“登录后可以查看动态”，不请求动态接口。
-- 未登录访问 `/contest` 或 `/contest/:id` 时显示“登录后可以查看比赛”，不请求比赛接口。
-- 未登录访问 `/statistics` 时保留基础统计和趋势图，但隐藏用户排名和团队排名。
-- 登录后可查看动态、比赛、排名，并可使用私信功能。
-
-## 训练状态标签
-
-个人资料页会显示训练画像、最多 4 个训练状态标签、规则型建议和最近 30 天总结；数据统计页的用户排名会显示一个核心状态。标签由前端根据真实数据自动计算：
-
-- `稳定训练中`：最近保持提交和 AC。
-- `爆发上升中`：本周或本月 AC 相比上一周期增长明显。
-- `疯狂补题`：近期提交密度较高。
-- `WA 战神`：提交很多但 AC 比例偏低。
-- `夜间训练型`：最近提交中深夜比例较高。
-- `多平台开荒`：近期覆盖多个 OJ 平台。
-- `疑似掉队`：多天无提交或暂无提交记录。
-- `观察期`：数据不足以判断明显状态。
-
-当前提交日志没有题目难度和题单完成字段，因此不会伪造“1700+ 高难突破”或“题单完成”状态；后续如果后端补充题目难度、标签、题单数据，可在 `src/utils/trainingStatus.ts` 中扩展规则。
-
-最近 30 天总结示例：
-
-```text
-近 30 天 AC 45 题、提交 120 次、活跃 18 天，比上一个 30 天增加 12 题，主要活跃于 NowCoder 和 CodeForces。
-```
-
-## OJ 数据同步状态
-
-个人资料页会展示已绑定 OJ 的平台统计和抓取状态。每个平台会显示：
-
-- AC 题数。
-- 提交数。
-- 本次抓取条数。
-- 提交去重数。
-- AC 去重数。
-- 本次原始抓取数、本次有效写入数。
-- 跳过/异常记录数和去重过滤数。
-- 最近成功同步时间。
-- 同步状态。
-- “明细”入口，可查看 AC 题列表和原始提交记录。
-
-前端展示文案：
-
-- `已同步`：最近一次成功抓取仍在可信窗口内。
-- `未同步`：从未成功抓取、数据可能过期或最近一次抓取失败。
-- `抓取中`：当前正在抓取该平台。
-
-点击“更新 OJ 数据”后，页面会根据后端返回的 `jobId` 轮询任务状态，并展示当前平台和完成进度。后台用户管理页的“抓取任务”区块可查看最近任务，支持按全部、排队、抓取中、失败筛选。
-
-抓取交互规则：
-
-- 单平台刷新只刷新当前平台，不会触发全量刷新。
-- 同一平台刷新后按钮会进入短暂倒计时，避免连续误点。
-- 如果后端已有同平台任务在排队或运行，前端会复用现有任务状态。
-- 后台失败任务可点击“重试”，重新进入抓取队列。
-- 平台状态和训练画像平台摘要使用固定平台顺序展示，便于不同用户横向比较。
-
-## 统计口径与追溯
-
-本站统计以抓取到的提交日志为准，AC 数按 `platform + problem key` 去重，`problem` 为空时回退到提交 ID。不同 OJ 主页的展示口径并不完全一致：
-
-- 洛谷主页可能只展示公开题库口径，本站会保留抓取接口返回的全部记录，包括 U/T/SP 等题目。
-- Codeforces 使用 `user.status` API，题目标识包含 contestId、index、name，可能与主页 `Problems solved` 的内部口径略有差异。
-- 更新 OJ 数据、全站重爬和统计缓存刷新过程中，短时间内数字可能变化。
-
-如果需要排查某个平台数字，进入个人资料页对应平台点击“明细”，可以查看：
-
-- `AC 题列表`：problem key、首次 AC 时间、AC 提交次数、该题总提交次数。
-- `提交记录`：提交 ID、状态、时间、语言、是否计入 AC，以及该条记录为什么计入或不计入。
-- `抓取审计`：本次原始抓取数、本次有效写入数、库内原始提交、AC 提交、AC 去重数、提交去重数、去重过滤数、异常/跳过记录数和最近错误。
-
-后台系统页提供统计缓存可视化、清理入口和“抓取数据审计”查询区。管理员/教练可以输入用户 ID 查看各平台抓取链路，并清理统计缓存来排查“数字一会变”的问题。
-
-## 常用维护命令
-
-```bash
-npm run test
-npm run build
-sudo nginx -t
-sudo systemctl reload nginx
-```
-
-部署后可验证：
-
-```bash
-curl -I http://127.0.0.1:8088/
-curl -I http://127.0.0.1:8088/allActivities
-curl -I http://127.0.0.1:8088/contest
-curl -I http://127.0.0.1:8088/statistics
-```
-
-由于 Vue Router history fallback，`/compare` 可能仍返回静态站点 `200`，但页面内容应由前端路由渲染为 NotFound，且构建产物中不应包含数据对比入口。
-
-如果更新后浏览器仍显示旧页面，请强制刷新或清理浏览器缓存。
-
-## 致谢
-
-本项目基于无锡学院相关开源项目继续开发，感谢原项目在 GitHub 上贡献的源码。
+> 视觉风格由 `src/assets/css/theme.css` 的四套主题变量与 `DESIGN_SYSTEM.md` 统一约束，不引入任何 UI 组件库。

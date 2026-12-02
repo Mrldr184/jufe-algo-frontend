@@ -408,34 +408,46 @@ const jobFilters = [
 
 const loadInviteCode = async () => {
   loading.value = true
-  const response = await API.user.system.getRegisterInviteCode()
-  Toast.stdResponse(response, false)
-  if (response.success) {
-    inviteCode.value = response.data.inviteCode
+  try {
+    const response = await API.user.system.getRegisterInviteCode()
+    Toast.stdResponse(response, false)
+    if (response.success) {
+      inviteCode.value = response.data.inviteCode
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loading.value = false
   }
-  loading.value = false
 }
 
 const saveInviteCode = async () => {
   loading.value = true
-  const response = await API.user.system.updateRegisterInviteCode({
-    inviteCode: inviteCode.value.trim(),
-  })
-  Toast.stdResponse(response)
-  if (response.success) {
-    inviteCode.value = response.data.inviteCode
+  try {
+    const response = await API.user.system.updateRegisterInviteCode({
+      inviteCode: inviteCode.value.trim(),
+    })
+    Toast.stdResponse(response)
+    if (response.success) {
+      inviteCode.value = response.data.inviteCode
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loading.value = false
   }
-  loading.value = false
 }
 
 const loadCacheStatus = async () => {
   loadingCache.value = true
-  const response = await API.core.statistic.cacheStatus(Number(cacheUserId.value || -1))
-  Toast.stdResponse(response, false)
-  if (response.success) {
-    cacheKeys.value = response.data.keys || []
+  try {
+    const response = await API.core.statistic.cacheStatus(Number(cacheUserId.value || -1))
+    Toast.stdResponse(response, false)
+    if (response.success) {
+      cacheKeys.value = response.data.keys || []
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loadingCache.value = false
   }
-  loadingCache.value = false
 }
 
 const clearStatisticCache = async () => {
@@ -455,48 +467,56 @@ const loadSpiderAudit = async () => {
     return
   }
   loadingAudit.value = true
-  const response = await API.core.spider.audit(userId)
-  Toast.stdResponse(response, false, true)
-  if (response.success) {
-    spiderAuditRows.value = response.data.data || []
+  try {
+    const response = await API.core.spider.audit(userId)
+    Toast.stdResponse(response, false, true)
+    if (response.success) {
+      spiderAuditRows.value = response.data.data || []
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loadingAudit.value = false
   }
-  loadingAudit.value = false
 }
 
 const loadOperationLogs = async () => {
   loadingOperationLogs.value = true
-  const request = {
-    page: 1,
-    pageSize: 50,
-    action: operationAction.value.trim() || undefined,
+  try {
+    const request = {
+      page: 1,
+      pageSize: 50,
+      action: operationAction.value.trim() || undefined,
+    }
+    const [userResult, coreResult] = await Promise.allSettled([
+      API.user.system.operationLogs(request),
+      API.core.operationLogs(request),
+    ])
+    const rows: OperationLogItem[] = []
+    if (userResult.status === "fulfilled" && userResult.value.success) {
+      rows.push(...(userResult.value.data.data || []))
+    }
+    if (coreResult.status === "fulfilled" && coreResult.value.success) {
+      rows.push(...(coreResult.value.data.data || []))
+    }
+    const failedMessages = [userResult, coreResult]
+      .map((item) => {
+        if (item.status === "rejected") return String(item.reason || "请求失败")
+        if (!item.value.success) return item.value.message || "请求失败"
+        return ""
+      })
+      .filter(Boolean)
+    if (rows.length === 0 && failedMessages.length > 0) {
+      Toast.error("操作日志获取失败")
+    } else if (failedMessages.length > 0) {
+      console.warn("部分操作日志获取失败，已降级显示可用日志：", failedMessages)
+    }
+    operationLogs.value = rows
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+      .slice(0, 80)
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loadingOperationLogs.value = false
   }
-  const [userResult, coreResult] = await Promise.allSettled([
-    API.user.system.operationLogs(request),
-    API.core.operationLogs(request),
-  ])
-  const rows: OperationLogItem[] = []
-  if (userResult.status === "fulfilled" && userResult.value.success) {
-    rows.push(...(userResult.value.data.data || []))
-  }
-  if (coreResult.status === "fulfilled" && coreResult.value.success) {
-    rows.push(...(coreResult.value.data.data || []))
-  }
-  const failedMessages = [userResult, coreResult]
-    .map((item) => {
-      if (item.status === "rejected") return String(item.reason || "请求失败")
-      if (!item.value.success) return item.value.message || "请求失败"
-      return ""
-    })
-    .filter(Boolean)
-  if (rows.length === 0 && failedMessages.length > 0) {
-    Toast.error("操作日志获取失败")
-  } else if (failedMessages.length > 0) {
-    console.warn("部分操作日志获取失败，已降级显示可用日志：", failedMessages)
-  }
-  operationLogs.value = rows
-    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
-    .slice(0, 80)
-  loadingOperationLogs.value = false
 }
 
 const formatTTL = (ttl: number) => {
@@ -509,17 +529,21 @@ const formatTTL = (ttl: number) => {
 
 const loadSpiderJobs = async () => {
   loadingJobs.value = true
-  const response = await API.core.spider.jobs({
-    scope: "all",
-    status: jobStatus.value || undefined,
-    page: 1,
-    pageSize: 30,
-  })
-  Toast.stdResponse(response, false)
-  if (response.success) {
-    spiderJobs.value = response.data.data || []
+  try {
+    const response = await API.core.spider.jobs({
+      scope: "all",
+      status: jobStatus.value || undefined,
+      page: 1,
+      pageSize: 30,
+    })
+    Toast.stdResponse(response, false)
+    if (response.success) {
+      spiderJobs.value = response.data.data || []
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loadingJobs.value = false
   }
-  loadingJobs.value = false
 }
 
 const setServiceStatus = (key: string, status: string) => {
@@ -559,13 +583,17 @@ const loadServiceStatuses = async () => {
 
 const refreshOperations = async () => {
   loadingOps.value = true
-  await Promise.all([
-    loadServiceStatuses(),
-    loadCacheStatus(),
-    loadSpiderJobs(),
-    loadOperationLogs(),
-  ])
-  loadingOps.value = false
+  try {
+    await Promise.all([
+      loadServiceStatuses(),
+      loadCacheStatus(),
+      loadSpiderJobs(),
+      loadOperationLogs(),
+    ])
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loadingOps.value = false
+  }
 }
 
 const setJobStatus = (status: string) => {
@@ -575,11 +603,15 @@ const setJobStatus = (status: string) => {
 
 const retrySpiderJob = async (jobId: number) => {
   retryingJobs.value = { ...retryingJobs.value, [jobId]: true }
-  const response = await API.core.spider.retry(jobId)
-  Toast.stdResponse(response)
-  retryingJobs.value = { ...retryingJobs.value, [jobId]: false }
-  if (response.success) {
-    await loadSpiderJobs()
+  try {
+    const response = await API.core.spider.retry(jobId)
+    Toast.stdResponse(response)
+    if (response.success) {
+      await loadSpiderJobs()
+    }
+  } finally {
+    // BIZ-06：失败也复位重试按钮 loading。
+    retryingJobs.value = { ...retryingJobs.value, [jobId]: false }
   }
 }
 

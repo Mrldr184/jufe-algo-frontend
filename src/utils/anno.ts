@@ -4,6 +4,19 @@
 
 import type { Anno } from "./type"
 
+const ANNO_STORAGE_KEY = "annos"
+
+/** 解析本地公告缓存（FE-12）：脏数据 / 非数组 / JSON 损坏时降级为空列表，禁止让页面白屏 */
+export const parseStoredAnnos = (raw: string | null): Anno[] => {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as Anno[]) : []
+  } catch {
+    return []
+  }
+}
+
 // 模拟获取数据
 const getAnnos = (): Anno[] => {
   return [
@@ -18,17 +31,26 @@ const getAnnos = (): Anno[] => {
 
 export default class AnnoStore {
   static getStorageAnnos(): Anno[] {
-    return JSON.parse(localStorage.getItem("annos") || "[]")
+    try {
+      return parseStoredAnnos(localStorage.getItem(ANNO_STORAGE_KEY))
+    } catch {
+      // localStorage 不可用（隐私模式 / 配额异常）时按空列表处理
+      return []
+    }
   }
 
   static addStorageAnno(anno: Anno): void {
     const annos = this.getStorageAnnos()
     annos.push(anno)
-    localStorage.setItem("annos", JSON.stringify(annos))
+    this.setStorageAnnos(annos)
   }
 
   static setStorageAnnos(annos: Anno[]): void {
-    localStorage.setItem("annos", JSON.stringify(annos))
+    try {
+      localStorage.setItem(ANNO_STORAGE_KEY, JSON.stringify(annos))
+    } catch {
+      // 写入失败不影响主流程（例如隐私模式禁用本地存储）
+    }
   }
 
   static syncAnnos(): void {

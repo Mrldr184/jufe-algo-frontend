@@ -185,15 +185,19 @@ const pages = computed(() => {
 
 const fetchBulletins = async (page: number) => {
   loading.value = true
-  const response = await API.core.bulletin.list(page, pageSize)
-  Toast.stdResponse(response, false)
-  if (response.success) {
-    bulletins.value = response.data.data
-    totalPage.value = Math.ceil(response.data.total / pageSize)
-    currentPage.value = page
-    jumpPage.value = page
+  try {
+    const response = await API.core.bulletin.list(page, pageSize)
+    Toast.stdResponse(response, false)
+    if (response.success) {
+      bulletins.value = response.data.data
+      totalPage.value = Math.ceil(response.data.total / pageSize)
+      currentPage.value = page
+      jumpPage.value = page
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loading.value = false
   }
-  loading.value = false
 }
 
 // Modal state

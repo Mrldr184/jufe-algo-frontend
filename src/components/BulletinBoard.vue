@@ -88,25 +88,29 @@ let pollTimer: number | undefined
 
 const fetchMessages = async () => {
   loading.value = true
-  const [bulletinResponse, inviteResponse, conversationResponse] = await Promise.all([
-    API.core.bulletin.list(1, 5),
-    userStore.isLogin ? API.user.team.invites() : Promise.resolve(null),
-    userStore.isLogin ? API.user.message.conversations(1, 3) : Promise.resolve(null),
-  ])
-  if (bulletinResponse.success) {
-    bulletins.value = bulletinResponse.data.data
+  try {
+    const [bulletinResponse, inviteResponse, conversationResponse] = await Promise.all([
+      API.core.bulletin.list(1, 5),
+      userStore.isLogin ? API.user.team.invites() : Promise.resolve(null),
+      userStore.isLogin ? API.user.message.conversations(1, 3) : Promise.resolve(null),
+    ])
+    if (bulletinResponse.success) {
+      bulletins.value = bulletinResponse.data.data
+    }
+    if (inviteResponse?.success) {
+      invites.value = inviteResponse.data.list
+    } else {
+      invites.value = []
+    }
+    if (conversationResponse?.success) {
+      conversations.value = conversationResponse.data.list
+    } else {
+      conversations.value = []
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loading.value = false
   }
-  if (inviteResponse?.success) {
-    invites.value = inviteResponse.data.list
-  } else {
-    invites.value = []
-  }
-  if (conversationResponse?.success) {
-    conversations.value = conversationResponse.data.list
-  } else {
-    conversations.value = []
-  }
-  loading.value = false
 }
 
 const goToBulletin = (id: number) => {

@@ -338,22 +338,20 @@
                   <div class="barContainer">
                     <div
                       class="bar"
-                      :style="'width:' + (item.value / (item.value + item.ave)) * 100 + '%'"
+                      :style="'width:' + percentOf(item.value, item.value + item.ave) + '%'"
                     ></div>
                     <div
                       class="ave"
-                      :style="'left:' + (item.ave / (item.value + item.ave)) * 100 + '%'"
+                      :style="'left:' + percentOf(item.ave, item.value + item.ave) + '%'"
                     >
-                      平均值:{{ item.ave.toFixed(2) }}
+                      平均值:{{ formatAverage(item.ave) }}
                     </div>
                     <div
                       class="cursor"
-                      :style="'left:' + (item.ave / (item.value + item.ave)) * 100 + '%'"
+                      :style="'left:' + percentOf(item.ave, item.value + item.ave) + '%'"
                     ></div>
                   </div>
-                  <div class="value">
-                    {{ item.value.toString().includes(".") ? item.value.toFixed(2) : item.value }}
-                  </div>
+                  <div class="value">{{ formatStatValue(item.value) }}</div>
                   <div class="grow" :class="getGrowClass(item.grow)">
                     {{ item.grow ? (item.grow > 0 ? "+" + item.grow : item.grow) : "" }}
                   </div>
@@ -365,22 +363,20 @@
                   <div class="barContainer">
                     <div
                       class="bar"
-                      :style="'width:' + (item.value / (item.value + item.ave)) * 100 + '%'"
+                      :style="'width:' + percentOf(item.value, item.value + item.ave) + '%'"
                     ></div>
                     <div
                       class="ave"
-                      :style="'left:' + (item.ave / (item.value + item.ave)) * 100 + '%'"
+                      :style="'left:' + percentOf(item.ave, item.value + item.ave) + '%'"
                     >
-                      平均值:{{ item.ave.toFixed(2) }}
+                      平均值:{{ formatAverage(item.ave) }}
                     </div>
                     <div
                       class="cursor"
-                      :style="'left:' + (item.ave / (item.value + item.ave)) * 100 + '%'"
+                      :style="'left:' + percentOf(item.ave, item.value + item.ave) + '%'"
                     ></div>
                   </div>
-                  <div class="value">
-                    {{ item.value.toString().includes(".") ? item.value.toFixed(2) : item.value }}
-                  </div>
+                  <div class="value">{{ formatStatValue(item.value) }}</div>
                   <div class="grow" :class="getGrowClass(item.grow)">
                     {{ item.grow ? (item.grow > 0 ? "+" + item.grow : item.grow) : "" }}
                   </div>
@@ -943,6 +939,13 @@ import {
   type TeamDashboard,
   type TeamDashboardMember,
 } from "@/utils/v11Features"
+import {
+  formatAverage,
+  formatStatValue,
+  percentOf,
+  safeAverage,
+  safePercentage,
+} from "@/views/profileStats"
 
 const AsyncLineChart = defineAsyncComponent(() => import("@/components/AsyncLineChart.vue"))
 
@@ -1553,77 +1556,79 @@ const getTeamInfo = async () => {
   loadingTeam.value = true
   teamPanelMode.value = "idle"
   inviteCandidates.value = []
-  const groupId = Number(user.value.groupId) || 0
-  if (groupId === 0) {
-    teamInfo.value = {
-      id: 0,
-      name: "无团队",
-      avatar: "",
-      ownerId: 0,
-      acTotal: 0,
-      submitTotal: 0,
-      members: [],
+  try {
+    const groupId = Number(user.value.groupId) || 0
+    if (groupId === 0) {
+      teamInfo.value = {
+        id: 0,
+        name: "无团队",
+        avatar: "",
+        ownerId: 0,
+        acTotal: 0,
+        submitTotal: 0,
+        members: [],
+      }
+      teamForm.value = { name: "", avatar: "" }
+      return
     }
-    teamForm.value = { name: "", avatar: "" }
-    loadingTeam.value = false
-    return
-  }
-  const teamResponse = await API.user.team.detail(groupId)
-  if (!teamResponse.success) {
-    Toast.stdResponse(teamResponse, false)
-    loadingTeam.value = false
-    return
-  }
-  const memberIds = teamResponse.data.users
-    .map((member) => Number(member.userId))
-    .filter((id) => Number.isFinite(id) && id > 0)
-  const teamStatsResponse =
-    memberIds.length > 0 ? await API.core.statistic.teamPeriod(memberIds) : null
-  const statsByUserId = new Map(
-    (teamStatsResponse?.success ? teamStatsResponse.data.members : []).map((item) => [
-      Number(item.userId),
-      item,
-    ]),
-  )
-  const teamTotalStats = teamStatsResponse?.success ? teamStatsResponse.data.total : null
-  const members = teamResponse.data.users.map((member): TeamMember => {
-    const stats = statsByUserId.get(Number(member.userId))
-    return {
-      userId: Number(member.userId),
-      avatar: member.avatar,
-      name: member.name,
-      username: member.username,
-      acTotal: toSafeNumber(stats?.ac?.total),
-      submitTotal: toSafeNumber(stats?.submit?.total),
-      waTotal: toSafeNumber(stats?.waTotal),
-      weekAc: toSafeNumber(stats?.ac?.thisWeek),
-      weekSubmit: toSafeNumber(stats?.submit?.thisWeek),
-      monthAc: toSafeNumber(stats?.ac?.thisMonth),
-      monthSubmit: toSafeNumber(stats?.submit?.thisMonth),
+    const teamResponse = await API.user.team.detail(groupId)
+    if (!teamResponse.success) {
+      Toast.stdResponse(teamResponse, false)
+      return
     }
-  })
-  const sortedMembers = members.sort(
-    (a, b) => b.acTotal - a.acTotal || b.submitTotal - a.submitTotal || a.userId - b.userId,
-  )
+    const memberIds = teamResponse.data.users
+      .map((member) => Number(member.userId))
+      .filter((id) => Number.isFinite(id) && id > 0)
+    const teamStatsResponse =
+      memberIds.length > 0 ? await API.core.statistic.teamPeriod(memberIds) : null
+    const statsByUserId = new Map(
+      (teamStatsResponse?.success ? teamStatsResponse.data.members : []).map((item) => [
+        Number(item.userId),
+        item,
+      ]),
+    )
+    const teamTotalStats = teamStatsResponse?.success ? teamStatsResponse.data.total : null
+    const members = teamResponse.data.users.map((member): TeamMember => {
+      const stats = statsByUserId.get(Number(member.userId))
+      return {
+        userId: Number(member.userId),
+        avatar: member.avatar,
+        name: member.name,
+        username: member.username,
+        acTotal: toSafeNumber(stats?.ac?.total),
+        submitTotal: toSafeNumber(stats?.submit?.total),
+        waTotal: toSafeNumber(stats?.waTotal),
+        weekAc: toSafeNumber(stats?.ac?.thisWeek),
+        weekSubmit: toSafeNumber(stats?.submit?.thisWeek),
+        monthAc: toSafeNumber(stats?.ac?.thisMonth),
+        monthSubmit: toSafeNumber(stats?.submit?.thisMonth),
+      }
+    })
+    const sortedMembers = members.sort(
+      (a, b) => b.acTotal - a.acTotal || b.submitTotal - a.submitTotal || a.userId - b.userId,
+    )
 
-  teamInfo.value = {
-    id: groupId,
-    name: teamResponse.data.name || `团队 ${groupId}`,
-    avatar: teamResponse.data.avatar || "",
-    ownerId: Number(teamResponse.data.ownerId) || 0,
-    acTotal: teamTotalStats
-      ? toSafeNumber(teamTotalStats.ac?.total)
-      : sortedMembers.reduce((sum, item) => sum + item.acTotal, 0),
-    submitTotal: teamTotalStats
-      ? toSafeNumber(teamTotalStats.submit?.total)
-      : sortedMembers.reduce((sum, item) => sum + item.submitTotal, 0),
-    members: sortedMembers,
+    teamInfo.value = {
+      id: groupId,
+      name: teamResponse.data.name || `团队 ${groupId}`,
+      avatar: teamResponse.data.avatar || "",
+      ownerId: Number(teamResponse.data.ownerId) || 0,
+      acTotal: teamTotalStats
+        ? toSafeNumber(teamTotalStats.ac?.total)
+        : sortedMembers.reduce((sum, item) => sum + item.acTotal, 0),
+      submitTotal: teamTotalStats
+        ? toSafeNumber(teamTotalStats.submit?.total)
+        : sortedMembers.reduce((sum, item) => sum + item.submitTotal, 0),
+      members: sortedMembers,
+    }
+    teamForm.value = {
+      name: teamInfo.value.name,
+      avatar: teamInfo.value.avatar,
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loadingTeam.value = false
   }
-  teamForm.value = {
-    name: teamInfo.value.name,
-    avatar: teamInfo.value.avatar,
-  }
-  loadingTeam.value = false
 }
 
 const startEditTeam = () => {
@@ -1795,8 +1800,11 @@ const getSubmitInfo = async () => {
   try {
     const recentLogs: CoreSubmitLogGetByIdData[] = []
     let cursor = -1
-    const pageSize = 300
-    const maxLogs = 5000
+    // 后端单页上限 200（API-05/SEC-13）。旧代码传 300 会被截断成 200，
+    // 前端又以"返回条数 < pageSize"判定结束，导致实际只拉到第一页——这里改为 200 才真正分页。
+    const pageSize = 200
+    // BIZ-10：个人页只需要近期训练画像，限制 1000 条（与首页一致），避免串行请求最多 5000 条。
+    const maxLogs = 1000
 
     while (recentLogs.length < maxLogs) {
       const response = await API.core.submitLog.getById(user.value.userId, cursor, pageSize)
@@ -1860,17 +1868,22 @@ const getSubmitInfo = async () => {
 // 获取用户信息
 const getUserInfo = async () => {
   loadingProfile.value = true
-  const response = await API.user.profile.getById(user.value.userId)
+  try {
+    const response = await API.user.profile.getById(user.value.userId)
 
-  if (response.success) {
-    user.value = response.data
-    loadPermanentAchievements()
-    loadPasswordChangeCount()
+    if (response.success) {
+      user.value = response.data
+      loadPermanentAchievements()
+      loadPasswordChangeCount()
+    }
+
+    Toast.stdResponse(response, false)
+  } finally {
+    // BIZ-06：失败也复位 loading，避免永久转圈。
     loadingProfile.value = false
   }
 
-  Toast.stdResponse(response, false)
-
+  // 各区块并行加载、互不阻塞；每个区块自己保证 loading 复位。
   getSubmitInfo()
   getHeatmapData()
   getData()
@@ -1894,33 +1907,34 @@ const padZero = (num: number): string => {
 
 const getHeatmapData = async () => {
   loadingHeatmap.value = true
-  const dateObj = new Date()
-  const date = dateObj.getFullYear() + padZero(dateObj.getMonth() + 1) + padZero(dateObj.getDate())
+  try {
+    const dateObj = new Date()
+    const date =
+      dateObj.getFullYear() + padZero(dateObj.getMonth() + 1) + padZero(dateObj.getDate())
 
-  const response1 = await API.core.statistic.heatmap({
-    userId: user.value.userId,
-    startDate: "20230101",
-    endDate: date,
-    isAc: false,
-  })
-  Toast.stdResponse(response1, false)
+    // BIZ-10：提交/AC 两张热力图互相独立，并行请求，避免串行等待。
+    const baseRequest = {
+      userId: user.value.userId,
+      startDate: "20230101",
+      endDate: date,
+    }
+    const [response1, response2] = await Promise.all([
+      API.core.statistic.heatmap({ ...baseRequest, isAc: false }),
+      API.core.statistic.heatmap({ ...baseRequest, isAc: true }),
+    ])
+    Toast.stdResponse(response1, false)
+    Toast.stdResponse(response2, false)
 
-  if (response1.success) {
-    submitTrendData.value = response1.data.data
+    if (response1.success) {
+      submitTrendData.value = response1.data.data
+    }
+    if (response2.success) {
+      acTrendData.value = response2.data.data
+    }
+  } finally {
+    // BIZ-06：任一请求失败/抛错也要结束 loading。
+    loadingHeatmap.value = false
   }
-
-  const response2 = await API.core.statistic.heatmap({
-    userId: user.value.userId,
-    startDate: "20230101",
-    endDate: date,
-    isAc: true,
-  })
-  Toast.stdResponse(response2, false)
-
-  if (response2.success) {
-    acTrendData.value = response2.data.data
-  }
-  loadingHeatmap.value = false
 }
 
 const calculateDefaultRange = (dates: string[]) => {
@@ -2170,110 +2184,114 @@ const getGrowClass = (grow: number | undefined) => {
 }
 
 const getData = async () => {
-  const userId = user.value.userId
+  loadingStats.value = true
+  try {
+    const userId = user.value.userId
 
-  const [userResponse, globalResponse, userCountResponse, platformResponse] = await Promise.all([
-    API.core.statistic.period(userId),
-    API.core.statistic.period(-1),
-    API.user.profile.list(1),
-    API.core.statistic.platformPeriod(userId),
-  ])
+    const [userResponse, globalResponse, userCountResponse, platformResponse] = await Promise.all([
+      API.core.statistic.period(userId),
+      API.core.statistic.period(-1),
+      API.user.profile.list(1),
+      API.core.statistic.platformPeriod(userId),
+    ])
 
-  Toast.stdResponse(userResponse, false)
-  Toast.stdResponse(globalResponse, false)
-  Toast.stdResponse(userCountResponse, false)
-  Toast.stdResponse(platformResponse, false)
+    Toast.stdResponse(userResponse, false)
+    Toast.stdResponse(globalResponse, false)
+    Toast.stdResponse(userCountResponse, false)
+    Toast.stdResponse(platformResponse, false)
 
-  if (platformResponse.success) {
-    platformPeriodStats.value = platformResponse.data.data
-  } else {
-    platformPeriodStats.value = []
-  }
-
-  if (userResponse.success && globalResponse.success && userCountResponse.success) {
-    const userData: CoreStatisticPeriodData = userResponse.data.data
-    const globalData: CoreStatisticPeriodData = globalResponse.data.data
-    const userCount: number = userCountResponse.data.total
-    profilePeriodData.value = userData
-    refreshTrainingStatuses()
-    data.value = {
-      ac: {
-        today: {
-          title: "今日AC",
-          value: Number(userData.ac.today),
-          ave: globalData.ac.today / userCount,
-          grow: undefined,
-        },
-        thisWeek: {
-          title: "本周AC",
-          value: Number(userData.ac.thisWeek),
-          ave: globalData.ac.thisWeek / userCount,
-          grow: userData.ac.thisWeek - userData.ac.lastWeek,
-        },
-        thisMonth: {
-          title: "本月AC",
-          value: Number(userData.ac.thisMonth),
-          ave: globalData.ac.thisMonth / userCount,
-          grow: userData.ac.thisMonth - userData.ac.lastMonth,
-        },
-        thisYear: {
-          title: "今年AC",
-          value: Number(userData.ac.thisYear),
-          ave: globalData.ac.thisYear / userCount,
-          grow: userData.ac.thisYear - userData.ac.lastYear,
-        },
-        total: {
-          title: "总AC ",
-          value: Number(userData.ac.total),
-          ave: globalData.ac.total / userCount,
-          grow: undefined,
-        },
-        percentage: {
-          title: "AC率 ",
-          value: (userData.ac.total / userData.submit.total) * 100,
-          ave: (globalData.ac.total / globalData.submit.total) * 100,
-          grow: undefined,
-        },
-      },
-      submit: {
-        today: {
-          title: "今日提交",
-          value: Number(userData.submit.today),
-          ave: globalData.submit.today / userCount,
-          grow: undefined,
-        },
-        thisWeek: {
-          title: "本周提交",
-          value: Number(userData.submit.thisWeek),
-          ave: globalData.submit.thisWeek / userCount,
-          grow: userData.submit.thisWeek - userData.submit.lastWeek,
-        },
-        thisMonth: {
-          title: "本月提交",
-          value: Number(userData.submit.thisMonth),
-          ave: globalData.submit.thisMonth / userCount,
-          grow: userData.submit.thisMonth - userData.submit.lastMonth,
-        },
-        thisYear: {
-          title: "今年提交",
-          value: Number(userData.submit.thisYear),
-          ave: globalData.submit.thisYear / userCount,
-          grow: userData.submit.thisYear - userData.submit.lastYear,
-        },
-        total: {
-          title: "总提交",
-          value: Number(userData.submit.total),
-          ave: globalData.submit.total / userCount,
-          grow: undefined,
-        },
-        percentage: {
-          title: "AC率",
-          value: (userData.ac.total / userData.submit.total) * 100,
-          ave: (globalData.ac.total / globalData.submit.total) * 100,
-          grow: undefined,
-        },
-      },
+    if (platformResponse.success) {
+      platformPeriodStats.value = platformResponse.data.data
+    } else {
+      platformPeriodStats.value = []
     }
+
+    if (userResponse.success && globalResponse.success && userCountResponse.success) {
+      const userData: CoreStatisticPeriodData = userResponse.data.data
+      const globalData: CoreStatisticPeriodData = globalResponse.data.data
+      const userCount: number = userCountResponse.data.total
+      profilePeriodData.value = userData
+      refreshTrainingStatuses()
+      data.value = {
+        ac: {
+          today: {
+            title: "今日AC",
+            value: Number(userData.ac.today),
+            ave: safeAverage(globalData.ac.today, userCount),
+            grow: undefined,
+          },
+          thisWeek: {
+            title: "本周AC",
+            value: Number(userData.ac.thisWeek),
+            ave: safeAverage(globalData.ac.thisWeek, userCount),
+            grow: userData.ac.thisWeek - userData.ac.lastWeek,
+          },
+          thisMonth: {
+            title: "本月AC",
+            value: Number(userData.ac.thisMonth),
+            ave: safeAverage(globalData.ac.thisMonth, userCount),
+            grow: userData.ac.thisMonth - userData.ac.lastMonth,
+          },
+          thisYear: {
+            title: "今年AC",
+            value: Number(userData.ac.thisYear),
+            ave: safeAverage(globalData.ac.thisYear, userCount),
+            grow: userData.ac.thisYear - userData.ac.lastYear,
+          },
+          total: {
+            title: "总AC ",
+            value: Number(userData.ac.total),
+            ave: safeAverage(globalData.ac.total, userCount),
+            grow: undefined,
+          },
+          percentage: {
+            title: "AC率 ",
+            value: safePercentage(userData.ac.total, userData.submit.total),
+            ave: safePercentage(globalData.ac.total, globalData.submit.total),
+            grow: undefined,
+          },
+        },
+        submit: {
+          today: {
+            title: "今日提交",
+            value: Number(userData.submit.today),
+            ave: safeAverage(globalData.submit.today, userCount),
+            grow: undefined,
+          },
+          thisWeek: {
+            title: "本周提交",
+            value: Number(userData.submit.thisWeek),
+            ave: safeAverage(globalData.submit.thisWeek, userCount),
+            grow: userData.submit.thisWeek - userData.submit.lastWeek,
+          },
+          thisMonth: {
+            title: "本月提交",
+            value: Number(userData.submit.thisMonth),
+            ave: safeAverage(globalData.submit.thisMonth, userCount),
+            grow: userData.submit.thisMonth - userData.submit.lastMonth,
+          },
+          thisYear: {
+            title: "今年提交",
+            value: Number(userData.submit.thisYear),
+            ave: safeAverage(globalData.submit.thisYear, userCount),
+            grow: userData.submit.thisYear - userData.submit.lastYear,
+          },
+          total: {
+            title: "总提交",
+            value: Number(userData.submit.total),
+            ave: safeAverage(globalData.submit.total, userCount),
+            grow: undefined,
+          },
+          percentage: {
+            title: "AC率",
+            value: safePercentage(userData.ac.total, userData.submit.total),
+            ave: safePercentage(globalData.ac.total, globalData.submit.total),
+            grow: undefined,
+          },
+        },
+      }
+    }
+  } finally {
     loadingStats.value = false
   }
 }
@@ -2404,19 +2422,23 @@ const pollSpiderJob = async (jobId: number) => {
 const getSyncStatus = async () => {
   if (!user.value.userId || !currentUserId.value) return
   loadingSyncStatus.value = true
-  const [response, auditResponse] = await Promise.all([
-    API.core.spider.status(user.value.userId),
-    API.core.spider.audit(user.value.userId),
-  ])
-  Toast.stdResponse(response, false)
-  if (response.success) {
-    syncStatuses.value = response.data.data
+  try {
+    const [response, auditResponse] = await Promise.all([
+      API.core.spider.status(user.value.userId),
+      API.core.spider.audit(user.value.userId),
+    ])
+    Toast.stdResponse(response, false)
+    if (response.success) {
+      syncStatuses.value = response.data.data
+    }
+    Toast.stdResponse(auditResponse, false)
+    if (auditResponse.success) {
+      spiderAuditRows.value = auditResponse.data.data
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loadingSyncStatus.value = false
   }
-  Toast.stdResponse(auditResponse, false)
-  if (auditResponse.success) {
-    spiderAuditRows.value = auditResponse.data.data
-  }
-  loadingSyncStatus.value = false
 }
 
 const getStatisticExplanation = async () => {
@@ -2483,18 +2505,22 @@ const measuredDetailPageSize = () => {
 const loadPlatformDetail = async () => {
   if (!detailModal.value.platform) return
   loadingPlatformDetail.value = true
-  const response = await API.core.statistic.platformDetail({
-    userId: Number(user.value.userId),
-    platform: detailModal.value.platform,
-    mode: detailModal.value.mode,
-    page: detailModal.value.page,
-    pageSize: detailModal.value.pageSize,
-  })
-  Toast.stdResponse(response, false)
-  if (response.success) {
-    platformDetail.value = response.data
+  try {
+    const response = await API.core.statistic.platformDetail({
+      userId: Number(user.value.userId),
+      platform: detailModal.value.platform,
+      mode: detailModal.value.mode,
+      page: detailModal.value.page,
+      pageSize: detailModal.value.pageSize,
+    })
+    Toast.stdResponse(response, false)
+    if (response.success) {
+      platformDetail.value = response.data
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
+    loadingPlatformDetail.value = false
   }
-  loadingPlatformDetail.value = false
 }
 
 const openPlatformDetail = async (platform: string) => {
@@ -2561,21 +2587,26 @@ const contests = ref<CoreContestListData[]>([])
 
 const getContests = async () => {
   loadingContests.value = true
-  const limit = 5
-  const offset = 0
-  const userId = user.value.userId
+  try {
+    const limit = 5
+    const offset = 0
+    const userId = user.value.userId
 
-  const response = await API.core.contest.list({ limit, offset, userId })
-  Toast.stdResponse(response, false)
+    const response = await API.core.contest.list({ limit, offset, userId })
+    Toast.stdResponse(response, false)
 
-  if (response.success) {
-    contests.value = response.data.data
+    if (response.success) {
+      contests.value = response.data.data
+    }
+  } finally {
+    // BIZ-06：失败也复位 loading。
     loadingContests.value = false
   }
 }
 
+// FE-11：外链必须带 noopener,noreferrer，避免新窗口持有 window.opener 并泄露 Referer。
 const toContest = (url: string) => {
-  window.open(url)
+  window.open(url, "_blank", "noopener,noreferrer")
 }
 
 const openDirectMessage = () => {

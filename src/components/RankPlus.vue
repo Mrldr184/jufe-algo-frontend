@@ -10,8 +10,9 @@
         <div class="change down" v-else-if="item.change < 0">⬇</div>
         <div class="change" v-else>-</div>
       </div>
+      <div v-if="rankData.data.length === 0" class="emptyTip">暂无榜单数据</div>
     </div>
-    <div class="pageNavigation">
+    <div class="pageNavigation" v-if="rankData.data.length > 0">
       <div class="group">
         <div class="pageButtons">
           <button>上一页</button>
@@ -42,6 +43,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue"
+import { buildPageWindow } from "@/components/rankPages"
 
 const props = defineProps({
   api: {
@@ -56,32 +58,16 @@ const props = defineProps({
 
 const jumppage = ref(1)
 
+// BIZ-16：该组件没有接入任何真实数据源（props.api 目前恒为空串），
+// 不再内置 10 条假榜单数据，改为空态提示；后续接入接口时只需在加载成功后填充 rankData。
 const rankData = ref({
-  data: [
-    { name: "张三", score: 1400, change: 1 },
-    { name: "李四", score: 1300, change: -1 },
-    { name: "王五", score: 1200, change: 0 },
-    { name: "赵六", score: 1145, change: 0 },
-    { name: "钱七", score: 1000, change: 0 },
-    { name: "孙八", score: 900, change: 1 },
-    { name: "周九", score: 400, change: -1 },
-    { name: "吴十", score: 300, change: -1 },
-    { name: "郑十一", score: 200, change: 0 },
-    { name: "王十二", score: 100, change: 0 },
-  ],
+  data: [] as Array<{ name: string; score: number; change: number }>,
   scoreUnit: "AC",
   currentPage: 1,
-  totalPage: 10,
+  totalPage: 0,
 })
 
-const pages = computed(() => {
-  const currentPage = rankData.value.currentPage
-  const totalPage = rankData.value.totalPage
-  if (totalPage <= 3) return Array.from({ length: totalPage }, (_, i) => i + 1)
-  if (currentPage <= 1) return [1, 2, 3]
-  if (currentPage >= totalPage - 1) return [totalPage - 2, totalPage - 1, totalPage]
-  return [currentPage - 1, currentPage, currentPage + 1]
-})
+const pages = computed(() => buildPageWindow(rankData.value.currentPage, rankData.value.totalPage))
 </script>
 
 <style scoped>
@@ -134,5 +120,12 @@ const pages = computed(() => {
 
 .name {
   flex-grow: 1;
+}
+
+.emptyTip {
+  padding: 24px 0;
+  text-align: center;
+  font-size: var(--text-base);
+  color: var(--text-light-color);
 }
 </style>

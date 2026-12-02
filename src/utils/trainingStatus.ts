@@ -1,4 +1,6 @@
 import type { CoreStatisticPeriodData, CoreSubmitLogGetByIdData } from "@/utils/api"
+import { getShanghaiHour, formatShanghaiDateKey } from "@/utils/date"
+import { isAcceptedStatus } from "@/utils/verdict"
 
 export type TrainingStatusTone =
   "steady" | "rising" | "warning" | "intense" | "night" | "explore" | "neutral"
@@ -33,16 +35,6 @@ const toNumber = (value: unknown): number => {
   return Number.isFinite(n) ? n : 0
 }
 
-const isAccepted = (status: string): boolean => {
-  const normalized = status.trim().toLowerCase()
-  return (
-    normalized === "ac" ||
-    normalized.includes("accepted") ||
-    normalized.includes("答案正确") ||
-    normalized.includes("通过")
-  )
-}
-
 const daysSince = (timestamp?: string | number | null): number | null => {
   const time = toNumber(timestamp)
   if (!time) return null
@@ -52,7 +44,7 @@ const daysSince = (timestamp?: string | number | null): number | null => {
 const recentNightRatio = (logs: CoreSubmitLogGetByIdData[]): number | null => {
   if (logs.length < 8) return null
   const nightCount = logs.filter((log) => {
-    const hour = new Date(toNumber(log.time) * 1000).getHours()
+    const hour = getShanghaiHour(toNumber(log.time))
     return hour >= 23 || hour < 6
   }).length
   return nightCount / logs.length
@@ -71,7 +63,7 @@ const problemKey = (log: CoreSubmitLogGetByIdData): string => {
 const recentAcceptedCount = (logs: CoreSubmitLogGetByIdData[]): number => {
   const acceptedProblems = new Set<string>()
   logs.forEach((log) => {
-    if (isAccepted(log.status)) {
+    if (isAcceptedStatus(log.status)) {
       acceptedProblems.add(problemKey(log))
     }
   })
@@ -94,11 +86,44 @@ const activeDays = (logs: CoreSubmitLogGetByIdData[]): number => {
       .map((log) => {
         const time = toNumber(log.time)
         if (!time) return ""
-        return new Date(time * 1000).toISOString().slice(0, 10)
+        return formatShanghaiDateKey(time)
       })
       .filter(Boolean),
   )
   return days.size
+}
+
+/**
+ * 页面统一 AC 率口径（BIZ-02，与 Home.vue / Profile.vue 的“AC率”一致）：
+ * 分子 = 去重 AC 题数（后端 period.ac.* 按 user+platform+problem 去重），分母 = 提交次数（period.submit.*）。
+ * 该指标既不是“提交通过率”，也不是“题目解决率”，页面说明必须使用同一口径，避免同页数字打架。
+ */
+export const computeAcRate = (acProblems: unknown, submitCount: unknown): number | null => {
+  const ac = Math.max(0, toNumber(acProblems))
+  const submits = Math.max(0, toNumber(submitCount))
+  if (submits <= 0) return null
+  return Math.min(1, ac / submits)
+}
+
+/** 提交通过率 = AC 提交次数 / 提交次数（仅日志窗口内可计算，禁止与页面“AC率”混用） */
+export const computeSubmitAcceptRate = (logs: CoreSubmitLogGetByIdData[] = []): number | null => {
+  if (logs.length === 0) return null
+  const accepted = logs.filter((log) => isAcceptedStatus(log.status)).length
+  return accepted / logs.length
+}
+
+/** 题目解决率 = 去重 AC 题数 / 去重尝试题数（仅日志窗口内可计算） */
+export const computeProblemSolveRate = (logs: CoreSubmitLogGetByIdData[] = []): number | null => {
+  const attempted = new Set<string>()
+  const solved = new Set<string>()
+  logs.forEach((log) => {
+    const key = problemKey(log)
+    if (!key) return
+    attempted.add(key)
+    if (isAcceptedStatus(log.status)) solved.add(key)
+  })
+  if (attempted.size === 0) return null
+  return solved.size / attempted.size
 }
 
 const topPlatforms = (logs: CoreSubmitLogGetByIdData[]): string[] => {
@@ -128,8 +153,9 @@ export const buildTrainingStatuses = ({
   const thisMonthSubmit = toNumber(period?.submit?.thisMonth)
   const totalAc = toNumber(period?.ac?.total)
   const totalSubmit = toNumber(period?.submit?.total)
-  const weeklyAcceptRate = thisWeekSubmit > 0 ? thisWeekAc / thisWeekSubmit : null
-  const totalAcceptRate = totalSubmit > 0 ? totalAc / totalSubmit : null
+  // BIZ-02：统一使用页面同款「去重 AC 题数 / 提交次数」口径，不再另算一套数字
+  const weeklyAcRate = computeAcRate(thisWeekAc, thisWeekSubmit)
+  const totalAcRate = computeAcRate(totalAc, totalSubmit)
   const inactiveDays = daysSince(lastSubmit ?? recentLogs[0]?.time)
   const nightRatio = recentNightRatio(recentLogs)
   const platformCount = uniqueRecentPlatforms(recentLogs)
@@ -164,8 +190,8 @@ export const buildTrainingStatuses = ({
   }
 
   if (
-    (thisWeekSubmit >= 20 && weeklyAcceptRate !== null && weeklyAcceptRate < 0.35) ||
-    (totalSubmit >= 80 && totalAcceptRate !== null && totalAcceptRate < 0.35)
+    (thisWeekSubmit >= 20 && weeklyAcRate !== null && weeklyAcRate < 0.35) ||
+    (totalSubmit >= 80 && totalAcRate !== null && totalAcRate < 0.35)
   ) {
     pushUnique(badges, {
       label: "WA 战神",
@@ -231,7 +257,8 @@ export const buildTrainingPortrait = ({
   const thisMonthSubmit = toNumber(period?.submit?.thisMonth)
   const totalAc = toNumber(period?.ac?.total)
   const totalSubmit = toNumber(period?.submit?.total)
-  const acceptRate = totalSubmit > 0 ? totalAc / totalSubmit : null
+  // BIZ-02：画像判断同样使用页面统一口径，避免与页面对数不一致
+  const acceptRate = computeAcRate(totalAc, totalSubmit)
   const inactiveDays = daysSince(lastSubmit ?? recentLogs[0]?.time)
   const logs30 = logsInRange(recentLogs, 30)
   const logs60 = logsInRange(recentLogs, 60)

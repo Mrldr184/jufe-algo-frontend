@@ -60,6 +60,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue"
+import { buildCountMap, dateFromYearDay, resolveHeatmapColor } from "@/components/heatmapUtils"
 
 /**
  * 贡献日历
@@ -108,10 +109,14 @@ const yearArray = computed(() => {
   return Array.from(years).reverse()
 })
 
+// 数据索引：把 props.data 建成 Map，渲染时按日期 O(1) 命中（BIZ-09），
+// 避免每个方块都对 props.data 做一次线性 find。
+const countMap = computed(() => buildCountMap(props.data))
+
 const setInfo = (day: number) => {
   info.value = {
-    date: getDateByYearAndDay(selectedYear.value, day),
-    count: getCountByYearAndDay(selectedYear.value, day),
+    date: getDateByYearAndDay(day),
+    count: getCountByYearAndDay(day),
   }
 }
 
@@ -125,43 +130,13 @@ const mod = (n: number, m: number): number => {
   return ((n % m) + m) % m
 }
 
-// 日期补零
-const padZero = (num: number) => {
-  return num < 10 ? "0" + num : num.toString()
-}
+const getDateByYearAndDay = (day: number): string => dateFromYearDay(selectedYear.value, day)
 
-const getDateByYearAndDay = (year: number, day: number) => {
-  const dateObj = new Date(selectedYear.value, 0, day)
-  const date = `${dateObj.getFullYear()}-${padZero(dateObj.getMonth() + 1)}-${padZero(dateObj.getDate())}`
-  return date
-}
+const getCountByYearAndDay = (day: number): number =>
+  countMap.value.get(getDateByYearAndDay(day)) || 0
 
-const getCountByYearAndDay = (year: number, day: number) => {
-  const dateObj = new Date(selectedYear.value, 0, day)
-  const date = `${dateObj.getFullYear()}-${padZero(dateObj.getMonth() + 1)}-${padZero(dateObj.getDate())}`
-  const count = props.data.find((item) => item.date === date)?.count || 0
-  return count
-}
-
-// 根据天数获取颜色
-const getBlockColor = (day: number) => {
-  const count = getCountByYearAndDay(selectedYear.value, day)
-
-  // 颜色梯度
-  if (count === 0) {
-    return "rgba(0, 160, 0, 0)"
-  } else if (count <= 1) {
-    return "rgba(0, 160, 0, 0.2)"
-  } else if (count <= 2) {
-    return "rgba(0, 160, 0, 0.4)"
-  } else if (count <= 6) {
-    return "rgba(0, 160, 0, 0.6)"
-  } else if (count <= 12) {
-    return "rgba(0, 160, 0, 0.8)"
-  } else {
-    return "rgba(0, 160, 0, 1)"
-  }
-}
+// 根据天数获取颜色：色阶统一走主题变量 --heatmap-ac-color（BIZ-17），阈值与旧实现一致。
+const getBlockColor = (day: number): string => resolveHeatmapColor(getCountByYearAndDay(day))
 
 // 用户点击更改年份
 const changeYear = (year: number) => {
@@ -176,6 +151,8 @@ const emit = defineEmits<{
 
 <style scoped>
 .ACCalendar {
+  /* 热力图色阶主题变量（BIZ-17）：默认沿用原绿色，主题层如需整体换色只覆盖该变量即可。 */
+  --heatmap-ac-color: #00a000;
   width: 100%;
   max-width: 100%;
   min-width: 0;

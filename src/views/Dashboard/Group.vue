@@ -217,7 +217,7 @@
 <script setup lang="ts">
 import API from "@/utils/api"
 import Toast from "@/utils/toast"
-import { computed, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useRouter } from "vue-router"
 import type {
   UserGroupListResponse,
@@ -427,10 +427,13 @@ onMounted(() => {
   getGroupData(1)
 })
 
-if (inputTimer) {
-  clearTimeout(inputTimer)
-  inputTimer = null
-}
+onBeforeUnmount(() => {
+  // BIZ-12：搜索防抖定时器必须在卸载时清理，避免离开页面后回调仍触发请求。
+  if (inputTimer) {
+    clearTimeout(inputTimer)
+    inputTimer = null
+  }
+})
 </script>
 
 <style scoped>
