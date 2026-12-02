@@ -5,6 +5,7 @@
  * 排行榜数据来自后端 GET /v1/core/statistic/ranking（一次聚合，替代逐用户 N+1 请求）。
  */
 import type { CoreStatisticRankingItem } from "@/utils/api"
+import { buildShanghaiDateRange, formatShanghaiDate, MAX_HEATMAP_DAYS } from "@/utils/date"
 import { buildTrainingStatuses, type TrainingStatusBadge } from "@/utils/trainingStatus"
 
 /** 排名字表格一行（字段与原 Statistics.vue 本地结构保持一致，模板无需改动）。 */
@@ -89,22 +90,35 @@ export const mapTeamRankingRows = (
   })
 }
 
-const padTwo = (value: number): string => (value < 10 ? `0${value}` : String(value))
-
-/** 后端热力图接口要求 YYYY-MM-DD（此前前端传 20230101，后端 1B 起会直接 400）。 */
-export const formatDateParam = (date: Date): string =>
-  `${date.getFullYear()}-${padTwo(date.getMonth() + 1)}-${padTwo(date.getDate())}`
+/** 后端热力图接口要求 YYYY-MM-DD（Asia/Shanghai）；统一由 date.ts 生成，禁止本地拼 YYYYMMDD。 */
+export const formatDateParam = (date: Date): string => formatShanghaiDate(date)
 
 export interface HeatmapDateRange {
   startDate: string
   endDate: string
 }
 
-/** 热力图请求区间：默认从 startYear-01-01 到今天，使用后端要求的 YYYY-MM-DD 格式。 */
-export const buildHeatmapRange = (now: Date = new Date(), startYear = 2023): HeatmapDateRange => ({
-  startDate: `${startYear}-01-01`,
-  endDate: formatDateParam(now),
-})
+/**
+ * 热力图请求区间：结束日为上海今天，跨度收敛到 ≤400 天（与后端 maxHeatmapDays 一致）。
+ * 旧实现固定从 startYear-01-01 起（2023→今 >1400 天），会被后端直接 400。
+ */
+export const buildHeatmapRange = (
+  now: Date = new Date(),
+  maxDays = MAX_HEATMAP_DAYS,
+): HeatmapDateRange => buildShanghaiDateRange(now, maxDays)
+
+/**
+ * 比率展示（BIZ-07）：分母非法或 ≤0 时显示 "—"，否则保留两位百分比，不出现 NaN/Infinity。
+ */
+export const formatRatePercent = (part: number, total: number): string => {
+  const numerator = Number(part)
+  const denominator = Number(total)
+  if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) {
+    return "—"
+  }
+  const value = (numerator / denominator) * 100
+  return Number.isFinite(value) ? `${value.toFixed(2)}%` : "—"
+}
 
 /** 解析 YYYY-MM-DD 为本地当天 00:00 毫秒；非法值返回 0（避免 new Date 得到 NaN 后排序错乱）。 */
 export const parseDayStartMs = (value: string): number => {

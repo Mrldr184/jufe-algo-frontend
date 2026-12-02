@@ -322,6 +322,7 @@ import { computed, onMounted, ref } from "vue"
 import API from "@/utils/api"
 import Toast from "@/utils/toast"
 import LoadingOverlay from "@/components/LoadingOverlay.vue"
+import { progressPercent } from "@/views/profileStats"
 import type { OperationLogItem, SpiderAuditItem, SpiderJobInfo } from "@/utils/api"
 
 const loading = ref(false)
@@ -637,7 +638,8 @@ const sourceLabel = (source: string) => {
 const jobProgress = (job: SpiderJobInfo) => {
   if (job.status === "success") return 100
   if (job.totalPlatforms <= 0) return job.status === "running" ? 20 : 8
-  return Math.max(8, Math.min(100, Math.round((job.finishedPlatforms / job.totalPlatforms) * 100)))
+  // BIZ-07：totalPlatforms 为 0 时不再产生 NaN（progressPercent 兜底 8）。
+  return progressPercent(job.finishedPlatforms, job.totalPlatforms)
 }
 
 const formatTime = (timestamp: number) => {

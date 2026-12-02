@@ -515,6 +515,7 @@ import API, {
 } from "@/utils/api"
 import Toast from "@/utils/toast"
 import Analyse from "@/utils/analyse"
+import { buildHeatmapRange, formatRatePercent } from "@/utils/statistics"
 import { useUserStore } from "@/stores/user"
 import LoadingOverlay from "@/components/LoadingOverlay.vue"
 import BulletinBoard from "@/components/BulletinBoard.vue"
@@ -585,20 +586,15 @@ const dynamicYear = ref<number>(new Date().getFullYear())
 const handleYearChange = (year: number) => {
   dynamicYear.value = year
 }
-const padZero = (num: number): string => {
-  return num < 10 ? "0" + num : num.toString()
-}
 
 const getHeatmapData = async () => {
   loadingHeatmap.value = true
   try {
-    const dateObj = new Date()
-    const date =
-      dateObj.getFullYear() + padZero(dateObj.getMonth() + 1) + padZero(dateObj.getDate())
-
+    // 统一由 utils/statistics 生成 YYYY-MM-DD + ≤400 天窗口（后端 1B 起的 Heatmap 校验）
+    const { startDate, endDate } = buildHeatmapRange()
     const baseRequest: CoreStatisticHeatmapRequest = {
-      startDate: "20230101",
-      endDate: date,
+      startDate,
+      endDate,
       isAc: false,
     }
 
@@ -821,10 +817,7 @@ watch(
   { deep: true },
 )
 
-const formatRate = (ac: number, submit: number): string => {
-  if (!submit) return "0.00%"
-  return `${((ac / submit) * 100).toFixed(2)}%`
-}
+const formatRate = (ac: number, submit: number): string => formatRatePercent(ac, submit)
 
 const platformBreakdown = (metric: PeriodMetricKey) => {
   return platformPeriodData.value.map((item) => {

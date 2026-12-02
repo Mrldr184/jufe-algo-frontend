@@ -3,6 +3,8 @@ import {
   formatAverage,
   formatStatValue,
   percentOf,
+  percentageOrNaN,
+  progressPercent,
   safeAverage,
   safePercentage,
 } from "../profileStats"
@@ -58,5 +60,33 @@ describe("formatAverage", () => {
   it("除零结果（Infinity/NaN）显示占位符", () => {
     expect(formatAverage(Number.POSITIVE_INFINITY)).toBe("—")
     expect(formatAverage(Number.NaN)).toBe("—")
+  })
+})
+
+describe("percentageOrNaN（BIZ-07 除零显示）", () => {
+  it("正常百分比", () => {
+    expect(percentageOrNaN(1, 4)).toBe(25)
+    expect(percentageOrNaN(0, 4)).toBe(0)
+  })
+
+  it('分母为 0/非法返回 NaN，展示层转 "—"', () => {
+    expect(Number.isNaN(percentageOrNaN(5, 0))).toBe(true)
+    expect(Number.isNaN(percentageOrNaN(0, 0))).toBe(true)
+    expect(Number.isNaN(percentageOrNaN(Number.NaN, 3))).toBe(true)
+    expect(formatStatValue(percentageOrNaN(5, 0))).toBe("—")
+  })
+})
+
+describe("progressPercent（进度条除零兜底）", () => {
+  it("正常进度并 clamp 到 0~100", () => {
+    expect(progressPercent(1, 4)).toBe(25)
+    expect(progressPercent(0, 4)).toBe(8)
+    expect(progressPercent(10, 4)).toBe(100)
+  })
+
+  it("分母为 0/非法时回退到最小可见值，不产生 NaN", () => {
+    expect(progressPercent(3, 0)).toBe(8)
+    expect(progressPercent(Number.NaN, Number.NaN)).toBe(8)
+    expect(Number.isNaN(progressPercent(1, 0))).toBe(false)
   })
 })

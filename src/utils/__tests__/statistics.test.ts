@@ -5,6 +5,7 @@ import {
   calculateDataZoomRange,
   formatDateParam,
   formatHeatmapAxisDate,
+  formatRatePercent,
   mapTeamRankingRows,
   mapUserRankingRows,
   parseDayStartMs,
@@ -121,11 +122,34 @@ describe("heatmap date helpers", () => {
     expect(formatDateParam(new Date(2026, 11, 2))).toBe("2026-12-02")
   })
 
-  it("builds heatmap range in backend expected format", () => {
-    expect(buildHeatmapRange(new Date(2026, 11, 2))).toEqual({
-      startDate: "2023-01-01",
+  it("builds heatmap range in YYYY-MM-DD and <=400 days（修复 400 回归）", () => {
+    const range = buildHeatmapRange(new Date("2026-12-02T04:00:00Z"))
+    expect(range).toEqual({ startDate: "2025-10-29", endDate: "2026-12-02" })
+    const spanDays =
+      (Date.parse(`${range.endDate}T00:00:00Z`) - Date.parse(`${range.startDate}T00:00:00Z`)) /
+        86400000 +
+      1
+    expect(spanDays).toBe(400)
+  })
+
+  it("clamps heatmap range to backend max span", () => {
+    expect(buildHeatmapRange(new Date("2026-12-02T04:00:00Z"), 5000)).toEqual({
+      startDate: "2025-10-29",
       endDate: "2026-12-02",
     })
+    expect(buildHeatmapRange(new Date("2026-12-02T04:00:00Z"), 1)).toEqual({
+      startDate: "2026-12-02",
+      endDate: "2026-12-02",
+    })
+  })
+
+  it("formats rate with dash instead of NaN", () => {
+    expect(formatRatePercent(1, 4)).toBe("25.00%")
+    expect(formatRatePercent(0, 4)).toBe("0.00%")
+    expect(formatRatePercent(5, 0)).toBe("—")
+    expect(formatRatePercent(0, 0)).toBe("—")
+    expect(formatRatePercent(Number.NaN, 3)).toBe("—")
+    expect(formatRatePercent(3, Number.NaN)).toBe("—")
   })
 
   it("parses day start and rejects invalid values", () => {

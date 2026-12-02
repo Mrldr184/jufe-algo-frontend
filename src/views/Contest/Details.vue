@@ -304,17 +304,10 @@ const selectedGroupId = ref<number>(-1)
 const groups = ref<{ id: number; name: string }[]>([])
 
 const loadGroups = async () => {
-  const collected: { id: number; name: string }[] = []
-  let page = 1
-  while (true) {
-    const resp = await API.user.group.list(page)
-    if (!resp.success) break
-    collected.push(...resp.data.list.map((g: any) => ({ id: Number(g.id), name: g.name })))
-    const totalPage = Math.max(1, Number(resp.data.totalPage || 1))
-    if (page >= totalPage) break
-    page += 1
-  }
-  groups.value = collected
+  // BIZ-15：后端 group.ListReply 无 totalPage 且只认 page/size，统一走 listAll 循环取全量。
+  const response = await API.user.group.listAll()
+  if (!response.success) return
+  groups.value = response.data.list.map((g) => ({ id: Number(g.id), name: g.name }))
 }
 
 const groupNameById = computed(() => {

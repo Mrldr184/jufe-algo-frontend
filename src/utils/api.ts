@@ -8,6 +8,13 @@ import Validate from "../utils/validate"
 import { useUserStore } from "@/stores/user"
 import { hashPassword } from "@/utils/hash"
 import Link from "./link"
+import {
+  isLastPage,
+  MAX_PAGE_FETCH,
+  mergePageItems,
+  normalizePageSize,
+  totalPagesOf,
+} from "./pagination"
 import type { User as UserProfileGetByIdResponse, platform } from "./type"
 
 const recordLocalPasswordChangeSuccess = (userId: number) => {
@@ -1364,23 +1371,77 @@ export default class API {
       },
     },
     group: {
-      list: async (page: number): Promise<stdResponse<UserGroupListResponse>> => {
+      /**
+       * 分组列表（BIZ-15）：后端 `group.ListRequest` 只认 `page`/`size`（不是 pageNum/pageSize），
+       * 且 `ListReply` 只有 list/total、没有 totalPage；前端不要依赖 totalPage 字段。
+       */
+      list: async (page: number, pageSize = 5): Promise<stdResponse<UserGroupListResponse>> => {
+        const size = normalizePageSize(pageSize, 5)
         return apiCall<UserGroupListResponse>(
           () =>
             httpClient.get<UserGroupListResponse>("/api/user/group/list", {
-              params: { pageNum: page, pageSize: 5 },
+              params: { page, size },
             }),
           (response) => {
             if (response.status !== 200) return { message: "获取分组列表失败" }
-            response.data.currentPage = page
+            const body = response.data || {}
+            const total = Number((body as any).total) || 0
             return {
-              data: response.data,
-              message: response.data.message || "获取分组列表成功",
+              data: {
+                list: Array.isArray(body.list) ? body.list : [],
+                total,
+                totalPage: totalPagesOf(total, size),
+                currentPage: page,
+              },
+              message: body.message || "获取分组列表成功",
             }
           },
           "获取分组列表失败",
           { list: [], total: 0, totalPage: 0, currentPage: page },
         )
+      },
+      /**
+       * 拉取全部分组（BIZ-15）：循环取页直到“本页条数 < size”为止，不依赖 totalPage。
+       * 供教练下拉框、组筛选等需要全量的场景使用。
+       */
+      listAll: async (pageSize = 100): Promise<stdResponse<UserGroupListResponse>> => {
+        const size = normalizePageSize(pageSize, 100)
+        const pages: Group[][] = []
+        let total = 0
+        const stdRes: stdResponse<UserGroupListResponse> = {
+          message: "",
+          success: false,
+          data: { list: [], total: 0, totalPage: 0, currentPage: 1 },
+        }
+        try {
+          for (let page = 1; page <= MAX_PAGE_FETCH; page += 1) {
+            const response = await httpClient.get("/api/user/group/list", {
+              params: { page, size },
+            })
+            const body = response.data || {}
+            const failure = readBusinessFailure(body)
+            if (failure.failed) {
+              stdRes.message = failure.message || "获取分组列表失败"
+              return stdRes
+            }
+            const list: Group[] = Array.isArray(body.list) ? body.list : []
+            total = Math.max(total, Number(body.total) || 0)
+            pages.push(list)
+            if (isLastPage(list.length, size)) break
+          }
+          stdRes.success = true
+          stdRes.message = "获取分组列表成功"
+          stdRes.data = {
+            list: mergePageItems(pages, (item) => Number((item as Group).id)),
+            total,
+            totalPage: totalPagesOf(total, size),
+            currentPage: 1,
+          }
+        } catch (error: any) {
+          logApiError(error)
+          stdRes.message = normalizeApiError(error, "获取分组列表失败")
+        }
+        return stdRes
       },
       create: async (
         request: UserGroupCreateRequest,

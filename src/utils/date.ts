@@ -49,6 +49,39 @@ export const formatShanghaiDateKey = (timeSeconds: number): string => {
 export const formatShanghaiMonthKey = (timeSeconds: number): string =>
   formatShanghaiDateKey(timeSeconds).slice(0, 7)
 
+/** 日期对象 → Asia/Shanghai 日期 key（YYYY-MM-DD） */
+export const formatShanghaiDate = (date: Date = new Date()): string => {
+  const parts = shanghaiDateParts(date)
+  return `${parts.year}-${padTwo(parts.month)}-${padTwo(parts.day)}`
+}
+
+/** 后端热力图接口允许的最大日期跨度（含首尾），与 backend maxHeatmapDays 保持一致 */
+export const MAX_HEATMAP_DAYS = 400
+
+export interface ShanghaiDateRange {
+  startDate: string
+  endDate: string
+}
+
+/**
+ * 构造热力图接口请求区间（修复 Heatmap 400 回归）：
+ * - startDate/endDate 统一为 YYYY-MM-DD（Asia/Shanghai）；
+ * - 跨度收敛到 ≤ maxDays 天（含首尾），默认 400，绝不超出后端校验。
+ */
+export const buildShanghaiDateRange = (
+  now: Date = new Date(),
+  maxDays: number = MAX_HEATMAP_DAYS,
+): ShanghaiDateRange => {
+  const parsed = Number(maxDays)
+  const days = Number.isFinite(parsed)
+    ? Math.min(MAX_HEATMAP_DAYS, Math.max(1, Math.floor(parsed)))
+    : MAX_HEATMAP_DAYS
+  return {
+    startDate: formatShanghaiDate(new Date(now.getTime() - (days - 1) * DAY_MS)),
+    endDate: formatShanghaiDate(now),
+  }
+}
+
 /** 秒级时间戳 → Asia/Shanghai 小时（0-23），用于夜间/时段口径 */
 export const getShanghaiHour = (timeSeconds: number): number =>
   shanghaiDateParts(new Date(Number(timeSeconds || 0) * 1000)).hour

@@ -32,6 +32,29 @@ export const percentOf = (part: number, total: number): number => {
   return Number.isFinite(result) ? result : 0
 }
 
+/**
+ * 百分比数值（BIZ-07）：分母非法/≤0 时返回 NaN，交由 formatStatValue/formatAverage 显示 "—"，
+ * 避免“0 提交用户”的 AC 率被误显示为 0。
+ */
+export const percentageOrNaN = (part: number, total: number): number => {
+  const numerator = Number(part)
+  const denominator = Number(total)
+  if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) {
+    return Number.NaN
+  }
+  const result = (numerator / denominator) * 100
+  return Number.isFinite(result) ? result : Number.NaN
+}
+
+/**
+ * 进度条百分比（0~100，最小 min 保证可见）：分母非法/≤0 时回退到 min，
+ * 替代 Math.round((a / b) * 100) 在 b=0 时产生 NaN（BIZ-07）。
+ */
+export const progressPercent = (part: number, total: number, min = 8): number => {
+  const value = percentOf(part, total)
+  return Math.max(min, Math.min(100, Math.round(value)))
+}
+
 /** 统计值展示：非有限数显示 "—"；整数原样，小数保留两位（与旧模板一致）。 */
 export const formatStatValue = (value: number): string => {
   const parsed = Number(value)

@@ -216,6 +216,7 @@
 
 <script setup lang="ts">
 import API from "@/utils/api"
+import { totalPagesOf } from "@/utils/pagination"
 import Toast from "@/utils/toast"
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useRouter } from "vue-router"
@@ -262,14 +263,15 @@ const groupPages = computed(() => {
 })
 
 const getGroupData = async (page: number) => {
-  const response = await API.user.group.list(page)
+  const response = await API.user.group.list(page, 5)
   Toast.stdResponse(response, false)
 
   if (response.success) {
     groupJumpPage.value = page
     groupData.value = response.data
     groupData.value.currentPage = page
-    groupData.value.totalPage = Math.ceil(groupData.value.total / 5)
+    // BIZ-15：后端只返回 total，总页数由前端按 pageSize 计算（total 可能是 int64 字符串）。
+    groupData.value.totalPage = totalPagesOf(groupData.value.total, 5)
   }
 }
 

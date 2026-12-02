@@ -43,6 +43,7 @@ import BaseLayout from "@/components/BaseLayout.vue"
 import type { UserAuthRegisterRequest as FormData } from "@/utils/api"
 import Toast from "@/utils/toast"
 import API from "@/utils/api"
+import Validate, { MIN_PASSWORD_LENGTH } from "@/utils/validate"
 
 const router = useRouter()
 
@@ -61,6 +62,11 @@ const formData = ref<FormData>({
 
 // 处理注册
 const handleRegister = async () => {
+  // SEC-15：表单先校验原始密码长度（与后端 >=8 位一致），不通过不发请求。
+  if (!Validate.checkPassword(formData.value.password)) {
+    Toast.error(`密码长度至少为 ${MIN_PASSWORD_LENGTH} 位`)
+    return
+  }
   wait.value = true
 
   const response = await API.user.auth.register(formData.value)

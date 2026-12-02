@@ -346,6 +346,7 @@
 import API from "@/utils/api"
 import Toast from "@/utils/toast"
 import LoadingOverlay from "@/components/LoadingOverlay.vue"
+import { progressPercent } from "@/views/profileStats"
 import { computed, onMounted, ref } from "vue"
 import { useRouter } from "vue-router"
 import type { SpiderJobInfo, UserRole } from "@/utils/api"
@@ -483,25 +484,15 @@ const openEditModal = async (user: User) => {
   }
 }
 
-// BIZ-15：分组下拉原来只取第 1 页（每页 5 条），分组多时看不全；
-// 这里先取第 1 页拿到总页数，再并行拉取其余页，合并成全量分组。
+// BIZ-15：后端 group.ListReply 没有 totalPage，且只认 page/size；
+// 统一走 listAll（循环取页直到不足一页）拿到全量分组，修复"下拉只有第一页"。
 const loadGroups = async () => {
-  const first = await API.user.group.list(1)
-  if (!first.success) {
-    Toast.stdResponse(first, false)
+  const response = await API.user.group.listAll()
+  if (!response.success) {
+    Toast.stdResponse(response, false)
     return
   }
-  const totalPage = Number(first.data.totalPage) || 0
-  const restPages = Array.from({ length: Math.max(0, totalPage - 1) }, (_, index) => index + 2)
-  const rest = await Promise.all(restPages.map((page) => API.user.group.list(page)))
-  const failed = rest.find((item) => !item.success)
-  if (failed) {
-    Toast.stdResponse(failed, false)
-  }
-  const allGroups = [first, ...rest]
-    .filter((item) => item.success)
-    .flatMap((item) => item.data.list)
-  groups.value = allGroups.map((g: any) => ({ id: g.id, name: g.name }))
+  groups.value = response.data.list.map((g) => ({ id: g.id, name: g.name }))
 }
 
 const closeRoleModal = () => {
@@ -777,7 +768,8 @@ const formatTaskTime = (time: number) => {
 const jobProgress = (job: SpiderJobInfo) => {
   if (job.status === "success") return 100
   if (job.totalPlatforms <= 0) return job.status === "running" ? 20 : 8
-  return Math.max(8, Math.min(100, Math.round((job.finishedPlatforms / job.totalPlatforms) * 100)))
+  // BIZ-07：totalPlatforms 为 0 时不再产生 NaN（progressPercent 兜底 8）。
+  return progressPercent(job.finishedPlatforms, job.totalPlatforms)
 }
 
 const refresh = () => {

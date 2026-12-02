@@ -909,6 +909,7 @@ import { useRoute, useRouter } from "vue-router"
 import Confirm from "@/components/confirm.vue"
 import LoadingOverlay from "@/components/LoadingOverlay.vue"
 import { useUserStore } from "@/stores/user"
+import { buildHeatmapRange } from "@/utils/statistics"
 import API from "@/utils/api"
 import type {
   CoreContestListData,
@@ -943,8 +944,9 @@ import {
   formatAverage,
   formatStatValue,
   percentOf,
+  percentageOrNaN,
+  progressPercent,
   safeAverage,
-  safePercentage,
 } from "@/views/profileStats"
 
 const AsyncLineChart = defineAsyncComponent(() => import("@/components/AsyncLineChart.vue"))
@@ -1485,7 +1487,8 @@ const teamDashboard = computed<TeamDashboard>(() => {
 
 const teamMemberBarWidth = (weekAc: number) => {
   const max = Math.max(...teamDashboard.value.members.map((member) => member.weekAc), 1)
-  return Math.max(8, Math.round((weekAc / max) * 100))
+  // BIZ-07：统一走 progressPercent，避免除零产生 NaN（max 已兜底 1，仍保持一处实现）。
+  return progressPercent(weekAc, max)
 }
 
 // 增加占位数据，保证刷新时页面变化小
@@ -1901,22 +1904,16 @@ interface HeatmapData {
 const submitTrendData = ref<HeatmapData[]>([])
 const acTrendData = ref<HeatmapData[]>([])
 
-const padZero = (num: number): string => {
-  return num < 10 ? "0" + num : num.toString()
-}
-
 const getHeatmapData = async () => {
   loadingHeatmap.value = true
   try {
-    const dateObj = new Date()
-    const date =
-      dateObj.getFullYear() + padZero(dateObj.getMonth() + 1) + padZero(dateObj.getDate())
-
+    // 统一由 utils/statistics 生成 YYYY-MM-DD + ≤400 天窗口（后端 1B 起的 Heatmap 校验）。
+    const { startDate, endDate } = buildHeatmapRange()
     // BIZ-10：提交/AC 两张热力图互相独立，并行请求，避免串行等待。
     const baseRequest = {
       userId: user.value.userId,
-      startDate: "20230101",
-      endDate: date,
+      startDate,
+      endDate,
     }
     const [response1, response2] = await Promise.all([
       API.core.statistic.heatmap({ ...baseRequest, isAc: false }),
@@ -2246,8 +2243,8 @@ const getData = async () => {
           },
           percentage: {
             title: "AC率 ",
-            value: safePercentage(userData.ac.total, userData.submit.total),
-            ave: safePercentage(globalData.ac.total, globalData.submit.total),
+            value: percentageOrNaN(userData.ac.total, userData.submit.total),
+            ave: percentageOrNaN(globalData.ac.total, globalData.submit.total),
             grow: undefined,
           },
         },
@@ -2284,8 +2281,8 @@ const getData = async () => {
           },
           percentage: {
             title: "AC率",
-            value: safePercentage(userData.ac.total, userData.submit.total),
-            ave: safePercentage(globalData.ac.total, globalData.submit.total),
+            value: percentageOrNaN(userData.ac.total, userData.submit.total),
+            ave: percentageOrNaN(globalData.ac.total, globalData.submit.total),
             grow: undefined,
           },
         },

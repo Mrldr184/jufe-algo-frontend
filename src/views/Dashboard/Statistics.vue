@@ -451,7 +451,7 @@ const getGroupCount = async () => {
 
   if (response.success) {
     Toast.stdResponse(response, false)
-    groupCount.value = response.data.total
+    groupCount.value = Number(response.data.total) || 0
   }
 }
 
