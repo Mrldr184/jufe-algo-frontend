@@ -64,6 +64,12 @@ location /api/ {
     return 404;
 }
 
+# 阶段 2 浏览器插件静态资源占位（docs/18 H-01 / BUG-06）：文件不存在必须 404，
+# 不能回退到 SPA index.html（油猴会把 200 HTML 当脚本 → 静默失败）。
+location /userscript/ {
+    try_files $uri =404;
+}
+
 location / {
     try_files $uri $uri/ /index.html;
 }

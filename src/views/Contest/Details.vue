@@ -500,6 +500,9 @@ onMounted(() => {
 @import "@/assets/css/navagation.css";
 
 .contest-detail-page {
+  /* BUG-04：≤860px 时 BaseLayout 的 .view-content 是 align-items:center 的 flex 列，
+     没有宽度的子项会收缩成内容宽并居中，导致 ≤480px 出现负 x 溢出。 */
+  width: 100%;
   min-width: 0;
   overflow-x: hidden;
 }

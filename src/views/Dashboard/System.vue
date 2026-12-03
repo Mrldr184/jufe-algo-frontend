@@ -37,7 +37,7 @@
           </div>
           <div class="ops-card">
             <span>操作日志</span>
-            <strong>{{ operationLogs.length }}</strong>
+            <strong>{{ operationUserTotal + operationCoreTotal }}</strong>
             <em>用户服务 + 核心数据服务</em>
           </div>
         </div>
@@ -79,14 +79,14 @@
           <span class="title-text">运维审计</span>
         </div>
         <div class="header-tabs">
-          <span class="tab" @click="loadOperationLogs">刷新</span>
+          <span class="tab" @click="reloadOperationLogs">刷新</span>
         </div>
       </div>
       <div class="content" style="position: relative">
         <LoadingOverlay :show="loadingOperationLogs" />
         <div class="log-toolbar">
           <input v-model="operationAction" type="text" placeholder="按 action 精确筛选，可留空" />
-          <button class="action-btn" @click="loadOperationLogs">查看日志</button>
+          <button class="action-btn" @click="reloadOperationLogs">查看日志</button>
         </div>
         <div class="hint">
           记录改角色、删用户、清缓存、重爬数据、改团队等高风险操作，方便线上问题回溯。
@@ -116,6 +116,50 @@
           </div>
         </div>
         <div v-else class="empty">暂无操作日志。</div>
+        <div class="pageNavigation operation-pagination" v-if="operationTotalPages > 1">
+          <div class="group">
+            <button
+              class="page-nav-btn"
+              :disabled="operationPage <= 1"
+              @click="changeOperationPage(operationPage - 1)"
+            >
+              上一页
+            </button>
+            <div class="pageButtons">
+              <button
+                v-for="value in operationPageNumbers"
+                :key="value"
+                :class="value === operationPage ? 'active' : ''"
+                @click="changeOperationPage(value)"
+              >
+                {{ value }}
+              </button>
+            </div>
+            <button
+              class="page-nav-btn"
+              :disabled="operationPage >= operationTotalPages"
+              @click="changeOperationPage(operationPage + 1)"
+            >
+              下一页
+            </button>
+          </div>
+          <div class="group">
+            <div class="pageInput">
+              <input
+                type="number"
+                min="1"
+                :max="operationTotalPages"
+                v-model="operationPageJump"
+                @keyup.enter="loadOperationLogs(operationPageJump)"
+              />
+              <button @click="loadOperationLogs(operationPageJump)">跳转</button>
+            </div>
+            <div class="pageSum">共 {{ operationTotalPages }} 页</div>
+            <div class="pageSum operation-total">
+              用户服务 {{ operationUserTotal }} 条 / 核心数据 {{ operationCoreTotal }} 条
+            </div>
+          </div>
+        </div>
       </div>
     </div>
     <div class="section">
@@ -267,7 +311,7 @@
             <div class="audit-head">
               <div>
                 <strong>{{ item.platform }}</strong>
-                <span>@{{ item.username }} · {{ formatTime(item.lastSuccessAt) }}</span>
+                <span>@{{ item.username }} · {{ formatSyncTimestamp(item.lastSuccessAt) }}</span>
               </div>
               <em :class="{ stale: item.isStale, failed: item.status === 'failed' }">
                 {{
@@ -318,12 +362,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 import API from "@/utils/api"
 import Toast from "@/utils/toast"
 import LoadingOverlay from "@/components/LoadingOverlay.vue"
 import { progressPercent } from "@/views/profileStats"
 import { roleLabel } from "@/utils/role"
+import { formatSyncTimestamp } from "@/utils/syncTime"
+import { totalPagesOf } from "@/utils/pagination"
 import type { OperationLogItem, SpiderAuditItem, SpiderJobInfo } from "@/utils/api"
 
 const loading = ref(false)
@@ -334,6 +380,12 @@ const inviteCode = ref("")
 const spiderJobs = ref<SpiderJobInfo[]>([])
 const operationLogs = ref<OperationLogItem[]>([])
 const operationAction = ref("")
+// BUG-05：运维审计分页状态。两个服务用同一页码请求，分页控件复用 navagation.css 的全局类。
+const operationPage = ref(1)
+const operationPageJump = ref(1)
+const operationPageSize = 50
+const operationUserTotal = ref(0)
+const operationCoreTotal = ref(0)
 const jobStatus = ref("")
 const retryingJobs = ref<Record<number, boolean>>({})
 const loadingCache = ref(false)
@@ -373,6 +425,24 @@ const serviceHealthSummary = computed(() => {
   const failed = serviceStatuses.value.filter((service) => service.status === "failed")
   if (failed.length === 0) return "全部探测正常"
   return `${failed.map((item) => item.name).join("、")} 异常`
+})
+
+// BUG-05：两个服务各自按同一页码翻页，总页数取两者较大值（total 可能是 int64 字符串）。
+const operationTotalPages = computed(() =>
+  Math.max(
+    1,
+    totalPagesOf(operationUserTotal.value, operationPageSize),
+    totalPagesOf(operationCoreTotal.value, operationPageSize),
+  ),
+)
+
+// 页码窗口最多 5 个，且始终包含当前页（含当前页前后相邻页）。
+const operationPageNumbers = computed(() => {
+  const total = operationTotalPages.value
+  if (total <= 5) return Array.from({ length: total }, (_, index) => index + 1)
+  const current = Math.min(Math.max(operationPage.value, 1), total)
+  const start = Math.min(Math.max(current - 2, 1), total - 4)
+  return Array.from({ length: 5 }, (_, index) => start + index)
 })
 
 const actionLabels: Record<string, string> = {
@@ -481,12 +551,29 @@ const loadSpiderAudit = async () => {
   }
 }
 
-const loadOperationLogs = async () => {
+// BUG-05：total 可能被后端序列化成 int64 字符串，统一 Number() 归一。
+const toOperationTotal = (total: unknown) => {
+  const parsed = Number(total)
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0
+}
+
+// 页码兜底：非法值回到当前页，跳转越界收敛到最后一页。
+const resolveOperationPage = (page: number | string) => {
+  const parsed = Number(page)
+  if (!Number.isFinite(parsed) || parsed < 1) return operationPage.value
+  return Math.min(Math.floor(parsed), operationTotalPages.value)
+}
+
+const loadOperationLogs = async (page: number | string = operationPage.value) => {
+  const targetPage = resolveOperationPage(page)
+  operationPage.value = targetPage
+  operationPageJump.value = targetPage
   loadingOperationLogs.value = true
   try {
     const request = {
-      page: 1,
-      pageSize: 50,
+      // BUG-05：两个服务请求同一个 page，合并后不再截断，翻页由分页控件驱动。
+      page: targetPage,
+      pageSize: operationPageSize,
       action: operationAction.value.trim() || undefined,
     }
     const [userResult, coreResult] = await Promise.allSettled([
@@ -496,9 +583,11 @@ const loadOperationLogs = async () => {
     const rows: OperationLogItem[] = []
     if (userResult.status === "fulfilled" && userResult.value.success) {
       rows.push(...(userResult.value.data.data || []))
+      operationUserTotal.value = toOperationTotal(userResult.value.data.total)
     }
     if (coreResult.status === "fulfilled" && coreResult.value.success) {
       rows.push(...(coreResult.value.data.data || []))
+      operationCoreTotal.value = toOperationTotal(coreResult.value.data.total)
     }
     const failedMessages = [userResult, coreResult]
       .map((item) => {
@@ -512,14 +601,25 @@ const loadOperationLogs = async () => {
     } else if (failedMessages.length > 0) {
       console.warn("部分操作日志获取失败，已降级显示可用日志：", failedMessages)
     }
-    operationLogs.value = rows
-      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
-      .slice(0, 80)
+    operationLogs.value = rows.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
   } finally {
     // BIZ-06：失败也复位 loading。
     loadingOperationLogs.value = false
   }
 }
+
+const reloadOperationLogs = () => loadOperationLogs(operationPage.value)
+
+const changeOperationPage = (page: number) => {
+  if (page === operationPage.value) return
+  loadOperationLogs(page)
+}
+
+// 筛选（action）变化时回到第 1 页，避免停留在过滤后不存在的页码上。
+watch(operationAction, () => {
+  operationPage.value = 1
+  operationPageJump.value = 1
+})
 
 const formatTTL = (ttl: number) => {
   if (ttl === -1) return "永久"
@@ -677,6 +777,8 @@ onMounted(() => {
 </script>
 
 <style scoped>
+@import "@/assets/css/navagation.css";
+
 .dashboardContent {
   width: 100%;
   display: flex;
@@ -1070,6 +1172,19 @@ onMounted(() => {
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* BUG-05：分页控件主体样式来自 @/assets/css/navagation.css，这里只补排版容错。 */
+.operation-pagination {
+  margin-top: 16px;
+}
+
+.operation-pagination .group {
+  flex-wrap: wrap;
+}
+
+.operation-total {
+  color: var(--text-light-color);
 }
 
 .audit-list {

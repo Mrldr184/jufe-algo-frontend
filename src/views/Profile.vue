@@ -424,7 +424,7 @@
                     <div>
                       <div class="sync-platform">{{ platformLabel(item.platform) }}</div>
                       <div class="sync-meta">
-                        @{{ item.username }} · {{ formatSyncTime(item.lastSuccessAt) }}
+                        @{{ item.username }} · {{ formatSyncTimestamp(item.lastSuccessAt) }}
                       </div>
                       <div v-if="isCodeforcesPlatform(item.platform)" class="cf-refresh-hint">
                         Codeforces 官方 API 限流严格，30
@@ -944,6 +944,7 @@ import Toast from "@/utils/toast"
 import type { User } from "@/utils/type"
 import Link from "@/utils/link"
 import { getPlatformLabel } from "@/utils/platform"
+import { formatSyncTimestamp } from "@/utils/syncTime"
 import Bot from "@/utils/bot"
 import {
   buildTrainingPortrait,
@@ -1426,8 +1427,9 @@ const achievementRarity = (badge: AchievementBadge) => {
 
 const achievementGlobalRateLabel = (badge: AchievementBadge) => {
   const stat = achievementGlobalRates.value[badge.key]
-  if (stat) return `全站解锁 ${stat.rate.toFixed(stat.rate < 1 && stat.rate > 0 ? 1 : 0)}%`
-  return ""
+  if (!stat) return ""
+  const percent = stat.rate.toFixed(stat.rate < 1 && stat.rate > 0 ? 1 : 0)
+  return `全站解锁 ${stat.unlocked}/${stat.total}（${percent}%）`
 }
 
 const achievementMetaLabel = (badge: AchievementBadge) => {
@@ -1868,15 +1870,19 @@ const getSubmitInfo = async () => {
         const contest = item.contest
         const problem = item.problem
         const status = item.status
-        const time = new Date(Number(item.time) * 1000).toLocaleString("sv-SE", {
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false,
-        })
+        const seconds = Number(item.time)
+        const time =
+          Number.isFinite(seconds) && seconds > 0
+            ? new Date(seconds * 1000).toLocaleString("sv-SE", {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: false,
+              })
+            : "未知"
 
         const displayProblem = Link.formatProblemDisplay(platform, problem)
         activities.value.push({
@@ -2474,26 +2480,16 @@ const platformLabel = (platform: string) => {
   return getPlatformLabel(platform) || platform
 }
 
-const formatSyncTime = (timestamp: number) => {
-  if (!timestamp) return "未同步"
-  return new Date(timestamp * 1000).toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  })
-}
-
 const formatSyncStatus = (item: SpiderSyncStatusInfo) => {
   if (item.status === "running") return "抓取中"
   if (item.status === "success" && !item.isStale) return "已同步"
   return "未同步"
 }
 
-const formatDetailTime = (timestamp: number) => {
-  if (!timestamp) return "未知"
-  return new Date(timestamp * 1000).toLocaleString("zh-CN", {
+const formatDetailTime = (timestamp: unknown) => {
+  const seconds = Number(timestamp)
+  if (!Number.isFinite(seconds) || seconds <= 0) return "未知"
+  return new Date(seconds * 1000).toLocaleString("zh-CN", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -3676,7 +3672,7 @@ onBeforeUnmount(() => {
 
 .detail-modal-mask {
   position: fixed;
-  z-index: 80;
+  z-index: 1200;
   inset: 0;
   display: flex;
   align-items: stretch;
