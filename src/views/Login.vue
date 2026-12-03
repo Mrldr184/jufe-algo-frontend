@@ -23,15 +23,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue"
-import { useRouter, useRoute } from "vue-router"
+import { onMounted, ref } from "vue"
+import { useRoute } from "vue-router"
+import { useUserStore } from "@/stores/user"
 import Toast from "@/utils/toast"
 import API from "@/utils/api"
 import BaseLayout from "@/components/BaseLayout.vue"
 import { hashPassword } from "@/utils/hash"
+import { browserCookieAvailability, redirectToSecurePage, safeRedirectPath } from "@/utils/cookie"
 import type { UserAuthLoginRequest as FormData } from "@/utils/api"
 
-const router = useRouter()
 const route = useRoute()
 
 // 如果wait为true，则禁用按钮
@@ -42,26 +43,59 @@ const formData = ref<FormData>({
   password: "",
 })
 
+// 少数环境下页面可能停在 HTTP（未经过 Nginx 跳转），登录前先整页切到 HTTPS。
+onMounted(() => {
+  redirectToSecurePage()
+})
+
 // 处理登录
 const handleLogin = async () => {
+  if (wait.value) return
   wait.value = true
+  try {
+    // 登录前先确认浏览器真的能保存本站 Cookie：navigator.cookieEnabled 只反映总体开关，
+    // 无痕/隐私模式、HTTP 页面、Cell Cookie 策略等都会导致「登录成功但立刻被弹回登录页」。
+    const availability = browserCookieAvailability()
+    if (!availability.ok) {
+      if (availability.reason === "insecure") {
+        redirectToSecurePage()
+        Toast.error(
+          "当前页面不是 HTTPS，正在跳转到安全地址；如未跳转请手动访问 https://" +
+            window.location.host,
+        )
+      } else if (availability.reason === "disabled") {
+        Toast.error(
+          "浏览器已禁用 Cookie，无法保持登录状态；请在浏览器设置中允许本站 Cookie 后重试。",
+        )
+      } else {
+        Toast.error("浏览器阻止了本站 Cookie（请关闭无痕/隐私模式、允许 Cookie 后重试）。")
+      }
+      return
+    }
 
-  const hashedFormData = {
-    ...formData.value,
-    password: hashPassword(formData.value.password),
+    const hashedFormData = {
+      ...formData.value,
+      password: hashPassword(formData.value.password),
+    }
+
+    const response = await API.user.auth.login(hashedFormData)
+    Toast.stdResponse(response)
+    if (!response.success) return
+
+    // 登录接口成功不代表浏览器保存了 HttpOnly 会话 Cookie；立即请求 /auth/me 做二次确认。
+    const sessionReady = await useUserStore().ensureInitialized(true)
+    if (!sessionReady) {
+      Toast.error(
+        "登录成功，但浏览器没有保存登录 Cookie：请允许本站 Cookie、关闭无痕模式，并确认通过 https 访问后重试。",
+      )
+      return
+    }
+
+    // 整页跳转（而非 SPA 路由跳转）：保证会话 Cookie 在进入业务页面前已提交给浏览器。
+    window.location.replace(safeRedirectPath(route.query.redirect))
+  } finally {
+    wait.value = false
   }
-
-  const response = await API.user.auth.login(hashedFormData)
-  Toast.stdResponse(response)
-
-  if (response.success) {
-    const redirectPath = (route.query.redirect as string) || "/"
-    setTimeout(() => {
-      router.push(redirectPath)
-    }, 1000)
-  }
-
-  wait.value = false
 }
 </script>
 
