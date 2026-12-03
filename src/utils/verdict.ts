@@ -1,7 +1,7 @@
 /**
  * OJ 提交状态（verdict）统一判定工具（BIZ-01）。
  *
- * 后端自 1A 批起已把五平台状态统一归一化为 `verdict = "AC"`；
+ * 后端自 1A 批起已把六平台状态统一归一化为 `verdict = "AC"`；
  * 这里额外保留 CodeForces 历史 `OK`、AtCoder `Accepted` 以及中文旧值的兼容，
  * 前端禁止再各自实现 "是否 AC" 判断。
  */

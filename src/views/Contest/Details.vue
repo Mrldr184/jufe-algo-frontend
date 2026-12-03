@@ -48,6 +48,9 @@
 
       <section class="matrix-section" style="position: relative">
         <LoadingOverlay :show="loadingRank" />
+        <div class="contest-policy-note" v-if="isLeetCode">
+          力扣周赛公开接口仅提供官方排名，不公开单场过题明细
+        </div>
         <template v-if="rankRows.length > 0">
           <div class="matrix-heading">
             <div class="matrix-legend" aria-label="单元格图例">
@@ -105,7 +108,7 @@
                   >
                     {{ formatGroupName(row.groupId) }}
                   </td>
-                  <td class="sticky-col sticky-accepted score-cell">{{ row.acCount }}</td>
+                  <td class="sticky-col sticky-accepted score-cell">{{ formatAcCount(row) }}</td>
                   <td class="sticky-col sticky-penalty score-cell">
                     {{ formatPenalty(row.penalty) }}
                   </td>
@@ -146,7 +149,7 @@
 
               <div class="mobile-score-grid">
                 <div>
-                  <strong>{{ row.acCount }}</strong>
+                  <strong>{{ formatAcCount(row) }}</strong>
                   <span>通过</span>
                 </div>
                 <div>
@@ -409,6 +412,15 @@ const formatRank = (rank: number) => {
   return `#${rank}`
 }
 
+// B2 前端收口：力扣中国站公开接口只给加权积分，不提供单场过题数，
+// 后端已统一写 AcCount=0；这里必须显示 "-" 而不是把 0 当成真实通过数。
+const isLeetCode = computed(() => info.value.platform === "LeetCode")
+
+const formatAcCount = (row: CoreContestRankingData) => {
+  if (isLeetCode.value && Number(row.acCount) === 0) return "-"
+  return String(row.acCount ?? 0)
+}
+
 const formatPenalty = (penalty: number) => {
   if (!penalty || penalty <= 0) return "-"
   return penalty
@@ -607,6 +619,17 @@ onMounted(() => {
   border: 1px solid var(--divider-color);
   border-radius: var(--control-radius);
   background-color: var(--background-color-content);
+}
+
+.contest-policy-note {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--neon-cyan);
+  border-radius: 6px;
+  color: var(--text-light-color);
+  background-color: var(--section-background-color);
+  font-size: var(--text-xs);
+  line-height: 1.6;
 }
 
 .matrix-heading {

@@ -516,6 +516,7 @@ import API, {
 import Toast from "@/utils/toast"
 import Analyse from "@/utils/analyse"
 import { buildHeatmapRange, formatRatePercent } from "@/utils/statistics"
+import { getPlatformLabel } from "@/utils/platform"
 import { useUserStore } from "@/stores/user"
 import LoadingOverlay from "@/components/LoadingOverlay.vue"
 import BulletinBoard from "@/components/BulletinBoard.vue"
@@ -671,13 +672,6 @@ const periodData = ref<CoreStatisticPeriodData>({
 type PeriodMetricKey = keyof CoreStatisticPeriodItem | "percentage"
 
 const platformPeriodData = ref<CoreStatisticPlatformPeriodItem[]>([])
-const platformLabels: Record<string, string> = {
-  AtCoder: "AtCoder",
-  NowCoder: "牛客",
-  LuoGu: "洛谷",
-  CodeForces: "CodeForces",
-  QOJ: "QOJ",
-}
 
 const mode = ref<"ac" | "submit">("ac")
 
@@ -828,7 +822,7 @@ const platformBreakdown = (metric: PeriodMetricKey) => {
 
     return {
       platform: item.platform,
-      label: platformLabels[item.platform] || item.platform,
+      label: getPlatformLabel(item.platform) || item.platform,
       value,
     }
   })

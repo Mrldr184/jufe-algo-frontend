@@ -12,6 +12,8 @@ import {
   shanghaiWeekStartSeconds,
 } from "@/utils/date"
 import { isAcceptedStatus } from "@/utils/verdict"
+import Link from "@/utils/link"
+import { getPlatformLabel } from "@/utils/platform"
 
 export interface AchievementBadge {
   key: string
@@ -152,15 +154,7 @@ const topPlatform = (logs: CoreSubmitLogGetByIdData[]): string => {
 }
 
 const platformLabel = (platform: string): string => {
-  const labels: Record<string, string> = {
-    AtCoder: "AtCoder",
-    NowCoder: "NowCoder",
-    LuoGu: "Luogu",
-    CodeForces: "CodeForces",
-    LeetCode: "LeetCode",
-    QOJ: "QOJ",
-  }
-  return labels[platform] || platform || "未知平台"
+  return getPlatformLabel(platform) || platform || "未知平台"
 }
 
 const formatPlatformList = (platforms: string[]): string => {
@@ -1210,7 +1204,7 @@ export const buildWeeklyReport = (
   if (boss && boss.count >= 2) {
     scenes.push({
       title: "本周 Boss",
-      text: `${boss.problem} 在 ${platformLabel(boss.platform)} 卡了 ${boss.count} 次，值得回看题意、边界和数据范围。`,
+      text: `${Link.formatProblemDisplay(boss.platform, boss.problem) || boss.problem} 在 ${platformLabel(boss.platform)} 卡了 ${boss.count} 次，值得回看题意、边界和数据范围。`,
     })
   }
 
@@ -1228,7 +1222,7 @@ export const buildWeeklyReport = (
   } else if (lastAccepted) {
     scenes.push({
       title: "本周 AC 定格",
-      text: `最近一次 AC 来自 ${platformLabel(String(lastAccepted.platform || ""))} 的 ${String(lastAccepted.problem || "一道题")}。`,
+      text: `最近一次 AC 来自 ${platformLabel(String(lastAccepted.platform || ""))} 的 ${Link.formatProblemDisplay(String(lastAccepted.platform || ""), String(lastAccepted.problem || "")) || "一道题"}。`,
     })
   }
 

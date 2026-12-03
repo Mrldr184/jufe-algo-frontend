@@ -1093,6 +1093,7 @@ export default class API {
               NowCoder: "",
               LuoGu: "",
               LeetCode: "",
+              QOJ: "",
             }
             response.data.spiders.forEach((spider: any) => {
               response.data.links[spider.platform] = Link.getPlatformHomeLink(
@@ -2027,19 +2028,73 @@ export default class API {
           return stdRes
         }
 
-        if (request.username === "") {
+        // F1：提交前统一 trim；力扣再走一次 URL 提取 / 国际站拦截 / 格式校验，
+        // 与后端 SetSpider 的兜底校验形成「双向处理」，避免粘贴整条主页链接存成坏数据。
+        let username = typeof request.username === "string" ? request.username.trim() : ""
+        if (request.platform === "LeetCode") {
+          const parsed = Link.parseLeetCodeUsername(username)
+          if (parsed.error) {
+            stdRes.message = parsed.error
+            return stdRes
+          }
+          username = parsed.value
+        }
+        if (username === "") {
           stdRes.message = "用户名不能为空"
           return stdRes
         }
 
         return apiCall(
-          () => httpClient.post<CodeSpiderSetResponse>("/api/core/spider/set", request, {}),
+          () =>
+            httpClient.post<CodeSpiderSetResponse>(
+              "/api/core/spider/set",
+              { ...request, username },
+              {},
+            ),
           (response) => {
             if (response.status !== 200) return { message: "绑定 OJ 账号失败" }
             return { message: response.data.message || "绑定 OJ 账号成功" }
           },
           "绑定 OJ 账号失败",
           null,
+        )
+      },
+      /** B13：洛谷用户名 → 数字 UID（后端登录保护 + 限流 + 短缓存）；纯数字由调用方直接直通 */
+      resolveLuoguUser: async (
+        query: string,
+      ): Promise<stdResponse<{ uid: string; username: string }>> => {
+        const stdRes: stdResponse<{ uid: string; username: string }> = {
+          message: "",
+          success: false,
+          data: { uid: "", username: "" },
+        }
+        if (!useUserStore().isLogin) {
+          stdRes.message = "用户未登录"
+          return stdRes
+        }
+        const normalized = typeof query === "string" ? query.trim() : ""
+        if (!normalized) {
+          stdRes.message = "请输入洛谷数字 UID 或用户名"
+          return stdRes
+        }
+        return apiCall<{ uid: string; username: string }>(
+          () =>
+            httpClient.get("/api/core/spider/luogu/resolve-user", {
+              params: { query: normalized },
+            }),
+          (response) => {
+            if (response.status !== 200) return { message: "解析洛谷用户失败" }
+            const body = response.data || {}
+            return {
+              data: {
+                uid: String(body.uid ?? ""),
+                username: String(body.username ?? ""),
+              },
+              message: body.message || "解析成功",
+            }
+          },
+          "解析洛谷用户失败",
+          { uid: "", username: "" },
         )
       },
       update: async (userId: number, platform = ""): Promise<stdResponse> => {

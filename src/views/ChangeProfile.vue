@@ -76,30 +76,32 @@
       <div class="info">
         <div class="title">绑定OJ账号</div>
         <div class="desc">
-          目前仅支持以下平台绑定：AtCoder, 牛客, QOJ。<br />
-          <!-- 目前仅支持以下平台绑定：AtCoder, LuoGu, NowCoder, CodeForces, LeetCode。<br> -->
+          目前支持以下平台绑定：AtCoder、洛谷、牛客、CodeForces、QOJ、力扣（中国站）。<br />
           如何填写用户名？<br />
-          AtCoder:填写用户名，例如您的主页是https://atcoder.jp/users/AoralsFout，那么你就填AoralsFout<br />
-          LuoGu: 填写您的用户编号<br />
-          牛客:
-          填写您的用户id，例如您的主页是https://ac.nowcoder.com/acm/contest/profile/978880410，那么你就填978880410<br />
-          CodeForces:
-          填写您的用户名，例如您的主页是https://CodeForces.com/profile/AoralsFout，那么你就填AoralsFout<br />
-          QOJ:
-          填写您的用户名，例如您的主页是https://qoj.ac/user/profile/sanenchen，那么你就填sanenchen<br />
-          <!-- LeetCode: 填写您的用户id，例如您的主页是https://leetcode.cn/u/musing-i2hodesdmx/，那么你就填musing-i2hodesdmx -->
+          AtCoder: 填写用户名，例如您的主页是 https://atcoder.jp/users/AoralsFout，那么就填
+          AoralsFout<br />
+          LuoGu: 填写您的数字 UID 或洛谷用户名（填用户名保存时会自动解析为数字 UID）<br />
+          牛客: 填写您的用户 ID，例如您的主页是
+          https://ac.nowcoder.com/acm/contest/profile/978880410，那么就填 978880410<br />
+          CodeForces: 填写您的用户名，例如您的主页是
+          https://CodeForces.com/profile/AoralsFout，那么就填 AoralsFout<br />
+          QOJ: 填写您的用户名，例如您的主页是 https://qoj.ac/user/profile/sanenchen，那么就填
+          sanenchen<br />
+          LeetCode（仅支持力扣中国站 leetcode.cn，不支持国际站 leetcode.com）: 填写您的主页
+          userSlug，例如您的主页是 https://leetcode.cn/u/musing-i2hodesdmx/，那么就填
+          musing-i2hodesdmx
         </div>
         <div class="item">
           <label>选择平台</label>
           <div class="select">
-            <div class="selected">{{ ojData.platform }}</div>
+            <div class="selected">{{ selectedPlatformLabel }}</div>
             <div class="options">
               <div class="option" @click="ojData.platform = 'AtCoder'">AtCoder</div>
               <div class="option" @click="ojData.platform = 'LuoGu'">洛谷</div>
               <div class="option" @click="ojData.platform = 'NowCoder'">牛客</div>
               <div class="option" @click="ojData.platform = 'CodeForces'">CodeForces</div>
               <div class="option" @click="ojData.platform = 'QOJ'">QOJ</div>
-              <!-- <div class="option" @click="ojData.platform = 'LeetCode'">力扣</div> -->
+              <div class="option" @click="ojData.platform = 'LeetCode'">力扣</div>
             </div>
           </div>
         </div>
@@ -108,20 +110,44 @@
             ojData.platform === "NowCoder"
               ? "牛客学号"
               : ojData.platform === "LuoGu"
-                ? "用户编号"
-                : "用户名"
+                ? "UID / 用户名"
+                : ojData.platform === "LeetCode"
+                  ? "力扣 userSlug"
+                  : "用户名"
           }}</label>
-          <input
-            type="text"
-            :placeholder="
-              ojData.platform === 'NowCoder'
-                ? '请输入牛客学号'
-                : ojData.platform === 'LuoGu'
-                  ? '请输入用户编号'
-                  : '请输入用户名'
-            "
-            v-model="ojData.username"
-          />
+          <div class="oj-username-control">
+            <input
+              type="text"
+              :placeholder="
+                ojData.platform === 'NowCoder'
+                  ? '请输入牛客学号'
+                  : ojData.platform === 'LuoGu'
+                    ? '请输入洛谷数字 UID 或用户名'
+                    : ojData.platform === 'LeetCode'
+                      ? '请输入力扣中国站主页 userSlug'
+                      : '请输入用户名'
+              "
+              v-model="ojData.username"
+              @blur="handleOjUsernameBlur"
+            />
+            <AppButton
+              v-if="isLuoGuPlatform"
+              size="sm"
+              type="button"
+              :disabled="wait || luoguResolving"
+              @click="resolveLuoGuUid(true)"
+            >
+              {{ luoguResolving ? "解析中…" : "解析 UID" }}
+            </AppButton>
+          </div>
+        </div>
+        <div class="oj-hint is-error" v-if="ojUsernameError">{{ ojUsernameError }}</div>
+        <div class="oj-hint is-success" v-else-if="isLuoGuPlatform && luoguResolved">
+          已解析为数字 UID：<strong>{{ luoguResolved.uid }}</strong
+          >（保存时由服务端归一入库）
+        </div>
+        <div class="oj-hint is-error" v-else-if="isLuoGuPlatform && luoguResolveError">
+          {{ luoguResolveError }}
         </div>
         <div class="actions">
           <button @click="handleOjConfirm" :disabled="wait">确认</button>
@@ -132,12 +158,14 @@
 </template>
 <script setup lang="ts">
 import BaseLayout from "@/components/BaseLayout.vue"
+import AppButton from "@/components/ui/AppButton.vue"
 import { computed, onMounted, ref, watch } from "vue"
 import { useRouter, useRoute } from "vue-router"
 import API from "@/utils/api"
 import type { UserProfileUpdateRequest as FormData } from "@/utils/api"
 import Toast from "@/utils/toast"
-import type { platform } from "@/utils/link"
+import Link, { type platform } from "@/utils/link"
+import { getPlatformLabel } from "@/utils/platform"
 import { useUserStore } from "@/stores/user"
 
 const router = useRouter()
@@ -277,6 +305,7 @@ switch (oj) {
     ojData.value.platform = "AtCoder"
     break
   case "luogu":
+  case "LuoGu":
     ojData.value.platform = "LuoGu"
     break
   case "NowCoder":
@@ -288,15 +317,109 @@ switch (oj) {
   case "QOJ":
     ojData.value.platform = "QOJ"
     break
-  // case "LeetCode":
-  //     ojData.value.platform = "LeetCode"
-  //     break;
+  case "LeetCode":
+  case "leetcode":
+    ojData.value.platform = "LeetCode"
+    break
   default:
     ojData.value.platform = "AtCoder"
 }
 
 // 如果wait为true，则禁用按钮
 const wait = ref<boolean>(false)
+
+// F1：力扣要单独处理 input 的清洗与校验；B13：洛谷需要实时解析出数字 UID。
+const ojUsernameError = ref("")
+const luoguResolving = ref(false)
+const luoguResolveError = ref("")
+const luoguResolved = ref<{ uid: string; username: string } | null>(null)
+const isLuoGuPlatform = computed(() => ojData.value.platform === "LuoGu")
+const selectedPlatformLabel = computed(() => getPlatformLabel(ojData.value.platform) || "选择平台")
+
+const resetOjHints = () => {
+  ojUsernameError.value = ""
+  luoguResolveError.value = ""
+  luoguResolved.value = null
+}
+
+// 力扣：trim + 允许粘贴整条主页链接（自动提取 slug）+ 拦截国际站 + 校验字符集。
+// 洛谷：纯数字 UID 零网络直通，其余查询参数交给后端 resolve-user。
+const handleOjUsernameBlur = () => {
+  if (ojData.value.platform === "LeetCode") {
+    const parsed = Link.parseLeetCodeUsername(ojData.value.username)
+    ojUsernameError.value = parsed.error
+    if (!parsed.error) ojData.value.username = parsed.value
+    return
+  }
+  if (isLuoGuPlatform.value) {
+    void resolveLuoGuUid(false)
+  }
+}
+
+const resolveLuoGuUid = async (showError: boolean) => {
+  luoguResolveError.value = ""
+  luoguResolved.value = null
+  if (!isLuoGuPlatform.value) return
+  const query = String(ojData.value.username || "").trim()
+  if (!query) {
+    if (showError) luoguResolveError.value = "请先输入洛谷数字 UID 或用户名"
+    return
+  }
+  // 注意：这里不回写 ojData.username，避免触发 username watcher 把刚解析出的 UID 清掉；
+  // 真正提交前 prepareOjUsername 会统一 trim。
+  if (/^\d+$/.test(query)) {
+    luoguResolved.value = { uid: query, username: query }
+    return
+  }
+  luoguResolving.value = true
+  try {
+    const response = await API.core.spider.resolveLuoguUser(query)
+    // 请求期间用户又改了输入：丢弃这次过期结果，避免提示串到别的用户名上。
+    if (String(ojData.value.username || "").trim() !== query) return
+    if (response.success && response.data?.uid) {
+      luoguResolved.value = {
+        uid: String(response.data.uid),
+        username: response.data.username || query,
+      }
+    } else if (showError) {
+      luoguResolveError.value = response.message || "解析失败，请确认洛谷用户名是否正确"
+    }
+  } finally {
+    luoguResolving.value = false
+  }
+}
+
+// 提交前统一清洗：力扣走专用解析并即时提示；其它平台至少 trim，空值不入库。
+const prepareOjUsername = (): string | null => {
+  if (ojData.value.platform === "LeetCode") {
+    const parsed = Link.parseLeetCodeUsername(ojData.value.username)
+    ojUsernameError.value = parsed.error
+    if (parsed.error) return null
+    ojData.value.username = parsed.value
+    return parsed.value
+  }
+  const username = String(ojData.value.username || "").trim()
+  if (!username) {
+    ojUsernameError.value = "请输入用户名"
+    return null
+  }
+  ojData.value.username = username
+  return username
+}
+
+watch(
+  () => ojData.value.platform,
+  () => resetOjHints(),
+)
+
+watch(
+  () => ojData.value.username,
+  () => {
+    ojUsernameError.value = ""
+    luoguResolveError.value = ""
+    luoguResolved.value = null
+  },
+)
 
 const handleCancel = () => {
   router.push("/profile")
@@ -342,6 +465,7 @@ const handlePasswordConfirm = async () => {
 }
 
 const handleOjConfirm = async () => {
+  if (!prepareOjUsername()) return
   wait.value = true
   try {
     const response = await API.core.spider.set(ojData.value)
@@ -491,6 +615,13 @@ onMounted(async () => {
       align-items: center;
       gap: 10px;
 
+      > .oj-username-control {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
       > .select {
         -webkit-user-select: none;
         user-select: none;
@@ -561,6 +692,19 @@ onMounted(async () => {
     > .desc {
       font-size: var(--text-sm);
       color: var(--text-light-color);
+    }
+
+    > .oj-hint {
+      font-size: var(--text-sm);
+      color: var(--text-light-color);
+
+      &.is-error {
+        color: var(--ds-control-danger);
+      }
+
+      &.is-success {
+        color: var(--ds-control-primary);
+      }
     }
 
     > .actions {

@@ -26,7 +26,7 @@ interface TrainingStatusInput {
   maxCount?: number
 }
 
-const PLATFORM_ORDER = ["AtCoder", "NowCoder", "LuoGu", "CodeForces", "QOJ"]
+const PLATFORM_ORDER = ["AtCoder", "NowCoder", "LuoGu", "CodeForces", "QOJ", "LeetCode"]
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 

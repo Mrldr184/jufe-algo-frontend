@@ -28,7 +28,10 @@
                 }}</router-link>
                 {{ activity.title }}
               </span>
-              <a :href="activity.link" target="_blank">{{ activity.status }}</a>
+              <a v-if="activity.link" :href="activity.link" target="_blank">{{
+                activity.status
+              }}</a>
+              <span v-else>{{ activity.status }}</span>
             </div>
             <div class="time">{{ activity.time }}</div>
           </div>
@@ -48,6 +51,7 @@
 <script setup lang="ts">
 import BaseLayout from "@/components/BaseLayout.vue"
 import Link from "@/utils/link"
+import { getPlatformLabel } from "@/utils/platform"
 import { onMounted, onUnmounted, ref, nextTick, watch } from "vue"
 import { useRoute } from "vue-router"
 import API from "@/utils/api"
@@ -184,11 +188,12 @@ const getNewSubmit = async (currentCursor: number) => {
 
         const user = await getUserInfo(item.userId)
 
+        const displayProblem = Link.formatProblemDisplay(platform, problem)
         newActivities.push({
           name: user.name,
-          title: ` 在 ${platform} 使用 ${lang} 解决 ${problem || contest}：`,
+          title: ` 在 ${getPlatformLabel(platform) || platform} 使用 ${lang} 解决 ${displayProblem || contest}：`,
           status: status,
-          link: Link.getSubmitLink(platform, contest, item.submitId),
+          link: Link.getSubmitLink(platform, contest, item.submitId, problem),
           time: time,
           timeRaw: item.time,
           avatar: user.avatar,

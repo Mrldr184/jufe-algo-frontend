@@ -62,23 +62,15 @@
               </div>
             </div>
             <div class="moblie-details">
-              <a class="item" v-if="user.links.NowCoder" target="_blank" :href="user.links.NowCoder"
-                >牛客</a
-              >
-              <a class="item" v-if="user.links.AtCoder" target="_blank" :href="user.links.AtCoder"
-                >AtCoder</a
-              >
-              <a
-                class="item"
-                v-if="user.links.CodeForces"
-                target="_blank"
-                :href="user.links.CodeForces"
-                >CodeForces</a
-              >
-              <a class="item" v-if="user.links.LuoGu" target="_blank" :href="user.links.LuoGu"
-                >洛谷</a
-              >
-              <a class="item" v-if="user.links.QOJ" target="_blank" :href="user.links.QOJ">QOJ</a>
+              <template v-for="oj in ojPlatforms" :key="oj.key">
+                <a
+                  class="item"
+                  v-if="user.links[oj.key]"
+                  target="_blank"
+                  :href="user.links[oj.key]"
+                  >{{ oj.label }}</a
+                >
+              </template>
             </div>
           </div>
           <div class="actions">
@@ -652,7 +644,10 @@
                 >
                   <div class="title">
                     <span>{{ activity.title }}</span>
-                    <a :href="activity.link" target="_blank">{{ activity.status }}</a>
+                    <a v-if="activity.link" :href="activity.link" target="_blank">{{
+                      activity.status
+                    }}</a>
+                    <span v-else>{{ activity.status }}</span>
                   </div>
                   <div class="time">{{ activity.time }}</div>
                 </div>
@@ -782,25 +777,35 @@
           <button class="achievement-drawer-close" @click="closePlatformDetail">×</button>
         </div>
         <LoadingOverlay :show="loadingPlatformDetail" />
-        <div class="detail-summary" v-if="platformDetail">
+        <div
+          class="detail-summary"
+          :class="{ 'is-leetcode': isLeetCodeDetail }"
+          v-if="platformDetail"
+        >
           <div>
             <strong>{{ platformDetail.summary.distinctAc }}</strong><span>去重 AC</span>
           </div>
           <div>
             <strong>{{ platformDetail.summary.acceptedSubmits }}</strong><span>AC 提交</span>
           </div>
-          <div>
+          <div v-if="!isLeetCodeDetail">
             <strong>{{ platformDetail.summary.distinctSubmitted }}</strong><span>去重提交题</span>
           </div>
           <div>
             <strong>{{ platformDetail.summary.rawSubmits }}</strong><span>原始提交</span>
           </div>
-          <div>
+          <div v-if="!isLeetCodeDetail">
             <strong>{{ platformDetail.summary.filteredDuplicate }}</strong><span>去重过滤</span>
           </div>
           <div>
             <strong>{{ platformDetail.summary.filteredInvalid }}</strong><span>异常记录</span>
           </div>
+        </div>
+        <div
+          class="detail-policy"
+          v-if="platformDetail && platformDetail.policy && platformDetail.policy.length > 0"
+        >
+          <p v-for="(line, index) in platformDetail.policy" :key="index">{{ line }}</p>
         </div>
         <div class="detail-tabs">
           <button
@@ -817,6 +822,9 @@
           >
             提交记录
           </button>
+          <span class="detail-fetched-count" v-if="platformDetail">
+            已累计抓取 {{ platformDetail.total }} 条
+          </span>
         </div>
         <div class="detail-table-wrap" ref="detailTableWrapRef">
           <table
@@ -834,7 +842,12 @@
             </thead>
             <tbody>
               <tr v-for="item in platformDetail.problems" :key="item.problemKey">
-                <td>{{ item.problem || item.problemKey }}</td>
+                <td>
+                  {{
+                    Link.formatProblemDisplay(platformDetail.platform, item.problem) ||
+                    item.problemKey
+                  }}
+                </td>
                 <td>
                   <code>{{ item.problemKey }}</code>
                 </td>
@@ -858,7 +871,11 @@
             <tbody>
               <tr v-for="item in platformDetail.records" :key="item.id">
                 <td>{{ formatDetailTime(item.time) }}</td>
-                <td>{{ item.problem || item.contest }}</td>
+                <td>
+                  {{
+                    Link.formatProblemDisplay(platformDetail.platform, item.problem) || item.contest
+                  }}
+                </td>
                 <td>{{ item.status }}</td>
                 <td>{{ item.includedInAc ? "是" : "否" }}</td>
                 <td>
@@ -926,6 +943,7 @@ import type {
 import Toast from "@/utils/toast"
 import type { User } from "@/utils/type"
 import Link from "@/utils/link"
+import { getPlatformLabel } from "@/utils/platform"
 import Bot from "@/utils/bot"
 import {
   buildTrainingPortrait,
@@ -1029,6 +1047,10 @@ const detailModal = ref({
   page: 1,
   pageSize: 12,
 })
+// 力扣公开接口不提供「去重提交题 / 去重过滤」两个精确值，明细弹窗对力扣隐藏推算卡。
+const isLeetCodeDetail = computed(
+  () => (platformDetail.value?.platform || detailModal.value.platform) === "LeetCode",
+)
 const platformRefreshCooldowns = ref<Record<string, number>>({})
 const snapshotSavePaused = ref(false)
 let spiderJobTimer: number | undefined
@@ -1062,6 +1084,7 @@ const ojPlatforms = [
   { key: "LuoGu" as const, label: "洛谷" },
   { key: "CodeForces" as const, label: "CodeForces" },
   { key: "QOJ" as const, label: "QOJ" },
+  { key: "LeetCode" as const, label: "力扣" },
 ]
 const codeforcesRefreshCooldownMs = 30 * 60 * 1000
 const defaultPlatformRefreshCooldownMs = 60 * 1000
@@ -1855,10 +1878,11 @@ const getSubmitInfo = async () => {
           hour12: false,
         })
 
+        const displayProblem = Link.formatProblemDisplay(platform, problem)
         activities.value.push({
-          title: `在 ${platform} 使用 ${lang} 解决 ${problem || contest}：`,
+          title: `在 ${platformLabel(platform)} 使用 ${lang} 解决 ${displayProblem || contest}：`,
           status: status,
-          link: Link.getSubmitLink(platform, contest, item.submitId),
+          link: Link.getSubmitLink(platform, contest, item.submitId, problem),
           time: time,
         })
       })
@@ -2447,7 +2471,7 @@ const getStatisticExplanation = async () => {
 }
 
 const platformLabel = (platform: string) => {
-  return ojPlatforms.find((item) => item.key === platform)?.label || platform
+  return getPlatformLabel(platform) || platform
 }
 
 const formatSyncTime = (timestamp: number) => {
@@ -3740,6 +3764,37 @@ onBeforeUnmount(() => {
   padding: 0 24px 14px;
 }
 
+.detail-fetched-count {
+  margin-left: auto;
+  align-self: center;
+  color: var(--text-light-color);
+  font-size: var(--text-sm);
+}
+
+/* 力扣明细只展示 4 个官方精确值，不再留 2 个推算卡的空位 */
+.detail-summary.is-leetcode {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* 力扣口径说明条：直接渲染后端 platformDetail.policy（动态文案） */
+.detail-policy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 24px 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--neon-cyan);
+  border-radius: 8px;
+  color: var(--text-light-color);
+  background-color: var(--background-color-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+
+  p {
+    margin: 0;
+  }
+}
+
 .detail-table-wrap {
   width: auto;
   min-height: 0;
@@ -4699,6 +4754,14 @@ onBeforeUnmount(() => {
     padding: 14px 18px 12px;
   }
 
+  .detail-summary.is-leetcode {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .detail-policy {
+    margin: 0 18px 10px;
+  }
+
   .detail-tabs {
     padding: 0 18px 12px;
   }
@@ -4882,8 +4945,21 @@ onBeforeUnmount(() => {
 
   .detail-tabs {
     gap: 6px;
+    flex-wrap: wrap;
     margin-bottom: 10px;
     padding: 0 14px 10px;
+  }
+
+  .detail-tabs .detail-fetched-count {
+    width: 100%;
+    margin-left: 0;
+    text-align: right;
+  }
+
+  .detail-policy {
+    margin: 0 14px 10px;
+    padding: 8px 10px;
+    font-size: var(--text-xs);
   }
 
   .detail-tabs .achievement-action-button {
