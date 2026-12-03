@@ -978,8 +978,8 @@ const userStore = useUserStore()
 const currentData = ref(0)
 
 const currentUserId = computed(() => userStore.userId)
-const currentRoleId = computed(() => userStore.roleId)
-const isCurrentUserAdmin = computed(() => currentRoleId.value === 1)
+// 角色判断统一走 store 的 isAdmin/isCoach，禁止再手写 roleId 数字（口径见 @/utils/role）。
+const isCurrentUserAdmin = computed(() => userStore.isAdmin)
 
 const user = ref<User>({
   avatar: "",
@@ -1295,7 +1295,7 @@ const achievementSnapshotHash = computed(() => {
 const saveAchievementSnapshot = () => {
   const userId = Number(user.value.userId || 0)
   if (!userId || achievements.value.length === 0) return
-  if (!isSelfProfile.value && currentRoleId.value !== 1 && currentRoleId.value !== 2) return
+  if (!isSelfProfile.value && !userStore.isAdmin && !userStore.isCoach) return
   if (
     snapshotSavePaused.value ||
     ["queued", "running"].includes(activeSpiderJob.value?.status || "")

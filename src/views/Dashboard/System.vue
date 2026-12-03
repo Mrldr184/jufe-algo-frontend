@@ -323,6 +323,7 @@ import API from "@/utils/api"
 import Toast from "@/utils/toast"
 import LoadingOverlay from "@/components/LoadingOverlay.vue"
 import { progressPercent } from "@/views/profileStats"
+import { roleLabel } from "@/utils/role"
 import type { OperationLogItem, SpiderAuditItem, SpiderJobInfo } from "@/utils/api"
 
 const loading = ref(false)
@@ -654,12 +655,6 @@ const formatTime = (timestamp: number) => {
 }
 
 const actionLabel = (action: string) => actionLabels[action] || action || "未知操作"
-
-const roleLabel = (roleId: number) => {
-  if (roleId === 1) return "管理员"
-  if (roleId === 2) return "教练"
-  return "普通用户"
-}
 
 const formatDetail = (detail: Record<string, any> = {}) => {
   const entries = Object.entries(detail || {}).filter(

@@ -15,6 +15,7 @@
 - 比赛详情对力扣周赛的「通过」列显示 `-`，并注明「力扣周赛公开接口仅提供官方排名，不公开单场过题明细」，修复「4 题比赛显示通过 18 题」的错数。
 - 单元测试补齐 `link.test.ts` 边界（假行前缀、多空格、纯空白、单段无空格、非法字符、3 参数调用、未知平台、力扣主页链接提取与 encodeURIComponent）并新增平台名映射测试；`verdict.ts` 判题口径注释改为六平台、`api.ts` 用户链接初始化补上 QOJ。
 - 登录页新增 Cookie 可用性预检（HTTPS + `navigator.cookieEnabled` + 写测试 Cookie 读回）：浏览器禁用 Cookie、非 HTTPS 或无痕/隐私模式时给出明确中文提示；登录成功后立即请求 `/auth/me` 二次确认 HttpOnly 会话 Cookie 已生效，并通过 `window.location.replace` 整页跳转进入业务页，避免「登录成功但被弹回登录页」。
+- 角色编号按负责人定稿互换：**0 = 普通用户、1 = 教练 / 教师、2 = 管理员**（原为教练 2 / 管理员 1）。新增 `src/utils/role.ts` 作为全站唯一真相源（`ROLE_IDS` / `isAdminRole` / `isCoachRole` / `roleLabel` + 单测），同步修正 Pinia store 的 `isAdmin`/`isCoach` 映射、`adminGuard`/`coachGuard`、后台角色标签、删除用户的管理员保护判断与资料页角色判断，并清理页面里手写的 `roleId === 1/2`。⚠️ 必须与后端 0004 角色互换迁移**同批发布**，单独发前端会导致管理员/教练权限反向。
 
 ## v2.0.0（配合后端全面重构，页面外观保持不变）
 

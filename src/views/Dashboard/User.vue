@@ -351,6 +351,7 @@ import { computed, onMounted, ref } from "vue"
 import { useRouter } from "vue-router"
 import type { SpiderJobInfo, UserRole } from "@/utils/api"
 import { useUserStore } from "@/stores/user"
+import { isAdminRole } from "@/utils/role"
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -672,9 +673,10 @@ const handleBroadcastConfirm = async () => {
 }
 
 const canDeleteUser = (user: User) => {
+  // 管理员（roleId=2）可以删普通用户，但不能删其他管理员（含自己，另有 userId 兜底）。
   return (
     userStore.isAdmin &&
-    Number(user.roleId) !== 1 &&
+    !isAdminRole(user.roleId) &&
     Number(user.userId) !== Number(userStore.info?.userId)
   )
 }

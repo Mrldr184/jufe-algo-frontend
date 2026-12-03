@@ -3,6 +3,7 @@ import { defineStore } from "pinia"
 import type { User } from "@/utils/type"
 import API, { type UserAuthMeData } from "@/utils/api"
 import Toast from "@/utils/toast"
+import { isAdminRole, isCoachRole } from "@/utils/role"
 
 /** /auth/me 只返回基础资料，先用它兜底构造 User，再异步补全 spiders/links */
 const toUserProfile = (payload: UserAuthMeData): User => ({
@@ -46,8 +47,9 @@ export const useUserStore = defineStore("user", () => {
   function applyAuthUser(payload: UserAuthMeData) {
     authUser.value = payload
     isLogin.value = true
-    isAdmin.value = Number(payload.roleId) === 1
-    isCoach.value = Number(payload.roleId) === 2
+    // 角色编号口径见 @/utils/role：0=普通用户、1=教练/教师、2=管理员
+    isAdmin.value = isAdminRole(payload.roleId)
+    isCoach.value = isCoachRole(payload.roleId)
     info.value = toUserProfile(payload)
   }
 

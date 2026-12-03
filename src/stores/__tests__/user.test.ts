@@ -43,7 +43,8 @@ describe("useUserStore 会话初始化", () => {
   })
 
   it("ensureInitialized 以 /auth/me 为准写入登录态与角色", async () => {
-    mocks.me.mockResolvedValue(meResponse(2))
+    // 新口径：1 = 教练 / 教师，2 = 管理员
+    mocks.me.mockResolvedValue(meResponse(1))
 
     const store = useUserStore()
     await expect(store.ensureInitialized()).resolves.toBe(true)
@@ -57,7 +58,7 @@ describe("useUserStore 会话初始化", () => {
   })
 
   it("并发调用 ensureInitialized 只发一次 /auth/me", async () => {
-    mocks.me.mockResolvedValue(meResponse(1))
+    mocks.me.mockResolvedValue(meResponse(2))
 
     const store = useUserStore()
     const results = await Promise.all([store.ensureInitialized(), store.ensureInitialized()])
@@ -65,6 +66,25 @@ describe("useUserStore 会话初始化", () => {
     expect(results).toEqual([true, true])
     expect(mocks.me).toHaveBeenCalledTimes(1)
     expect(store.isAdmin).toBe(true)
+    expect(store.isCoach).toBe(false)
+  })
+
+  it("roleId 1/2 分别映射教练与管理员（编号互换回归）", async () => {
+    mocks.me.mockResolvedValue(meResponse(0))
+    const store = useUserStore()
+    await store.ensureInitialized()
+    expect(store.isCoach).toBe(false)
+    expect(store.isAdmin).toBe(false)
+
+    mocks.me.mockResolvedValue(meResponse(1))
+    await store.ensureInitialized(true)
+    expect(store.isCoach).toBe(true)
+    expect(store.isAdmin).toBe(false)
+
+    mocks.me.mockResolvedValue(meResponse(2))
+    await store.ensureInitialized(true)
+    expect(store.isAdmin).toBe(true)
+    expect(store.isCoach).toBe(false)
   })
 
   it("未登录时返回 false，且下一次调用会重新探测（失败可重试）", async () => {
@@ -80,7 +100,7 @@ describe("useUserStore 会话初始化", () => {
   })
 
   it("clearSession 复位 isCoach/isAdmin 与用户信息", async () => {
-    mocks.me.mockResolvedValue(meResponse(2))
+    mocks.me.mockResolvedValue(meResponse(1))
 
     const store = useUserStore()
     await store.ensureInitialized()

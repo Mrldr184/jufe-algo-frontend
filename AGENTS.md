@@ -69,11 +69,12 @@ deploy/            # 前端部署脚本和 Nginx 模板
 
 - 页面组件全部用动态 `import()` 懒加载。
 - 除了标了 `meta.public` 的 `/login` 和 `/register`，其他页面都要先恢复会话，没登录就跳去登录页。
-- `adminGuard` 只放管理员（`roleId === 1`）；`coachGuard` 放管理员或教练（`roleId === 1 || roleId === 2`）。
+- **角色编号（2026-12-03 负责人定稿）**：`0 = 普通用户`、`1 = 教练 / 教师`、`2 = 管理员`；唯一真相源是 `src/utils/role.ts`，页面禁止手写 1/2 数字。
+- `adminGuard` 只放管理员（`roleId === 2`）；`coachGuard` 放管理员或教练（`roleId === 2 || roleId === 1`）。业务代码里一律用 `useUserStore().isAdmin / isCoach` 或 `isAdminRole() / isCoachRole()` 判断。
 
 ### 4. 状态、主题与提示
 
-- `useUserStore` 管当前用户信息和 `isAdmin`/`isCoach` 判断（退出登录时会一起清干净）。
+- `useUserStore` 管当前用户信息和 `isAdmin`/`isCoach` 判断（退出登录时会一起清干净）；角色编号 ↔ 权限的换算只在 `applyAuthUser` 里做一次。
 - 主题靠 `<html data-theme>` 切换，4 套配色变量在 `src/assets/css/theme.css`，字号断点在 `src/assets/css/fontsize.css`，常用响应断点 `1024 / 860 / 640 / 480`。
 - Toast 走事件总线：`src/utils/toast.ts` 发 `CustomEvent`，`ToastNotification.vue` 接住显示。
 - 页脚的 `__GIT_HASH__` 和 `__GIT_DATE__` 是构建时由 `vite.config.ts` 注入的。
