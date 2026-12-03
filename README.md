@@ -4,7 +4,7 @@
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-> **校队算法训练数据平台（JUXFE Algo / 枫零社）前端**：用 Vue 3 + TypeScript + Vite 写的网页端，提供刷题热力图、5 大 OJ 统计明细、比赛逐题矩阵、成就与周报、团队看板、站内私信和后台管理面板。
+> **校队算法训练数据平台（JUXFE Algo / 枫零社）前端**：用 Vue 3 + TypeScript + Vite 写的网页端，提供刷题热力图、6 大 OJ 统计明细、比赛逐题矩阵、成就与周报、团队看板、站内私信和后台管理面板。
 >
 > 后端仓库：[juxfe-algo-backend](https://github.com/Mrldr184/juxfe-algo-backend) ｜ 版本记录：[CHANGELOG.md](./CHANGELOG.md)
 
@@ -12,7 +12,7 @@
 
 - **登录后才能看**：走 HttpOnly Cookie 会话（`juxfe_sid`），打开网页先问后端 `/auth/me` 确认登录态，接口返回 401 自动回登录页；前端不存任何令牌。
 - **首页训练看板**：总 AC / 今日 / 本周 / 本月 / 全年刷题数与平台拆分、按北京时间自然日绘制的热力图、训练周报和成就徽章。
-- **个人资料与 OJ 绑定**：绑定 CodeForces、AtCoder、NowCoder、LuoGu、QOJ 五个平台，查看同步状态、过题明细、最近提交和抓取审计说明。
+- **个人资料与 OJ 绑定**：绑定 CodeForces、AtCoder、NowCoder、LuoGu、QOJ、LeetCode（力扣中国站）六个平台，查看同步状态、过题明细、最近提交和抓取审计说明。力扣仅支持中国站、走服务端公开免登接口（生涯汇总 + 最近 30 条全状态提交）；洛谷 / QOJ 的浏览器同步插件在阶段 2 才上线，阶段 1 只提供绑定与洛谷用户名转数字 UID 的解析提示。
 - **数据统计与排行榜**：个人与团队批量排行榜、周期趋势图，所有口径说明一目了然。
 - **比赛详情**：比赛列表和逐题矩阵（合并官方排名，并做好手机端适配）。
 - **团队与消息**：团队看板、入队邀请处理、同学私信、系统消息和教练/管理员群发。

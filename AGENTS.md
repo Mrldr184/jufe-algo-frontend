@@ -8,8 +8,9 @@
 
 - 上游来源：[WUSTACM/WUST-Algo-Frontend](https://github.com/WUSTACM/WUST-Algo-Frontend)（MIT，源自 CWXU-Algo）
 - 配套后端：[Mrldr184/juxfe-algo-backend](https://github.com/Mrldr184/juxfe-algo-backend)
-- 支持的 OJ：CodeForces、NowCoder、LuoGu、AtCoder、QOJ
-- **不支持力扣（LeetCode）**，界面里的绑定入口已经注释掉
+- 支持的 OJ：CodeForces、NowCoder、LuoGu、AtCoder、QOJ、LeetCode（仅支持力扣中国站 `leetcode.cn`）
+- **阶段 1 能力边界**：力扣走服务端公开免登接口（生涯汇总 + 最近 30 条全状态提交，降级兜底最近 15 条 AC），不提供全历史流水，也不提供「去重提交题 / 去重过滤」精确值。
+- **阶段 2 才生效**：洛谷 / QOJ 的浏览器同步插件尚未上线；阶段 1 前端只提供绑定入口和「洛谷用户名自动转数字 UID」的解析提示，页面文案不能假设插件已可用。
 
 ## 二、技术栈
 
@@ -82,6 +83,7 @@ deploy/            # 前端部署脚本和 Nginx 模板
 - **按钮统一用 `src/components/ui/AppButton.vue`**，不要在页面里新造 `.xxx-btn` 按钮视觉样式（就算留类名也只管排版位置，不管颜色、字体、圆角和 hover）。
 - **颜色一律用主题 CSS 变量**，禁止写死新色值；**字体继承全局字体**，禁止局部改成 system-ui、Arial 或微软雅黑。
 - **hover 规则**：普通和主按钮变当前主题色，危险按钮变 danger 红色。
+- **平台中文名统一**：平台展示名一律取 `src/utils/platform.ts` 的 `getPlatformLabel`（力扣 / 洛谷 / 牛客…），禁止在页面里手写平台名映射，避免再出现英文 `LeetCode`。
 - **卡片别写死高度**：普通卡片随内容自然撑开；超宽表格、热力图和长字段必须在卡片内部滚动或换行，绝对不能戳出卡片外面。
 - **改页面必须检查 4 套主题和手机宽度**，整页不能出现横向滚动条。
 - **保持现有页面视觉风格和 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) 完全一致，不引入第三方 UI 组件库**。
