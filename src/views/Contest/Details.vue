@@ -943,6 +943,9 @@ thead .sticky-col {
 }
 
 .contest-mobile-card {
+  /* BUG-04 补充：grid item 默认 min-width:auto 会被内部 nowrap 内容撑到 min-content（400px 视口实测宽 578px），
+     卡片会超出 .contest-detail-page 的 overflow-x:hidden 被裁切；收敛为 0 让卡片跟随容器宽度，题签条在卡片内横向滚动。 */
+  min-width: 0;
   border: 1px solid var(--divider-color);
   border-radius: var(--control-radius);
   background-color: var(--background-color-1);
