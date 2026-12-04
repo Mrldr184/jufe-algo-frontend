@@ -143,6 +143,8 @@ describe("userscript 关键契约常量", () => {
     expect(USER_JS).toContain("var AUTHORIZE_POLL_TIMEOUT_MS = 120000;")
     expect(USER_JS).toContain("var AUTHORIZE_POLL_MAX_ATTEMPTS = 60;")
     expect(USER_JS).toContain("attempt.popup.closed")
+    expect(USER_JS).toContain("let closedGrace = 0;")
+    expect(USER_JS).toContain("error.status === 400")
     expect(USER_JS).toContain("settleAttempt")
   })
 

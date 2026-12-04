@@ -8,8 +8,8 @@
 
 ## 未发布（阶段 2：授权码轮询兜底 + 脚本 0.1.4）
 
-- 授权回传改为「轮询为主 + postMessage 快路径」：新增匿名 `GET /api/user/plugin/luogu/claim-code?state=<state>`（后端 B8）；脚本打开授权页后每 **1500ms** 轮询一次（最多 **120 秒 / 60 次**），200 拿到 code 立即走既有 `exchangeToken`；网络/服务端失败退避到 **3000ms**；`settleAttempt` 保证 postMessage 与轮询只结算一次（不重复换 token）。
-- 取消处理：授权页仍发 `juxfe.sync.denied`（收不到也无妨）；脚本检测 `popup.closed === true` 且轮询无结果 → 停止并提示「已取消或授权未完成」；120 秒超时提示「授权超时，请重试」。
+- 授权回传改为「轮询为主 + postMessage 快路径」：新增匿名 `GET /api/user/plugin/luogu/claim-code?state=<43 位 state>`（GM_xmlhttpRequest `anonymous:true`、无 Cookie/无自定义 Header、GET；后端 B8 #31）。脚本打开授权页后立刻轮询：每 **1500ms** 一次，失败退避 **3000ms**，最多 **120 秒 / 60 次**；200 拿到 `code` 立即走既有 `exchangeToken`；404（还没生成/已领取/已过期）继续轮询；**400 INVALID_STATE 立即停止并提示「重新连接」**；429/5xx/网络错误退避重试。`settleAttempt` 保证 postMessage 与轮询只结算一次（同一 state 不重复换 token，成功后停轮询+移除监听）。
+- 取消处理：授权页仍发 `juxfe.sync.denied`（收不到也无妨）；脚本检测 `popup.closed === true` 后**再给 2 次轮询机会**，仍无 code 才停止并提示「已取消或授权未完成」；120 秒超时提示「授权超时，请重试」。
 - 油猴脚本 0.1.3 → 0.1.4（`.user.js @version` / `.meta.js @version` / `CLIENT_VERSION` 三处同步）。
 
 ## 未发布（阶段 2：授权消息接收加固 + 脚本 0.1.3）

@@ -467,11 +467,11 @@
     exchangeToken(body) {
       return this.#send(LUOGU_SYNC_ENDPOINTS.token, "POST", {}, body, parseTokenResponse, false);
     }
-    // F9：轮询领取授权码（匿名 GET，无 Cookie/Header）。
-    // 200 → 返回 code；404 → 还没生成（返回 null）；其他状态抛错，由调用方退避重试。
+    // F9：轮询领取授权码（GM_xmlhttpRequest anonymous:true，无 Cookie、无自定义 Header，GET）。
+    // 200 → code；404 → 还没生成/已领取/已过期（返回 null，继续轮询）；400 → state 非法（调用方停止轮询）；其他 → 退避重试。
     async claimCode(state) {
       const path = LUOGU_SYNC_ENDPOINTS.claimCode + "?state=" + encodeURIComponent(state);
-      const request = { url: this.#apiBase + path, method: "GET", headers: { Accept: "application/json" } };
+      const request = { url: this.#apiBase + path, method: "GET", headers: {} };
       for (let attempt = 0; attempt < 2; attempt += 1) {
         let response;
         try {
@@ -1895,6 +1895,7 @@ button { font: inherit; cursor: pointer; border: 0; }
       const api = new LuoguSyncApi(options.transport);
       let stopped = false;
       let attempts = 0;
+      let closedGrace = 0;
       let timer = void 0;
       const deadline = Date.now() + AUTHORIZE_POLL_TIMEOUT_MS;
       const stop = () => {
@@ -1914,6 +1915,12 @@ button { font: inherit; cursor: pointer; border: 0; }
           return;
         }
         if (attempt.popup.closed) {
+          // 弹窗已关闭：再给 2 次轮询机会（用户可能刚确认，授权码仍在写入 Redis）。
+          if (closedGrace < 2) {
+            closedGrace += 1;
+            schedule(AUTHORIZE_POLL_INTERVAL_MS);
+            return;
+          }
           failAttempt("已取消或授权未完成，请重试");
           return;
         }
@@ -1926,8 +1933,13 @@ button { font: inherit; cursor: pointer; border: 0; }
             finishWithCode(code);
             return;
           }
-        } catch {
-          // 网络/服务端瞬时失败：退避后重试，不打断 postMessage 快路径。
+        } catch (error) {
+          // 400 INVALID_STATE：state 非法说明本次连接状态已坏，立即停止并提示重新连接。
+          if (error instanceof SyncApiError && error.status === 400) {
+            failAttempt("连接状态已失效，请重新连接 JUXFE Algo。");
+            return;
+          }
+          // 其余（网络错误 / 429 CLAIM_RATE_LIMITED / 5xx）：退避后重试，不打断 postMessage 快路径。
           delay = AUTHORIZE_POLL_BACKOFF_MS;
         }
         schedule(delay);
