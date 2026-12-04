@@ -607,47 +607,213 @@ export interface UserGroupUser {
   [property: string]: any
 }
 
-export interface UserTeamDetailResponse {
-  success: boolean
-  describe: string
-  avatar: string
+/* ------------------------------------------------------------------------- */
+/* 二期团队（申请制，spec §7；后端 B2 已重写，契约以 openapi Team / AdminTeam 为准） */
+/* 响应为扁平结构 { code, message, ...字段 }，这里统一转成 stdResponse.data。      */
+/* ------------------------------------------------------------------------- */
+
+/** 团队基础信息（详情 / 我的团队共用） */
+export interface TeamInfo {
   id: number
   name: string
-  ownerId: number
-  users: UserGroupUser[]
+  intro: string
+  announcement: string
+  leaderId: number
+  leaderName: string
+  status: "active" | "disbanded" | string
+  members: number
+  createdAt: number
+  updatedAt: number
 }
 
-export interface UserTeamCreateRequest {
+/** 团队成员行：含生涯 AC 与本周 AC，供队内成员表直接渲染（B5 前不接团队排行） */
+export interface TeamMemberInfo {
+  userId: number
+  username: string
   name: string
   avatar: string
-  describe: string
+  role: "leader" | "member" | string
+  joinedAt: number
+  totalAc: number
+  weekAc: number
 }
 
-export interface UserTeamCreateResponse extends UserTeamDetailResponse {
-  message: string
+/** 团队统计：本周 AC 合计 / 人均 AC / 本周活跃成员 / 成员生涯 AC 合计 */
+export interface TeamStatsInfo {
+  weekAc: number
+  avgAc: number
+  activeMembers: number
+  totalAc: number
+  members: number
 }
 
-export interface UserTeamUpdateRequest {
+/** 当前用户对某团队的加入状态：未申请 / 已申请待审批 / 成员 / 组长 */
+export type TeamMyStatus = "none" | "applied" | "member" | "leader"
+
+/** 入队申请状态 */
+export type TeamApplicationStatus = "pending" | "approved" | "rejected" | "cancelled"
+
+/** 入队申请（我的申请 / 组长待审批共用） */
+export interface TeamApplicationInfo {
+  id: number
+  teamId: number
+  teamName: string
+  userId: number
+  userName: string
+  reason: string
+  status: TeamApplicationStatus | string
+  /** 学生端红点：结果是否已被申请人查看 */
+  viewedByApplicant: boolean
+  /** 学生端红点：结果未读 */
+  unread: boolean
+  createdAt: number
+  reviewedAt: number
+}
+
+/** 团队列表行 */
+export interface TeamListItem {
   id: number
   name: string
-  avatar: string
-  describe: string
-}
-
-export interface UserTeamInvite {
-  id: number
-  groupId: number
-  groupName: string
-  groupAvatar: string
-  inviterId: number
-  inviterName: string
-  status: string
+  intro: string
+  leaderId: number
+  leaderName: string
+  /** 含队长 */
+  members: number
+  myStatus: TeamMyStatus | string
   createdAt: number
 }
 
-export interface UserTeamInviteListResponse {
-  success: boolean
-  list: UserTeamInvite[]
+export interface TeamListRequest {
+  keyword?: string
+  sort?: "created" | "members"
+  page?: number
+  pageSize?: number
+}
+
+export interface TeamListData {
+  page: number
+  pageSize: number
+  total: number
+  list: TeamListItem[]
+}
+
+/** 团队详情（组长 / 管理员额外拿到 pendingApplications） */
+export interface TeamDetailData {
+  team: TeamInfo
+  members: TeamMemberInfo[]
+  stats: TeamStatsInfo
+  myStatus: TeamMyStatus | string
+  myApplication: TeamApplicationInfo | null
+  pendingApplications: TeamApplicationInfo[]
+  pendingCount: number
+}
+
+/** 我的团队 + 我的申请状态 + 组长待审批数（侧栏空间位 / 红点共用） */
+export interface TeamMyData {
+  team: TeamInfo | null
+  myRole: "" | "leader" | "member" | string
+  stats: TeamStatsInfo
+  applications: TeamApplicationInfo[]
+  pendingReviewCount: number
+  unreadResults: number
+}
+
+export interface TeamApplicationsRequest {
+  page?: number
+  pageSize?: number
+}
+
+export interface TeamApplicationsData {
+  page: number
+  pageSize: number
+  total: number
+  unreadCount: number
+  list: TeamApplicationInfo[]
+}
+
+/** 团队红点：组长=待审批数；其他人=我的申请结果未读数；count 为侧栏显示值 */
+export interface TeamBadgeData {
+  count: number
+  pendingReview: number
+  unreadResults: number
+}
+
+export interface TeamCreateRequest {
+  name: string
+  intro?: string
+}
+
+export interface TeamCreateResult {
+  teamId: number
+  name: string
+}
+
+export interface TeamApplyRequest {
+  teamId: number
+  reason?: string
+}
+
+export interface TeamReviewRequest {
+  applicationId: number
+  approve: boolean
+}
+
+export interface TeamReviewResult {
+  applicationId: number
+  status: string
+}
+
+export interface TeamMemberRemoveRequest {
+  teamId: number
+  userId: number
+}
+
+export interface TeamLeaveRequest {
+  teamId: number
+}
+
+export interface TeamTransferRequest {
+  teamId: number
+  userId: number
+}
+
+export interface TeamDisbandRequest {
+  teamId: number
+  /** 二次确认：必须等于当前队名 */
+  confirmName: string
+}
+
+export interface TeamUpdateRequest {
+  teamId: number
+  name?: string
+  intro?: string
+  announcement?: string
+}
+
+/** 管理员后台团队行（含已解散团队，供 F6 治理页复用） */
+export interface AdminTeamListItem {
+  id: number
+  name: string
+  intro: string
+  leaderId: number
+  leaderName: string
+  members: number
+  status: "active" | "disbanded" | string
+  createdAt: number
+}
+
+export interface AdminTeamListRequest {
+  keyword?: string
+  status?: "active" | "disbanded"
+  page?: number
+  pageSize?: number
+}
+
+export interface AdminTeamListData {
+  page: number
+  pageSize: number
+  total: number
+  list: AdminTeamListItem[]
 }
 
 export interface MessageUser {
@@ -929,6 +1095,28 @@ export interface BulletinListResponse {
   page: number
   pageSize: number
 }
+
+/** 团队接口的空默认值：保证详情页在字段缺失时也能安全渲染 */
+const emptyTeamInfo = (): TeamInfo => ({
+  id: 0,
+  name: "",
+  intro: "",
+  announcement: "",
+  leaderId: 0,
+  leaderName: "",
+  status: "active",
+  members: 0,
+  createdAt: 0,
+  updatedAt: 0,
+})
+
+const emptyTeamStats = (): TeamStatsInfo => ({
+  weekAc: 0,
+  avgAc: 0,
+  activeMembers: 0,
+  totalAc: 0,
+  members: 0,
+})
 
 /** 业务成功码：0 / "0" / 空串（历史接口默认值），其余视为业务失败（FE-02） */
 const isSuccessBusinessCode = (code: unknown): boolean => code === 0 || code === "0" || code === ""
@@ -1633,185 +1821,266 @@ export default class API {
         )
       },
     },
+    /**
+     * 二期团队（申请制，spec §7）：路径以 openapi Team / AdminTeam 为准。
+     * 后端返回扁平 { code, message, ...字段 }（不是 { data }），这里统一封装成 stdResponse.data；
+     * HTTP 4xx/5xx 与业务码非 0 的失败由 apiCall / normalizeApiError 透传中文 message。
+     */
     team: {
-      detail: async (groupId: number): Promise<stdResponse<UserTeamDetailResponse>> => {
-        return apiCall<UserTeamDetailResponse>(
-          () =>
-            httpClient.get<UserTeamDetailResponse>("/api/user/team/detail", {
-              params: { groupId },
-            }),
+      list: async (request: TeamListRequest = {}): Promise<stdResponse<TeamListData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 12, 50)
+        const params: Record<string, string | number> = { page, pageSize }
+        const keyword = String(request.keyword || "").trim()
+        if (keyword) params.keyword = keyword
+        if (request.sort) params.sort = request.sort
+        return apiCall<TeamListData>(
+          () => httpClient.get("/api/user/team/list", { params }),
           (response) => {
-            if (response.status !== 200) return { message: "获取团队信息失败" }
-            return { data: response.data, message: "获取团队信息成功" }
+            const body = response.data || {}
+            return {
+              data: {
+                page: Number(body.page) || page,
+                pageSize: Number(body.pageSize) || pageSize,
+                total: Number(body.total) || 0,
+                list: Array.isArray(body.list) ? body.list : [],
+              },
+              message: body.message || "获取团队列表成功",
+            }
           },
-          "获取团队信息失败",
+          "获取团队列表失败",
+          { page, pageSize, total: 0, list: [] },
+        )
+      },
+      /** 团队详情：成员（含 totalAc/weekAc）/ 统计 / 公告 / 我的申请状态；组长/管理员额外有待审批列表 */
+      detail: async (id: number): Promise<stdResponse<TeamDetailData>> => {
+        return apiCall<TeamDetailData>(
+          () => httpClient.get("/api/user/team/detail", { params: { id } }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                team: body.team || emptyTeamInfo(),
+                members: Array.isArray(body.members) ? body.members : [],
+                stats: body.stats || emptyTeamStats(),
+                myStatus: body.myStatus || "none",
+                myApplication: body.myApplication || null,
+                pendingApplications: Array.isArray(body.pendingApplications)
+                  ? body.pendingApplications
+                  : [],
+                pendingCount: Number(body.pendingCount) || 0,
+              },
+              message: body.message || "获取团队详情成功",
+            }
+          },
+          "获取团队详情失败",
           {
-            success: false,
-            id: 0,
-            name: "无团队",
-            avatar: "",
-            describe: "",
-            ownerId: 0,
-            users: [],
+            team: emptyTeamInfo(),
+            members: [],
+            stats: emptyTeamStats(),
+            myStatus: "none",
+            myApplication: null,
+            pendingApplications: [],
+            pendingCount: 0,
           },
         )
       },
-      create: async (
-        request: UserTeamCreateRequest,
-      ): Promise<stdResponse<UserTeamCreateResponse>> => {
-        return apiCall<UserTeamCreateResponse>(
-          () => httpClient.post<UserTeamCreateResponse>("/api/user/team/create", request, {}),
+      /** 我的团队 + 我的申请状态 + 组长待审批数（侧栏空间位 / 红点共用） */
+      my: async (): Promise<stdResponse<TeamMyData>> => {
+        return apiCall<TeamMyData>(
+          () => httpClient.get("/api/user/team/my"),
           (response) => {
-            if (response.status !== 200 || !response.data.success) {
-              return { message: response.data.message || "创建团队失败" }
-            }
+            const body = response.data || {}
             return {
-              data: response.data,
-              message: response.data.message || "团队创建成功",
+              data: {
+                team: body.team || null,
+                myRole: body.myRole || "",
+                stats: body.stats || emptyTeamStats(),
+                applications: Array.isArray(body.applications) ? body.applications : [],
+                pendingReviewCount: Number(body.pendingReviewCount) || 0,
+                unreadResults: Number(body.unreadResults) || 0,
+              },
+              message: body.message || "获取我的团队成功",
+            }
+          },
+          "获取我的团队失败",
+          {
+            team: null,
+            myRole: "",
+            stats: emptyTeamStats(),
+            applications: [],
+            pendingReviewCount: 0,
+            unreadResults: 0,
+          },
+        )
+      },
+      applications: async (
+        request: TeamApplicationsRequest = {},
+      ): Promise<stdResponse<TeamApplicationsData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 20, 50)
+        return apiCall<TeamApplicationsData>(
+          () => httpClient.get("/api/user/team/applications", { params: { page, pageSize } }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                page: Number(body.page) || page,
+                pageSize: Number(body.pageSize) || pageSize,
+                total: Number(body.total) || 0,
+                unreadCount: Number(body.unreadCount) || 0,
+                list: Array.isArray(body.list) ? body.list : [],
+              },
+              message: body.message || "获取申请列表成功",
+            }
+          },
+          "获取申请列表失败",
+          { page, pageSize, total: 0, unreadCount: 0, list: [] },
+        )
+      },
+      /** 学生打开「我的申请」时清结果未读红点；applicationIds 为空 = 全部未读 */
+      applicationsViewed: async (
+        applicationIds: number[] = [],
+      ): Promise<stdResponse<{ updated: number; unreadCount: number }>> => {
+        return apiCall<{ updated: number; unreadCount: number }>(
+          () => httpClient.post("/api/user/team/applications/viewed", { applicationIds }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                updated: Number(body.updated) || 0,
+                unreadCount: Number(body.unreadCount) || 0,
+              },
+              message: body.message || "已标记为已读",
+            }
+          },
+          "标记已读失败",
+          { updated: 0, unreadCount: 0 },
+        )
+      },
+      /** 团队红点：组长=待审批数；其他人=我的申请结果未读数；count 为侧栏显示值 */
+      badge: async (): Promise<stdResponse<TeamBadgeData>> => {
+        return apiCall<TeamBadgeData>(
+          () => httpClient.get("/api/user/team/badge"),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                count: Number(body.count) || 0,
+                pendingReview: Number(body.pendingReview) || 0,
+                unreadResults: Number(body.unreadResults) || 0,
+              },
+              message: body.message || "获取团队红点成功",
+            }
+          },
+          "获取团队红点失败",
+          { count: 0, pendingReview: 0, unreadResults: 0 },
+        )
+      },
+      create: async (request: TeamCreateRequest): Promise<stdResponse<TeamCreateResult>> => {
+        const name = String(request.name || "").trim()
+        const intro = String(request.intro || "").trim()
+        return apiCall<TeamCreateResult>(
+          () => httpClient.post("/api/user/team/create", { name, intro }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: { teamId: Number(body.teamId) || 0, name: String(body.name || name) },
+              message: body.message || "团队创建成功",
             }
           },
           "创建团队失败",
-          {
-            success: false,
-            id: 0,
-            name: "",
-            avatar: "",
-            describe: "",
-            ownerId: 0,
-            users: [],
-            message: "",
-          },
+          { teamId: 0, name: "" },
         )
       },
-      update: async (request: UserTeamUpdateRequest): Promise<stdResponse> => {
-        if (!useUserStore().isLogin) {
-          return {
-            message: "登录状态已失效，请重新登录",
-            success: false,
-            data: null,
-          }
-        }
+      apply: async (request: TeamApplyRequest): Promise<stdResponse> => {
         return apiCall(
-          () => httpClient.post("/api/user/team/update", request, {}),
-          (response) => {
-            if (response.status !== 200 || !response.data.success) {
-              return { message: response.data.message || "更新团队失败" }
-            }
-            return {
-              data: response.data,
-              message: response.data.message || "团队资料已更新",
-            }
-          },
-          "更新团队失败",
+          () =>
+            httpClient.post("/api/user/team/apply", {
+              teamId: Number(request.teamId) || 0,
+              reason: String(request.reason || "").trim(),
+            }),
+          (response) => ({ message: response.data?.message || "申请已提交" }),
+          "申请加入团队失败",
           null,
         )
       },
-      invite: async (inviteeId: number): Promise<stdResponse> => {
-        return apiCall(
-          () => httpClient.post("/api/user/team/invite", { inviteeId }),
+      review: async (request: TeamReviewRequest): Promise<stdResponse<TeamReviewResult>> => {
+        return apiCall<TeamReviewResult>(
+          () =>
+            httpClient.post("/api/user/team/apply/review", {
+              applicationId: Number(request.applicationId) || 0,
+              approve: Boolean(request.approve),
+            }),
           (response) => {
-            if (response.status !== 200 || !response.data.success) {
-              return { message: response.data.message || "发送邀请失败" }
-            }
+            const body = response.data || {}
             return {
-              data: response.data,
-              message: response.data.message || "邀请已发送",
+              data: {
+                applicationId: Number(body.applicationId) || 0,
+                status: String(body.status || ""),
+              },
+              message: body.message || "审批完成",
             }
           },
-          "发送邀请失败",
-          null,
+          "审批入队申请失败",
+          { applicationId: 0, status: "" },
         )
       },
-      removeMember: async (userId: number): Promise<stdResponse> => {
+      removeMember: async (request: TeamMemberRemoveRequest): Promise<stdResponse> => {
         return apiCall(
-          () => httpClient.post("/api/user/team/member/remove", { userId }),
-          (response) => {
-            if (response.status !== 200 || !response.data.success) {
-              return { message: response.data.message || "移除成员失败" }
-            }
-            return {
-              data: response.data,
-              message: response.data.message || "成员已移出团队",
-            }
-          },
+          () =>
+            httpClient.post("/api/user/team/member/remove", {
+              teamId: Number(request.teamId) || 0,
+              userId: Number(request.userId) || 0,
+            }),
+          (response) => ({ message: response.data?.message || "成员已移出团队" }),
           "移除成员失败",
           null,
         )
       },
-      transferOwner: async (userId: number): Promise<stdResponse> => {
+      leave: async (request: TeamLeaveRequest): Promise<stdResponse> => {
         return apiCall(
-          () => httpClient.post("/api/user/team/owner/transfer", { userId }),
-          (response) => {
-            if (response.status !== 200 || !response.data.success) {
-              return { message: response.data.message || "转移队长失败" }
-            }
-            return {
-              data: response.data,
-              message: response.data.message || "队长已转移",
-            }
-          },
-          "转移队长失败",
-          null,
-        )
-      },
-      leave: async (): Promise<stdResponse> => {
-        return apiCall(
-          () => httpClient.post("/api/user/team/leave", {}),
-          (response) => {
-            if (response.status !== 200 || !response.data.success) {
-              return { message: response.data.message || "退出团队失败" }
-            }
-            return {
-              data: response.data,
-              message: response.data.message || "已退出团队",
-            }
-          },
+          () => httpClient.post("/api/user/team/leave", { teamId: Number(request.teamId) || 0 }),
+          (response) => ({ message: response.data?.message || "已退出团队" }),
           "退出团队失败",
           null,
         )
       },
-      disband: async (): Promise<stdResponse> => {
+      transferOwner: async (request: TeamTransferRequest): Promise<stdResponse> => {
         return apiCall(
-          () => httpClient.post("/api/user/team/disband", {}),
-          (response) => {
-            if (response.status !== 200 || !response.data.success) {
-              return { message: response.data.message || "解散团队失败" }
-            }
-            return {
-              data: response.data,
-              message: response.data.message || "团队已解散",
-            }
-          },
+          () =>
+            httpClient.post("/api/user/team/owner/transfer", {
+              teamId: Number(request.teamId) || 0,
+              userId: Number(request.userId) || 0,
+            }),
+          (response) => ({ message: response.data?.message || "组长已转让" }),
+          "转让组长失败",
+          null,
+        )
+      },
+      disband: async (request: TeamDisbandRequest): Promise<stdResponse> => {
+        return apiCall(
+          () =>
+            httpClient.post("/api/user/team/disband", {
+              teamId: Number(request.teamId) || 0,
+              confirmName: String(request.confirmName || ""),
+            }),
+          (response) => ({ message: response.data?.message || "团队已解散" }),
           "解散团队失败",
           null,
         )
       },
-      invites: async (): Promise<stdResponse<UserTeamInviteListResponse>> => {
-        return apiCall<UserTeamInviteListResponse>(
-          () => httpClient.get("/api/user/team/invites", {}),
-          (response) => {
-            if (response.status !== 200 || !response.data.success) {
-              return { message: response.data.message || "获取团队邀请失败" }
-            }
-            return { data: response.data, message: "获取团队邀请成功" }
-          },
-          "获取团队邀请失败",
-          { success: false, list: [] },
-        )
-      },
-      respondInvite: async (inviteId: number, accept: boolean): Promise<stdResponse> => {
+      /** 改队名 / 简介 / 公告：未传字段不改（后端指针语义） */
+      update: async (request: TeamUpdateRequest): Promise<stdResponse> => {
+        const body: Record<string, unknown> = { teamId: Number(request.teamId) || 0 }
+        if (request.name !== undefined) body.name = String(request.name).trim()
+        if (request.intro !== undefined) body.intro = String(request.intro).trim()
+        if (request.announcement !== undefined)
+          body.announcement = String(request.announcement).trim()
         return apiCall(
-          () => httpClient.post("/api/user/team/invite/respond", { inviteId, accept }),
-          (response) => {
-            if (response.status !== 200 || !response.data.success) {
-              return { message: response.data.message || "处理邀请失败" }
-            }
-            return {
-              data: response.data,
-              message: response.data.message || "处理邀请成功",
-            }
-          },
-          "处理邀请失败",
+          () => httpClient.post("/api/user/team/update", body),
+          (response) => ({ message: response.data?.message || "团队资料已更新" }),
+          "更新团队失败",
           null,
         )
       },
@@ -2065,6 +2334,66 @@ export default class API {
               response.data?.message || (request.all ? "已撤销全部设备授权" : "已撤销该设备授权"),
           }),
           "撤销设备授权失败",
+          null,
+        )
+      },
+    },
+  }
+
+  /**
+   * 后台管理接口（二期）：本轮只有团队治理三件套（仅管理员；F6 后台团队页复用）。
+   * 班级 / 用户 / 名单 / 文化 / 任务 / 教师账号等 admin 接口由后续 PR 追加。
+   */
+  static admin = {
+    team: {
+      list: async (request: AdminTeamListRequest = {}): Promise<stdResponse<AdminTeamListData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 20, 50)
+        const params: Record<string, string | number> = { page, pageSize }
+        const keyword = String(request.keyword || "").trim()
+        if (keyword) params.keyword = keyword
+        if (request.status) params.status = request.status
+        return apiCall<AdminTeamListData>(
+          () => httpClient.get("/api/user/admin/team/list", { params }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                page: Number(body.page) || page,
+                pageSize: Number(body.pageSize) || pageSize,
+                total: Number(body.total) || 0,
+                list: Array.isArray(body.list) ? body.list : [],
+              },
+              message: body.message || "获取后台团队列表成功",
+            }
+          },
+          "获取后台团队列表失败",
+          { page, pageSize, total: 0, list: [] },
+        )
+      },
+      /** 管理员强制解散（confirmName 二次确认） */
+      disband: async (request: TeamDisbandRequest): Promise<stdResponse> => {
+        return apiCall(
+          () =>
+            httpClient.post("/api/user/admin/team/disband", {
+              teamId: Number(request.teamId) || 0,
+              confirmName: String(request.confirmName || ""),
+            }),
+          (response) => ({ message: response.data?.message || "团队已强制解散" }),
+          "强制解散团队失败",
+          null,
+        )
+      },
+      /** 管理员踢人（不能踢组长，组长问题走强制解散） */
+      memberRemove: async (request: TeamMemberRemoveRequest): Promise<stdResponse> => {
+        return apiCall(
+          () =>
+            httpClient.post("/api/user/admin/team/member/remove", {
+              teamId: Number(request.teamId) || 0,
+              userId: Number(request.userId) || 0,
+            }),
+          (response) => ({ message: response.data?.message || "成员已被移出团队" }),
+          "移出团队成员失败",
           null,
         )
       },

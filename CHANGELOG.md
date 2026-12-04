@@ -59,6 +59,15 @@
 - `App.vue` 去掉 `:key="route.fullPath"`，router-view 分支接 KeepAlive 白名单 6 页（Home / Contest / Training / Rank / CoachOverview / Tasks）+ 非白名单普通渲染；6 页加 `defineOptions` 与 `onActivated` 60s 节流刷新；`Profile.vue` 补 `?id=` watcher；router 加 `scrollBehavior`；`main.ts` 用 `requestIdleCallback` 预取 6 个页面 chunk（不新增依赖）。
 - `DESIGN_SYSTEM.md` 按 v11 基线重写（三套主题 token 表 + 酱菜红取色来源 + 间距 / 断点 / 卡片 / 表格 / 五态 / 长文本规则）；`AGENTS.md` UI 规范换新并加「换皮中 / 红线暂停」状态标记；`CHANGELOG.md` 记录本轮 7 个 PR；`README.md` 增加界面预览截图。
 
+## 未发布（二期 F2：团队页 · 申请制 / 审批 / 红点）
+
+- **新增 `/teams` 团队页**（spec §7 / §11.2）：我的团队（成员 / 本周 AC / 人均 AC / 本周活跃 / 生涯 AC）+ 全站团队列表（搜索 + 分页）+ 我的申请状态；创建团队（自动成为组长）与申请加入（申请理由）使用 v11 风格 `AppModal` 弹窗。
+- **新增 `/teams/:id` 团队详情**：成员表（totalAc / weekAc）、统计条、公告、我的申请状态；组长可审批（通过 / 拒绝）、移出、转让、改名 / 简介 / 公告、解散（`confirmName` 二次确认）；管理员可强制解散 / 踢人（不能踢组长），可见待审批但不代替组长审批；教师只读（写按钮全部隐藏，后端同样 403）。
+- **红点与空间位**：侧栏「全站 · 团队」显示组长待审批数 / 学生申请结果未读数；打开 `/teams`（我的申请）自动调用 `applications/viewed` 清未读；品牌下方空间位学生显示当前团队（未加入「未分组」）→ 团队详情 / 列表，教师 / 助教 / 管理员保持「全组」。
+- **资料页恢复团队行**：`/changeProfile` 账号信息卡恢复「团队」行（当前团队 → `/teams/:id`，未加入 → `/teams`）。
+- **接口层**：`api.ts` 将 `API.user.team.*` 重写为申请制（list / detail / my / applications / applicationsViewed / badge / create / apply / review / removeMember / leave / transferOwner / disband / update），新增 `API.admin.team.{list,disband,memberRemove}`；删除邀请制旧接口与 `UserTeamInvite` 类型。消息页下线已废弃的「团队邀请」卡（申请结果改在 `/teams` 查看）。
+- **其他**：新增 `AppModal` 公共弹窗；`utils/team.ts` 统一状态文案 / 时间格式化 / 跨组件刷新事件 `TEAM_UPDATED_EVENT`；`/profile` 用户主页团队卡改用 `team/my` + `team/detail`（他人团队信息暂不公开，等排行榜 / 后台接口补齐）。
+
 ## 未发布（二期 F1：认领注册 + 资料页学籍 + role3 守卫）
 
 - **注册页拆两个入口**（R1/R21/R23）：学生「学号 + 姓名」认领账号（7/10 位学号都接受，提示填 7 位）、教师「邀请码」注册；错误态用 v11 `ErrorState`（卡内 56px 错误条 + 重试），成功态用 `EmptyState` + 去登录；登录页提示改为「学生认领 / 教师邀请码 / 忘记密码联系管理员」。

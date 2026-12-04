@@ -41,6 +41,13 @@
               <span class="ellipsis">{{ me?.name || "—" }}</span>
             </span>
           </div>
+          <div class="frow">
+            <span class="lb">团队</span>
+            <span class="val">
+              <span class="ellipsis" :title="teamDisplay">{{ teamDisplay }}</span>
+              <router-link class="link" :to="teamLink">{{ teamLinkText }}</router-link>
+            </span>
+          </div>
         </div>
 
         <div v-if="accountEditing" class="card-b account-edit">
@@ -704,6 +711,23 @@ const orgEmptyDescription = computed(() =>
     : "名单尚未带出学号与班级；请确认认领时填写的姓名与学号，或联系管理员核对名单。",
 )
 
+// ---------------- 团队（二期申请制；F2：恢复资料页团队行） ----------------
+// 旧 groups 模型已下线（B1 迁移 0007），当前团队改由 /user/team/my（申请制）读取。
+const teamId = ref(0)
+const teamName = ref("")
+const teamDisplay = computed(
+  () => teamName.value || (isTeacher.value ? "教师不参与团队" : "未加入团队"),
+)
+const teamLink = computed(() => (teamId.value > 0 ? "/teams/" + teamId.value : "/teams"))
+const teamLinkText = computed(() => (teamId.value > 0 ? "团队主页 →" : "去团队页 →"))
+
+const loadTeamInfo = async () => {
+  const response = await API.user.team.my()
+  if (!response.success) return
+  teamId.value = Number(response.data.team?.id || 0)
+  teamName.value = String(response.data.team?.name || "").trim()
+}
+
 // ---------------- OJ 账号绑定 ----------------
 interface OjRow {
   platform: platform
@@ -1180,6 +1204,7 @@ onMounted(async () => {
   if (!isTeacher.value) {
     await Promise.all([loadOjData(), loadPluginAuthorizations()])
   }
+  await loadTeamInfo()
   await handleDeepLink()
 })
 </script>

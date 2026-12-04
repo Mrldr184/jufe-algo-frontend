@@ -92,6 +92,19 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "排行榜", subtitle: "全站 / 团队排名" },
   },
   {
+    // 二期团队（申请制）：我的团队 + 全站团队列表 + 我的申请。
+    path: "/teams",
+    name: "Teams",
+    component: () => import("@/views/Teams.vue"),
+    meta: { title: "团队", subtitle: "我的团队 · 全站团队 · 申请加入" },
+  },
+  {
+    path: "/teams/:id",
+    name: "TeamDetail",
+    component: () => import("@/views/Teams/Detail.vue"),
+    meta: { title: "团队详情", subtitle: "成员 · 统计 · 公告" },
+  },
+  {
     // 全组状态：教师 / 助教 / 管理员的落地页，学生侧导航不显示入口。
     path: "/coach/overview",
     name: "CoachOverview",

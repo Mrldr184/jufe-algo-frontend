@@ -63,41 +63,6 @@
       </div>
     </div>
 
-    <!-- 团队邀请：保留最小可用卡（否则被邀请人没有接受入口） -->
-    <div v-if="invites.length > 0" class="card">
-      <div class="card-h">
-        <div class="card-t">团队邀请</div>
-        <div class="card-s">{{ invites.length }} 条</div>
-      </div>
-      <div class="card-b">
-        <div class="rows">
-          <div v-for="invite in invites" :key="invite.id" class="row tall">
-            <span class="grow">
-              <span class="r1">{{ inviteText(invite) }}</span>
-              <span class="r2"
-                ><span class="num">{{ formatMonthDay(invite.createdAt) }}</span></span
-              >
-            </span>
-            <AppButton
-              size="sm"
-              variant="primary"
-              :disabled="inviteBusyId === invite.id"
-              @click="respondInvite(invite, true)"
-            >
-              接受
-            </AppButton>
-            <AppButton
-              size="sm"
-              :disabled="inviteBusyId === invite.id"
-              @click="respondInvite(invite, false)"
-            >
-              拒绝
-            </AppButton>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- 私信：按 demo 只留「建设中」占位，不放假会话 -->
     <div class="card">
       <EmptyState icon="inbox" title="站内私信建设中" description="私信功能将在下一阶段开放。" />
@@ -108,7 +73,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
 import { useRoute } from "vue-router"
-import API, { type BulletinInfo, type UserTeamInvite } from "@/utils/api"
+import API, { type BulletinInfo } from "@/utils/api"
 import Toast from "@/utils/toast"
 import DOMPurify from "dompurify"
 import AppButton from "@/components/ui/AppButton.vue"
@@ -120,7 +85,8 @@ import { formatMonthDay } from "@/components/home/datetime"
 /**
  * 消息页（v11 demo data-screen="bulletin"，结构级）。
  *
- * 结构：公告列表卡（点击展开全文）+ 团队邀请卡（有邀请才显示）+ 私信「建设中」占位卡。
+ * 结构：公告列表卡（点击展开全文）+ 私信「建设中」占位卡。
+ * 团队入队改为申请制后，旧的「团队邀请」卡已下线（我的申请状态在 /teams 页查看）。
  * 数据：GET /core/bulletin/list（置顶优先）；列表 content 为空时用 GET /core/bulletin/get 兜底。
  * 五态：加载 LoadingState / 错误卡内 ErrorState+重试 / 空 EmptyState / 标题单行省略+title。
  * 取舍：旧的私信双栏（会话列表 / 气泡 / 轮询）与「全部已读」按 demo 移除，PR 描述已标注。
@@ -139,9 +105,6 @@ const expandedId = ref<number | null>(null)
 const contentLoadingId = ref<number | null>(null)
 const detailContents = ref<Record<number, string>>({})
 
-const invites = ref<UserTeamInvite[]>([])
-const inviteBusyId = ref(0)
-
 const totalPage = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 
 const sanitizeHtml = (html: string): string => DOMPurify.sanitize(html || "")
@@ -149,22 +112,11 @@ const sanitizeHtml = (html: string): string => DOMPurify.sanitize(html || "")
 const contentOf = (item: BulletinInfo): string =>
   detailContents.value[item.id] ?? String(item.content || "")
 
-const inviteText = (invite: UserTeamInvite): string => {
-  const inviter = invite.inviterName || "队长"
-  const group = invite.groupName || "团队 " + String(invite.groupId)
-  return inviter + " 邀请你加入 " + group
-}
-
-const loadInvites = async () => {
-  const response = await API.user.team.invites()
-  if (response.success) invites.value = response.data?.list || []
-}
-
 const fetchPage = async (page: number) => {
   loading.value = true
   errorText.value = ""
   try {
-    const [response] = await Promise.all([API.core.bulletin.list(page, PAGE_SIZE), loadInvites()])
+    const response = await API.core.bulletin.list(page, PAGE_SIZE)
     if (!response.success) {
       bulletins.value = []
       total.value = 0
@@ -206,18 +158,6 @@ const toggleBulletin = async (item: BulletinInfo) => {
     detailContents.value = { ...detailContents.value, [item.id]: response.data.content || "" }
   } finally {
     contentLoadingId.value = null
-  }
-}
-
-const respondInvite = async (invite: UserTeamInvite, accept: boolean) => {
-  if (inviteBusyId.value) return
-  inviteBusyId.value = invite.id
-  try {
-    const response = await API.user.team.respondInvite(invite.id, accept)
-    Toast.stdResponse(response)
-    if (response.success) await loadInvites()
-  } finally {
-    inviteBusyId.value = 0
   }
 }
 

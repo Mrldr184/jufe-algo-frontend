@@ -107,196 +107,66 @@
               发消息
             </AppButton>
           </div>
-          <div class="team-card" style="position: relative">
+          <!-- 团队（二期申请制）：本人展示当前团队与成员并跳团队页；旧邀请制管理已迁到 /teams -->
+          <div class="team-card">
             <LoadingOverlay :show="loadingTeam" />
             <div class="team-header">
               <div class="team-title">
-                <img
-                  class="team-avatar"
-                  :src="teamInfo.avatar || '/images/defaultAvatar.png'"
-                  alt=""
-                />
-                <div>
+                <div class="team-title-main">
                   <div class="team-label">团队</div>
-                  <div class="team-name">{{ teamInfo.name }}</div>
+                  <div class="team-name" :title="teamInfo.name">{{ teamInfo.name }}</div>
                 </div>
               </div>
               <button
-                v-if="isSelfProfile && teamInfo.id === 0 && teamPanelMode === 'idle'"
+                v-if="isSelfProfile"
                 class="team-edit"
-                @click="startCreateTeam"
+                @click="router.push(teamInfo.id > 0 ? '/teams/' + teamInfo.id : '/teams')"
               >
-                新建团队
-              </button>
-              <button
-                v-else-if="canManageTeam && teamPanelMode === 'idle'"
-                class="team-edit"
-                @click="startEditTeam"
-              >
-                编辑团队
-              </button>
-              <button
-                v-else-if="canLeaveTeam && teamPanelMode === 'idle'"
-                class="team-edit danger"
-                @click="leaveTeam"
-              >
-                退出团队
-              </button>
-              <button
-                v-else-if="teamPanelMode !== 'idle'"
-                class="team-edit"
-                @click="closeTeamPanel"
-              >
-                收起
+                {{ teamInfo.id > 0 ? "团队主页" : "去加入团队" }}
               </button>
             </div>
-            <div v-if="teamPanelMode === 'create'" class="team-form">
-              <div class="team-panel-title">创建团队</div>
-              <input v-model="teamForm.name" placeholder="团队名称" />
-              <input v-model="teamForm.avatar" placeholder="团队头像链接（可选）" />
-              <button class="team-action primary wide" @click="createTeam">创建并加入团队</button>
-            </div>
-            <div v-else-if="teamPanelMode === 'edit'" class="team-form">
-              <div class="team-panel-title">编辑团队资料</div>
-              <input v-model="teamForm.name" placeholder="团队名称" />
-              <input v-model="teamForm.avatar" placeholder="团队头像链接（可选）" />
-              <div class="team-inline-actions">
-                <button class="team-action primary" @click="updateTeam">保存</button>
-                <button class="team-action" @click="closeTeamPanel">取消</button>
+            <template v-if="teamInfo.id > 0">
+              <div class="team-stats">
+                <div class="team-stat">
+                  <span class="value">{{ teamInfo.members.length }}</span>
+                  <span class="label">成员</span>
+                </div>
+                <div class="team-stat">
+                  <span class="value">{{ teamInfo.stats.weekAc }}</span>
+                  <span class="label">本周AC</span>
+                </div>
+                <div class="team-stat">
+                  <span class="value">{{ teamInfo.stats.totalAc }}</span>
+                  <span class="label">生涯AC</span>
+                </div>
               </div>
-              <div class="team-panel-title">成员管理</div>
-              <div class="team-edit-members">
+              <div class="team-members">
                 <div
-                  class="team-edit-member"
-                  v-for="member in teamInfo.members"
+                  v-for="member in teamInfo.members.slice(0, 6)"
                   :key="member.userId"
+                  class="team-member"
+                  @click="router.push(`/profile?id=${member.userId}`)"
                 >
                   <img :src="member.avatar || '/images/defaultAvatar.png'" alt="" />
                   <div class="member-info">
                     <span class="member-name">{{ member.name || member.username }}</span>
-                    <span class="member-username">
-                      @{{ member.username }}
-                      <span v-if="Number(member.userId) === Number(teamInfo.ownerId)">队长</span>
-                    </span>
+                    <span class="member-username"
+                      >@{{ member.username }}
+                      <span v-if="member.role === 'leader'" class="member-role">组长</span></span
+                    >
                   </div>
-                  <div
-                    v-if="Number(member.userId) !== Number(teamInfo.ownerId)"
-                    class="team-member-actions"
-                  >
-                    <button class="team-action" @click="transferOwner(member)">设为队长</button>
-                    <button class="team-action danger" @click="removeMember(member.userId)">
-                      移除
-                    </button>
-                  </div>
+                  <div class="member-score">{{ member.totalAc }} AC</div>
                 </div>
               </div>
-              <div class="team-panel-title">邀请成员</div>
-              <div class="team-search">
-                <input v-model="inviteKeyword" placeholder="输入姓名搜索用户" />
-                <button class="team-action" @click="searchInviteUsers">搜索</button>
-              </div>
-              <div class="team-candidates" v-if="inviteCandidates.length > 0">
-                <button
-                  class="team-candidate"
-                  v-for="candidate in inviteCandidates"
-                  :key="candidate.userId"
-                  @click="sendInvite(Number(candidate.userId))"
-                >
-                  邀请 {{ candidate.name }} #{{ candidate.userId }}
-                </button>
-              </div>
-              <div class="team-danger-zone">
-                <div>
-                  <div class="team-panel-title">危险操作</div>
-                  <div class="team-danger-tip">解散后所有成员将变为无团队，待处理邀请会失效。</div>
-                </div>
-                <button class="team-action danger" @click="disbandTeam">解散团队</button>
-              </div>
-            </div>
-            <div
-              v-if="teamOwner"
-              class="team-owner"
-              @click="router.push(`/profile?id=${teamOwner.userId}`)"
-            >
-              <img :src="teamOwner.avatar || '/images/defaultAvatar.png'" alt="" />
-              <div class="team-owner-info">
-                <div class="team-owner-label">队长</div>
-                <div class="team-owner-name">{{ teamOwner.name || teamOwner.username }}</div>
-              </div>
-            </div>
-            <div class="team-stats">
-              <div class="team-stat">
-                <span class="value">{{ teamInfo.members.length }}</span>
-                <span class="label">成员</span>
-              </div>
-              <div class="team-stat">
-                <span class="value">{{ teamInfo.acTotal }}</span>
-                <span class="label">总AC</span>
-              </div>
-              <div class="team-stat">
-                <span class="value">{{ teamInfo.submitTotal }}</span>
-                <span class="label">总提交</span>
-              </div>
-            </div>
-            <div v-if="teamInfo.id !== 0" class="team-dashboard">
-              <div class="team-dashboard-title">
-                <span>训练看板</span>
-                <span>{{ teamDashboard.summary }}</span>
-              </div>
-              <div class="team-dashboard-grid">
-                <div class="team-dashboard-stat">
-                  <strong>{{ teamDashboard.weekAc }}</strong>
-                  <span>本周 AC</span>
-                </div>
-                <div class="team-dashboard-stat">
-                  <strong>{{ teamDashboard.monthAc }}</strong>
-                  <span>本月 AC</span>
-                </div>
-                <div class="team-dashboard-stat">
-                  <strong>{{ teamDashboard.activeMembers }}/{{ teamInfo.members.length }}</strong>
-                  <span>活跃成员</span>
-                </div>
-              </div>
-              <div class="team-dashboard-members" v-if="teamDashboard.members.length > 0">
-                <div
-                  class="team-dashboard-member"
-                  v-for="member in teamDashboard.members.slice(0, 5)"
-                  :key="member.userId"
-                >
-                  <div class="team-dashboard-member-main">
-                    <span>{{ member.name || member.username }}</span>
-                    <span>{{ member.weekAc }} AC / {{ member.weekSubmit }} 提交</span>
-                  </div>
-                  <div class="team-dashboard-bar">
-                    <div :style="{ width: teamMemberBarWidth(member.weekAc) + '%' }"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="team-members">
-              <div
-                class="team-member"
-                v-for="member in teamInfo.members.slice(0, 6)"
-                :key="member.userId"
-                @click="router.push(`/profile?id=${member.userId}`)"
-              >
-                <img :src="member.avatar || '/images/defaultAvatar.png'" alt="" />
-                <div class="member-info">
-                  <span class="member-name">{{ member.name || member.username }}</span>
-                  <span class="member-username"
-                    >@{{ member.username
-                    }}<span
-                      v-if="Number(member.userId) === Number(teamInfo.ownerId)"
-                      class="member-role"
-                      >队长</span
-                    ></span
-                  >
-                </div>
-                <div class="member-score">{{ member.acTotal }} AC</div>
-              </div>
-              <div v-if="!loadingTeam && teamInfo.members.length === 0" class="team-empty">
-                暂无团队成员
-              </div>
+            </template>
+            <div v-else class="team-empty">
+              {{
+                isSelfProfile
+                  ? isTeacher
+                    ? "教师账号不参与团队"
+                    : "还没有加入团队，去团队页申请或创建"
+                  : "他人团队信息暂不公开"
+              }}
             </div>
           </div>
         </div>
@@ -964,7 +834,6 @@ import type {
   SpiderSyncStatusInfo,
   StatisticExplanationResponse,
   StatisticPlatformDetailResponse,
-  UserProfileGetByNameList,
 } from "@/utils/api"
 import Toast from "@/utils/toast"
 import type { User } from "@/utils/type"
@@ -979,19 +848,12 @@ import {
   type TrainingPortrait,
   type TrainingStatusBadge,
 } from "@/utils/trainingStatus"
-import {
-  buildAchievementBadges,
-  buildTeamDashboard,
-  type AchievementBadge,
-  type TeamDashboard,
-  type TeamDashboardMember,
-} from "@/utils/v11Features"
+import { buildAchievementBadges, type AchievementBadge } from "@/utils/v11Features"
 import {
   formatAverage,
   formatStatValue,
   percentOf,
   percentageOrNaN,
-  progressPercent,
   safeAverage,
 } from "@/views/profileStats"
 
@@ -1008,6 +870,8 @@ const currentData = ref(0)
 const currentUserId = computed(() => userStore.userId)
 // 角色判断统一走 store 的 isAdmin/isCoach，禁止再手写 roleId 数字（口径见 @/utils/role）。
 const isCurrentUserAdmin = computed(() => userStore.isAdmin)
+// 教师（role3）无 OJ / 不参与团队：资料页相关区块展示只读文案。
+const isTeacher = computed(() => userStore.isTeacher)
 
 const user = ref<User>({
   avatar: "",
@@ -1139,65 +1003,52 @@ const refreshTrainingStatuses = () => {
   trainingPortrait.value = buildTrainingPortrait(input)
 }
 
-interface TeamMember {
+interface ProfileTeamMember {
   userId: number
   avatar: string
   name: string
   username: string
-  acTotal: number
-  submitTotal: number
-  waTotal: number
-  weekAc: number
-  weekSubmit: number
-  monthAc: number
-  monthSubmit: number
+  role: string
+  totalAc: number
 }
 
-interface TeamInfo {
+interface ProfileTeamStats {
+  weekAc: number
+  avgAc: number
+  activeMembers: number
+  totalAc: number
+  members: number
+}
+
+interface ProfileTeamInfo {
   id: number
   name: string
-  avatar: string
-  ownerId: number
-  acTotal: number
-  submitTotal: number
-  members: TeamMember[]
+  members: ProfileTeamMember[]
+  stats: ProfileTeamStats
 }
 
-const teamInfo = ref<TeamInfo>({
-  id: 0,
-  name: "无团队",
-  avatar: "",
-  ownerId: 0,
-  acTotal: 0,
-  submitTotal: 0,
-  members: [] as TeamMember[],
+const emptyProfileTeamStats = (): ProfileTeamStats => ({
+  weekAc: 0,
+  avgAc: 0,
+  activeMembers: 0,
+  totalAc: 0,
+  members: 0,
 })
 
-const teamForm = ref({
-  name: "",
-  avatar: "",
+// 团队（二期申请制）：旧 groups 模型已下线，当前团队改由 /user/team/my + detail 读取。
+const teamInfo = ref<ProfileTeamInfo>({
+  id: 0,
+  name: "未加入团队",
+  members: [],
+  stats: emptyProfileTeamStats(),
 })
-type TeamPanelMode = "idle" | "create" | "edit"
-const teamPanelMode = ref<TeamPanelMode>("idle")
-const inviteKeyword = ref("")
-const inviteCandidates = ref<UserProfileGetByNameList[]>([])
+
 const isSelfProfile = computed(
   () => currentUserId.value !== 0 && currentUserId.value === Number(user.value.userId),
 )
 const canShowProfileMessageAction = computed(() => {
   return currentUserId.value !== 0 && !isSelfProfile.value && isCurrentUserAdmin.value
 })
-const canManageTeam = computed(() => {
-  if (!isSelfProfile.value || teamInfo.value.id === 0) return false
-  return Number(teamInfo.value.ownerId) === currentUserId.value
-})
-const canLeaveTeam = computed(() => {
-  if (!isSelfProfile.value || teamInfo.value.id === 0) return false
-  return Number(teamInfo.value.ownerId) !== currentUserId.value
-})
-const teamOwner = computed(() =>
-  teamInfo.value.members.find((member) => Number(member.userId) === Number(teamInfo.value.ownerId)),
-)
 const syncStatusRows = computed(() => {
   return [...syncStatuses.value].sort(
     (a, b) => platformOrderIndex(a.platform) - platformOrderIndex(b.platform),
@@ -1274,7 +1125,14 @@ const rawAchievements = computed<AchievementBadge[]>(() => {
     platformPeriodStats.value,
     {
       currentUserId: Number(user.value.userId),
-      members: teamInfo.value.members,
+      // 二期团队接口只给 totalAc / weekAc；荣誉上下文先用 AC 合计，
+      // submit / WA 口径等团队统计扩展后再补齐（不影响团队卡展示）。
+      members: teamInfo.value.members.map((member) => ({
+        userId: member.userId,
+        acTotal: member.totalAc,
+        submitTotal: 0,
+        waTotal: 0,
+      })),
       nightAcPercentile: achievementNightAcPercentile.value,
       passwordChangeCount: passwordChangeCount.value,
       totalSubmitPercentile: Number(achievementSiteContext.value.totalSubmitPercentile || 0),
@@ -1533,16 +1391,6 @@ watch(
   },
 )
 
-const teamDashboard = computed<TeamDashboard>(() => {
-  return buildTeamDashboard(teamInfo.value.members as TeamDashboardMember[])
-})
-
-const teamMemberBarWidth = (weekAc: number) => {
-  const max = Math.max(...teamDashboard.value.members.map((member) => member.weekAc), 1)
-  // BIZ-07：统一走 progressPercent，避免除零产生 NaN（max 已兜底 1，仍保持一处实现）。
-  return progressPercent(weekAc, max)
-}
-
 // 增加占位数据，保证刷新时页面变化小
 const activities = ref<ActivityItem[]>([
   {
@@ -1607,246 +1455,53 @@ const activities = ref<ActivityItem[]>([
   },
 ])
 
+/**
+ * 团队信息（二期申请制）：
+ * - 看自己：/user/team/my 取当前团队，再 detail 补成员与统计（totalAc/weekAc）；
+ * - 看他人：后端暂未提供「用户 → 团队」映射，先展示「他人团队信息暂不公开」，
+ *   等 F5/F6 排行榜 / 后台接口补齐后再接。
+ */
 const getTeamInfo = async () => {
   loadingTeam.value = true
-  teamPanelMode.value = "idle"
-  inviteCandidates.value = []
   try {
-    const groupId = Number(user.value.groupId) || 0
-    if (groupId === 0) {
+    if (!isSelfProfile.value) {
       teamInfo.value = {
         id: 0,
-        name: "无团队",
-        avatar: "",
-        ownerId: 0,
-        acTotal: 0,
-        submitTotal: 0,
+        name: "—",
         members: [],
+        stats: emptyProfileTeamStats(),
       }
-      teamForm.value = { name: "", avatar: "" }
       return
     }
-    const teamResponse = await API.user.team.detail(groupId)
-    if (!teamResponse.success) {
-      Toast.stdResponse(teamResponse, false)
+    const myResponse = await API.user.team.my()
+    if (!myResponse.success || !myResponse.data.team) {
+      teamInfo.value = {
+        id: 0,
+        name: "未加入团队",
+        members: [],
+        stats: emptyProfileTeamStats(),
+      }
       return
     }
-    const memberIds = teamResponse.data.users
-      .map((member) => Number(member.userId))
-      .filter((id) => Number.isFinite(id) && id > 0)
-    const teamStatsResponse =
-      memberIds.length > 0 ? await API.core.statistic.teamPeriod(memberIds) : null
-    const statsByUserId = new Map(
-      (teamStatsResponse?.success ? teamStatsResponse.data.members : []).map((item) => [
-        Number(item.userId),
-        item,
-      ]),
-    )
-    const teamTotalStats = teamStatsResponse?.success ? teamStatsResponse.data.total : null
-    const members = teamResponse.data.users.map((member): TeamMember => {
-      const stats = statsByUserId.get(Number(member.userId))
-      return {
-        userId: Number(member.userId),
-        avatar: member.avatar,
-        name: member.name,
-        username: member.username,
-        acTotal: toSafeNumber(stats?.ac?.total),
-        submitTotal: toSafeNumber(stats?.submit?.total),
-        waTotal: toSafeNumber(stats?.waTotal),
-        weekAc: toSafeNumber(stats?.ac?.thisWeek),
-        weekSubmit: toSafeNumber(stats?.submit?.thisWeek),
-        monthAc: toSafeNumber(stats?.ac?.thisMonth),
-        monthSubmit: toSafeNumber(stats?.submit?.thisMonth),
-      }
-    })
-    const sortedMembers = members.sort(
-      (a, b) => b.acTotal - a.acTotal || b.submitTotal - a.submitTotal || a.userId - b.userId,
-    )
-
+    const team = myResponse.data.team
+    const detailResponse = await API.user.team.detail(team.id)
+    const detailMembers = detailResponse.success ? detailResponse.data.members : []
     teamInfo.value = {
-      id: groupId,
-      name: teamResponse.data.name || `团队 ${groupId}`,
-      avatar: teamResponse.data.avatar || "",
-      ownerId: Number(teamResponse.data.ownerId) || 0,
-      acTotal: teamTotalStats
-        ? toSafeNumber(teamTotalStats.ac?.total)
-        : sortedMembers.reduce((sum, item) => sum + item.acTotal, 0),
-      submitTotal: teamTotalStats
-        ? toSafeNumber(teamTotalStats.submit?.total)
-        : sortedMembers.reduce((sum, item) => sum + item.submitTotal, 0),
-      members: sortedMembers,
-    }
-    teamForm.value = {
-      name: teamInfo.value.name,
-      avatar: teamInfo.value.avatar,
+      id: team.id,
+      name: team.name || "团队 " + team.id,
+      stats: detailResponse.success ? detailResponse.data.stats : myResponse.data.stats,
+      members: detailMembers.map((member) => ({
+        userId: Number(member.userId) || 0,
+        avatar: member.avatar || "",
+        name: member.name || "",
+        username: member.username || "",
+        role: member.role || "member",
+        totalAc: Number(member.totalAc) || 0,
+      })),
     }
   } finally {
     // BIZ-06：失败也复位 loading。
     loadingTeam.value = false
-  }
-}
-
-const startEditTeam = () => {
-  teamForm.value = {
-    name: teamInfo.value.name,
-    avatar: teamInfo.value.avatar,
-  }
-  inviteKeyword.value = ""
-  inviteCandidates.value = []
-  teamPanelMode.value = "edit"
-}
-
-const startCreateTeam = () => {
-  teamForm.value = { name: "", avatar: "" }
-  teamPanelMode.value = "create"
-}
-
-const closeTeamPanel = () => {
-  teamPanelMode.value = "idle"
-  inviteKeyword.value = ""
-  inviteCandidates.value = []
-}
-
-const createTeam = async () => {
-  if (!teamForm.value.name.trim()) {
-    Toast.warn("请填写团队名称")
-    return
-  }
-  const response = await API.user.team.create({
-    name: teamForm.value.name.trim(),
-    avatar: teamForm.value.avatar.trim(),
-    describe: "",
-  })
-  Toast.stdResponse(response)
-  if (response.success) {
-    user.value.groupId = String(response.data.id)
-    await getTeamInfo()
-    teamPanelMode.value = "edit"
-  }
-}
-
-const updateTeam = async () => {
-  if (!teamForm.value.name.trim()) {
-    Toast.warn("请填写团队名称")
-    return
-  }
-  const response = await API.user.team.update({
-    id: teamInfo.value.id,
-    name: teamForm.value.name.trim(),
-    avatar: teamForm.value.avatar.trim(),
-    describe: "",
-  })
-  Toast.stdResponse(response)
-  if (response.success) {
-    teamPanelMode.value = "idle"
-    await getTeamInfo()
-  }
-}
-
-const searchInviteUsers = async () => {
-  if (!inviteKeyword.value.trim()) {
-    Toast.warn("请输入姓名搜索用户")
-    return
-  }
-  const response = await API.user.profile.getByName(inviteKeyword.value.trim())
-  Toast.stdResponse(response, false)
-  if (response.success) {
-    const details = await Promise.all(
-      response.data.list.map(async (item) => {
-        const detail = await API.user.profile.getById(Number(item.userId))
-        return {
-          item,
-          groupId: detail.success ? Number(detail.data.groupId || 0) : -1,
-        }
-      }),
-    )
-    inviteCandidates.value = details
-      .filter(({ item, groupId }) => Number(item.userId) !== user.value.userId && groupId === 0)
-      .map(({ item }) => item)
-    if (inviteCandidates.value.length === 0) {
-      Toast.info("没有找到可邀请的无团队用户")
-    }
-  }
-}
-
-const sendInvite = async (inviteeId: number) => {
-  const targetUserId = Number(inviteeId)
-  if (!Number.isFinite(targetUserId) || targetUserId <= 0) {
-    Toast.error("邀请用户ID无效")
-    return
-  }
-  const response = await API.user.team.invite(targetUserId)
-  Toast.stdResponse(response)
-  if (response.success) {
-    inviteCandidates.value = inviteCandidates.value.filter(
-      (item) => Number(item.userId) !== targetUserId,
-    )
-  }
-}
-
-const removeMember = async (userId: number) => {
-  const response = await API.user.team.removeMember(userId)
-  Toast.stdResponse(response)
-  if (response.success) {
-    await getTeamInfo()
-    teamPanelMode.value = "edit"
-  }
-}
-
-const transferOwner = async (member: TeamMember) => {
-  if (!canManageTeam.value || Number(member.userId) === Number(teamInfo.value.ownerId)) {
-    return
-  }
-  const displayName = member.name || member.username
-  const confirmed = window.confirm(
-    `确定要把团队「${teamInfo.value.name}」的队长转移给 ${displayName} 吗？转移后你将不再拥有团队管理权限。`,
-  )
-  if (!confirmed) {
-    return
-  }
-  const response = await API.user.team.transferOwner(Number(member.userId))
-  Toast.stdResponse(response)
-  if (response.success) {
-    teamPanelMode.value = "idle"
-    await getTeamInfo()
-  }
-}
-
-const leaveTeam = async () => {
-  if (!canLeaveTeam.value || teamInfo.value.id === 0) {
-    return
-  }
-  const confirmed = window.confirm(
-    `确定要退出团队「${teamInfo.value.name}」吗？退出后需要重新接受邀请才能加入团队。`,
-  )
-  if (!confirmed) {
-    return
-  }
-  const response = await API.user.team.leave()
-  Toast.stdResponse(response)
-  if (response.success) {
-    user.value.groupId = "0"
-    teamPanelMode.value = "idle"
-    await getTeamInfo()
-  }
-}
-
-const disbandTeam = async () => {
-  if (!canManageTeam.value || teamInfo.value.id === 0) {
-    return
-  }
-  const confirmed = window.confirm(
-    `确定要解散团队「${teamInfo.value.name}」吗？所有成员都会变为无团队，待处理邀请会失效。`,
-  )
-  if (!confirmed) {
-    return
-  }
-  const response = await API.user.team.disband()
-  Toast.stdResponse(response)
-  if (response.success) {
-    user.value.groupId = "0"
-    teamPanelMode.value = "idle"
-    await getTeamInfo()
   }
 }
 
@@ -5225,5 +4880,15 @@ onBeforeUnmount(() => {
     gap: 10px;
     border-radius: 12px;
   }
+}
+/* 团队卡（二期申请制）：长队名单行省略，不撑破左栏 */
+.team-title-main {
+  min-width: 0;
+}
+.team-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

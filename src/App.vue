@@ -47,7 +47,8 @@
           </AppButton>
         </div>
 
-        <!-- 品牌下方入口：教师 / 助教 / 管理员显示「全组」→ 全组状态；学生侧入口等团队页接入后再显示 -->
+        <!-- 品牌下方空间位（R16）：学生=当前团队（未加入显示「未分组」）→ 团队详情/列表；
+             教师 / 助教 / 管理员=「全组」→ 全组状态 -->
         <router-link
           v-if="isStaff"
           to="/coach/overview"
@@ -56,6 +57,29 @@
         >
           <font-awesome-icon icon="fa-solid fa-people-group" class="ico" aria-hidden="true" />
           <span class="sp-txt"><b>全组</b></span>
+        </router-link>
+        <router-link
+          v-else
+          :to="teamSpaceTo"
+          class="space-row"
+          :class="{ on: route.path.startsWith('/teams') }"
+        >
+          <font-awesome-icon icon="fa-solid fa-people-group" class="ico" aria-hidden="true" />
+          <span class="sp-txt"
+            ><b>{{ teamSpaceName }}</b></span
+          >
+          <svg
+            class="sp-chev"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
         </router-link>
 
         <nav class="sb-nav">
@@ -71,6 +95,9 @@
               >
                 <font-awesome-icon :icon="item.icon" class="ico" aria-hidden="true" />
                 <span>{{ item.label }}</span>
+                <span v-if="item.badge" class="nav-badge">{{
+                  item.badge > 99 ? "99+" : item.badge
+                }}</span>
               </router-link>
             </template>
           </template>
@@ -186,6 +213,7 @@ import ToastNotification from "@/components/ToastNotification.vue"
 import AppButton from "@/components/ui/AppButton.vue"
 import { getPlatformLabel } from "@/utils/platform"
 import { roleLabel } from "@/utils/role"
+import { onTeamUpdated } from "@/utils/team"
 import {
   applyTheme,
   readStoredThemeChoice,
@@ -211,6 +239,35 @@ const displayName = computed(() => info.value?.name || info.value?.username || "
 const avatarUrl = computed(() => info.value?.avatar || "")
 const userInitial = computed(() => displayName.value.slice(0, 1))
 const roleName = computed(() => roleLabel(userStore.roleId))
+
+/* ---------------- 团队空间位 + 侧栏团队红点（R16 / R15） ---------------- */
+const teamSpace = ref<{ id: number; name: string } | null>(null)
+const teamBadge = ref(0)
+const teamSpaceName = computed(() => teamSpace.value?.name || "未分组")
+const teamSpaceTo = computed(() => (teamSpace.value ? "/teams/" + teamSpace.value.id : "/teams"))
+
+/**
+ * 拉取「我的团队」与团队红点：学生空间位展示当前团队，侧栏「团队」显示
+ * 组长待审批数 / 学生申请结果未读数。团队页写操作成功后广播 TEAM_UPDATED_EVENT 触发刷新。
+ */
+const refreshTeamState = async () => {
+  if (!isLogin.value || isPublicPage.value) {
+    teamSpace.value = null
+    teamBadge.value = 0
+    return
+  }
+  const [myResponse, badgeResponse] = await Promise.all([API.user.team.my(), API.user.team.badge()])
+  if (myResponse.success) {
+    const team = myResponse.data.team
+    teamSpace.value = team && Number(team.id) > 0 ? { id: team.id, name: team.name } : null
+  }
+  if (badgeResponse.success) {
+    const count = Math.floor(Number(badgeResponse.data.count))
+    teamBadge.value = Number.isFinite(count) && count > 0 ? count : 0
+  }
+}
+
+let stopTeamUpdatedListener: (() => void) | null = null
 
 /** 登录 / 注册页不渲染壳（demo body.no-shell） */
 const isPublicPage = computed(() => route.meta.public === true)
@@ -246,6 +303,7 @@ const syncAnnbarHeight = () => {
 watch(announcement, syncAnnbarHeight, { immediate: true })
 watch([isLogin, isPublicPage], () => {
   void loadAnnouncement()
+  void refreshTeamState()
 })
 
 /* ---------------- 主题切换（四档） ---------------- */
@@ -314,6 +372,8 @@ interface NavItem {
   to: string
   icon: string
   exact?: boolean
+  /** 侧栏红点数字（团队：组长待审批 / 学生结果未读） */
+  badge?: number
 }
 
 interface NavGroup {
@@ -337,6 +397,12 @@ const navGroups = computed<NavGroup[]>(() => {
       label: "全站",
       items: [
         { label: "排行榜", to: "/rank", icon: "fa-solid fa-trophy" },
+        {
+          label: "团队",
+          to: "/teams",
+          icon: "fa-solid fa-people-group",
+          badge: teamBadge.value,
+        },
         { label: "数据统计", to: "/statistics", icon: "fa-solid fa-magnifying-glass-chart" },
         { label: "动态", to: "/allActivities", icon: "fa-solid fa-newspaper" },
         { label: "消息", to: "/bulletin", icon: "fa-solid fa-envelope" },
@@ -407,6 +473,10 @@ onMounted(() => {
   chooseTheme(readStoredThemeChoice())
   syncAnnbarHeight()
   void loadAnnouncement()
+  void refreshTeamState()
+  stopTeamUpdatedListener = onTeamUpdated(() => {
+    void refreshTeamState()
+  })
   document.addEventListener("keydown", handleKeydown)
   document.addEventListener("click", handleDocumentClick)
   window.addEventListener("resize", handleResize)
@@ -414,6 +484,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopSystemThemeWatch()
+  stopTeamUpdatedListener?.()
+  stopTeamUpdatedListener = null
   document.removeEventListener("keydown", handleKeydown)
   document.removeEventListener("click", handleDocumentClick)
   window.removeEventListener("resize", handleResize)
@@ -965,5 +1037,23 @@ onBeforeUnmount(() => {
 }
 .annbar .ann-date {
   font-weight: var(--fw-body);
+}
+
+/* 侧栏红点：团队待审批 / 申请结果未读（token 取 bad，三主题一致） */
+.nav-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--bad-soft);
+  color: var(--bad);
+  font-size: 10px;
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
 </style>
