@@ -817,6 +817,346 @@ export interface AdminTeamListData {
 }
 
 /* ------------------------------------------------------------------------- */
+/* 二期文化板块（spec §9 / openapi Culture；后端 B4 已实现）                      */
+/* 响应为 { code, message, data }，这里统一转成 stdResponse.data。               */
+/* ------------------------------------------------------------------------- */
+
+/** 5 栏目：新闻活动 / 题解心得 / 图集照片 / 荣誉墙 / 社团介绍 */
+export type CultureCategory = "news" | "note" | "gallery" | "honor" | "club"
+/** 文章状态：draft|pending|published|rejected|archived（archived 预留未使用） */
+export type CultureStatus = "draft" | "pending" | "published" | "rejected" | "archived"
+
+/** 文化文章列表行（列表不返回正文；我的投稿 / 审核列表带 contentMd 与驳回理由） */
+export interface CultureArticleItemInfo {
+  id: number
+  category: CultureCategory | string
+  title: string
+  summary: string
+  contentMd?: string
+  coverAssetId: number
+  /** /api/core/culture/asset?id= 相对地址（空=无封面） */
+  coverUrl: string
+  tags: string[]
+  status: CultureStatus | string
+  pinned: boolean
+  authorId: number
+  authorName: string
+  authorAvatar: string
+  /** unix 秒；0=未发布 */
+  publishedAt: number
+  createdAt: number
+  updatedAt: number
+  viewCount: number
+  likeCount: number
+  favoriteCount: number
+  liked: boolean
+  favorited: boolean
+  /** 仅我的投稿 / 审核列表返回 */
+  rejectReason: string
+}
+
+/** 文章详情：列表字段 + 当前用户可执行动作 */
+export interface CultureArticleDetailInfo extends CultureArticleItemInfo {
+  reviewerId: number
+  canEdit: boolean
+  canDelete: boolean
+  /** 仅待审且当前用户为教师/助教/管理员 */
+  canReview: boolean
+  canPin: boolean
+}
+
+export interface CultureListRequest {
+  /** 空 / all = 全部（honor 不在普通列表，前端不要传 honor） */
+  category?: CultureCategory | "all" | ""
+  page?: number
+  pageSize?: number
+}
+
+export interface CultureStatusListRequest {
+  /** 默认全部；all/draft/pending/published/rejected/archived */
+  status?: CultureStatus | "all" | ""
+  page?: number
+  pageSize?: number
+}
+
+export interface CultureListData {
+  page: number
+  pageSize: number
+  total: number
+  list: CultureArticleItemInfo[]
+}
+
+/** 投稿 / 发布入参（学生投稿 → pending；教师/助教/管理员直接 published） */
+export interface CultureCreateRequest {
+  category: CultureCategory | string
+  title: string
+  summary?: string
+  /** Markdown 源（≤200KB，后端只存不渲染） */
+  contentMd?: string
+  /** 封面图 assetId（0=无封面） */
+  coverAssetId?: number
+  tags?: string[]
+  /** 仅教师/管理员可置顶，且最多 3 篇 */
+  pinned?: boolean
+}
+
+/** 编辑入参：只提交出现的字段（后端按指针做局部更新） */
+export interface CultureUpdateRequest {
+  id: number
+  category?: CultureCategory | string
+  title?: string
+  summary?: string
+  contentMd?: string
+  coverAssetId?: number
+  tags?: string[]
+  pinned?: boolean
+}
+
+export interface CultureMutationData {
+  id: number
+  status: CultureStatus | string
+}
+
+export interface CultureReviewRequest {
+  id: number
+  approve: boolean
+  /** approve=false 时必填（≤500 字） */
+  reason?: string
+}
+
+export interface CultureLikeData {
+  liked: boolean
+  likeCount: number
+}
+
+export interface CultureFavoriteData {
+  favorited: boolean
+  favoriteCount: number
+}
+
+/** 文化待审红点（教师/助教/管理员；学生 403） */
+export interface CultureBadgeData {
+  count: number
+}
+
+export interface CultureHonorMemberInfo {
+  userId: number
+  name: string
+  username: string
+  avatar: string
+}
+
+/** 荣誉墙记录（结构化获奖记录） */
+export interface CultureHonorInfo {
+  id: number
+  contestName: string
+  awardLevel: string
+  memberUserIds: number[]
+  members: CultureHonorMemberInfo[]
+  /** YYYY-MM-DD（空=未填） */
+  awardDate: string
+  certificateAssetId: number
+  certificateUrl: string
+  /** 关联荣誉长文 ID（0=无） */
+  articleId: number
+  articleTitle: string
+  link: string
+  createdBy: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface CultureHonorListRequest {
+  page?: number
+  pageSize?: number
+}
+
+export interface CultureHonorListData {
+  page: number
+  pageSize: number
+  total: number
+  list: CultureHonorInfo[]
+}
+
+/** 荣誉记录创建 / 修改入参（仅教师/管理员） */
+export interface CultureHonorInput {
+  id?: number
+  contestName: string
+  awardLevel: string
+  memberUserIds?: number[]
+  /** YYYY-MM-DD，空=不填 */
+  awardDate?: string
+  certificateAssetId?: number
+  articleId?: number
+  link?: string
+}
+
+export interface CultureHonorMutationData {
+  id: number
+}
+
+/** 图片上传结果（url 为 /api/core/culture/asset?id= 相对地址） */
+export interface CultureAssetUploadData {
+  assetId: number
+  url: string
+}
+
+const emptyCultureArticle = (): CultureArticleItemInfo => ({
+  id: 0,
+  category: "news",
+  title: "",
+  summary: "",
+  contentMd: "",
+  coverAssetId: 0,
+  coverUrl: "",
+  tags: [],
+  status: "published",
+  pinned: false,
+  authorId: 0,
+  authorName: "",
+  authorAvatar: "",
+  publishedAt: 0,
+  createdAt: 0,
+  updatedAt: 0,
+  viewCount: 0,
+  likeCount: 0,
+  favoriteCount: 0,
+  liked: false,
+  favorited: false,
+  rejectReason: "",
+})
+
+const emptyCultureListData = (page = 1, pageSize = 10): CultureListData => ({
+  page,
+  pageSize,
+  total: 0,
+  list: [],
+})
+
+const normalizeCultureArticle = (raw: unknown): CultureArticleItemInfo => {
+  const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
+  return {
+    ...emptyCultureArticle(),
+    id: Number(record.id) || 0,
+    category: String(record.category || "news"),
+    title: String(record.title || ""),
+    summary: String(record.summary || ""),
+    contentMd: String(record.contentMd || ""),
+    coverAssetId: Number(record.coverAssetId) || 0,
+    coverUrl: String(record.coverUrl || ""),
+    tags: Array.isArray(record.tags) ? record.tags.map((tag: unknown) => String(tag)) : [],
+    status: String(record.status || "published"),
+    pinned: Boolean(record.pinned),
+    authorId: Number(record.authorId) || 0,
+    authorName: String(record.authorName || ""),
+    authorAvatar: String(record.authorAvatar || ""),
+    publishedAt: Number(record.publishedAt) || 0,
+    createdAt: Number(record.createdAt) || 0,
+    updatedAt: Number(record.updatedAt) || 0,
+    viewCount: Number(record.viewCount) || 0,
+    likeCount: Number(record.likeCount) || 0,
+    favoriteCount: Number(record.favoriteCount) || 0,
+    liked: Boolean(record.liked),
+    favorited: Boolean(record.favorited),
+    rejectReason: String(record.rejectReason || ""),
+  }
+}
+
+const normalizeCultureListData = (
+  raw: unknown,
+  page: number,
+  pageSize: number,
+): CultureListData => {
+  const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
+  return {
+    page: Number(record.page) || page,
+    pageSize: Number(record.pageSize) || pageSize,
+    total: Number(record.total) || 0,
+    list: Array.isArray(record.list) ? record.list.map(normalizeCultureArticle) : [],
+  }
+}
+
+/** 投稿 / 发布请求体归一化：trim 文本、过滤空标签、数字归零 */
+const normalizeCultureCreatePayload = (request: CultureCreateRequest): Record<string, unknown> => ({
+  category: String(request?.category || "").trim(),
+  title: String(request?.title || "").trim(),
+  summary: String(request?.summary || "").trim(),
+  contentMd: String(request?.contentMd || ""),
+  coverAssetId: Number(request?.coverAssetId) || 0,
+  tags: Array.isArray(request?.tags)
+    ? request.tags.map((tag) => String(tag ?? "").trim()).filter((tag) => tag !== "")
+    : [],
+  pinned: Boolean(request?.pinned),
+})
+
+/** 编辑请求体归一化：只提交出现的字段（后端按指针做局部更新） */
+const normalizeCultureUpdatePayload = (request: CultureUpdateRequest): Record<string, unknown> => {
+  const payload: Record<string, unknown> = { id: Number(request?.id) || 0 }
+  if (request?.category !== undefined) payload.category = String(request.category || "").trim()
+  if (request?.title !== undefined) payload.title = String(request.title || "").trim()
+  if (request?.summary !== undefined) payload.summary = String(request.summary || "").trim()
+  if (request?.contentMd !== undefined) payload.contentMd = String(request.contentMd || "")
+  if (request?.coverAssetId !== undefined) payload.coverAssetId = Number(request.coverAssetId) || 0
+  if (request?.tags !== undefined) {
+    payload.tags = Array.isArray(request.tags)
+      ? request.tags.map((tag) => String(tag ?? "").trim()).filter((tag) => tag !== "")
+      : []
+  }
+  if (request?.pinned !== undefined) payload.pinned = Boolean(request.pinned)
+  return payload
+}
+
+/** 荣誉记录请求体归一化：trim 文本、成员 ID 去重过滤非正数 */
+const normalizeCultureHonorPayload = (request: CultureHonorInput): Record<string, unknown> => {
+  const memberUserIds = Array.from(
+    new Set(
+      (Array.isArray(request?.memberUserIds) ? request.memberUserIds : [])
+        .map((id) => Number(id) || 0)
+        .filter((id) => id > 0),
+    ),
+  )
+  return {
+    ...(Number(request?.id) > 0 ? { id: Number(request.id) } : {}),
+    contestName: String(request?.contestName || "").trim(),
+    awardLevel: String(request?.awardLevel || "").trim(),
+    memberUserIds,
+    awardDate: String(request?.awardDate || "").trim(),
+    certificateAssetId: Number(request?.certificateAssetId) || 0,
+    articleId: Number(request?.articleId) || 0,
+    link: String(request?.link || "").trim(),
+  }
+}
+
+const normalizeCultureHonor = (raw: unknown): CultureHonorInfo => {
+  const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
+  return {
+    id: Number(record.id) || 0,
+    contestName: String(record.contestName || ""),
+    awardLevel: String(record.awardLevel || ""),
+    memberUserIds: Array.isArray(record.memberUserIds)
+      ? record.memberUserIds.map((id: unknown) => Number(id) || 0)
+      : [],
+    members: Array.isArray(record.members)
+      ? record.members.map((member: any) => ({
+          userId: Number(member?.userId) || 0,
+          name: String(member?.name || ""),
+          username: String(member?.username || ""),
+          avatar: String(member?.avatar || ""),
+        }))
+      : [],
+    awardDate: String(record.awardDate || ""),
+    certificateAssetId: Number(record.certificateAssetId) || 0,
+    certificateUrl: String(record.certificateUrl || ""),
+    articleId: Number(record.articleId) || 0,
+    articleTitle: String(record.articleTitle || ""),
+    link: String(record.link || ""),
+    createdBy: Number(record.createdBy) || 0,
+    createdAt: Number(record.createdAt) || 0,
+    updatedAt: Number(record.updatedAt) || 0,
+  }
+}
+
+/* ------------------------------------------------------------------------- */
 /* 二期任务（spec §8；后端 B3 已实现，契约以 openapi Task / AdminTask 为准）      */
 /* 响应为 { code, message, data }，这里统一转成 stdResponse.data。               */
 /* ------------------------------------------------------------------------- */
@@ -2933,6 +3273,361 @@ export default class API {
   }
 
   static core = {
+    /**
+     * 二期文化板块（spec §9 / openapi Culture）：全部登录态，响应 { code, message, data }。
+     * 时间字段一律 unix 秒；分页 page/pageSize（pageSize ≤50）；图片走 multipart。
+     */
+    culture: {
+      /** 已发布文章列表（置顶优先；category 空/all=全部；honor 不在普通列表） */
+      list: async (request: CultureListRequest = {}): Promise<stdResponse<CultureListData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 10, 50)
+        const params: Record<string, string | number> = { page, pageSize }
+        const category = String(request.category || "").trim()
+        if (category && category !== "all") params.category = category
+        return apiCall<CultureListData>(
+          () => httpClient.get("/api/core/culture/list", { params }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: normalizeCultureListData(body.data, page, pageSize),
+              message: body.message || "获取文章列表成功",
+            }
+          },
+          "获取文章列表失败",
+          emptyCultureListData(page, pageSize),
+        )
+      },
+      /** 文章详情（含正文、点赞/收藏状态、权限标记；阅读数由后端 +1） */
+      article: async (id: number): Promise<stdResponse<CultureArticleDetailInfo>> => {
+        const articleId = Number(id) || 0
+        return apiCall<CultureArticleDetailInfo>(
+          () => httpClient.get("/api/core/culture/article", { params: { id: articleId } }),
+          (response) => {
+            const body = response.data || {}
+            const record = (body.data && typeof body.data === "object" ? body.data : {}) as any
+            return {
+              data: {
+                ...normalizeCultureArticle(record),
+                reviewerId: Number(record.reviewerId) || 0,
+                canEdit: Boolean(record.canEdit),
+                canDelete: Boolean(record.canDelete),
+                canReview: Boolean(record.canReview),
+                canPin: Boolean(record.canPin),
+              },
+              message: body.message || "获取文章详情成功",
+            }
+          },
+          "获取文章详情失败",
+          {
+            ...emptyCultureArticle(),
+            reviewerId: 0,
+            canEdit: false,
+            canDelete: false,
+            canReview: false,
+            canPin: false,
+          },
+        )
+      },
+      /** 我的收藏（仅已发布文章，按收藏时间倒序） */
+      favorites: async (
+        request: CultureStatusListRequest = {},
+      ): Promise<stdResponse<CultureListData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 10, 50)
+        return apiCall<CultureListData>(
+          () => httpClient.get("/api/core/culture/favorites", { params: { page, pageSize } }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: normalizeCultureListData(body.data, page, pageSize),
+              message: body.message || "获取我的收藏成功",
+            }
+          },
+          "获取我的收藏失败",
+          emptyCultureListData(page, pageSize),
+        )
+      },
+      /** 我的投稿（含待审/驳回，返回 contentMd 与 rejectReason 供编辑页回填/提示） */
+      myArticles: async (
+        request: CultureStatusListRequest = {},
+      ): Promise<stdResponse<CultureListData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 10, 50)
+        const params: Record<string, string | number> = { page, pageSize }
+        if (request.status) params.status = request.status
+        return apiCall<CultureListData>(
+          () => httpClient.get("/api/core/culture/my-articles", { params }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: normalizeCultureListData(body.data, page, pageSize),
+              message: body.message || "获取我的投稿成功",
+            }
+          },
+          "获取我的投稿失败",
+          emptyCultureListData(page, pageSize),
+        )
+      },
+      /** 审核列表（教师/助教/管理员；默认 pending，status=all 查全部） */
+      reviewList: async (
+        request: CultureStatusListRequest = {},
+      ): Promise<stdResponse<CultureListData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 10, 50)
+        const params: Record<string, string | number> = { page, pageSize }
+        if (request.status) params.status = request.status
+        return apiCall<CultureListData>(
+          () => httpClient.get("/api/core/culture/review/list", { params }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: normalizeCultureListData(body.data, page, pageSize),
+              message: body.message || "获取审核列表成功",
+            }
+          },
+          "获取审核列表失败",
+          emptyCultureListData(page, pageSize),
+        )
+      },
+      /** 待审红点（教师/助教/管理员；学生 403） */
+      badge: async (): Promise<stdResponse<CultureBadgeData>> => {
+        return apiCall<CultureBadgeData>(
+          () => httpClient.get("/api/core/culture/badge"),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: { count: Number(body.data?.count) || 0 },
+              message: body.message || "获取文化待审数成功",
+            }
+          },
+          "获取文化待审数失败",
+          { count: 0 },
+        )
+      },
+      /** 投稿 / 发布（学生 pending；教师/助教/管理员直接 published） */
+      create: async (request: CultureCreateRequest): Promise<stdResponse<CultureMutationData>> => {
+        const payload = normalizeCultureCreatePayload(request)
+        return apiCall<CultureMutationData>(
+          () => httpClient.post("/api/core/culture/article/create", payload),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                id: Number(body.data?.id) || 0,
+                status: String(body.data?.status || ""),
+              },
+              message: body.message || "保存成功",
+            }
+          },
+          "保存文章失败",
+          { id: 0, status: "" },
+        )
+      },
+      /** 编辑（局部更新；学生改已发布/驳回文章会重新进入待审） */
+      update: async (request: CultureUpdateRequest): Promise<stdResponse<CultureMutationData>> => {
+        const payload = normalizeCultureUpdatePayload(request)
+        return apiCall<CultureMutationData>(
+          () => httpClient.post("/api/core/culture/article/update", payload),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                id: Number(body.data?.id) || Number(request?.id) || 0,
+                status: String(body.data?.status || ""),
+              },
+              message: body.message || "保存成功",
+            }
+          },
+          "保存文章失败",
+          { id: Number(request?.id) || 0, status: "" },
+        )
+      },
+      /** 删除文章（作者本人或教师/管理员；后端物理删除并级联清理点赞/收藏） */
+      remove: async (id: number): Promise<stdResponse> => {
+        return apiCall(
+          () => httpClient.post("/api/core/culture/article/delete", { id: Number(id) || 0 }),
+          (response) => ({ message: response.data?.message || "删除成功" }),
+          "删除文章失败",
+          null,
+        )
+      },
+      /** 审核（通过/驳回；仅教师/助教/管理员；驳回必填理由） */
+      review: async (request: CultureReviewRequest): Promise<stdResponse<CultureMutationData>> => {
+        return apiCall<CultureMutationData>(
+          () =>
+            httpClient.post("/api/core/culture/article/review", {
+              id: Number(request?.id) || 0,
+              approve: Boolean(request?.approve),
+              reason: String(request?.reason || "").trim(),
+            }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                id: Number(body.data?.id) || Number(request?.id) || 0,
+                status: String(body.data?.status || ""),
+              },
+              message: body.message || "审核完成",
+            }
+          },
+          "审核文章失败",
+          { id: Number(request?.id) || 0, status: "" },
+        )
+      },
+      /** 点赞 toggle（仅已发布文章） */
+      like: async (id: number): Promise<stdResponse<CultureLikeData>> => {
+        return apiCall<CultureLikeData>(
+          () => httpClient.post("/api/core/culture/article/like", { id: Number(id) || 0 }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                liked: Boolean(body.data?.liked),
+                likeCount: Number(body.data?.likeCount) || 0,
+              },
+              message: body.message || "操作成功",
+            }
+          },
+          "点赞失败",
+          { liked: false, likeCount: 0 },
+        )
+      },
+      /** 收藏 toggle（仅已发布文章） */
+      favorite: async (id: number): Promise<stdResponse<CultureFavoriteData>> => {
+        return apiCall<CultureFavoriteData>(
+          () => httpClient.post("/api/core/culture/article/favorite", { id: Number(id) || 0 }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                favorited: Boolean(body.data?.favorited),
+                favoriteCount: Number(body.data?.favoriteCount) || 0,
+              },
+              message: body.message || "操作成功",
+            }
+          },
+          "收藏失败",
+          { favorited: false, favoriteCount: 0 },
+        )
+      },
+      /** 荣誉墙列表（所有登录用户只读；按获奖时间倒序） */
+      honors: async (
+        request: CultureHonorListRequest = {},
+      ): Promise<stdResponse<CultureHonorListData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 20, 50)
+        return apiCall<CultureHonorListData>(
+          () => httpClient.get("/api/core/culture/honors", { params: { page, pageSize } }),
+          (response) => {
+            const body = response.data || {}
+            const data = (body.data && typeof body.data === "object" ? body.data : {}) as any
+            return {
+              data: {
+                page: Number(data.page) || page,
+                pageSize: Number(data.pageSize) || pageSize,
+                total: Number(data.total) || 0,
+                list: Array.isArray(data.list) ? data.list.map(normalizeCultureHonor) : [],
+              },
+              message: body.message || "获取荣誉墙成功",
+            }
+          },
+          "获取荣誉墙失败",
+          { page, pageSize, total: 0, list: [] },
+        )
+      },
+      /** 新增荣誉记录（仅教师/管理员） */
+      honorCreate: async (
+        request: CultureHonorInput,
+      ): Promise<stdResponse<CultureHonorMutationData>> => {
+        return apiCall<CultureHonorMutationData>(
+          () =>
+            httpClient.post(
+              "/api/core/culture/honors/create",
+              normalizeCultureHonorPayload(request),
+            ),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: { id: Number(body.data?.id) || 0 },
+              message: body.message || "荣誉记录已保存",
+            }
+          },
+          "保存荣誉记录失败",
+          { id: 0 },
+        )
+      },
+      /** 修改荣誉记录（仅教师/管理员） */
+      honorUpdate: async (
+        request: CultureHonorInput,
+      ): Promise<stdResponse<CultureHonorMutationData>> => {
+        return apiCall<CultureHonorMutationData>(
+          () =>
+            httpClient.post(
+              "/api/core/culture/honors/update",
+              normalizeCultureHonorPayload(request),
+            ),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: { id: Number(body.data?.id) || Number(request?.id) || 0 },
+              message: body.message || "荣誉记录已保存",
+            }
+          },
+          "保存荣誉记录失败",
+          { id: Number(request?.id) || 0 },
+        )
+      },
+      /** 删除荣誉记录（仅教师/管理员） */
+      honorDelete: async (id: number): Promise<stdResponse> => {
+        return apiCall(
+          () => httpClient.post("/api/core/culture/honors/delete", { id: Number(id) || 0 }),
+          (response) => ({ message: response.data?.message || "删除成功" }),
+          "删除荣誉记录失败",
+          null,
+        )
+      },
+      /**
+       * 图片上传（multipart 字段 file；后端 ≤2MB、仅 jpg/png/webp）。
+       * 413 单独映射成「图片过大」提示；其余错误透传后端中文 message。
+       */
+      assetUpload: async (file: File): Promise<stdResponse<CultureAssetUploadData>> => {
+        const form = new FormData()
+        form.append("file", file, file?.name || "image")
+        try {
+          const response = await httpClient.post("/api/core/culture/asset/upload", form)
+          const body = response.data || {}
+          const businessFailed =
+            (body.code !== undefined && String(body.code) !== "0") || body.success === false
+          if (businessFailed) {
+            return {
+              message: String(body.message || "图片上传失败"),
+              success: false,
+              data: { assetId: 0, url: "" },
+            }
+          }
+          return {
+            data: {
+              assetId: Number(body.data?.assetId) || 0,
+              url: String(body.data?.url || ""),
+            },
+            message: body.message || "上传成功",
+            success: true,
+          }
+        } catch (error: any) {
+          const status = Number(error?.response?.status || 0)
+          const data = error?.response?.data
+          let message = ""
+          if (data && typeof data === "object" && typeof data.message === "string") {
+            message = data.message
+          }
+          if (!message && status === 413) message = "图片过大，请压缩到 2MB 以内"
+          if (!message) message = normalizeApiError(error, "图片上传失败")
+          logApiError(error)
+          return { message, success: false, data: { assetId: 0, url: "" } }
+        }
+      },
+    },
     /**
      * 二期任务（spec §8 / openapi Task）：全部登录态，响应 { code, message, data }。
      * 时间字段一律 unix 秒；分页 page/pageSize（pageSize ≤50）。

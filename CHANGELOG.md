@@ -59,6 +59,20 @@
 - `App.vue` 去掉 `:key="route.fullPath"`，router-view 分支接 KeepAlive 白名单 6 页（Home / Contest / Training / Rank / CoachOverview / Tasks）+ 非白名单普通渲染；6 页加 `defineOptions` 与 `onActivated` 60s 节流刷新；`Profile.vue` 补 `?id=` watcher；router 加 `scrollBehavior`；`main.ts` 用 `requestIdleCallback` 预取 6 个页面 chunk（不新增依赖）。
 - `DESIGN_SYSTEM.md` 按 v11 基线重写（三套主题 token 表 + 酱菜红取色来源 + 间距 / 断点 / 卡片 / 表格 / 五态 / 长文本规则）；`AGENTS.md` UI 规范换新并加「换皮中 / 红线暂停」状态标记；`CHANGELOG.md` 记录本轮 7 个 PR；`README.md` 增加界面预览截图。
 
+## 未发布（二期 F4：文化板块 · 5 栏目 / Markdown / 投稿审核 / 图片 / 收藏 / 荣誉墙）
+
+- **新增 `/culture` 文化页**（spec §9 / §11.2）：5 栏目 Tab（新闻活动 / 题解心得 / 图集照片 / 荣誉墙 / 社团介绍）；文章栏目按后端置顶优先展示卡片（封面 / 标题 / 摘要 / 标签 / 点赞数 / 阅读数 / 时间）；「我的投稿」模式查看全部投稿及待审 / 已通过 / 已驳回状态与驳回理由；教师 / 助教 / 管理员显示待审数 badge 与「审核」入口；荣誉墙 Tab 直接读 `/culture/honors` 结构化记录（category=honor 文章不混入普通列表）。
+- **新增 `/culture/:id` 文章详情**：Markdown 渲染前经 `DOMPurify.sanitize(marked.parse(md))` 清洗；点赞 / 收藏 toggle、复制链接分享、阅读数；作者本人可编辑 / 删除，教师 / 管理员可编辑删除所有；待审文章教师 / 助教 / 管理员可直接通过 / 驳回（驳回必填理由）；学生改已发布文章会重新待审（后端状态机）并在详情提示；荣誉长文提示到荣誉墙查看关联记录。
+- **新增 `/culture/new` 与 `/culture/:id/edit`**：栏目 / 标题 / 摘要 / 封面图 / 标签 / Markdown 正文（编辑 + 预览双 Tab）/ 置顶（仅教师 / 管理员，≤3 篇）；学生投稿提交后提示等待审核，被驳回时表单展示驳回理由。
+- **新增 `/culture/review` 审核队列**（teacherGuard）：待审核 / 已通过 / 已驳回 / 全部 + 分页，通过 / 驳回（驳回必填理由 ≤500 字），审核后广播事件刷新侧栏红点。
+- **新增 `/culture/honors` 荣誉墙**：结构化获奖记录（比赛名 / 奖项等级 / 成员 / 时间 / 证书照片 / 比赛链接 / 关联荣誉长文）；所有登录用户只读，教师 / 管理员可新增 / 修改 / 删除（成员按姓名搜索添加、证书走图片上传、证书可弹窗预览）。
+- **新增 `/favorites` 我的收藏**：文化文章收藏列表（按收藏时间倒序、分页、可取消收藏）；侧栏「我的」分组新增「我的收藏」入口，文化入口放「全站」分组并显示教师 / 助教 / 管理员待审红点（`CULTURE_UPDATED_EVENT` 事件刷新）。
+- **图片上传**：前端 Canvas 等比压缩到 ≤500KB（最长边 1600，逐档降质量/缩尺寸）后 multipart 上传，处理 413 / 类型错误并提示「图片过大」；出图统一 `/api/core/culture/asset?id=`（带 Cookie session）。
+- **接口层**：`api.ts` 新增 `API.core.culture.{list,article,favorites,myArticles,reviewList,badge,create,update,remove,review,like,favorite,honors,honorCreate,honorUpdate,honorDelete,assetUpload}`（字段以 openapi Culture 为准）；新增 `utils/culture.ts`（栏目 / 状态文案、时间格式化、图片地址、刷新事件）、`utils/markdown.ts`（marked + DOMPurify 安全渲染，SSR/测试环境保守回退）、`utils/imageCompress.ts`（图片压缩纯函数 + Canvas 压缩）。
+- **依赖**：仅新增运行时依赖 `marked`（^16.4.2，Markdown 渲染，R18 授权例外），清洗复用已有 `dompurify`；`npm audit` 0 漏洞。
+- **测试**：新增 `culture.test.ts`、`cultureApi.test.ts`、`imageCompress.test.ts`、`markdown.test.ts`。
+- **已知接口缺口（不阻塞本 PR）**：荣誉记录关联荣誉长文目前按「长文 ID」填写（后端无「我的 honor 长文列表」接口）；F6 后台文化审核页可复用 `review/list`。
+
 ## 未发布（二期 F3：任务页 · 三类任务项 / 自动判定 + 人工确认 / 统计导出 / 红点）
 
 - **重写 `/tasks` 任务列表**（spec §8 / §11.2）：我收到的（进行中 / 已完成两个 Tab，红点数字与「数据同步至」时间）；「我发起的任务」对所有登录用户开放 `scope=created`（教师 / 助教 / 管理员显示「我布置的」，学生 / 组长显示「我创建的」；后端 mine 不含自建任务，故自建任务必须有此入口），进行中 / 已归档服务端分页；任务行展示标题 / 状态（进行中 / 已过期 / 已归档）/ 对象或创建者 / 项数 / 进度条 / 截止时间；空态 / 加载 / 错误五态接入。

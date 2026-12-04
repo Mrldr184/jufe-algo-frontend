@@ -215,6 +215,7 @@ import { getPlatformLabel } from "@/utils/platform"
 import { roleLabel } from "@/utils/role"
 import { onTeamUpdated } from "@/utils/team"
 import { onTaskUpdated } from "@/utils/task"
+import { onCultureUpdated } from "@/utils/culture"
 import {
   applyTheme,
   readStoredThemeChoice,
@@ -274,6 +275,27 @@ let stopTeamUpdatedListener: (() => void) | null = null
 const taskBadge = ref(0)
 let stopTaskUpdatedListener: (() => void) | null = null
 
+/* ---------------- 侧栏文化红点（R15：待审内容数，仅教师/助教/管理员） ---------------- */
+const cultureBadge = ref(0)
+let stopCultureUpdatedListener: (() => void) | null = null
+
+const refreshCultureState = async () => {
+  if (!isLogin.value || isPublicPage.value) {
+    cultureBadge.value = 0
+    return
+  }
+  // 学生没有审核权限，后端 badge 会 403；直接跳过，避免控制台无意义错误
+  if (!userStore.isAdmin && !userStore.isCoach && !userStore.isTeacher) {
+    cultureBadge.value = 0
+    return
+  }
+  const response = await API.core.culture.badge()
+  if (response.success) {
+    const count = Math.floor(Number(response.data.count))
+    cultureBadge.value = Number.isFinite(count) && count > 0 ? count : 0
+  }
+}
+
 const refreshTaskState = async () => {
   if (!isLogin.value || isPublicPage.value) {
     taskBadge.value = 0
@@ -322,6 +344,7 @@ watch([isLogin, isPublicPage], () => {
   void loadAnnouncement()
   void refreshTeamState()
   void refreshTaskState()
+  void refreshCultureState()
 })
 
 /* ---------------- 主题切换（四档） ---------------- */
@@ -421,6 +444,12 @@ const navGroups = computed<NavGroup[]>(() => {
           icon: "fa-solid fa-people-group",
           badge: teamBadge.value,
         },
+        {
+          label: "文化",
+          to: "/culture",
+          icon: "fa-solid fa-book-open",
+          badge: cultureBadge.value,
+        },
         { label: "数据统计", to: "/statistics", icon: "fa-solid fa-magnifying-glass-chart" },
         { label: "动态", to: "/allActivities", icon: "fa-solid fa-newspaper" },
         { label: "消息", to: "/bulletin", icon: "fa-solid fa-envelope" },
@@ -436,6 +465,7 @@ const navGroups = computed<NavGroup[]>(() => {
           badge: taskBadge.value,
         },
         { label: "我的资料", to: "/changeProfile", icon: "fa-solid fa-user" },
+        { label: "我的收藏", to: "/favorites", icon: "fa-solid fa-star" },
       ],
     },
   ]
@@ -498,11 +528,15 @@ onMounted(() => {
   void loadAnnouncement()
   void refreshTeamState()
   void refreshTaskState()
+  void refreshCultureState()
   stopTeamUpdatedListener = onTeamUpdated(() => {
     void refreshTeamState()
   })
   stopTaskUpdatedListener = onTaskUpdated(() => {
     void refreshTaskState()
+  })
+  stopCultureUpdatedListener = onCultureUpdated(() => {
+    void refreshCultureState()
   })
   document.addEventListener("keydown", handleKeydown)
   document.addEventListener("click", handleDocumentClick)
@@ -515,6 +549,8 @@ onBeforeUnmount(() => {
   stopTeamUpdatedListener = null
   stopTaskUpdatedListener?.()
   stopTaskUpdatedListener = null
+  stopCultureUpdatedListener?.()
+  stopCultureUpdatedListener = null
   document.removeEventListener("keydown", handleKeydown)
   document.removeEventListener("click", handleDocumentClick)
   window.removeEventListener("resize", handleResize)

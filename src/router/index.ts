@@ -113,6 +113,51 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "全组状态", subtitle: "成员与本周训练概览" },
   },
   {
+    // 二期文化：5 栏目（4 文章栏目 + 荣誉墙结构化记录）、投稿/审核、荣誉墙、我的收藏。
+    path: "/culture",
+    name: "Culture",
+    component: () => import("@/views/Culture.vue"),
+    meta: { title: "文化", subtitle: "5 栏目 · 投稿 · 荣誉墙" },
+  },
+  {
+    path: "/culture/new",
+    name: "CultureCreate",
+    component: () => import("@/views/Culture/Form.vue"),
+    meta: { title: "发布内容", subtitle: "栏目 · 封面 · 标签 · Markdown 正文" },
+  },
+  {
+    path: "/culture/review",
+    name: "CultureReview",
+    component: () => import("@/views/Culture/Review.vue"),
+    beforeEnter: teacherGuard,
+    meta: { title: "文化审核", subtitle: "待审 · 通过 · 驳回" },
+  },
+  {
+    path: "/culture/honors",
+    name: "CultureHonors",
+    component: () => import("@/views/Culture/Honors.vue"),
+    meta: { title: "荣誉墙", subtitle: "获奖记录与荣誉长文" },
+  },
+  {
+    path: "/culture/:id(\\d+)",
+    name: "CultureDetail",
+    component: () => import("@/views/Culture/Detail.vue"),
+    meta: { title: "文化文章", subtitle: "Markdown · 点赞收藏 · 分享" },
+  },
+  {
+    path: "/culture/:id(\\d+)/edit",
+    name: "CultureEdit",
+    component: () => import("@/views/Culture/Form.vue"),
+    meta: { title: "编辑文章", subtitle: "学生修改后需重新审核" },
+  },
+  {
+    // 我的收藏：文化文章收藏（与浏览组 OJ 收藏 /star 区分）。
+    path: "/favorites",
+    name: "Favorites",
+    component: () => import("@/views/Favorites.vue"),
+    meta: { title: "我的收藏", subtitle: "收藏的文化文章" },
+  },
+  {
     // 二期任务：我收到的 / 我布置的（教师/助教/管理员），详情与建任务见下。
     path: "/tasks",
     name: "Tasks",

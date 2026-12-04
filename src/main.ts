@@ -42,6 +42,12 @@ import {
   faCircleExclamation,
   faBars,
   faChevronDown,
+  faBookOpen,
+  faImage,
+  faImages,
+  faUsers,
+  faThumbsUp,
+  faEye,
 } from "@fortawesome/free-solid-svg-icons"
 
 // 主题
@@ -85,6 +91,12 @@ library.add(
   faCircleExclamation,
   faBars,
   faChevronDown,
+  faBookOpen,
+  faImage,
+  faImages,
+  faUsers,
+  faThumbsUp,
+  faEye,
 )
 
 const pinia = createPinia()
