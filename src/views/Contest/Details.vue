@@ -1,1231 +1,493 @@
 <template>
-  <BaseLayout>
-    <template #header> 比赛 Contest </template>
-    <div v-if="requiresLoginMessage" class="empty-placeholder">登录后可以查看比赛</div>
-    <div v-else class="contest-detail-page">
-      <section class="contestInfo" style="position: relative">
-        <LoadingOverlay :show="loadingInfo" />
-        <div class="platform">{{ info.platform || "加载中" }}</div>
-        <a
-          v-if="info.contestUrl"
-          class="title contest-title-link"
-          :href="info.contestUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          :aria-disabled="loadingInfo"
-        >
-          {{ info.contestName || "加载中" }}
-        </a>
-        <div v-else class="title">{{ info.contestName || "加载中" }}</div>
-        <div class="time">
-          <span>{{ info.time || "1970/1/1 00:00:00" }}</span>
-          <span v-if="info.endTime" class="time-separator">至</span>
-          <span v-if="info.endTime">{{ info.endTime }}</span>
-        </div>
-      </section>
-
-      <div class="group-filter" v-if="groups.length > 0">
-        <span class="filter-label">分组筛选：</span>
-        <button
-          class="filter-tab"
-          :class="{ active: selectedGroupId === -1 }"
-          type="button"
-          @click="switchGroup(-1)"
-        >
-          全部
-        </button>
-        <button
-          class="filter-tab"
-          v-for="g in groups"
-          :key="g.id"
-          :class="{ active: selectedGroupId === g.id }"
-          type="button"
-          @click="switchGroup(g.id)"
-        >
-          {{ g.name }}
-        </button>
-      </div>
-
-      <section class="matrix-section" style="position: relative">
-        <LoadingOverlay :show="loadingRank" />
-        <div class="contest-policy-note" v-if="isLeetCode">
-          力扣周赛公开接口仅提供官方排名，不公开单场过题明细
-        </div>
-        <template v-if="rankRows.length > 0">
-          <div class="matrix-heading">
-            <div class="matrix-legend" aria-label="单元格图例">
-              <span><i class="legend-dot contest-ac"></i>赛时 AC</span>
-              <span><i class="legend-dot contest-failed"></i>赛时未过</span>
-              <span><i class="legend-dot upsolve-ac"></i>赛后补题</span>
-            </div>
-          </div>
-
-          <div class="matrix-scroll" aria-label="比赛逐题矩阵">
-            <table class="matrix-table">
-              <thead>
-                <tr>
-                  <th class="sticky-col sticky-rank">名次</th>
-                  <th class="sticky-col sticky-user">参赛者</th>
-                  <th class="sticky-col sticky-group">团队/分组</th>
-                  <th class="sticky-col sticky-accepted">通过</th>
-                  <th class="sticky-col sticky-penalty">罚时</th>
-                  <th
-                    v-for="problem in problems"
-                    :key="problem.problemKey"
-                    class="problem-col"
-                    :title="problem.name || problem.index"
-                  >
-                    <a
-                      v-if="problem.problemUrl"
-                      class="problem-header-link"
-                      :href="problem.problemUrl"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span class="problem-index">{{ problem.index || "-" }}</span>
-                      <small>{{ problem.contestAccepted }} / {{ problem.contestAttempted }}</small>
-                    </a>
-                    <span v-else class="problem-header-link is-disabled">
-                      <span class="problem-index">{{ problem.index || "-" }}</span>
-                      <small>{{ problem.contestAccepted }} / {{ problem.contestAttempted }}</small>
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in rankRows" :key="row.userId">
-                  <td class="sticky-col sticky-rank rank-cell">{{ formatRank(row.rank) }}</td>
-                  <td class="sticky-col sticky-user user-cell" @click="toProfile(row.userId)">
-                    <img :src="row.avatar || '/images/defaultAvatar.png'" alt="" />
-                    <div class="user-meta">
-                      <strong>{{ row.name || "未知用户" }}</strong>
-                      <span>@{{ formatUserHandle(row) }}</span>
-                    </div>
-                  </td>
-                  <td
-                    class="sticky-col sticky-group group-cell"
-                    :title="formatGroupName(row.groupId)"
-                  >
-                    {{ formatGroupName(row.groupId) }}
-                  </td>
-                  <td class="sticky-col sticky-accepted score-cell">{{ formatAcCount(row) }}</td>
-                  <td class="sticky-col sticky-penalty score-cell">
-                    {{ formatPenalty(row.penalty) }}
-                  </td>
-                  <td
-                    v-for="problem in problems"
-                    :key="`${row.userId}-${problem.problemKey}`"
-                    class="problem-cell"
-                    :class="[
-                      problemCellClass(getProblemResult(row, problem.problemKey)),
-                      { 'is-clickable': Boolean(problem.problemUrl) },
-                    ]"
-                    :title="problemCellTitle(getProblemResult(row, problem.problemKey), problem)"
-                    @click="openProblem(problem)"
-                  >
-                    <span>{{ formatProblemCell(getProblemResult(row, problem.problemKey)) }}</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div class="contest-mobile-list" aria-label="比赛逐题卡片">
-            <article
-              class="contest-mobile-card"
-              v-for="row in rankRows"
-              :key="`mobile-${row.userId}`"
-            >
-              <div class="mobile-card-header">
-                <button class="mobile-user" type="button" @click="toProfile(row.userId)">
-                  <img :src="row.avatar || '/images/defaultAvatar.png'" alt="" />
-                  <span>
-                    <strong>{{ row.name || "未知用户" }}</strong>
-                    <small>{{ formatUserHandle(row) }}</small>
-                  </span>
-                </button>
-                <div class="mobile-rank">{{ formatRank(row.rank) }}</div>
-              </div>
-
-              <div class="mobile-score-grid">
-                <div>
-                  <strong>{{ formatAcCount(row) }}</strong>
-                  <span>通过</span>
-                </div>
-                <div>
-                  <strong>{{ formatPenalty(row.penalty) }}</strong>
-                  <span>罚时</span>
-                </div>
-                <div>
-                  <strong>{{ formatGroupName(row.groupId) }}</strong>
-                  <span>团队</span>
-                </div>
-              </div>
-
-              <div class="mobile-problem-strip">
-                <button
-                  v-for="problem in problems"
-                  :key="`${row.userId}-mobile-${problem.problemKey}`"
-                  class="mobile-problem-chip"
-                  :class="problemCellClass(getProblemResult(row, problem.problemKey))"
-                  type="button"
-                  :disabled="!problem.problemUrl"
-                  :title="problemCellTitle(getProblemResult(row, problem.problemKey), problem)"
-                  @click="openProblem(problem)"
-                >
-                  <span>{{ problem.index || "-" }}</span>
-                  <strong>{{
-                    formatProblemCell(getProblemResult(row, problem.problemKey)) || "-"
-                  }}</strong>
-                  <small>{{ problem.contestAccepted }}/{{ problem.contestAttempted }}</small>
-                </button>
-              </div>
-            </article>
-          </div>
-        </template>
-        <div v-else-if="!loadingRank" class="empty-placeholder">暂无排行数据</div>
-      </section>
-
-      <div class="pageNavigation" v-if="data && rankRows.length > 0">
-        <div class="group">
-          <button
-            class="page-nav-btn"
-            :disabled="data.currentPage <= 1"
-            @click="getRankData(data.currentPage - 1)"
-          >
-            上一页
-          </button>
-          <div class="pageButtons">
-            <button
-              v-for="value in pages"
-              :key="value"
-              :class="value === data.currentPage ? 'active' : ''"
-              @click="value === data.currentPage ? null : getRankData(value)"
-            >
-              {{ value }}
-            </button>
-          </div>
-          <button
-            class="page-nav-btn"
-            :disabled="data.currentPage >= data.totalPage"
-            @click="getRankData(data.currentPage + 1)"
-          >
-            下一页
-          </button>
-        </div>
-        <div class="group">
-          <div class="pageInput">
-            <input
-              type="number"
-              min="1"
-              :max="data.totalPage"
-              v-model="jumppage"
-              @keyup.enter="getRankData(jumppage)"
-            />
-            <button @click="getRankData(jumppage)">跳转</button>
-          </div>
-          <div class="pageSum">共 {{ data.totalPage }} 页</div>
-        </div>
-      </div>
+  <div class="stack">
+    <div class="cd-top">
+      <router-link class="link" to="/contest">← 比赛列表</router-link>
     </div>
-  </BaseLayout>
+
+    <LoadingState v-if="loading" title="比赛详情" subtitle="正在加载站内榜与参赛记录" />
+
+    <template v-else-if="errorMessage">
+      <div class="grid2">
+        <div class="card">
+          <div class="card-h">
+            <div class="card-t">站内榜</div>
+          </div>
+          <div class="card-b">
+            <ErrorState title="站内榜加载失败" :message="errorMessage" @retry="reload" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h">
+            <div class="card-t">我的参赛记录</div>
+          </div>
+          <div class="card-b">
+            <ErrorState title="参赛记录加载失败" :message="errorMessage" @retry="reload" />
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <template v-else-if="contest">
+      <div class="cd-head">
+        <div class="cd-info">
+          <div class="cd-title">
+            <span class="cd-name" :title="contest.contestName">
+              {{ contest.contestName || "比赛详情" }}
+            </span>
+            <span class="badge" :class="isEnded ? 'other' : 'ac'">
+              {{ isEnded ? "已结束" : "即将开始" }}
+            </span>
+          </div>
+          <div class="cd-meta">
+            <i class="pdot" :data-platform="contest.platform" aria-hidden="true"></i>
+            <span>{{ platformLabel || "未知平台" }} · {{ startTimeText }} 开始</span>
+            <span v-if="relativeStartText">· {{ relativeStartText }}</span>
+            <span v-if="durationText" class="muted">· {{ durationText }}</span>
+          </div>
+        </div>
+        <div class="cd-right">
+          <div v-if="countdownText" class="cd-count">
+            <span>{{ isEnded ? "已结束" : "距开始" }}</span>
+            <b>{{ countdownText }}</b>
+          </div>
+          <AppButton size="sm" :disabled="!contest.contestUrl" @click="openContest">
+            在 OJ 打开 ↗
+          </AppButton>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-h">
+            <div class="card-t">站内榜</div>
+            <div class="card-s">本站用户在本场的 AC / 提交</div>
+          </div>
+          <div class="card-b">
+            <template v-if="rankingRows.length > 0">
+              <div class="tbl th cd-rank">
+                <span>排名</span>
+                <span>用户</span>
+                <span class="num">AC</span>
+                <span class="num">提交</span>
+              </div>
+              <router-link
+                v-for="row in rankingRows"
+                :key="row.userId"
+                class="tbl cd-rank"
+                :to="'/profile?id=' + row.userId"
+                :title="`查看 ${userDisplayName(row)} 的主页`"
+              >
+                <span class="num">{{ rankText(row) }}</span>
+                <span class="cd-user">{{ userDisplayName(row) }}</span>
+                <span class="num">{{ acText(row) }}</span>
+                <span class="num">{{ attemptsText(row) }}</span>
+              </router-link>
+              <p class="note">
+                「提交」由本站抓到的逐题结果推算（通过 1 次 + AC 前错误次数 /
+                未过错误次数），仅统计本站抓到的提交。
+              </p>
+              <p v-if="isLeetCode" class="note">
+                力扣周赛公开接口仅提供官方排名，不公开单场过题明细，「AC / 提交」显示「—」。
+              </p>
+            </template>
+            <EmptyState
+              v-else
+              icon="trophy"
+              :title="rankEmptyTitle"
+              :description="rankEmptyDescription"
+            />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h">
+            <div class="card-t">我的参赛记录</div>
+          </div>
+          <div class="card-b">
+            <div v-if="myRecords.length > 0" class="rows">
+              <div
+                v-for="record in myRecords"
+                :key="record.key"
+                class="row"
+                :title="record.titleText"
+              >
+                <span class="time num">{{ record.timeText }}</span>
+                <span class="grow">
+                  <span class="qid">{{ record.index }}</span>
+                  <span class="qname"> {{ record.name }}</span>
+                </span>
+                <span class="badge" :class="record.badgeClass">{{ record.badgeText }}</span>
+              </div>
+            </div>
+            <EmptyState v-else icon="inbox" title="你还没有提交" :description="myEmptyDescription">
+              <AppButton v-if="contest.contestUrl" size="sm" @click="openContest">
+                在 OJ 打开 ↗
+              </AppButton>
+            </EmptyState>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue"
-import { useRoute, useRouter } from "vue-router"
-import BaseLayout from "@/components/BaseLayout.vue"
-import LoadingOverlay from "@/components/LoadingOverlay.vue"
+/**
+ * 比赛详情（v11 demo data-screen="contest-detail"）。
+ *
+ * - 数据源只有 /core/contest/ranking（contestId = 路由 :id = contests.id）：
+ *   contest 拿标题/平台/原始起止时间；data 拿站内榜与「本人行」problemResults。
+ * - 后端 problemResults 只对「当前请求页的用户」构建，所以这里分页把站内榜参赛者全部拉回来，
+ *   既能展示完整站内榜，也能保证「我的参赛记录」拿到本人行。
+ * - demo 顶部「4 场切换」属于评审专用交互壳，按约定不实现，只保留返回列表。
+ * - 不新增后端字段：起止时间用 PR1 已映射的 timeRaw / endTimeRaw。
+ */
+import { computed, onMounted, onUnmounted, ref, watch } from "vue"
+import { useRoute } from "vue-router"
 import API from "@/utils/api"
 import type {
   CoreContestProblemColumn,
   CoreContestProblemResult,
   CoreContestRankingData,
 } from "@/utils/api"
-import Toast from "@/utils/toast"
-import type { platform } from "@/utils/type"
 import { useUserStore } from "@/stores/user"
+import { getPlatformLabel } from "@/utils/platform"
+import { DAY_MS, shanghaiDateParts } from "@/utils/date"
+import { MAX_PAGE_FETCH, isLastPage, mergePageItems } from "@/utils/pagination"
+import AppButton from "@/components/ui/AppButton.vue"
+import EmptyState from "@/components/states/EmptyState.vue"
+import ErrorState from "@/components/states/ErrorState.vue"
+import LoadingState from "@/components/states/LoadingState.vue"
 
-const router = useRouter()
+interface ContestInfo {
+  contestName: string
+  platform: string
+  contestUrl: string
+  timeRaw: number
+  endTimeRaw: number
+}
+
+interface MyContestRecord {
+  key: string
+  index: string
+  name: string
+  timeText: string
+  badgeText: string
+  badgeClass: string
+  titleText: string
+}
+
+/** 分页拉取大小 / 最多页数（40 页 = 2000 名参赛者，防止后端异常时死循环） */
+const PAGE_SIZE = 50
+const FETCH_MAX_PAGES = Math.min(MAX_PAGE_FETCH, 40)
+
 const route = useRoute()
 const userStore = useUserStore()
-const id = route.params.id
-const requiresLoginMessage = ref(false)
 
-const loadingInfo = ref(true)
-const loadingRank = ref(true)
-
-if (!id) {
-  router.back()
-}
-
-const info = ref<{
-  id: number
-  platform: platform
-  contestId: string
-  contestName: string
-  contestUrl: string
-  totalCount: number
-  time: string
-  endTime: string
-}>({
-  id: 0,
-  platform: "NowCoder",
-  contestId: "",
-  contestName: "",
-  contestUrl: "",
-  totalCount: 0,
-  time: "",
-  endTime: "",
-})
-
-const data = ref<{
-  total: number
-  totalPage: number
-  currentPage: number
-}>({
-  total: 1,
-  totalPage: 1,
-  currentPage: 0,
-})
-
-const rankRows = ref<CoreContestRankingData[]>([])
+const contest = ref<ContestInfo | null>(null)
+const rankingRows = ref<CoreContestRankingData[]>([])
 const problems = ref<CoreContestProblemColumn[]>([])
-const jumppage = ref(1)
+const loading = ref(true)
+const errorMessage = ref("")
+const nowSec = ref(Math.floor(Date.now() / 1000))
 
-const pages = computed(() => {
-  if (!data.value) return []
-  const currentPage = data.value.currentPage
-  const totalPage = data.value.totalPage
-  if (totalPage <= 3) return Array.from({ length: totalPage }, (_, i) => i + 1)
-  if (currentPage <= 1) return [1, 2, 3]
-  if (currentPage >= totalPage - 1) return [totalPage - 2, totalPage - 1, totalPage]
-  return [currentPage - 1, currentPage, currentPage + 1]
+let requestSequence = 0
+let nowTimer: ReturnType<typeof setInterval> | null = null
+
+const currentUserId = computed(() => Number(userStore.userId) || 0)
+const platformLabel = computed(() => getPlatformLabel(contest.value?.platform))
+const isLeetCode = computed(() => contest.value?.platform === "LeetCode")
+
+const isEnded = computed(() => {
+  const start = Number(contest.value?.timeRaw || 0)
+  return start <= 0 || start <= nowSec.value
 })
 
-const selectedGroupId = ref<number>(-1)
-const groups = ref<{ id: number; name: string }[]>([])
+const pad2 = (value: number): string => (value < 10 ? `0${value}` : String(value))
 
-const loadGroups = async () => {
-  // BIZ-15：后端 group.ListReply 无 totalPage 且只认 page/size，统一走 listAll 循环取全量。
-  const response = await API.user.group.listAll()
-  if (!response.success) return
-  groups.value = response.data.list.map((g) => ({ id: Number(g.id), name: g.name }))
+const shanghaiParts = (seconds: number) => shanghaiDateParts(new Date(Math.max(0, seconds) * 1000))
+
+const formatDateTime = (timeRaw: number): string => {
+  if (timeRaw <= 0) return "—"
+  const parts = shanghaiParts(timeRaw)
+  return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)} ${pad2(parts.hour)}:${pad2(parts.minute)}`
 }
 
-const groupNameById = computed(() => {
-  const map = new Map<number, string>()
-  for (const group of groups.value) {
-    const id = Number(group.id || 0)
-    if (id > 0 && group.name) {
-      map.set(id, group.name)
-    }
-  }
-  return map
+const dayGap = (seconds: number): number => {
+  const target = shanghaiParts(seconds)
+  const today = shanghaiParts(nowSec.value)
+  return Math.round(
+    (Date.UTC(target.year, target.month - 1, target.day) -
+      Date.UTC(today.year, today.month - 1, today.day)) /
+      DAY_MS,
+  )
+}
+
+const startTimeText = computed(() => formatDateTime(Number(contest.value?.timeRaw || 0)))
+
+/** 未开始时展示「明天 19:00 / 10 天后 14:00」，已结束按 demo 不展示相对时间 */
+const relativeStartText = computed(() => {
+  const start = Number(contest.value?.timeRaw || 0)
+  if (start <= 0 || isEnded.value) return ""
+  const gap = dayGap(start)
+  const dayText = gap <= 0 ? "今天" : gap === 1 ? "明天" : gap === 2 ? "后天" : `${gap} 天后`
+  const parts = shanghaiParts(start)
+  return `${dayText} ${pad2(parts.hour)}:${pad2(parts.minute)}`
 })
 
-const formatGroupName = (groupId?: number) => {
-  const id = Number(groupId || 0)
-  if (!id) return "无团队"
-  return groupNameById.value.get(id) || `团队 ${id}`
+/** demo 里是「时长接口未提供」占位；后端有 endTime 时按真实时长展示 */
+const durationText = computed(() => {
+  const start = Number(contest.value?.timeRaw || 0)
+  const end = Number(contest.value?.endTimeRaw || 0)
+  if (start <= 0) return ""
+  if (end <= start) return "时长未提供"
+  const minutes = Math.max(1, Math.round((end - start) / 60))
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours > 0) return rest > 0 ? `时长 ${hours} 小时 ${rest} 分` : `时长 ${hours} 小时`
+  return `时长 ${minutes} 分钟`
+})
+
+const formatCountdown = (diffSeconds: number): string => {
+  const diff = Math.max(0, Math.floor(diffSeconds))
+  const days = Math.floor(diff / 86400)
+  const hours = Math.floor((diff % 86400) / 3600)
+  const minutes = Math.floor((diff % 3600) / 60)
+  if (days > 0) return hours > 0 ? `${days} 天 ${hours} 小时` : `${days} 天`
+  if (hours > 0) return `${hours} 小时`
+  return `${Math.max(1, minutes)} 分钟`
 }
 
-const formatUserHandle = (row: CoreContestRankingData) => {
-  return row.username || row.name || String(row.userId)
+const countdownText = computed(() => {
+  const start = Number(contest.value?.timeRaw || 0)
+  if (start <= 0) return ""
+  if (!isEnded.value) return formatCountdown(start - nowSec.value)
+  const end = Number(contest.value?.endTimeRaw || 0)
+  const reference = end > 0 && end <= nowSec.value ? end : start
+  const diff = Math.max(0, nowSec.value - reference)
+  const days = Math.floor(diff / 86400)
+  if (days > 0) return `${days} 天前`
+  const hours = Math.floor(diff / 3600)
+  if (hours > 0) return `${hours} 小时前`
+  return `${Math.max(1, Math.floor(diff / 60))} 分钟前`
+})
+
+const userDisplayName = (row: CoreContestRankingData): string =>
+  row.name || row.username || `用户 ${row.userId}`
+
+const rankText = (row: CoreContestRankingData): string => {
+  const rank = Number(row.rank) || 0
+  return rank > 0 ? String(rank) : "—"
 }
 
-const switchGroup = (groupId: number) => {
-  if (selectedGroupId.value === groupId) return
-  selectedGroupId.value = groupId
-  data.value.totalPage = 1
-  data.value.currentPage = 0
-  getRankData(1)
+const acText = (row: CoreContestRankingData): string => {
+  if (isLeetCode.value) return "—"
+  return String(Number(row.acCount) || 0)
 }
 
-const getRankData = async (page: number | string) => {
-  const targetPage = Number(page)
-  if (!userStore.isLogin) {
-    requiresLoginMessage.value = true
-    loadingInfo.value = false
-    loadingRank.value = false
-    return
+/**
+ * 「提交」列后端没有字段，按逐题结果推算尝试次数：
+ * 赛时 AC = 1 + AC 前错误次数；赛时未过 = 错误次数；赛后补题 = 错误次数 + 1 次通过。
+ */
+const attemptsOf = (row: CoreContestRankingData): number => {
+  let total = 0
+  for (const result of row.problemResults || []) {
+    const wrongBeforeAc = Math.max(0, Number(result.wrongBeforeAc) || 0)
+    const wrongAttempts = Math.max(0, Number(result.wrongAttempts) || 0)
+    if (result.status === "contest_ac") total += 1 + wrongBeforeAc
+    else if (result.status === "contest_failed") total += wrongAttempts
+    else if (result.status === "upsolve_ac") total += wrongAttempts + 1
   }
+  return total
+}
 
-  if (!id) {
-    router.back()
-    return
+const attemptsText = (row: CoreContestRankingData): string =>
+  isLeetCode.value ? "—" : String(attemptsOf(row))
+
+const myRow = computed<CoreContestRankingData | null>(
+  () => rankingRows.value.find((row) => Number(row.userId) === currentUserId.value) || null,
+)
+
+const compareProblemKey = (left: string, right: string): number =>
+  left.localeCompare(right, "en", { numeric: true, sensitivity: "base" })
+
+/** 我的参赛记录 = 本人行 problemResults × 题目列，按题号排序 */
+const myRecords = computed<MyContestRecord[]>(() => {
+  const row = myRow.value
+  if (!row) return []
+  const resultByKey = new Map<string, CoreContestProblemResult>()
+  for (const result of row.problemResults || []) {
+    resultByKey.set(result.problemKey, result)
   }
-
-  if (!Number.isFinite(targetPage) || targetPage > data.value.totalPage || targetPage < 1) {
-    return
-  }
-
-  loadingRank.value = true
-  if (info.value.contestName === "") {
-    loadingInfo.value = true
-  }
-
-  try {
-    const limit = 10
-    const offset = (targetPage - 1) * limit
-
-    const request: any = {
-      contestId: id.toString(),
-      limit,
-      offset,
+  const records: MyContestRecord[] = []
+  for (const problem of problems.value) {
+    const result = resultByKey.get(problem.problemKey)
+    if (!result || !result.status || result.status === "none") continue
+    const index = problem.index || problem.problemKey || result.problemKey
+    const name = problem.name || problem.problemKey
+    const wrongAttempts = Math.max(0, Number(result.wrongAttempts) || 0)
+    if (result.status === "contest_ac") {
+      const minute = Math.max(0, Number(result.acceptedMinute) || 0)
+      const wrongBeforeAc = Math.max(0, Number(result.wrongBeforeAc) || 0)
+      records.push({
+        key: problem.problemKey,
+        index,
+        name,
+        timeText: minute > 0 ? `${minute}分` : "开赛",
+        badgeText: "AC",
+        badgeClass: "ac",
+        titleText: `${name}：赛时第 ${minute} 分钟 AC${wrongBeforeAc > 0 ? `，AC 前错误 ${wrongBeforeAc} 次` : ""}`,
+      })
+    } else if (result.status === "contest_failed") {
+      records.push({
+        key: problem.problemKey,
+        index,
+        name,
+        timeText: wrongAttempts > 0 ? `WA${wrongAttempts}` : "—",
+        badgeText: "未过",
+        badgeClass: "wa",
+        titleText: `${name}：赛时未通过${wrongAttempts > 0 ? `，错误提交 ${wrongAttempts} 次` : ""}`,
+      })
+    } else if (result.status === "upsolve_ac") {
+      records.push({
+        key: problem.problemKey,
+        index,
+        name,
+        timeText: wrongAttempts > 0 ? `WA${wrongAttempts}` : "赛后",
+        badgeText: "补题",
+        badgeClass: "other",
+        titleText: `${name}：赛后补题通过${wrongAttempts > 0 ? `，补题前错误 ${wrongAttempts} 次` : ""}`,
+      })
     }
-    if (selectedGroupId.value !== -1) {
-      request.groupId = selectedGroupId.value
+  }
+  records.sort(
+    (left, right) =>
+      compareProblemKey(left.index, right.index) || compareProblemKey(left.key, right.key),
+  )
+  return records
+})
+
+const rankEmptyTitle = computed(() => (isEnded.value ? "暂无站内榜数据" : "比赛还没开始"))
+
+const rankEmptyDescription = computed(() =>
+  isEnded.value ? "本站还没有用户参加这场比赛。" : "结束后生成站内榜。",
+)
+
+const myEmptyDescription = computed(() => {
+  if (isLeetCode.value) return "力扣周赛只同步官方排名，不提供逐题明细。"
+  return isEnded.value ? "这场比赛没有你的提交记录。" : "开赛后在 OJ 提交，会自动同步到这里。"
+})
+
+const openContest = (): void => {
+  const url = contest.value?.contestUrl || ""
+  if (url) window.open(url, "_blank", "noopener,noreferrer")
+}
+
+const loadRanking = async (): Promise<void> => {
+  const sequence = ++requestSequence
+  loading.value = true
+  errorMessage.value = ""
+  const pages: CoreContestRankingData[][] = []
+  let total = 0
+  let received = 0
+  let firstProblems: CoreContestProblemColumn[] = []
+  let firstContest: ContestInfo | null = null
+  for (let page = 0; page < FETCH_MAX_PAGES; page += 1) {
+    const response = await API.core.contest.ranking({
+      contestId: String(route.params.id || ""),
+      limit: PAGE_SIZE,
+      offset: page * PAGE_SIZE,
+    })
+    if (!response.success) {
+      if (sequence !== requestSequence) return
+      loading.value = false
+      errorMessage.value = response.message || "获取比赛排名失败"
+      return
     }
-
-    const response = await API.core.contest.ranking(request)
-    Toast.stdResponse(response, false)
-
-    if (response.success) {
-      rankRows.value = response.data.data || []
-      problems.value = response.data.problems || []
-
-      const total = response.data.total || response.data.data.length
-      data.value.total = total
-      data.value.totalPage = Math.max(1, Math.ceil(total / limit))
-      data.value.currentPage = targetPage
-      jumppage.value = targetPage
-
-      info.value = response.data.contest
+    if (page === 0) {
+      total = Number(response.data.total) || 0
+      firstProblems = response.data.problems || []
+      firstContest = {
+        contestName: response.data.contest.contestName || "",
+        platform: response.data.contest.platform || "",
+        contestUrl: response.data.contest.contestUrl || "",
+        timeRaw: Number(response.data.contest.timeRaw || 0),
+        endTimeRaw: Number(response.data.contest.endTimeRaw || 0),
+      }
     }
-  } finally {
-    // BIZ-06：请求失败也要结束加载态，避免整页 loading 永久遮挡。
-    loadingInfo.value = false
-    loadingRank.value = false
+    const pageRows = response.data.data || []
+    if (pageRows.length === 0) break
+    pages.push(pageRows)
+    received += pageRows.length
+    if (isLastPage(pageRows.length, PAGE_SIZE)) break
+    if (total > 0 && received >= total) break
   }
+  if (sequence !== requestSequence) return
+  rankingRows.value = mergePageItems(pages, (row) => row.userId)
+  problems.value = firstProblems
+  contest.value = firstContest
+  loading.value = false
 }
 
-const getProblemResult = (
-  row: CoreContestRankingData,
-  problemKey: string,
-): CoreContestProblemResult | undefined => {
-  return row.problemResults?.find((item) => item.problemKey === problemKey)
+const reload = (): void => {
+  void loadRanking()
 }
 
-const formatRank = (rank: number) => {
-  if (!rank || rank <= 0) return "-"
-  return `#${rank}`
-}
-
-// B2 前端收口：力扣中国站公开接口只给加权积分，不提供单场过题数，
-// 后端已统一写 AcCount=0；这里必须显示 "-" 而不是把 0 当成真实通过数。
-const isLeetCode = computed(() => info.value.platform === "LeetCode")
-
-const formatAcCount = (row: CoreContestRankingData) => {
-  if (isLeetCode.value && Number(row.acCount) === 0) return "-"
-  return String(row.acCount ?? 0)
-}
-
-const formatPenalty = (penalty: number) => {
-  if (!penalty || penalty <= 0) return "-"
-  return penalty
-}
-
-const formatProblemCell = (result?: CoreContestProblemResult) => {
-  if (!result || result.status === "none") return ""
-  if (result.status === "contest_ac") {
-    const minute = result.acceptedMinute > 0 ? String(result.acceptedMinute).padStart(2, "0") : "0"
-    return result.wrongBeforeAc > 0 ? `${minute} (-${result.wrongBeforeAc})` : minute
-  }
-  if (result.status === "contest_failed") {
-    return result.wrongAttempts > 0 ? `(-${result.wrongAttempts})` : ""
-  }
-  if (result.status === "upsolve_ac") {
-    return result.wrongAttempts > 0 ? `+ (-${result.wrongAttempts})` : "+"
-  }
-  return ""
-}
-
-const problemCellClass = (result?: CoreContestProblemResult) => {
-  if (!result || result.status === "none") return "is-empty"
-  return {
-    "is-contest-ac": result.status === "contest_ac",
-    "is-contest-failed": result.status === "contest_failed",
-    "is-upsolve-ac": result.status === "upsolve_ac",
-  }
-}
-
-const problemCellTitle = (
-  result: CoreContestProblemResult | undefined,
-  problem: CoreContestProblemColumn,
-) => {
-  const name = problem.name || problem.index
-  if (!result || result.status === "none") return `${name}：无提交`
-  if (result.status === "contest_ac") {
-    return `${name}：赛时 ${result.acceptedMinute} 分钟 AC，AC 前错误 ${result.wrongBeforeAc} 次`
-  }
-  if (result.status === "contest_failed") {
-    return `${name}：赛时未 AC，错误提交 ${result.wrongAttempts} 次`
-  }
-  if (result.status === "upsolve_ac") {
-    return `${name}：赛后补题 AC，补题前错误 ${result.wrongAttempts} 次`
-  }
-  return name
-}
-
-const toProfile = (userId: number) => {
-  router.push(`/profile?id=${userId}`)
-}
-
-const openExternal = (url: string) => {
-  if (!loadingInfo.value && url) {
-    window.open(url, "_blank", "noopener,noreferrer")
-  }
-}
-
-const openProblem = (problem: CoreContestProblemColumn) => {
-  if (problem.problemUrl) {
-    window.open(problem.problemUrl, "_blank", "noopener,noreferrer")
-  }
-}
+watch(
+  () => route.params.id,
+  () => {
+    contest.value = null
+    rankingRows.value = []
+    problems.value = []
+    void loadRanking()
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
-  if (!userStore.isLogin) {
-    requiresLoginMessage.value = true
-    loadingInfo.value = false
-    loadingRank.value = false
-    return
-  }
-  loadGroups()
-  getRankData(1)
+  nowTimer = setInterval(() => {
+    nowSec.value = Math.floor(Date.now() / 1000)
+  }, 30_000)
+})
+
+onUnmounted(() => {
+  if (nowTimer) clearInterval(nowTimer)
 })
 </script>
 
 <style scoped>
-@import "@/assets/css/navagation.css";
+/* 长比赛名在标题区换行，不撑出卡片 */
+.cd-name {
+  overflow-wrap: anywhere;
+}
 
-.contest-detail-page {
-  /* BUG-04：≤860px 时 BaseLayout 的 .view-content 是 align-items:center 的 flex 列，
-     没有宽度的子项会收缩成内容宽并居中，导致 ≤480px 出现负 x 溢出。 */
-  width: 100%;
+.cd-info {
   min-width: 0;
-  overflow-x: hidden;
 }
 
-.contestInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: calc(100% - 40px);
-  box-sizing: border-box;
-  margin: 0 20px;
-  padding: 20px;
-
-  > .platform {
-    color: var(--text-light-color);
-    font-size: var(--text-sm);
-  }
-
-  > .title {
-    color: var(--text-default-color);
-    font-size: clamp(28px, 2.2vw, 38px);
-    font-weight: bold;
-    line-height: 1.18;
-    overflow-wrap: anywhere;
-  }
-
-  > .contest-title-link {
-    display: inline;
-    width: fit-content;
-    max-width: 100%;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: var(--text-default-color);
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-    text-decoration: none;
-    transition: color 0.2s ease;
-
-    &:hover:not(:disabled) {
-      color: var(--neon-cyan);
-      text-decoration: none;
-    }
-
-    &:focus-visible {
-      color: var(--neon-cyan);
-      text-decoration: none;
-      outline: none;
-    }
-
-    &[aria-disabled="true"] {
-      cursor: default;
-    }
-  }
-
-  > .time {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    color: var(--text-light-color);
-    font-size: var(--text-sm);
-  }
-
-  .time-separator {
-    color: var(--text-secondary-color);
-  }
+/* 站内榜 4 列网格：行高 40（demo），列宽与 demo 一致 */
+.cd-rank {
+  grid-template-columns: 48px minmax(0, 1fr) 80px 80px;
+  height: 40px;
 }
 
-.group-filter {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 20px;
-  max-width: 100%;
-  box-sizing: border-box;
-
-  .filter-label {
-    font-size: var(--text-sm);
-    color: var(--text-light-color);
-  }
-
-  .filter-tab {
-    min-height: var(--ds-control-height-sm, 30px);
-    padding: 4px 12px;
-    border-radius: var(--control-radius);
-    font-family: inherit;
-    font-size: var(--text-sm);
-    font-weight: var(--ds-control-font-weight, 800);
-    color: var(--text-light-color);
-    background-color: var(--section-background-color);
-    cursor: pointer;
-    transition: all 0.2s ease;
-    border: 1px solid transparent;
-    -webkit-user-select: none;
-    user-select: none;
-
-    &:hover {
-      color: var(--neon-cyan);
-      border-color: var(--neon-cyan);
-    }
-
-    &.active {
-      background-color: var(--neon-cyan);
-      color: var(--background-color-1);
-      border-color: var(--neon-cyan);
-    }
-  }
-}
-
-.matrix-section {
-  width: calc(100% - 40px);
-  margin: 10px 20px 0;
-  padding: 18px;
-  box-sizing: border-box;
-  border: 1px solid var(--divider-color);
-  border-radius: var(--control-radius);
-  background-color: var(--background-color-content);
-}
-
-.contest-policy-note {
-  margin-bottom: 10px;
-  padding: 8px 12px;
-  border-left: 3px solid var(--neon-cyan);
-  border-radius: 6px;
-  color: var(--text-light-color);
-  background-color: var(--section-background-color);
-  font-size: var(--text-xs);
-  line-height: 1.6;
-}
-
-.matrix-heading {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin-bottom: 10px;
-}
-
-.matrix-legend {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 10px;
-  color: var(--text-secondary-color);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-}
-
-.legend-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 5px;
-  border-radius: 999px;
-}
-
-.legend-dot.contest-ac {
-  background-color: color-mix(in srgb, #22c55e 70%, var(--neon-cyan));
-}
-
-.legend-dot.contest-failed {
-  background-color: #ef4444;
-}
-
-.legend-dot.upsolve-ac {
-  background-color: color-mix(in srgb, var(--neon-cyan) 70%, #60a5fa);
-}
-
-.matrix-scroll {
-  width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  border: 1px solid var(--divider-color);
-  border-radius: var(--control-radius);
-  background-color: var(--background-color-1);
-  overscroll-behavior-x: contain;
-  touch-action: pan-x;
-  scrollbar-width: thin;
-  scrollbar-color: var(--neon-cyan) var(--background-color-3);
-  -webkit-overflow-scrolling: touch;
-}
-
-.matrix-scroll::-webkit-scrollbar {
-  height: 8px;
-}
-
-.matrix-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background-color: var(--neon-cyan);
-}
-
-.matrix-scroll::-webkit-scrollbar-track {
-  background-color: var(--background-color-3);
-}
-
-.matrix-table {
-  width: max-content;
-  min-width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  color: var(--text-default-color);
-  font-size: var(--text-sm);
-}
-
-.matrix-table th,
-.matrix-table td {
-  height: 58px;
-  padding: 10px 12px;
-  box-sizing: border-box;
-  border-bottom: 1px solid var(--divider-color);
-  vertical-align: middle;
-  white-space: nowrap;
-}
-
-.matrix-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  color: var(--text-secondary-color);
-  background-color: var(--background-color-2);
-  font-weight: 800;
-}
-
-.matrix-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.matrix-table tbody tr:hover td {
-  background-color: color-mix(in srgb, var(--neon-cyan) 5%, var(--background-color-1));
-}
-
-.sticky-col {
-  position: sticky;
-  z-index: 2;
-  background-color: var(--background-color-1);
-}
-
-thead .sticky-col {
-  z-index: 4;
-  background-color: var(--background-color-2);
-}
-
-.sticky-rank {
-  left: 0;
-  width: 64px;
-  min-width: 64px;
-}
-
-.sticky-user {
-  left: 64px;
-  width: 190px;
-  min-width: 190px;
-}
-
-.sticky-group {
-  left: 254px;
-  width: 112px;
-  min-width: 112px;
-}
-
-.sticky-accepted {
-  left: 366px;
-  width: 74px;
-  min-width: 74px;
-  text-align: center;
-}
-
-.sticky-penalty {
-  left: 440px;
-  width: 74px;
-  min-width: 74px;
-  text-align: center;
-}
-
-.problem-col {
-  min-width: 88px;
-  text-align: center;
-
-  .problem-header-link {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    max-width: 76px;
-    padding: 0;
-    border: none;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    line-height: inherit;
-    cursor: pointer;
-    text-decoration: none;
-    transition: color 0.2s ease;
-
-    &.is-disabled {
-      cursor: default;
-    }
-  }
-
-  .problem-index {
-    display: block;
-    max-width: 68px;
-    margin: 0 auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--text-default-color);
-    font-weight: 900;
-  }
-
-  small {
-    display: block;
-    margin-top: 2px;
-    color: var(--text-light-color);
-    font-size: var(--text-xs);
-    font-weight: 500;
-  }
-}
-
-.rank-cell {
-  color: var(--text-secondary-color);
-  font-weight: 800;
-}
-
-.user-cell {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.cd-user {
   min-width: 0;
-  cursor: pointer;
-
-  img {
-    width: 36px;
-    height: 36px;
-    flex: 0 0 auto;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 1px solid var(--divider-color);
-  }
-
-  .user-meta {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-
-    strong {
-      max-width: 126px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      color: var(--text-default-color);
-      white-space: nowrap;
-    }
-
-    span {
-      display: block;
-      max-width: 126px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      color: var(--text-light-color);
-      font-size: var(--text-xs);
-    }
-  }
-}
-
-.group-cell {
-  color: var(--text-light-color);
-  max-width: 112px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.score-cell {
-  color: var(--text-default-color);
-  font-weight: 800;
-}
-
-.problem-cell {
-  min-width: 88px;
-  text-align: center;
-  color: var(--text-secondary-color);
-  font-weight: 800;
-
-  span {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 28px;
-    min-width: 42px;
-    padding: 2px 6px;
-    border-radius: var(--control-radius);
+@media (max-width: 640px) {
+  .cd-info {
+    width: 100%;
   }
 }
 
-.problem-cell.is-clickable {
-  cursor: pointer;
-}
-
-.problem-cell.is-clickable:hover span {
-  color: var(--neon-cyan);
-}
-
-.problem-cell.is-contest-ac {
-  background-color: color-mix(in srgb, #22c55e 14%, var(--background-color-1));
-
-  span {
-    color: color-mix(in srgb, #16a34a 72%, var(--text-default-color));
-  }
-}
-
-.problem-cell.is-contest-failed {
-  background-color: color-mix(in srgb, #ef4444 12%, var(--background-color-1));
-
-  span {
-    color: color-mix(in srgb, #ef4444 76%, var(--text-default-color));
-  }
-}
-
-.problem-cell.is-upsolve-ac {
-  background-color: color-mix(in srgb, var(--neon-cyan) 14%, var(--background-color-1));
-
-  span {
-    color: var(--neon-cyan);
-  }
-}
-
-.empty-placeholder {
-  text-align: center;
-  padding: 40px 20px;
-  color: var(--text-light-color);
-  font-size: var(--text-base);
-}
-
-.contest-mobile-list {
-  display: none;
-}
-
-.contest-mobile-card {
-  /* BUG-04 补充：grid item 默认 min-width:auto 会被内部 nowrap 内容撑到 min-content（400px 视口实测宽 578px），
-     卡片会超出 .contest-detail-page 的 overflow-x:hidden 被裁切；收敛为 0 让卡片跟随容器宽度，题签条在卡片内横向滚动。 */
-  min-width: 0;
-  border: 1px solid var(--divider-color);
-  border-radius: var(--control-radius);
-  background-color: var(--background-color-1);
-  padding: 12px;
-}
-
-.mobile-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.mobile-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-default-color);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-
-  img {
-    width: 38px;
-    height: 38px;
-    flex: 0 0 auto;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 1px solid var(--divider-color);
-  }
-
-  span {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  strong,
-  small {
-    max-width: 190px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  small {
-    color: var(--text-light-color);
-    font-size: var(--text-xs);
-  }
-}
-
-.mobile-rank {
-  flex: 0 0 auto;
-  color: var(--neon-cyan);
-  font-size: var(--text-base);
-  font-weight: 900;
-}
-
-.mobile-score-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 12px;
-
-  div {
-    min-width: 0;
-    padding: 8px;
-    border-radius: var(--control-radius);
-    background-color: var(--section-background-color);
-  }
-
-  strong,
-  span {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  strong {
-    color: var(--text-default-color);
-    font-size: var(--text-base);
-  }
-
-  span {
-    margin-top: 2px;
-    color: var(--text-light-color);
-    font-size: var(--text-xs);
-  }
-}
-
-.mobile-problem-strip {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--neon-cyan) var(--background-color-3);
-  -webkit-overflow-scrolling: touch;
-}
-
-.mobile-problem-strip::-webkit-scrollbar {
-  height: 7px;
-}
-
-.mobile-problem-strip::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background-color: var(--neon-cyan);
-}
-
-.mobile-problem-strip::-webkit-scrollbar-track {
-  background-color: var(--background-color-3);
-}
-
-.mobile-problem-chip {
-  min-width: 72px;
-  flex: 0 0 auto;
-  padding: 8px 10px;
-  border: 1px solid var(--divider-color);
-  border-radius: var(--control-radius);
-  background-color: var(--section-background-color);
-  color: var(--text-secondary-color);
-  font-family: inherit;
-  font-weight: 800;
-  cursor: pointer;
-  transition:
-    border-color 0.2s ease,
-    transform 0.2s ease;
-
-  span,
-  strong,
-  small {
-    display: block;
-    text-align: center;
-  }
-
-  span {
-    color: var(--text-light-color);
-    font-size: var(--text-xs);
-  }
-
-  strong {
-    margin: 4px 0;
-    color: var(--text-default-color);
-    font-size: var(--text-base);
-  }
-
-  small {
-    color: var(--text-light-color);
-    font-size: var(--text-xs);
-    font-weight: 500;
-  }
-
-  &:hover:not(:disabled) {
-    border-color: var(--neon-cyan);
-    transform: translateY(-1px);
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-}
-
-.mobile-problem-chip.is-contest-ac {
-  background-color: color-mix(in srgb, #22c55e 14%, var(--section-background-color));
-}
-
-.mobile-problem-chip.is-contest-failed {
-  background-color: color-mix(in srgb, #ef4444 12%, var(--section-background-color));
-}
-
-.mobile-problem-chip.is-upsolve-ac {
-  background-color: color-mix(in srgb, var(--neon-cyan) 14%, var(--section-background-color));
-}
-
-@media (max-width: 900px) {
-  .matrix-heading {
-    flex-direction: column;
-  }
-
-  .matrix-legend {
-    justify-content: flex-start;
-  }
-}
-
-@media (max-width: 768px) {
-  .contestInfo,
-  .matrix-section {
-    width: calc(100% - 24px);
-    margin-left: 12px;
-    margin-right: 12px;
-    padding: 14px;
-  }
-
-  .contestInfo > .title {
-    font-size: clamp(24px, 6vw, 30px);
-  }
-
-  .group-filter {
-    padding: 10px 12px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .group-filter::-webkit-scrollbar {
-    display: none;
-  }
-
-  .group-filter .filter-label,
-  .group-filter .filter-tab {
-    flex: 0 0 auto;
-  }
-
-  .matrix-scroll {
-    display: none;
-  }
-
-  .contest-mobile-list {
-    display: grid;
-    gap: 12px;
-  }
-
-  .pageNavigation {
-    width: calc(100% - 24px);
-    margin: 12px;
-    box-sizing: border-box;
-  }
-
-  .pageNavigation .group {
-    flex-wrap: wrap;
-  }
-}
-
-@media (max-width: 430px) {
-  .contestInfo,
-  .matrix-section {
-    width: calc(100% - 16px);
-    margin-left: 8px;
-    margin-right: 8px;
-    padding: 12px;
-  }
-
-  .matrix-heading h2 {
-    font-size: var(--text-lg);
-  }
-
-  .matrix-legend {
+@media (max-width: 480px) {
+  .cd-rank {
+    grid-template-columns: 40px minmax(0, 1fr) 56px 56px;
     gap: 8px;
-    white-space: normal;
-  }
-
-  .mobile-user strong,
-  .mobile-user small {
-    max-width: 150px;
-  }
-
-  .pageButtons {
-    gap: 6px;
-  }
-
-  .pageInput {
-    gap: 6px;
-  }
-}
-
-@media (max-width: 390px) {
-  .mobile-score-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .mobile-user strong,
-  .mobile-user small {
-    max-width: 128px;
   }
 }
 </style>
