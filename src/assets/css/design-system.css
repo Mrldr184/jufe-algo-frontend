@@ -1503,3 +1503,88 @@ select {
     display: block;
   }
 }
+/* ========================================================================== */
+/* 4. 字重与可读性（2026-12-05 验收反馈：小字太细看不清，统一调粗一档）      */
+/* ========================================================================== */
+
+/* 正文 / 小字：随全局 --fw-body（500），避免深色底发虚 */
+.row,
+.tbl,
+.prow,
+.ojl,
+.rank-row,
+.rate-row,
+.cd-meta,
+.frow,
+.frow .lb,
+.fold-b,
+.subnav a,
+.subnav a.on,
+.muted,
+.note,
+.foot-note,
+.hint,
+.card-s,
+.time,
+.pname,
+.qid,
+.qname,
+.ojs,
+.oj-input,
+.inp,
+.me-tag,
+.ro,
+.plan span,
+.auth .fld,
+.hs-row {
+  font-weight: var(--fw-body);
+}
+
+/* 卡头 / 表头 / 状态 / 链接 / 选中态：中粗 */
+.card-t,
+.empty h3,
+.empty p,
+.err,
+.tbl.th,
+.tbl .num,
+.prow .pv,
+.prow.ph,
+.rate-row .v,
+.st,
+.badge,
+.link,
+.ann-msg,
+.cd-count span,
+.cd-count b,
+.fold-h,
+.card-s,
+.gap-cell,
+.dist-tab {
+  font-weight: var(--fw-medium);
+}
+
+/* 主数字 / 排名 / 平台名 / 徽章：加粗 */
+.m b,
+.rank-ac,
+.rank-row.top .rank-no,
+.cd-title,
+.ojn,
+.card-t,
+.empty h3,
+.err b {
+  font-weight: var(--fw-bold);
+}
+
+/* 数字列统一 600，右对齐列表更好扫读 */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-num);
+}
+
+/* 段 Tab 非选中 500、选中 600 */
+.seg-tabs .t {
+  font-weight: var(--fw-body);
+}
+.seg-tabs .t.on {
+  font-weight: var(--fw-medium);
+}

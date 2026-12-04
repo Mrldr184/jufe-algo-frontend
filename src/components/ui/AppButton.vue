@@ -41,7 +41,7 @@ withDefaults(
   cursor: pointer;
   font-family: var(--font);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   line-height: 1;
   white-space: nowrap;
   min-width: 0;
@@ -89,7 +89,7 @@ withDefaults(
   border-color: var(--primary);
   background: var(--primary);
   color: var(--primary-ink);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 
 .app-button-primary:hover:not(:disabled) {

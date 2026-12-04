@@ -142,6 +142,7 @@ defineExpose({
 
 .toast-content {
   font-size: 13px;
+  font-weight: var(--fw-body);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }

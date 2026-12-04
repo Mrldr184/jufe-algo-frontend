@@ -2,16 +2,21 @@
  * JUXFE Algo 主题 token（v11 基线，2026-12-04）
  *
  * 规格来源：docs/前端ui重构与后端小改/prototype/layout-v11.html
- * 三套主题：白天 light / 夜间 dark / 酱菜红 jxufe（绛红深色，江财体系配色）。
+ * 三套主题：白天 light / 夜间 dark / 酱菜红 jxufe（暖中性深色 + 江财红强调）。
  * 换肤由 <html data-theme> 控制；默认跟随系统，由 src/utils/theme.ts 解析。
  *
- * 「酱菜红」取色依据（2026-12-04 实测江财各站 CSS 规则）：
+ * 「酱菜红」主题 = 暖中性深色 + 江财红强调（v2，2026-12-05 按验收反馈重调）：
+ * 首版把 --bg/--card 也做成高饱和绛红，整屏发红、阅读压迫感强；本版把大面积底色改为
+ * 低饱和暖炭灰（只保留极轻的绛红倾向），红只留在主按钮、链接/选中、热力图与数据高亮，
+ * 既保留「酱菜红」的学校识别度，又让文字和表格更清爽。
+ *
+ * 取色依据（2026-12-04 实测江财各站 CSS 规则）：
  * - 图书馆 lib.jxufe.edu.cn：#D51226（页面主色，饱和度 92）、#D20117、#A9161F
  * - 官网 www.jxufe.edu.cn：#8A1617×24 / #8C1515×14 / #B81C22 / #BD081D / #FF0035
  * - 招生就业 zsjy.jxufe.edu.cn：#E8271F / #BC2025；教务处 jwc.jxufe.edu.cn：#D03634
  * 基准取 #D51226（各站出现最多、最饱和的站点主色）；强调用学校标准色「映山红」
- * CMYK C10 M100 Y90 K0 ≈ #E5001A；深底链接/选中态提亮为 #FF4D5E 保证可读。
- * 注意：--bad（#FF8A80）比 --accent 更浅更粉，避免 WA / 错误态与链接、选中态撞色。
+ * CMYK C10 M100 Y90 K0 ≈ #E5001A；深底链接/选中态提亮为 #FF6B72 保证可读。
+ * 注意：--bad（#FFA39E）比 --accent 更浅更粉，避免 WA / 错误态与链接、选中态撞色。
  */
 
 :root,
@@ -30,6 +35,13 @@ html[data-theme="light"] {
   --r-card: 14px;
   --r-ctl: 8px;
   --r-pill: 999px;
+
+  /* 字重（2026-12-05 验收反馈：小字太细看不清，正文整体调粗一档） */
+  --fw-body: 500;
+  --fw-medium: 600;
+  --fw-bold: 700;
+  --fw-num: 600;
+
   --pad-page: 24px;
   --gap: 16px;
   --ann: 0px; /* 公告条高度：App.vue 有公告时置 40px */
@@ -88,8 +100,8 @@ html[data-theme="dark"] {
   --line-soft: oklch(100% 0 0 / 0.08);
 
   --ink: oklch(98.5% 0 0);
-  --ink-2: oklch(72% 0 0);
-  --ink-3: oklch(62% 0 0);
+  --ink-2: oklch(75% 0 0);
+  --ink-3: oklch(67% 0 0);
 
   --accent: oklch(48.8% 0.243 264.376);
   --accent-soft: oklch(48.8% 0.243 264.376 / 0.16);
@@ -108,29 +120,32 @@ html[data-theme="dark"] {
 html[data-theme="jxufe"] {
   color-scheme: dark;
 
-  --bg: #2b0608;
-  --bg-2: #370a0e;
-  --card: #431016;
-  --card-2: #55161e;
-  --card-3: #631c24;
+  /* 大面积底色：低饱和暖炭灰（带一点点绛红倾向，不再是整屏红） */
+  --bg: #1a1415;
+  --bg-2: #201819;
+  --card: #271f20;
+  --card-2: #322829;
+  --card-3: #3c3132;
 
-  --line: rgba(255, 181, 171, 0.16);
-  --line-soft: rgba(255, 181, 171, 0.1);
+  --line: rgba(255, 205, 198, 0.16);
+  --line-soft: rgba(255, 205, 198, 0.09);
 
-  --ink: #fff2ef;
-  --ink-2: #e8bdb6;
-  --ink-3: #c08e88;
+  --ink: #fbf2ef;
+  --ink-2: #dcc0ba;
+  --ink-3: #b69b95;
 
-  --accent: #ff4d5e;
-  --accent-soft: rgba(213, 18, 38, 0.22);
+  /* 红只做强调：链接 / 选中 / 热力图 / 数据高亮（深底提亮，保证对比度） */
+  --accent: #ff6b72;
+  --accent-soft: rgba(200, 40, 52, 0.2);
   --primary: #d51226;
-  --primary-ink: #fff6f4;
+  --primary-ink: #fff7f4;
 
-  --ok: #5fd39b;
-  --ok-soft: rgba(95, 211, 155, 0.14);
-  --bad: #ff8a80;
-  --bad-soft: rgba(255, 138, 128, 0.15);
-  --warn: #f2c063;
+  --ok: #63d6a0;
+  --ok-soft: rgba(99, 214, 160, 0.14);
+  /* --bad 比 --accent 更浅更粉，避免 WA/错误态和链接、选中态撞色 */
+  --bad: #ffa39e;
+  --bad-soft: rgba(255, 163, 158, 0.16);
+  --warn: #f3c56b;
 
   --shadow: none;
 }
@@ -189,6 +204,7 @@ body {
   min-height: 100vh;
   font-family: var(--font);
   font-size: 15px;
+  font-weight: var(--fw-body);
   line-height: 1.55;
   color: var(--ink);
   background: var(--bg);

@@ -938,4 +938,36 @@ onBeforeUnmount(() => {
     display: none;
   }
 }
+
+/* ===== 字重（2026-12-05 验收反馈：小字太细看不清，统一调粗一档） ===== */
+.nav-item {
+  font-weight: var(--fw-body);
+}
+.nav-item.on {
+  font-weight: var(--fw-medium);
+}
+.group-label {
+  font-weight: var(--fw-medium);
+}
+.top-sub {
+  font-weight: var(--fw-body);
+}
+.sb-user .role {
+  font-weight: var(--fw-body);
+}
+.theme-opt {
+  font-weight: var(--fw-body);
+}
+.theme-opt.on {
+  font-weight: var(--fw-medium);
+}
+.menu-i {
+  font-weight: var(--fw-body);
+}
+.space-row {
+  font-weight: var(--fw-body);
+}
+.annbar .ann-date {
+  font-weight: var(--fw-body);
+}
 </style>
