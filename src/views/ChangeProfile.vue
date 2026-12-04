@@ -139,7 +139,7 @@
             @retry="loadOjData"
           />
           <template v-else>
-            <div class="ojl oh hide-640">
+            <div class="ojl oh">
               <span></span>
               <span>平台</span>
               <span>用户名</span>
@@ -695,7 +695,28 @@ const unbindConfirmPlatform = ref<platform | "">("")
 const savingPlatform = ref<platform | "">("")
 const syncingAll = ref(false)
 
-const boundCount = computed(() => spiderStatuses.value.length)
+/**
+ * 绑定真相源：userStore.info.spiders（refreshProfile 后）或 links 非空。
+ * spider.status 只用来补「已绑定行」的同步状态，不能拿它判断是否绑定：
+ * 未绑定平台也可能返回一条 never 状态的占位记录。
+ */
+const boundPlatformMap = computed(() => {
+  const map = new Map<string, string>()
+  const spiders = me.value?.spiders || []
+  spiders.forEach((item) => {
+    const key = String(item.platform || "").trim()
+    if (key) map.set(key, String(item.username || "").trim())
+  })
+  const links = (me.value?.links || {}) as Record<string, string>
+  Object.keys(links).forEach((key) => {
+    if (!map.has(key) && String(links[key] || "").trim()) map.set(key, "")
+  })
+  return map
+})
+
+const boundPlatforms = computed(() => new Set(boundPlatformMap.value.keys()))
+
+const boundCount = computed(() => boundPlatforms.value.size)
 
 const placeholderOf = (item: platform): string => {
   switch (item) {
@@ -712,11 +733,13 @@ const placeholderOf = (item: platform): string => {
 
 const buildOjRow = (
   item: platform,
+  boundPlatformSet: Set<string>,
+  boundPlatformNames: Map<string, string>,
   statusMap: Map<string, SpiderSyncStatusInfo>,
   acMap: Map<string, number>,
 ): OjRow => {
   const status = statusMap.get(item)
-  const bound = Boolean(status)
+  const bound = boundPlatformSet.has(item)
   const lastSuccessAt = Number(status?.lastSuccessAt || 0)
   const lastFinishedAt = Number(status?.lastFinishedAt || 0)
   const rawStatus = String(status?.status || "")
@@ -756,7 +779,7 @@ const buildOjRow = (
     platform: item,
     label: getPlatformLabel(item) || item,
     bound,
-    username: String(status?.username || ""),
+    username: String(boundPlatformNames.get(item) || status?.username || ""),
     acText,
     lastSyncText,
     stateCls,
@@ -770,7 +793,9 @@ const ojRows = computed<OjRow[]>(() => {
   const acMap = new Map(
     platformPeriods.value.map((item) => [String(item.platform), Number(item.ac?.total || 0)]),
   )
-  const rows = PLATFORM_ORDER.map((item) => buildOjRow(item, statusMap, acMap))
+  const rows = PLATFORM_ORDER.map((item) =>
+    buildOjRow(item, boundPlatforms.value, boundPlatformMap.value, statusMap, acMap),
+  )
   return [...rows.filter((row) => row.bound), ...rows.filter((row) => !row.bound)]
 })
 
@@ -849,7 +874,8 @@ const submitBind = async (row: OjRow) => {
     } else {
       bindInputs.value[row.platform] = ""
     }
-    await Promise.all([userStore.refreshProfile(), loadOjData()])
+    await userStore.refreshProfile()
+    await loadOjData()
     // 洛谷 / QOJ 换绑会清理旧插件授权，已展开设备列表时同步刷新
     if (isPluginPlatform(row.platform) && pluginLoaded.value) await loadPluginAuthorizations()
   } finally {
@@ -887,7 +913,8 @@ const confirmUnbind = async (row: OjRow) => {
     Toast.stdResponse(response)
     if (!response.success) return
     unbindConfirmPlatform.value = ""
-    await Promise.all([userStore.refreshProfile(), loadOjData()])
+    await userStore.refreshProfile()
+    await loadOjData()
     if (pluginLoaded.value) await loadPluginAuthorizations()
   } finally {
     savingPlatform.value = ""
@@ -1418,6 +1445,13 @@ onMounted(async () => {
 
   .edit-actions {
     justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  /* 两行排布局下表头无意义（AC / 上次同步列已隐藏） */
+  .ojl.oh {
+    display: none;
   }
 }
 
