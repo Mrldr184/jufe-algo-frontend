@@ -6,7 +6,17 @@ TODO:
 -->
 
 <template>
-  <BaseLayout>
+  <!-- 非管理员（教练）访问后台管理：整页 403 卡 + 两个出口；管理员保持原后台页 -->
+  <NoPermission
+    v-if="!userStore.isAdmin"
+    title="仅管理员可见"
+    description="你当前是教练身份，没有后台管理权限。"
+  >
+    <AppButton @click="goCoachOverview">去全组状态</AppButton>
+    <AppButton @click="goHome">返回主页</AppButton>
+  </NoPermission>
+
+  <BaseLayout v-else>
     <div class="dashboardContainer">
       <div class="tip">建议使用大屏设备访问该页面</div>
       <div class="sections">
@@ -83,10 +93,17 @@ TODO:
 </template>
 
 <script setup lang="ts">
+import { useRouter } from "vue-router"
 import BaseLayout from "@/components/BaseLayout.vue"
+import AppButton from "@/components/ui/AppButton.vue"
+import NoPermission from "@/components/states/NoPermission.vue"
 import { useUserStore } from "@/stores/user"
 
+const router = useRouter()
 const userStore = useUserStore()
+
+const goCoachOverview = () => router.push("/coach/overview")
+const goHome = () => router.push("/")
 </script>
 
 <style scoped>

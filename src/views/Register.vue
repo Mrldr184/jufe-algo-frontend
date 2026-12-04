@@ -1,54 +1,124 @@
 <template>
-  <BaseLayout>
-    <div class="register-box">
-      <div class="register-title">注册</div>
-      <div class="register-form">
-        <div class="form-item">
-          <label>账号</label>
-          <input type="text" v-model="formData.username" placeholder="请输入账号" />
+  <div class="auth">
+    <div class="auth-box">
+      <AuthBrand />
+
+      <div class="card auth-card">
+        <div class="seg-tabs auth-seg" role="tablist" aria-label="登录 / 注册">
+          <RouterLink class="t" role="tab" :to="{ path: '/login', query: route.query }">
+            登录
+          </RouterLink>
+          <button type="button" class="t on" role="tab" aria-selected="true" aria-current="page">
+            注册
+          </button>
         </div>
-        <div class="form-item">
-          <label>密码</label>
-          <input type="password" v-model="formData.password" placeholder="请输入密码" />
-        </div>
-        <div class="form-item">
-          <label>请再次输入密码</label>
-          <input type="password" v-model="formData.passwordConfirm" placeholder="请确认密码" />
-        </div>
-        <div class="form-item">
-          <label>姓名</label>
-          <input type="text" v-model="formData.name" placeholder="请输入您的真实姓名" />
-        </div>
-        <div class="form-item">
-          <label>邮箱</label>
-          <input type="text" v-model="formData.email" placeholder="请输入邮箱" />
-        </div>
-        <div class="form-item">
-          <label>邀请码</label>
-          <input type="text" v-model="formData.inviteCode" placeholder="请输入邀请码" />
-          <div class="hint">邀请码请联系枫零社老师或管理人员获取</div>
-        </div>
-        <div class="form-actions">
-          <div class="to-register">已有账号？<router-link to="/login">立即登录</router-link></div>
-          <button class="register-btn" @click="handleRegister()" :disabled="wait">注册</button>
-        </div>
+
+        <form class="auth-form" @submit.prevent="handleRegister">
+          <label class="fld" for="register-username">
+            <span>用户名</span>
+            <input
+              id="register-username"
+              v-model.trim="formData.username"
+              class="inp"
+              name="username"
+              type="text"
+              placeholder="请输入用户名"
+              autocomplete="username"
+            />
+          </label>
+          <label class="fld" for="register-password">
+            <span>密码</span>
+            <input
+              id="register-password"
+              v-model="formData.password"
+              class="inp"
+              name="password"
+              type="password"
+              placeholder="至少 8 位"
+              autocomplete="new-password"
+            />
+          </label>
+          <label class="fld" for="register-password-confirm">
+            <span>确认密码</span>
+            <input
+              id="register-password-confirm"
+              v-model="formData.passwordConfirm"
+              class="inp"
+              name="passwordConfirm"
+              type="password"
+              placeholder="请再次输入密码"
+              autocomplete="new-password"
+            />
+          </label>
+          <label class="fld" for="register-name">
+            <span>姓名</span>
+            <input
+              id="register-name"
+              v-model.trim="formData.name"
+              class="inp"
+              name="name"
+              type="text"
+              placeholder="请输入您的真实姓名"
+              autocomplete="name"
+            />
+          </label>
+          <label class="fld" for="register-email">
+            <span>邮箱</span>
+            <input
+              id="register-email"
+              v-model.trim="formData.email"
+              class="inp"
+              name="email"
+              type="email"
+              placeholder="请输入邮箱"
+              autocomplete="email"
+            />
+          </label>
+          <label class="fld" for="register-invite-code">
+            <span>邀请码</span>
+            <input
+              id="register-invite-code"
+              v-model.trim="formData.inviteCode"
+              class="inp"
+              name="inviteCode"
+              type="text"
+              placeholder="请输入邀请码"
+              autocomplete="off"
+            />
+          </label>
+          <AppButton type="submit" variant="primary" size="lg" block :disabled="wait">
+            注册
+          </AppButton>
+        </form>
+
+        <div class="hint">注册需邀请码 · 忘记密码请联系管理员</div>
       </div>
     </div>
-  </BaseLayout>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from "vue"
-import { useRouter } from "vue-router"
-import BaseLayout from "@/components/BaseLayout.vue"
-import type { UserAuthRegisterRequest as FormData } from "@/utils/api"
+import { useRoute, useRouter } from "vue-router"
 import Toast from "@/utils/toast"
 import API from "@/utils/api"
+import AppButton from "@/components/ui/AppButton.vue"
+import AuthBrand from "@/components/auth/AuthBrand.vue"
 import Validate, { MIN_PASSWORD_LENGTH } from "@/utils/validate"
+import type { UserAuthRegisterRequest as FormData } from "@/utils/api"
 
+/**
+ * 注册页（v11 demo data-screen="login"，结构级）。
+ *
+ * 布局：壳外整页居中 .auth/.auth-box；卡内 登录/注册 分段 tab（切换 = 路由跳 /login，保留 ?redirect）。
+ * 字段：demo 只画 4 个字段，但后端/现有注册链路（UserAuthRegisterRequest）要 6 个字段，
+ *   按 Lead 拍板保留 用户名 / 密码 / 确认密码 / 姓名 / 邮箱 / 邀请码，只按 demo 样式排版，
+ *   不为了对齐 demo 破坏注册链路（PR 描述已标注该取舍）。
+ */
+const route = useRoute()
 const router = useRouter()
 
-// 如果wait为true，则禁用按钮
+// 如果 wait 为 true，则禁用按钮
 const wait = ref<boolean>(false)
 
 const formData = ref<FormData>({
@@ -63,114 +133,38 @@ const formData = ref<FormData>({
 
 // 处理注册
 const handleRegister = async () => {
+  if (wait.value) return
+
   // SEC-15：表单先校验原始密码长度（与后端 >=8 位一致），不通过不发请求。
   if (!Validate.checkPassword(formData.value.password)) {
     Toast.error(`密码长度至少为 ${MIN_PASSWORD_LENGTH} 位`)
     return
   }
-  wait.value = true
-
-  const response = await API.user.auth.register(formData.value)
-  Toast.stdResponse(response)
-
-  if (response.success) {
-    setTimeout(() => {
-      router.push("/login")
-    }, 1000)
+  if (formData.value.password !== formData.value.passwordConfirm) {
+    Toast.error("两次输入的密码不一致")
+    return
   }
 
-  wait.value = false
+  wait.value = true
+  try {
+    const response = await API.user.auth.register(formData.value)
+    Toast.stdResponse(response)
+    if (!response.success) return
+
+    setTimeout(() => {
+      const redirect = typeof route.query.redirect === "string" ? route.query.redirect : ""
+      void router.push(redirect ? { path: "/login", query: { redirect } } : "/login")
+    }, 1000)
+  } finally {
+    wait.value = false
+  }
 }
 </script>
 
 <style scoped>
-.register-box {
-  width: 350px;
-  margin: 0 auto;
-  border: 1px solid var(--divider-color);
-  border-radius: 5px;
-  color: var(--text-default-color);
-}
-
-.register-title {
-  font-size: var(--text-2xl);
-  padding: 20px;
-  border-bottom: 1px solid var(--divider-color);
-}
-
-.register-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 20px;
-}
-
-.form-item {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-}
-
-.form-item input {
-  outline: none;
-  color: var(--text-default-color);
-  border: 1px solid var(--divider-color);
-  /* 如果用户使用自动填充，会显示input:-internal-autofill-selected伪元素，
-    默认白色背景样式，在深色模式下极其不美观，该伪元素又无法自定义，故使用内阴影填充覆盖。
-    另外该伪元素文字样式为黑色，深色模式下观察困难，暂无解决方案（你奶奶滴）。  */
-  box-shadow: 0 0 0px 100px var(--background-color-1) inset;
-  padding: 10px 20px;
-  background-color: var(--background-color-1);
-  border-radius: 2px;
-}
-
-.form-item input:focus {
-  border: 1px solid var(--input-active-color);
-}
-
-.form-actions {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.form-actions a {
-  color: var(--text-link-color);
-}
-
-.register-btn {
-  width: 100px;
-  height: 40px;
-  color: var(--text-secondary-color);
-  border: 1px solid var(--divider-color);
-  background-color: var(--background-color-2);
-  border-radius: var(--control-radius);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--text-sm);
-  font-weight: 800;
-  line-height: 1;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    opacity 0.2s ease;
-}
-
-.register-btn:hover {
-  color: white;
-  border-color: var(--neon-cyan);
-  background-color: var(--neon-cyan);
-}
-
-.register-btn:disabled {
-  opacity: 0.55;
-  background-color: var(--background-color-2);
-  cursor: not-allowed;
-}
-
-.register-btn:disabled:hover {
-  background-color: var(--background-color-1);
+/* public 页不渲染壳（.main padding = 0），这里补整页高度与窄屏左右留白（只改布局） */
+.auth {
+  min-height: 100vh;
+  padding: 24px 16px;
 }
 </style>

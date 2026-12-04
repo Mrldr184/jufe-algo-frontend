@@ -1,25 +1,52 @@
 <template>
-  <BaseLayout>
-    <div class="login-box">
-      <div class="login-title">登录</div>
-      <div class="login-form">
-        <div class="form-item">
-          <label>账号</label>
-          <input type="text" v-model="formData.username" placeholder="请输入账号" />
+  <div class="auth">
+    <div class="auth-box">
+      <AuthBrand />
+
+      <div class="card auth-card">
+        <div class="seg-tabs auth-seg" role="tablist" aria-label="登录 / 注册">
+          <button type="button" class="t on" role="tab" aria-selected="true" aria-current="page">
+            登录
+          </button>
+          <RouterLink class="t" role="tab" :to="{ path: '/register', query: route.query }">
+            注册
+          </RouterLink>
         </div>
-        <div class="form-item">
-          <label>密码</label>
-          <input type="password" v-model="formData.password" placeholder="请输入密码" />
-        </div>
-        <div class="form-actions">
-          <div class="to-register">
-            没有账号？<router-link to="/register">立即注册</router-link>
-          </div>
-          <button class="login-btn" @click="handleLogin()" :disabled="wait">登录</button>
-        </div>
+
+        <form class="auth-form" @submit.prevent="handleLogin">
+          <label class="fld" for="login-username">
+            <span>用户名</span>
+            <input
+              id="login-username"
+              v-model.trim="formData.username"
+              class="inp"
+              name="username"
+              type="text"
+              placeholder="请输入用户名"
+              autocomplete="username"
+            />
+          </label>
+          <label class="fld" for="login-password">
+            <span>密码</span>
+            <input
+              id="login-password"
+              v-model="formData.password"
+              class="inp"
+              name="password"
+              type="password"
+              placeholder="请输入密码"
+              autocomplete="current-password"
+            />
+          </label>
+          <AppButton type="submit" variant="primary" size="lg" block :disabled="wait"
+            >登录</AppButton
+          >
+        </form>
+
+        <div class="hint">注册需邀请码 · 忘记密码请联系管理员</div>
       </div>
     </div>
-  </BaseLayout>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -28,14 +55,22 @@ import { useRoute } from "vue-router"
 import { useUserStore } from "@/stores/user"
 import Toast from "@/utils/toast"
 import API from "@/utils/api"
-import BaseLayout from "@/components/BaseLayout.vue"
+import AppButton from "@/components/ui/AppButton.vue"
+import AuthBrand from "@/components/auth/AuthBrand.vue"
 import { hashPassword } from "@/utils/hash"
 import { browserCookieAvailability, redirectToSecurePage, safeRedirectPath } from "@/utils/cookie"
 import type { UserAuthLoginRequest as FormData } from "@/utils/api"
 
+/**
+ * 登录页（v11 demo data-screen="login"，结构级）。
+ *
+ * 布局：壳外整页居中 .auth/.auth-box；卡内 登录/注册 分段 tab（切换 = 路由跳 /register，保留 ?redirect）。
+ * 逻辑：原样保留 PR5 的登录链路（Cookie 可用性检测 → hash → 登录 → /auth/me 二次确认 →
+ *   safeRedirectPath(route.query.redirect, roleHome) 整页跳转），只换排版，不重写跳转。
+ */
 const route = useRoute()
 
-// 如果wait为true，则禁用按钮
+// 如果 wait 为 true，则禁用按钮
 const wait = ref<boolean>(false)
 
 const formData = ref<FormData>({
@@ -103,95 +138,9 @@ const handleLogin = async () => {
 </script>
 
 <style scoped>
-.login-box {
-  width: 350px;
-  margin: 0 auto;
-  border: 1px solid var(--divider-color);
-  border-radius: 5px;
-  color: var(--text-default-color);
-}
-
-.login-title {
-  font-size: var(--text-2xl);
-  padding: 20px;
-  border-bottom: 1px solid var(--divider-color);
-}
-
-.login-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 20px;
-}
-
-.form-item {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-}
-
-.form-item input {
-  outline: none;
-  color: var(--text-default-color);
-  border: 1px solid var(--divider-color);
-  /* 如果用户使用自动填充，会显示input:-internal-autofill-selected伪元素，
-    默认白色背景样式，在深色模式下极其不美观，该伪元素又无法自定义，故使用内阴影填充覆盖。
-    另外该伪元素文字样式为黑色，深色模式下观察困难，暂无解决方案（你奶奶滴）。  */
-  box-shadow: 0 0 0px 100px var(--background-color-1) inset;
-  padding: 10px 20px;
-  background-color: var(--background-color-1);
-  border-radius: 6px;
-}
-
-.form-item input:focus {
-  border: 1px solid var(--input-active-color);
-}
-
-.form-actions {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.form-actions a {
-  color: var(--text-link-color);
-}
-
-.login-btn {
-  width: 100px;
-  height: 40px;
-  color: var(--text-secondary-color);
-  border: 1px solid var(--divider-color);
-  background-color: var(--background-color-2);
-  border-radius: var(--control-radius);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--text-sm);
-  font-weight: 800;
-  line-height: 1;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    opacity 0.2s ease;
-}
-
-.login-btn:hover {
-  color: white;
-  border-color: var(--neon-cyan);
-  background-color: var(--neon-cyan);
-}
-
-.login-btn:disabled {
-  opacity: 0.55;
-  background-color: var(--background-color-2);
-  cursor: not-allowed;
-}
-
-.login-btn:disabled:hover {
-  color: var(--text-secondary-color);
-  border-color: var(--divider-color);
-  background-color: var(--background-color-2);
+/* public 页不渲染壳（.main padding = 0），这里补整页高度与窄屏左右留白（只改布局） */
+.auth {
+  min-height: 100vh;
+  padding: 24px 16px;
 }
 </style>
