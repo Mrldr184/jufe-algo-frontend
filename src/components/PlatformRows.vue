@@ -1,5 +1,5 @@
 <template>
-  <div class="platform-rows">
+  <div class="platform-rows" :class="{ 'is-dense': dense }">
     <div v-if="showHeader" class="prow ph">
       <span></span>
       <span>平台</span>
@@ -44,11 +44,14 @@ const props = withDefaults(
     platforms?: PlatformRow[]
     totalAc?: number
     showHeader?: boolean
+    /** 紧凑行高（首页右列首屏压缩用；默认 28px 不变） */
+    dense?: boolean
   }>(),
   {
     platforms: () => [],
     totalAc: 0,
     showHeader: true,
+    dense: false,
   },
 )
 
@@ -89,3 +92,18 @@ const barPercent = (ac: number): number => {
 
 const barStyle = (ac: number) => ({ width: String(barPercent(ac)) + "%" })
 </script>
+
+<style scoped>
+/* 紧凑变体：仅首页右列使用，保证 1440×900 首屏不滚动；默认 28px 视觉不变。 */
+.platform-rows.is-dense .prow {
+  height: 22px;
+}
+
+.platform-rows.is-dense .prow.ph {
+  height: 20px;
+}
+
+.platform-rows.is-dense .prow .pn {
+  font-size: 11px;
+}
+</style>

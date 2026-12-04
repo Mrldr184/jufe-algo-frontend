@@ -816,6 +816,335 @@ export interface AdminTeamListData {
   list: AdminTeamListItem[]
 }
 
+/* ------------------------------------------------------------------------- */
+/* 二期任务（spec §8；后端 B3 已实现，契约以 openapi Task / AdminTask 为准）      */
+/* 响应为 { code, message, data }，这里统一转成 stdResponse.data。               */
+/* ------------------------------------------------------------------------- */
+
+/** 布置对象类型：班级 / 团队 / 个人（可多选混选，spec §8.3） */
+export type TaskTargetType = "class" | "team" | "user"
+/** 任务项类型：指定题 / 刷题量 / 手动项（spec §8.2） */
+export type TaskItemType = "problem" | "count" | "manual"
+/** 任务状态：进行中 / 已归档（只能归档，不物理删除） */
+export type TaskStatus = "active" | "archived"
+/** 完成来源：自动判定 / 人工确认 / 未完成 */
+export type TaskItemSource = "auto" | "manual" | "none"
+
+/** 任务布置对象（列表 / 详情 / 统计共用） */
+export interface TaskTargetInfo {
+  targetType: TaskTargetType | string
+  targetId: number
+  targetName: string
+  members: number
+}
+
+/** 单个任务项的完成状态 */
+export interface TaskItemProgressInfo {
+  itemId: number
+  done: boolean
+  source: TaskItemSource | string
+}
+
+/** 某人的任务进度（自动判定 + 人工确认 OR 关系，人工优先） */
+export interface TaskProgressInfo {
+  totalItems: number
+  doneItems: number
+  done: boolean
+  items: TaskItemProgressInfo[]
+}
+
+/** 任务项（三类字段按 itemType 使用，title 是后端拼好的展示标题） */
+export interface TaskItemInfo {
+  id: number
+  itemType: TaskItemType | string
+  sort: number
+  platform: string
+  problemKey: string
+  problemName: string
+  problemUrl: string
+  targetCount: number
+  manualTitle: string
+  manualDesc: string
+  title: string
+}
+
+/** 任务主体信息 */
+export interface TaskInfo {
+  id: number
+  title: string
+  description: string
+  creatorId: number
+  creatorName: string
+  creatorRole: number
+  startAt: number
+  dueAt: number
+  status: TaskStatus | string
+  archivedBy: number
+  archivedAt: number
+  createdAt: number
+  updatedAt: number
+}
+
+/** 任务列表行（后端把 TaskInfo 扁平展开，另加过期/进度/对象） */
+export interface TaskListItemInfo extends TaskInfo {
+  expired: boolean
+  itemCount: number
+  targetCount: number
+  targets: TaskTargetInfo[]
+  myProgress: TaskProgressInfo | null
+}
+
+export interface TaskListRequest {
+  /** mine=我收到的（默认）；created=我布置的 */
+  scope?: "mine" | "created"
+  /** 仅 scope=created 有效；默认 active */
+  status?: "active" | "archived" | "all"
+  page?: number
+  pageSize?: number
+}
+
+export interface TaskListData {
+  page: number
+  pageSize: number
+  total: number
+  /** 数据同步至（最近一次成功同步时间，unix 秒；0=暂无） */
+  dataSyncedAt: number
+  list: TaskListItemInfo[]
+}
+
+/** 任务详情：items + 我的进度 + 当前用户可执行的动作 */
+export interface TaskDetailData {
+  task: TaskInfo
+  items: TaskItemInfo[]
+  targets: TaskTargetInfo[]
+  myProgress: TaskProgressInfo | null
+  isCreator: boolean
+  canManage: boolean
+  canManualCheck: boolean
+  dataSyncedAt: number
+}
+
+/** 建任务入参（spec §8.8 / openapi Task_Create） */
+export interface TaskTargetInput {
+  targetType: TaskTargetType | string
+  targetId: number
+}
+
+export interface TaskItemInput {
+  itemType: TaskItemType | string
+  platform?: string
+  problemKey?: string
+  problemName?: string
+  problemUrl?: string
+  targetCount?: number
+  manualTitle?: string
+  manualDesc?: string
+}
+
+export interface TaskCreateRequest {
+  title: string
+  description?: string
+  /** unix 秒 */
+  startAt: number
+  /** unix 秒；必须晚于 startAt，跨度 ≤366 天 */
+  dueAt: number
+  targets: TaskTargetInput[]
+  items: TaskItemInput[]
+}
+
+export interface TaskCreateResult {
+  taskId: number
+}
+
+/** 修改任务 = 旧任务归档（写快照）+ 新建任务（spec §8.4） */
+export interface TaskUpdateRequest extends TaskCreateRequest {
+  taskId: number
+}
+
+export interface TaskUpdateResult {
+  /** 被归档的旧任务 */
+  archivedTaskId: number
+  /** 新建的任务 */
+  taskId: number
+}
+
+export interface TaskArchiveResult {
+  taskId: number
+  /** 重复归档时为 true（幂等） */
+  alreadyArchived: boolean
+}
+
+export interface TaskManualCheckRequest {
+  taskId: number
+  itemId: number
+  userId: number
+  /** true=确认完成；false=撤销人工确认（回自动判定） */
+  done: boolean
+  /** 备注 ≤200 字，仅 done=true 时记录 */
+  note?: string
+}
+
+export interface TaskManualCheckResult {
+  taskId: number
+  itemId: number
+  userId: number
+  /** 操作后的实际完成状态（撤销后可能仍由自动判定完成） */
+  done: boolean
+  source: TaskItemSource | string
+}
+
+/** 侧栏任务红点：别人布置给我且未完成的任务数 */
+export interface TaskBadgeData {
+  count: number
+}
+
+export interface TaskStatsRequest {
+  taskId: number
+  targetType?: TaskTargetType | string
+  targetId?: number
+}
+
+export interface TaskStatsItemInfo {
+  itemId: number
+  itemType: TaskItemType | string
+  title: string
+  doneCount: number
+}
+
+export interface TaskMissingItemInfo {
+  itemId: number
+  itemType: TaskItemType | string
+  title: string
+}
+
+export interface TaskUnfinishedMemberInfo {
+  userId: number
+  username: string
+  name: string
+  avatar: string
+  studentId7: string
+  doneItems: number
+  totalItems: number
+  missingItems: TaskMissingItemInfo[]
+}
+
+export interface TaskTargetStatInfo {
+  targetType: TaskTargetType | string
+  targetId: number
+  targetName: string
+  members: number
+  completed: number
+  /** 百分比，保留两位小数 */
+  completionRate: number
+}
+
+/** 任务统计（管理角色）：完成率 / 未完成名单 / 分项 / 按对象对比 */
+export interface TaskStatsData {
+  taskId: number
+  title: string
+  status: TaskStatus | string
+  startAt: number
+  dueAt: number
+  expired: boolean
+  totalMembers: number
+  completedMembers: number
+  completionRate: number
+  items: TaskStatsItemInfo[]
+  unfinished: TaskUnfinishedMemberInfo[]
+  byTarget: TaskTargetStatInfo[]
+  dataSyncedAt: number
+}
+
+/** 归档快照里的任务项（与 TaskItemInfo 字段一致，JSON 快照自带 title） */
+export interface TaskArchiveSnapshotItem {
+  id: number
+  itemType: TaskItemType | string
+  platform: string
+  problemKey: string
+  problemName: string
+  problemUrl: string
+  targetCount: number
+  manualTitle: string
+  manualDesc: string
+  title: string
+}
+
+/** 归档快照里的单个成员某项完成记录 */
+export interface TaskArchiveSnapshotMemberItem {
+  itemId: number
+  done: boolean
+  source: TaskItemSource | string
+}
+
+/** 归档快照成员（含学号，仅管理角色 / 本人可见） */
+export interface TaskArchiveSnapshotMember {
+  userId: number
+  username: string
+  name: string
+  studentId7: string
+  studentId10: string
+  classId: number
+  electiveClassId: number
+  targetRefs: string[]
+  done: boolean
+  doneItems: number
+  totalItems: number
+  items: TaskArchiveSnapshotMemberItem[]
+}
+
+/** 归档快照任务主体（冻结归档时字段） */
+export interface TaskArchiveSnapshotTask {
+  id: number
+  title: string
+  description: string
+  creatorId: number
+  creatorName: string
+  creatorRole: number
+  startAt: number
+  dueAt: number
+  createdAt: number
+  archivedAt: number
+}
+
+/** 归档快照汇总（普通成员也能看） */
+export interface TaskArchiveSnapshotSummary {
+  totalMembers: number
+  completedMembers: number
+  completionRate: number
+  items: TaskStatsItemInfo[]
+}
+
+/**
+ * 归档快照（GET /api/core/task/archive/detail）。
+ * 管理角色：全量（members/byTarget）；普通成员：裁剪视图（只含自己的 member，不含 members/byTarget）。
+ */
+export interface TaskArchiveSnapshotData {
+  version: number
+  archivedAt: number
+  task: TaskArchiveSnapshotTask
+  items: TaskArchiveSnapshotItem[]
+  targets: TaskTargetInfo[]
+  summary: TaskArchiveSnapshotSummary
+  members?: TaskArchiveSnapshotMember[]
+  byTarget?: TaskTargetStatInfo[]
+  member?: TaskArchiveSnapshotMember | null
+}
+
+export interface TaskArchiveDetailData {
+  task: TaskInfo
+  archivedAt: number
+  snapshot: TaskArchiveSnapshotData
+}
+
+export interface TaskAdminListRequest {
+  status?: "active" | "archived" | "all"
+  keyword?: string
+  page?: number
+  pageSize?: number
+}
+
+export type TaskAdminListData = TaskListData
+
 export interface MessageUser {
   userId: number
   username: string
@@ -1117,6 +1446,176 @@ const emptyTeamStats = (): TeamStatsInfo => ({
   totalAc: 0,
   members: 0,
 })
+
+const emptyTaskInfo = (): TaskInfo => ({
+  id: 0,
+  title: "",
+  description: "",
+  creatorId: 0,
+  creatorName: "",
+  creatorRole: 0,
+  startAt: 0,
+  dueAt: 0,
+  status: "active",
+  archivedBy: 0,
+  archivedAt: 0,
+  createdAt: 0,
+  updatedAt: 0,
+})
+
+const emptyTaskListData = (page = 1, pageSize = 10): TaskListData => ({
+  page,
+  pageSize,
+  total: 0,
+  dataSyncedAt: 0,
+  list: [],
+})
+
+const emptyTaskStatsData = (): TaskStatsData => ({
+  taskId: 0,
+  title: "",
+  status: "active",
+  startAt: 0,
+  dueAt: 0,
+  expired: false,
+  totalMembers: 0,
+  completedMembers: 0,
+  completionRate: 0,
+  items: [],
+  unfinished: [],
+  byTarget: [],
+  dataSyncedAt: 0,
+})
+
+const emptyTaskArchiveSnapshot = (): TaskArchiveSnapshotData => ({
+  version: 1,
+  archivedAt: 0,
+  task: {
+    id: 0,
+    title: "",
+    description: "",
+    creatorId: 0,
+    creatorName: "",
+    creatorRole: 0,
+    startAt: 0,
+    dueAt: 0,
+    createdAt: 0,
+    archivedAt: 0,
+  },
+  items: [],
+  targets: [],
+  summary: { totalMembers: 0, completedMembers: 0, completionRate: 0, items: [] },
+  members: [],
+  byTarget: [],
+  member: null,
+})
+
+/** 任务对象数组归一化：空数组不返回 null（openapi 约定） */
+const normalizeTaskTargetInfos = (raw: unknown): TaskTargetInfo[] =>
+  Array.isArray(raw)
+    ? raw.map((item: any) => ({
+        targetType: String(item?.targetType || ""),
+        targetId: Number(item?.targetId) || 0,
+        targetName: String(item?.targetName || ""),
+        members: Number(item?.members) || 0,
+      }))
+    : []
+
+/** 我的任务进度归一化；没有进度（创建者/非对象成员）返回 null */
+const normalizeTaskProgress = (raw: unknown): TaskProgressInfo | null => {
+  if (!raw || typeof raw !== "object") return null
+  const record = raw as any
+  return {
+    totalItems: Number(record.totalItems) || 0,
+    doneItems: Number(record.doneItems) || 0,
+    done: Boolean(record.done),
+    items: Array.isArray(record.items)
+      ? record.items.map((item: any) => ({
+          itemId: Number(item?.itemId) || 0,
+          done: Boolean(item?.done),
+          source: String(item?.source || "none"),
+        }))
+      : [],
+  }
+}
+
+/** 统计响应归一化：数组缺省给空数组，数值缺省给 0 */
+const normalizeTaskStatsData = (raw: unknown): TaskStatsData => {
+  const record = (raw && typeof raw === "object" ? raw : {}) as any
+  return {
+    ...emptyTaskStatsData(),
+    taskId: Number(record.taskId) || 0,
+    title: String(record.title || ""),
+    status: String(record.status || "active"),
+    startAt: Number(record.startAt) || 0,
+    dueAt: Number(record.dueAt) || 0,
+    expired: Boolean(record.expired),
+    totalMembers: Number(record.totalMembers) || 0,
+    completedMembers: Number(record.completedMembers) || 0,
+    completionRate: Number(record.completionRate) || 0,
+    items: Array.isArray(record.items) ? record.items : [],
+    unfinished: Array.isArray(record.unfinished) ? record.unfinished : [],
+    byTarget: Array.isArray(record.byTarget) ? record.byTarget : [],
+    dataSyncedAt: Number(record.dataSyncedAt) || 0,
+  }
+}
+
+/** 建 / 改任务请求体归一化：trim 文本，并按 itemType 只提交对应字段（避免三类字段互相污染） */
+const normalizeTaskWritePayload = (request: any): TaskCreateRequest => {
+  const targets = Array.isArray(request?.targets)
+    ? request.targets.map((target: any) => ({
+        targetType: String(target?.targetType || ""),
+        targetId: Number(target?.targetId) || 0,
+      }))
+    : []
+  const items: TaskItemInput[] = Array.isArray(request?.items)
+    ? request.items.map((item: any) => {
+        const itemType = String(item?.itemType || "")
+        if (itemType === "problem") {
+          return {
+            itemType,
+            platform: String(item?.platform || "").trim(),
+            problemKey: String(item?.problemKey || "").trim(),
+            problemName: String(item?.problemName || "").trim(),
+            problemUrl: String(item?.problemUrl || "").trim(),
+          }
+        }
+        if (itemType === "count") {
+          return { itemType, targetCount: Math.floor(Number(item?.targetCount) || 0) }
+        }
+        if (itemType === "manual") {
+          return {
+            itemType,
+            manualTitle: String(item?.manualTitle || "").trim(),
+            manualDesc: String(item?.manualDesc || "").trim(),
+          }
+        }
+        return { itemType }
+      })
+    : []
+  return {
+    title: String(request?.title || "").trim(),
+    description: String(request?.description || "").trim(),
+    startAt: Math.floor(Number(request?.startAt) || 0),
+    dueAt: Math.floor(Number(request?.dueAt) || 0),
+    targets,
+    items,
+  }
+}
+
+/** 触发浏览器下载 Blob（CSV 导出用；不新增依赖） */
+const triggerBrowserDownload = (blob: Blob, filename: string): void => {
+  if (typeof window === "undefined" || typeof document === "undefined") return
+  const url = window.URL.createObjectURL(blob)
+  const anchor = document.createElement("a")
+  anchor.href = url
+  anchor.download = filename
+  anchor.style.display = "none"
+  document.body.appendChild(anchor)
+  anchor.click()
+  document.body.removeChild(anchor)
+  window.setTimeout(() => window.URL.revokeObjectURL(url), 0)
+}
 
 /** 业务成功码：0 / "0" / 空串（历史接口默认值），其余视为业务失败（FE-02） */
 const isSuccessBusinessCode = (code: unknown): boolean => code === 0 || code === "0" || code === ""
@@ -2398,9 +2897,324 @@ export default class API {
         )
       },
     },
+    /**
+     * 后台全站任务列表（仅管理员，openapi AdminTask_List）。
+     * F6 后台任务页复用；status=active/archived/all（默认 all）。
+     */
+    task: {
+      list: async (request: TaskAdminListRequest = {}): Promise<stdResponse<TaskAdminListData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 20, 50)
+        const params: Record<string, string | number> = { page, pageSize }
+        if (request.status) params.status = request.status
+        const keyword = String(request.keyword || "").trim()
+        if (keyword) params.keyword = keyword
+        return apiCall<TaskAdminListData>(
+          () => httpClient.get("/api/core/admin/task/list", { params }),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: {
+                page: Number(data.page) || page,
+                pageSize: Number(data.pageSize) || pageSize,
+                total: Number(data.total) || 0,
+                dataSyncedAt: Number(data.dataSyncedAt) || 0,
+                list: Array.isArray(data.list) ? data.list : [],
+              },
+              message: body.message || "获取后台任务列表成功",
+            }
+          },
+          "获取后台任务列表失败",
+          emptyTaskListData(page, pageSize),
+        )
+      },
+    },
   }
 
   static core = {
+    /**
+     * 二期任务（spec §8 / openapi Task）：全部登录态，响应 { code, message, data }。
+     * 时间字段一律 unix 秒；分页 page/pageSize（pageSize ≤50）。
+     */
+    task: {
+      /** 任务列表：scope=mine 我收到的 / scope=created 我布置的（含归档状态筛选） */
+      list: async (request: TaskListRequest = {}): Promise<stdResponse<TaskListData>> => {
+        const scope = request.scope === "created" ? "created" : "mine"
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 10, 50)
+        const params: Record<string, string | number> = { scope, page, pageSize }
+        if (scope === "created" && request.status) params.status = request.status
+        return apiCall<TaskListData>(
+          () => httpClient.get("/api/core/task/list", { params }),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: {
+                page: Number(data.page) || page,
+                pageSize: Number(data.pageSize) || pageSize,
+                total: Number(data.total) || 0,
+                dataSyncedAt: Number(data.dataSyncedAt) || 0,
+                list: Array.isArray(data.list) ? data.list : [],
+              },
+              message: body.message || "获取任务列表成功",
+            }
+          },
+          "获取任务列表失败",
+          emptyTaskListData(page, pageSize),
+        )
+      },
+      /** 任务详情：items / targets / 我的进度 / 当前用户可执行动作 */
+      detail: async (id: number): Promise<stdResponse<TaskDetailData>> => {
+        const taskId = Number(id) || 0
+        return apiCall<TaskDetailData>(
+          () => httpClient.get("/api/core/task/detail", { params: { id: taskId } }),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: {
+                task: data.task || emptyTaskInfo(),
+                items: Array.isArray(data.items) ? data.items : [],
+                targets: normalizeTaskTargetInfos(data.targets),
+                myProgress: normalizeTaskProgress(data.myProgress),
+                isCreator: Boolean(data.isCreator),
+                canManage: Boolean(data.canManage),
+                canManualCheck: Boolean(data.canManualCheck),
+                dataSyncedAt: Number(data.dataSyncedAt) || 0,
+              },
+              message: body.message || "获取任务详情成功",
+            }
+          },
+          "获取任务详情失败",
+          {
+            task: emptyTaskInfo(),
+            items: [],
+            targets: [],
+            myProgress: null,
+            isCreator: false,
+            canManage: false,
+            canManualCheck: false,
+            dataSyncedAt: 0,
+          },
+        )
+      },
+      /** 建任务：title/description/startAt/dueAt/targets/items（多对象 + 三类 item） */
+      create: async (request: TaskCreateRequest): Promise<stdResponse<TaskCreateResult>> => {
+        const payload = normalizeTaskWritePayload(request)
+        return apiCall<TaskCreateResult>(
+          () => httpClient.post("/api/core/task/create", payload),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: { taskId: Number(data.taskId) || 0 },
+              message: body.message || "任务创建成功",
+            }
+          },
+          "创建任务失败",
+          { taskId: 0 },
+        )
+      },
+      /** 修改任务 = 旧任务归档（写快照）+ 新建任务（spec §8.4，新任务 creator=操作者） */
+      update: async (request: TaskUpdateRequest): Promise<stdResponse<TaskUpdateResult>> => {
+        const payload = {
+          taskId: Number(request?.taskId) || 0,
+          ...normalizeTaskWritePayload(request),
+        }
+        return apiCall<TaskUpdateResult>(
+          () => httpClient.post("/api/core/task/update", payload),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: {
+                archivedTaskId: Number(data.archivedTaskId) || 0,
+                taskId: Number(data.taskId) || 0,
+              },
+              message: body.message || "任务已修改（旧任务已归档）",
+            }
+          },
+          "修改任务失败",
+          { archivedTaskId: 0, taskId: 0 },
+        )
+      },
+      /** 归档任务（写 task_snapshots 快照；幂等；只能归档不物理删除） */
+      archive: async (taskId: number): Promise<stdResponse<TaskArchiveResult>> => {
+        const id = Number(taskId) || 0
+        return apiCall<TaskArchiveResult>(
+          () => httpClient.post("/api/core/task/archive", { taskId: id }),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: {
+                taskId: Number(data.taskId) || id,
+                alreadyArchived: Boolean(data.alreadyArchived),
+              },
+              message: body.message || "任务已归档",
+            }
+          },
+          "归档任务失败",
+          { taskId: id, alreadyArchived: false },
+        )
+      },
+      /** 人工确认 / 覆盖（done=false 撤销后回自动判定；助教仅自己选班班） */
+      manualCheck: async (
+        request: TaskManualCheckRequest,
+      ): Promise<stdResponse<TaskManualCheckResult>> => {
+        const payload = {
+          taskId: Number(request?.taskId) || 0,
+          itemId: Number(request?.itemId) || 0,
+          userId: Number(request?.userId) || 0,
+          done: Boolean(request?.done),
+          note: String(request?.note || "").trim(),
+        }
+        return apiCall<TaskManualCheckResult>(
+          () => httpClient.post("/api/core/task/manual-check", payload),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: {
+                taskId: Number(data.taskId) || payload.taskId,
+                itemId: Number(data.itemId) || payload.itemId,
+                userId: Number(data.userId) || payload.userId,
+                done: Boolean(data.done),
+                source: String(data.source || "none"),
+              },
+              message: body.message || "操作成功",
+            }
+          },
+          "人工确认失败",
+          {
+            taskId: payload.taskId,
+            itemId: payload.itemId,
+            userId: payload.userId,
+            done: false,
+            source: "none",
+          },
+        )
+      },
+      /** 任务统计（教师/助教/管理员）：完成率 / 未完成名单 / 分项 / 按对象对比 */
+      stats: async (request: TaskStatsRequest): Promise<stdResponse<TaskStatsData>> => {
+        const taskId = Number(request?.taskId) || 0
+        const params: Record<string, string | number> = { taskId }
+        if (request?.targetType) params.targetType = request.targetType
+        if (Number(request?.targetId) > 0) params.targetId = Number(request.targetId)
+        return apiCall<TaskStatsData>(
+          () => httpClient.get("/api/core/task/stats", { params }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: normalizeTaskStatsData(body.data),
+              message: body.message || "获取任务统计成功",
+            }
+          },
+          "获取任务统计失败",
+          emptyTaskStatsData(),
+        )
+      },
+      /**
+       * CSV 导出（带 Cookie 的 Blob 下载；后端已写 UTF-8 BOM）。
+       * 失败时尽量从 Blob 里解析后端 JSON 错误文案，避免只显示「导出失败」。
+       */
+      export: async (request: TaskStatsRequest): Promise<stdResponse<{ filename: string }>> => {
+        const taskId = Number(request?.taskId) || 0
+        const params: Record<string, string | number> = { taskId }
+        if (request?.targetType) params.targetType = request.targetType
+        if (Number(request?.targetId) > 0) params.targetId = Number(request.targetId)
+        try {
+          const response = await httpClient.get("/api/core/task/export", {
+            params,
+            responseType: "blob",
+          })
+          const blob = response.data as Blob
+          const disposition = String(response.headers?.["content-disposition"] || "")
+          const matched = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)
+          const filename = decodeURIComponent(matched?.[1] || "") || "task-" + taskId + ".csv"
+          triggerBrowserDownload(blob, filename)
+          return {
+            message: "任务 CSV 已开始下载",
+            success: true,
+            data: { filename },
+          }
+        } catch (error: any) {
+          let message = "导出任务 CSV 失败"
+          const data = error?.response?.data
+          if (data instanceof Blob) {
+            try {
+              const text = await data.text()
+              const parsed = JSON.parse(text)
+              if (parsed?.message) message = String(parsed.message)
+            } catch {
+              // 非 JSON 错误体时保留兜底文案
+            }
+          } else {
+            message = normalizeApiError(error, message)
+          }
+          logApiError(error)
+          return { message, success: false, data: { filename: "" } }
+        }
+      },
+      /** 侧栏红点：别人布置给我且未完成的任务数（自建 / 归档不计） */
+      badge: async (): Promise<stdResponse<TaskBadgeData>> => {
+        return apiCall<TaskBadgeData>(
+          () => httpClient.get("/api/core/task/badge"),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: { count: Number(data.count) || 0 },
+              message: body.message || "获取任务红点成功",
+            }
+          },
+          "获取任务红点失败",
+          { count: 0 },
+        )
+      },
+      /** 归档任务快照（转班/离校后旧完成记录仍可查；普通成员只看本人记录） */
+      archiveDetail: async (id: number): Promise<stdResponse<TaskArchiveDetailData>> => {
+        const taskId = Number(id) || 0
+        return apiCall<TaskArchiveDetailData>(
+          () => httpClient.get("/api/core/task/archive/detail", { params: { id: taskId } }),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            const snapshot = data.snapshot && typeof data.snapshot === "object" ? data.snapshot : {}
+            return {
+              data: {
+                task: data.task || emptyTaskInfo(),
+                archivedAt: Number(data.archivedAt) || 0,
+                snapshot: {
+                  ...emptyTaskArchiveSnapshot(),
+                  ...snapshot,
+                  items: Array.isArray(snapshot.items) ? snapshot.items : [],
+                  targets: normalizeTaskTargetInfos(snapshot.targets),
+                  summary: {
+                    totalMembers: Number(snapshot.summary?.totalMembers) || 0,
+                    completedMembers: Number(snapshot.summary?.completedMembers) || 0,
+                    completionRate: Number(snapshot.summary?.completionRate) || 0,
+                    items: Array.isArray(snapshot.summary?.items) ? snapshot.summary.items : [],
+                  },
+                  members: Array.isArray(snapshot.members) ? snapshot.members : [],
+                  byTarget: Array.isArray(snapshot.byTarget) ? snapshot.byTarget : [],
+                  member: snapshot.member || null,
+                },
+              },
+              message: body.message || "获取归档任务成功",
+            }
+          },
+          "获取归档任务失败",
+          {
+            task: emptyTaskInfo(),
+            archivedAt: 0,
+            snapshot: emptyTaskArchiveSnapshot(),
+          },
+        )
+      },
+    },
     operationLogs: async (
       request: { page?: number; pageSize?: number; action?: string } = {},
     ): Promise<stdResponse<OperationLogResponse>> => {

@@ -214,6 +214,7 @@ import AppButton from "@/components/ui/AppButton.vue"
 import { getPlatformLabel } from "@/utils/platform"
 import { roleLabel } from "@/utils/role"
 import { onTeamUpdated } from "@/utils/team"
+import { onTaskUpdated } from "@/utils/task"
 import {
   applyTheme,
   readStoredThemeChoice,
@@ -227,7 +228,7 @@ const route = useRoute()
 const userStore = useUserStore()
 
 /** PR7：KeepAlive 白名单（组件名必须与各 view 的 defineOptions({ name }) 一致） */
-const keepAliveViews = ["Home", "Contest", "Training", "Rank", "CoachOverview", "Tasks"]
+const keepAliveViews = ["Home", "Contest", "Training", "Rank", "CoachOverview"]
 const isKeepAliveRoute = computed(() => keepAliveViews.includes(String(route.name || "")))
 
 const isLogin = computed(() => userStore.isLogin)
@@ -269,6 +270,22 @@ const refreshTeamState = async () => {
 
 let stopTeamUpdatedListener: (() => void) | null = null
 
+/* ---------------- 侧栏任务红点（R15：别人布置且未完成的任务数） ---------------- */
+const taskBadge = ref(0)
+let stopTaskUpdatedListener: (() => void) | null = null
+
+const refreshTaskState = async () => {
+  if (!isLogin.value || isPublicPage.value) {
+    taskBadge.value = 0
+    return
+  }
+  const response = await API.core.task.badge()
+  if (response.success) {
+    const count = Math.floor(Number(response.data.count))
+    taskBadge.value = Number.isFinite(count) && count > 0 ? count : 0
+  }
+}
+
 /** 登录 / 注册页不渲染壳（demo body.no-shell） */
 const isPublicPage = computed(() => route.meta.public === true)
 const pageTitle = computed(() => String(route.meta.title || "JUXFE Algo"))
@@ -304,6 +321,7 @@ watch(announcement, syncAnnbarHeight, { immediate: true })
 watch([isLogin, isPublicPage], () => {
   void loadAnnouncement()
   void refreshTeamState()
+  void refreshTaskState()
 })
 
 /* ---------------- 主题切换（四档） ---------------- */
@@ -411,7 +429,12 @@ const navGroups = computed<NavGroup[]>(() => {
     {
       label: "我的",
       items: [
-        { label: "任务", to: "/tasks", icon: "fa-solid fa-clipboard-list" },
+        {
+          label: "任务",
+          to: "/tasks",
+          icon: "fa-solid fa-clipboard-list",
+          badge: taskBadge.value,
+        },
         { label: "我的资料", to: "/changeProfile", icon: "fa-solid fa-user" },
       ],
     },
@@ -474,8 +497,12 @@ onMounted(() => {
   syncAnnbarHeight()
   void loadAnnouncement()
   void refreshTeamState()
+  void refreshTaskState()
   stopTeamUpdatedListener = onTeamUpdated(() => {
     void refreshTeamState()
+  })
+  stopTaskUpdatedListener = onTaskUpdated(() => {
+    void refreshTaskState()
   })
   document.addEventListener("keydown", handleKeydown)
   document.addEventListener("click", handleDocumentClick)
@@ -486,6 +513,8 @@ onBeforeUnmount(() => {
   stopSystemThemeWatch()
   stopTeamUpdatedListener?.()
   stopTeamUpdatedListener = null
+  stopTaskUpdatedListener?.()
+  stopTaskUpdatedListener = null
   document.removeEventListener("keydown", handleKeydown)
   document.removeEventListener("click", handleDocumentClick)
   window.removeEventListener("resize", handleResize)

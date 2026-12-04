@@ -1,5 +1,5 @@
 <template>
-  <div class="empty">
+  <div class="empty" :class="{ compact }">
     <div class="ic">
       <font-awesome-icon :icon="iconName" aria-hidden="true" />
     </div>
@@ -19,10 +19,13 @@ const props = withDefaults(
     title: string
     description?: string
     icon?: "inbox" | "trophy" | "lock" | "search"
+    /** 紧凑态：用于首页右列等高度受限的小卡（图标 24、内边距 12、隐藏说明） */
+    compact?: boolean
   }>(),
   {
     description: "",
     icon: "inbox",
+    compact: false,
   },
 )
 
@@ -35,3 +38,34 @@ const ICON_MAP = {
 
 const iconName = computed(() => ICON_MAP[props.icon])
 </script>
+
+<style scoped>
+/* 紧凑变体：仅首页「我的未完成任务」卡等高度受限场景使用；默认空态视觉不变。 */
+.empty.compact {
+  padding: 12px 0;
+}
+
+.empty.compact .ic {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.empty.compact .ic :deep(.fa-solid) {
+  font-size: 11px;
+}
+
+.empty.compact h3 {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.empty.compact p {
+  display: none;
+}
+
+.empty.compact .act {
+  margin-top: 8px;
+}
+</style>

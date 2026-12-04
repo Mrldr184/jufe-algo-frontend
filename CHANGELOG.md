@@ -59,6 +59,16 @@
 - `App.vue` 去掉 `:key="route.fullPath"`，router-view 分支接 KeepAlive 白名单 6 页（Home / Contest / Training / Rank / CoachOverview / Tasks）+ 非白名单普通渲染；6 页加 `defineOptions` 与 `onActivated` 60s 节流刷新；`Profile.vue` 补 `?id=` watcher；router 加 `scrollBehavior`；`main.ts` 用 `requestIdleCallback` 预取 6 个页面 chunk（不新增依赖）。
 - `DESIGN_SYSTEM.md` 按 v11 基线重写（三套主题 token 表 + 酱菜红取色来源 + 间距 / 断点 / 卡片 / 表格 / 五态 / 长文本规则）；`AGENTS.md` UI 规范换新并加「换皮中 / 红线暂停」状态标记；`CHANGELOG.md` 记录本轮 7 个 PR；`README.md` 增加界面预览截图。
 
+## 未发布（二期 F3：任务页 · 三类任务项 / 自动判定 + 人工确认 / 统计导出 / 红点）
+
+- **重写 `/tasks` 任务列表**（spec §8 / §11.2）：我收到的（进行中 / 已完成两个 Tab，红点数字与「数据同步至」时间）；「我发起的任务」对所有登录用户开放 `scope=created`（教师 / 助教 / 管理员显示「我布置的」，学生 / 组长显示「我创建的」；后端 mine 不含自建任务，故自建任务必须有此入口），进行中 / 已归档服务端分页；任务行展示标题 / 状态（进行中 / 已过期 / 已归档）/ 对象或创建者 / 项数 / 进度条 / 截止时间；空态 / 加载 / 错误五态接入。
+- **新增 `/tasks/:id` 任务详情**：任务项清单（指定题 / 刷题量 / 手动项，自动判定 ✓、人工确认、未完成三态 + 我的进度）；管理角色统计卡（完成率 / 分项完成人数进度条 / 按对象对比）+ 未完成名单（缺哪几项，可逐项人工确认并填备注，本次会话内可撤销）+ CSV 导出（带 Cookie 的 Blob 下载，UTF-8 BOM）；创建者 / 管理员可修改（旧任务归档 + 新建，二次确认）与归档；归档任务走 `/task/archive/detail` 只读快照（成员完成记录 / 本人记录）。
+- **新增 `/tasks/new` 与 `/tasks/:id/edit` 建任务表单**：标题 / 说明 / 开始与截止时间（北京时间）；多 targets 按角色矩阵限制（学生=本人 / 组长=本队；助教=本人选班班；教师 / 管理员=班级 / 团队 / 个人）；三类 item 编辑器（指定题只可选 CodeForces / AtCoder / 牛客 / 洛谷 / QOJ，力扣只能刷题量或手动项；手动项仅管理角色）；前后端同口径校验与中文错误提示。
+- **首页右列新增「我的未完成任务」卡**（R10-A 方案 A）：≤3 条 + 查看全部，v11 右列结构保持不变（任务卡 → 排行榜 top3 → 平台明细 6 行，左列仍是近期比赛）；为保住 1440×900 首屏不滚动（有 / 无公告条、任务卡空 / 满数据均验证），只压缩行高与间距、不移动卡片：任务卡行 40→26、排行榜行 44→28、平台明细行 28→22（`EmptyState` 新增 compact、`PlatformRows` 新增 dense 变体，默认视觉不变），首页卡间距 16→12 / 列内 16→8（均在间距刻度内）。
+- **侧栏红点**：「任务」显示别人布置且未完成的任务数（自建 / 归档不计）；任务写操作后广播 `TASK_UPDATED_EVENT`，侧栏红点与首页卡片事件驱动刷新。
+- **接口层**：`api.ts` 新增 `API.core.task.{list,detail,create,update,archive,manualCheck,stats,export,badge,archiveDetail}` 与 `API.admin.task.list`（字段以 openapi Task / AdminTask 为准）；新增 `utils/task.ts`（状态 / 来源文案、北京时间与 datetime-local 互转、进度百分比、刷新事件）与 `utils/taskDraft.ts`（表单草稿、提交转换、与后端一致的校验）；新增 `components/task/{TaskTargetPicker,TaskItemEditor}` 与 `components/home/MyTasksCard`；任务页移出 KeepAlive 白名单（返回列表时拉取最新进度）。
+- **已知接口缺口（已在 PR 说明，不改后端）**：① 后端没有教师可见的班级列表接口（F6 后台班级页再补），当前班级对象按班级 ID 添加，创建后在任务详情显示后端解析的班级名称；② 后端没有「人工确认记录列表」接口，撤销仅在确认后的本次页面会话内可用，刷新后需后续 member×item source 接口补齐。
+
 ## 未发布（二期 F2：团队页 · 申请制 / 审批 / 红点）
 
 - **新增 `/teams` 团队页**（spec §7 / §11.2）：我的团队（成员 / 本周 AC / 人均 AC / 本周活跃 / 生涯 AC）+ 全站团队列表（搜索 + 分页）+ 我的申请状态；创建团队（自动成为组长）与申请加入（申请理由）使用 v11 风格 `AppModal` 弹窗。

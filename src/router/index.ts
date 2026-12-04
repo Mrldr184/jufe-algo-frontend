@@ -113,10 +113,29 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "全组状态", subtitle: "成员与本周训练概览" },
   },
   {
+    // 二期任务：我收到的 / 我布置的（教师/助教/管理员），详情与建任务见下。
     path: "/tasks",
     name: "Tasks",
     component: () => import("@/views/Tasks.vue"),
-    meta: { title: "任务", subtitle: "建设中" },
+    meta: { title: "任务", subtitle: "进行中 · 已完成 · 我发起的任务" },
+  },
+  {
+    path: "/tasks/new",
+    name: "TaskCreate",
+    component: () => import("@/views/Tasks/Form.vue"),
+    meta: { title: "新建任务", subtitle: "三类任务项 · 多布置对象 · 时间窗" },
+  },
+  {
+    path: "/tasks/:id(\\d+)",
+    name: "TaskDetail",
+    component: () => import("@/views/Tasks/Detail.vue"),
+    meta: { title: "任务详情", subtitle: "任务项 · 完成情况 · 统计与导出" },
+  },
+  {
+    path: "/tasks/:id(\\d+)/edit",
+    name: "TaskEdit",
+    component: () => import("@/views/Tasks/Form.vue"),
+    meta: { title: "编辑任务", subtitle: "保存 = 归档旧任务 + 新建任务" },
   },
   {
     path: "/dashboard",

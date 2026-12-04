@@ -44,7 +44,7 @@
     />
 
     <div class="grid3">
-      <!-- 左列 300：近期比赛 -->
+      <!-- 左列 300：近期比赛（v11 原结构，F3 不再移入平台明细） -->
       <div class="col">
         <LoadingState v-if="contestsLoading" title="近期比赛" />
         <div v-else class="card">
@@ -136,8 +136,9 @@
         </div>
       </div>
 
-      <!-- 右列 320：排行榜 top3 + 平台明细 6 行 -->
+      <!-- 右列 320（v11）：我的未完成任务 ≤3 条 → 排行榜 top3 → 平台明细 6 行 -->
       <div class="col">
+        <MyTasksCard />
         <LoadingState v-if="rankingLoading" title="排行榜" />
         <div v-else class="card">
           <div class="card-h">
@@ -173,6 +174,7 @@
           </div>
         </div>
 
+        <!-- 平台明细：保持 v11 右列第 3 张卡；dense 压缩行高以保住 1440×900 首屏 -->
         <LoadingState v-if="platformLoading" title="平台明细" subtitle="AC / 提交" />
         <div v-else class="card">
           <div class="card-h">
@@ -189,7 +191,7 @@
               :message="platformError"
               @retry="loadPlatformPeriod"
             />
-            <PlatformRows v-else :platforms="platformRows" :total-ac="careerAcTotal" />
+            <PlatformRows v-else :platforms="platformRows" :total-ac="careerAcTotal" dense />
           </div>
         </div>
       </div>
@@ -202,6 +204,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useRouter } from "vue-router"
 import AppButton from "@/components/ui/AppButton.vue"
 import HeatmapCard from "@/components/HeatmapCard.vue"
+import MyTasksCard from "@/components/home/MyTasksCard.vue"
 import PlatformRows from "@/components/PlatformRows.vue"
 import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
@@ -238,7 +241,8 @@ defineOptions({ name: "Home" })
  * 结构：战报条 56 -> 热力图卡 166 -> 三列 300 + 1fr + 320
  *   左：近期比赛 4 条（即将开始正序在前、已结束倒序在后）
  *   中：最近提交 8 行 + 查看全部动态
- *   右：排行榜 top3 + 平台明细 6 行
+ *   右：我的未完成任务 ≤3 条 → 排行榜 top3 → 平台明细 6 行
+ *      （F3 为塞入任务卡压缩右列卡内行高与首页卡间距，不移动卡片，保 1440×900 首屏不滚）
  *
  * 数据：period / platformPeriod / heatmap(isAc=false) / submitLog.getById /
  *       contest.list / statistic.ranking / spider.status（同步时间）。
@@ -638,6 +642,24 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/*
+ * F3：首页右列新增「我的未完成任务」卡后，为保住 1440×900 首屏不滚动，只压缩行高/间距、不移动卡片：
+ * - 页面纵向卡间距 16 → 12、列内卡间距 16 → 8（均在间距刻度内）；
+ * - 排行榜行高 44 → 28（仅首页，右侧小卡场景）；
+ * - 任务卡行高 40 → 26、平台明细行高 28 → 22（组件 dense/compact 变体）。
+ */
+.stack {
+  gap: 12px;
+}
+
+.col {
+  gap: 8px;
+}
+
+.rows .rank-row {
+  height: 28px;
+}
+
 /* 排版补充（颜色/圆角/字体一律走公共类）：题号与题名分开、题名单行省略 */
 .row .recent-problem {
   display: flex;
