@@ -3,7 +3,7 @@
 // @name:zh-CN   JUXFE Algo 同步插件
 // @name:en      JUXFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.1.0
+// @version      0.1.1
 // @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUXFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
@@ -561,7 +561,8 @@
     const done = body.done === void 0 ? false : boolean(body.done);
     const connected = body.connected === void 0 ? false : boolean(body.connected);
     const completionReason = body.completionReason === void 0 ? "" : body.completionReason;
-    if (completionReason !== "" && completionReason !== "checkpoint" && completionReason !== "remote_end") {
+    // 后端 B3 的完成原因还有 page_limit（单会话页数/条数上限），同样要接受。
+    if (completionReason !== "" && completionReason !== "checkpoint" && completionReason !== "remote_end" && completionReason !== "page_limit") {
       throw new Error("invalid response");
     }
     if (done && (!connected || completionReason === "")) throw new Error("invalid response");
@@ -582,7 +583,8 @@
   function parsePageResponse(value) {
     const body = object(value);
     const completionReason = body.completionReason;
-    if (completionReason !== "" && completionReason !== "checkpoint" && completionReason !== "remote_end") {
+    // 后端 B3 的完成原因还有 page_limit（单会话页数/条数上限），同样要接受。
+    if (completionReason !== "" && completionReason !== "checkpoint" && completionReason !== "remote_end" && completionReason !== "page_limit") {
       throw new Error("invalid response");
     }
     return {
@@ -590,7 +592,8 @@
       done: boolean(body.done),
       completionReason,
       nextPage: positiveInteger(body.nextPage),
-      restart: boolean(body.restart),
+      // 后端 B3 返回 int32（重启次数），旧版脚本是 boolean；两种都接受。
+      restart: typeof body.restart === "number" ? body.restart > 0 : boolean(body.restart),
       pageInserted: nonNegativeInteger(body.pageInserted),
       inserted: nonNegativeInteger(body.inserted),
       processedPages: nonNegativeInteger(body.processedPages),
@@ -868,6 +871,8 @@
           await this.#saveSession(session);
           const uploaded = await this.#api.uploadPage(session.sessionToken, {
             ...page,
+            // 后端 B3 契约要求 ojUid；parser 里叫 luoguUid，这里显式映射（QOJ 同样适用）。
+            ojUid: page.luoguUid,
             page: session.nextPage,
             platform: this.#adapter.platform ?? "LuoGu"
           });
@@ -1959,7 +1964,7 @@ button { font: inherit; cursor: pointer; border: 0; }
   }
 
   // src/version.ts
-  var CLIENT_VERSION = "0.1.0";
+  var CLIENT_VERSION = "0.1.1";
 
   // src/main.ts
   function initializeUserscript(runner) {
