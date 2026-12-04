@@ -24,10 +24,10 @@ const adminGuard = (to: any, from: any, next: any) => {
   }
 }
 
-// 教练守卫路由
-const coachGuard = (to: any, from: any, next: any) => {
+// 全组状态守卫：教师（role3）/ 助教（role1）/ 管理员（role2）可进，学生侧导航不显示入口。
+const teacherGuard = (to: any, from: any, next: any) => {
   const userStore = useUserStore()
-  if (userStore.isAdmin || userStore.isCoach) {
+  if (userStore.isAdmin || userStore.isCoach || userStore.isTeacher) {
     next()
   } else {
     next({
@@ -59,7 +59,7 @@ const routes: RouteRecordRaw[] = [
     path: "/changeProfile",
     name: "ChangeProfile",
     component: () => import("@/views/ChangeProfile.vue"),
-    meta: { title: "我的资料", subtitle: "账号信息 · OJ 绑定 · 安全 · 偏好 · 隐私" },
+    meta: { title: "我的资料", subtitle: "账号信息 · 学籍班级 · OJ 绑定 · 安全 · 偏好 · 隐私" },
   },
   {
     path: "/allActivities",
@@ -92,11 +92,11 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "排行榜", subtitle: "全站 / 团队排名" },
   },
   {
-    // 教练落地页：仅教练 / 管理员可见，学生侧导航不显示入口。
+    // 全组状态：教师 / 助教 / 管理员的落地页，学生侧导航不显示入口。
     path: "/coach/overview",
     name: "CoachOverview",
     component: () => import("@/views/CoachOverview.vue"),
-    beforeEnter: coachGuard,
+    beforeEnter: teacherGuard,
     meta: { title: "全组状态", subtitle: "成员与本周训练概览" },
   },
   {
@@ -109,7 +109,8 @@ const routes: RouteRecordRaw[] = [
     path: "/dashboard",
     name: "Dashboard",
     component: () => import("@/views/Dashboard.vue"),
-    beforeEnter: coachGuard,
+    // 后台仅管理员（role2）；教师/助教直接访问会被拦回首页。
+    beforeEnter: adminGuard,
     redirect: "/dashboard/statistics",
     meta: { title: "后台管理", subtitle: "管理员后台" },
     children: [
@@ -132,10 +133,11 @@ const routes: RouteRecordRaw[] = [
         path: "system",
         name: "System",
         component: () => import("@/views/Dashboard/System.vue"),
+        // 父路由已统一 adminGuard；子路由保留显式守卫，语义自解释。
         beforeEnter: adminGuard,
       },
       {
-        // 公告管理：后台页此前是孤儿页面（LIVE-30），挂到 dashboard 下复用 coachGuard。
+        // 公告管理：后台页此前是孤儿页面（LIVE-30），挂到 dashboard 下复用父级 adminGuard。
         // 权限与后端 CanManageBulletin 一致：教练 / 管理员可发公告。
         path: "bulletin",
         name: "DashboardBulletin",

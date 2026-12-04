@@ -43,7 +43,7 @@ describe("useUserStore 会话初始化", () => {
   })
 
   it("ensureInitialized 以 /auth/me 为准写入登录态与角色", async () => {
-    // 新口径：1 = 教练 / 教师，2 = 管理员
+    // 二期口径：0 = 学生，1 = 助教（原教练），2 = 管理员，3 = 教师
     mocks.me.mockResolvedValue(meResponse(1))
 
     const store = useUserStore()
@@ -69,21 +69,30 @@ describe("useUserStore 会话初始化", () => {
     expect(store.isCoach).toBe(false)
   })
 
-  it("roleId 1/2 分别映射教练与管理员（编号互换回归）", async () => {
+  it("roleId 1/2/3 分别映射助教、管理员、教师（学生 0 全 false）", async () => {
     mocks.me.mockResolvedValue(meResponse(0))
     const store = useUserStore()
     await store.ensureInitialized()
     expect(store.isCoach).toBe(false)
     expect(store.isAdmin).toBe(false)
+    expect(store.isTeacher).toBe(false)
 
     mocks.me.mockResolvedValue(meResponse(1))
     await store.ensureInitialized(true)
     expect(store.isCoach).toBe(true)
     expect(store.isAdmin).toBe(false)
+    expect(store.isTeacher).toBe(false)
 
     mocks.me.mockResolvedValue(meResponse(2))
     await store.ensureInitialized(true)
     expect(store.isAdmin).toBe(true)
+    expect(store.isCoach).toBe(false)
+    expect(store.isTeacher).toBe(false)
+
+    mocks.me.mockResolvedValue(meResponse(3))
+    await store.ensureInitialized(true)
+    expect(store.isTeacher).toBe(true)
+    expect(store.isAdmin).toBe(false)
     expect(store.isCoach).toBe(false)
   })
 
@@ -99,18 +108,19 @@ describe("useUserStore 会话初始化", () => {
     expect(mocks.me).toHaveBeenCalledTimes(2)
   })
 
-  it("clearSession 复位 isCoach/isAdmin 与用户信息", async () => {
-    mocks.me.mockResolvedValue(meResponse(1))
+  it("clearSession 复位 isCoach/isAdmin/isTeacher 与用户信息", async () => {
+    mocks.me.mockResolvedValue(meResponse(3))
 
     const store = useUserStore()
     await store.ensureInitialized()
-    expect(store.isCoach).toBe(true)
+    expect(store.isTeacher).toBe(true)
 
     store.clearSession()
 
     expect(store.isLogin).toBe(false)
     expect(store.isCoach).toBe(false)
     expect(store.isAdmin).toBe(false)
+    expect(store.isTeacher).toBe(false)
     expect(store.info).toBeNull()
     expect(store.userId).toBe(0)
   })

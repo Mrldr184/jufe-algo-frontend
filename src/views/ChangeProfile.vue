@@ -4,7 +4,10 @@
       <a :class="{ on: activeSection === 'account' }" @click.prevent="goSection('account')"
         >账号信息</a
       >
-      <a :class="{ on: activeSection === 'oj' }" @click.prevent="goSection('oj')">OJ 账号绑定</a>
+      <a :class="{ on: activeSection === 'org' }" @click.prevent="goSection('org')">学籍与班级</a>
+      <a v-if="!isTeacher" :class="{ on: activeSection === 'oj' }" @click.prevent="goSection('oj')"
+        >OJ 账号绑定</a
+      >
       <a :class="{ on: activeSection === 'safe' }" @click.prevent="goSection('safe')">安全</a>
       <a :class="{ on: activeSection === 'pref' }" @click.prevent="goSection('pref')">偏好</a>
       <a :class="{ on: activeSection === 'priv' }" @click.prevent="goSection('priv')">隐私</a>
@@ -36,21 +39,6 @@
             <span class="lb">姓名</span>
             <span class="val">
               <span class="ellipsis">{{ me?.name || "—" }}</span>
-            </span>
-          </div>
-          <div class="frow">
-            <span class="lb">所属组</span>
-            <span class="val">
-              <span class="ellipsis">{{ groupDisplay }}</span>
-            </span>
-          </div>
-          <div class="frow">
-            <span class="lb">团队</span>
-            <span class="val">
-              <span class="ellipsis">{{ teamDisplay }}</span>
-              <a class="link" @click.prevent="goTeamManage">{{
-                hasTeam ? "管理团队 →" : "新建团队 →"
-              }}</a>
             </span>
           </div>
         </div>
@@ -119,125 +107,171 @@
         </div>
       </section>
 
-      <!-- OJ 账号绑定：6 行列表，行内绑定 / 换绑 / 解绑 -->
-      <LoadingState v-if="ojLoading && !ojLoaded" id="sec-oj" title="OJ 账号绑定" />
-      <section v-else id="sec-oj" class="card">
+      <!-- 学籍与班级：二期只读字段，来自 /auth/me（认领时从名单带出；教师/管理员可空） -->
+      <section id="sec-org" class="card">
         <div class="card-h">
-          <div class="card-t">OJ 账号绑定</div>
-          <div v-if="!ojError" class="card-s">已绑定 {{ boundCount }} / 6</div>
-          <div v-if="!ojError" class="r">
-            <AppButton size="sm" :disabled="syncingAll || ojLoading" @click="syncAll">
-              {{ syncingAll ? "同步中…" : "全部同步" }}
-            </AppButton>
+          <div class="card-t">学籍与班级</div>
+          <div class="card-s">来自教务处 / 选班名单</div>
+          <div class="r"><span class="ro">只读</span></div>
+        </div>
+        <div v-if="hasOrgRecord" class="form">
+          <div class="frow">
+            <span class="lb">学号</span>
+            <span class="val">
+              <span class="ellipsis num" :title="orgStudentNo">{{ orgStudentNo || "—" }}</span>
+            </span>
+          </div>
+          <div class="frow">
+            <span class="lb">学院</span>
+            <span class="val">
+              <span class="ellipsis" :title="orgCollege">{{ orgCollege || "—" }}</span>
+            </span>
+          </div>
+          <div class="frow">
+            <span class="lb">专业</span>
+            <span class="val">
+              <span class="ellipsis" :title="orgMajor">{{ orgMajor || "—" }}</span>
+            </span>
+          </div>
+          <div class="frow">
+            <span class="lb">行政班</span>
+            <span class="val">
+              <span class="ellipsis" :title="orgClassName">{{ orgClassName || "待补录" }}</span>
+            </span>
+          </div>
+          <div class="frow">
+            <span class="lb">选班班</span>
+            <span class="val">
+              <span class="ellipsis" :title="orgElectiveClassName">{{
+                orgElectiveClassName || "待补录"
+              }}</span>
+            </span>
           </div>
         </div>
-        <div class="card-b">
-          <ErrorState
-            v-if="ojError"
-            title="OJ 绑定加载失败"
-            :message="ojError"
-            @retry="loadOjData"
-          />
-          <template v-else>
-            <div class="ojl oh">
-              <span></span>
-              <span>平台</span>
-              <span>用户名</span>
-              <span class="ojv">AC</span>
-              <span class="ojs">上次同步</span>
-              <span>状态</span>
-              <span></span>
+        <EmptyState v-else icon="inbox" title="暂无学籍信息" :description="orgEmptyDescription" />
+      </section>
+
+      <!-- OJ 账号绑定：6 行列表，行内绑定 / 换绑 / 解绑；教师账号无 OJ，不显示绑定入口 -->
+      <template v-if="!isTeacher">
+        <LoadingState v-if="ojLoading && !ojLoaded" id="sec-oj" title="OJ 账号绑定" />
+        <section v-else id="sec-oj" class="card">
+          <div class="card-h">
+            <div class="card-t">OJ 账号绑定</div>
+            <div v-if="!ojError" class="card-s">已绑定 {{ boundCount }} / 6</div>
+            <div v-if="!ojError" class="r">
+              <AppButton size="sm" :disabled="syncingAll || ojLoading" @click="syncAll">
+                {{ syncingAll ? "同步中…" : "全部同步" }}
+              </AppButton>
             </div>
-            <div v-for="row in ojRows" :key="row.platform" class="ojl">
-              <i class="pdot" :data-platform="row.platform" aria-hidden="true"></i>
-              <span class="ojn">{{ row.label }}</span>
-              <span
-                v-if="row.bound && editingPlatform !== row.platform"
-                class="oju"
-                :title="'@' + row.username"
-                >@{{ row.username }}</span
-              >
-              <span v-else-if="editingPlatform === row.platform" class="oju">
-                <input
-                  class="oj-input"
-                  :aria-label="row.label + ' 新用户名'"
-                  placeholder="请输入新的用户名"
-                  v-model="rebindInput"
-                  @keydown.enter.prevent="submitBind(row)"
-                />
-              </span>
-              <span v-else class="oju">
-                <input
-                  class="oj-input"
-                  :data-oj-input="row.platform"
-                  :aria-label="placeholderOf(row.platform)"
-                  :placeholder="placeholderOf(row.platform)"
-                  v-model="bindInputs[row.platform]"
-                  @keydown.enter.prevent="submitBind(row)"
-                />
-              </span>
-              <span class="ojv">{{ row.acText }}</span>
-              <span class="ojs hide-640">{{ row.lastSyncText }}</span>
-              <span class="st" :class="row.stateCls" :title="row.stateTitle || undefined">{{
-                row.stateText
-              }}</span>
-              <span class="oja">
-                <template v-if="row.bound">
-                  <template v-if="unbindConfirmPlatform === row.platform">
-                    <AppButton
-                      size="sm"
-                      variant="danger"
-                      :disabled="savingPlatform === row.platform"
-                      @click="confirmUnbind(row)"
-                    >
-                      {{ savingPlatform === row.platform ? "解绑中…" : "确认解绑" }}
-                    </AppButton>
-                    <a class="link" @click.prevent="cancelUnbind">取消</a>
+          </div>
+          <div class="card-b">
+            <ErrorState
+              v-if="ojError"
+              title="OJ 绑定加载失败"
+              :message="ojError"
+              @retry="loadOjData"
+            />
+            <template v-else>
+              <div class="ojl oh">
+                <span></span>
+                <span>平台</span>
+                <span>用户名</span>
+                <span class="ojv">AC</span>
+                <span class="ojs">上次同步</span>
+                <span>状态</span>
+                <span></span>
+              </div>
+              <div v-for="row in ojRows" :key="row.platform" class="ojl">
+                <i class="pdot" :data-platform="row.platform" aria-hidden="true"></i>
+                <span class="ojn">{{ row.label }}</span>
+                <span
+                  v-if="row.bound && editingPlatform !== row.platform"
+                  class="oju"
+                  :title="'@' + row.username"
+                  >@{{ row.username }}</span
+                >
+                <span v-else-if="editingPlatform === row.platform" class="oju">
+                  <input
+                    class="oj-input"
+                    :aria-label="row.label + ' 新用户名'"
+                    placeholder="请输入新的用户名"
+                    v-model="rebindInput"
+                    @keydown.enter.prevent="submitBind(row)"
+                  />
+                </span>
+                <span v-else class="oju">
+                  <input
+                    class="oj-input"
+                    :data-oj-input="row.platform"
+                    :aria-label="placeholderOf(row.platform)"
+                    :placeholder="placeholderOf(row.platform)"
+                    v-model="bindInputs[row.platform]"
+                    @keydown.enter.prevent="submitBind(row)"
+                  />
+                </span>
+                <span class="ojv">{{ row.acText }}</span>
+                <span class="ojs hide-640">{{ row.lastSyncText }}</span>
+                <span class="st" :class="row.stateCls" :title="row.stateTitle || undefined">{{
+                  row.stateText
+                }}</span>
+                <span class="oja">
+                  <template v-if="row.bound">
+                    <template v-if="unbindConfirmPlatform === row.platform">
+                      <AppButton
+                        size="sm"
+                        variant="danger"
+                        :disabled="savingPlatform === row.platform"
+                        @click="confirmUnbind(row)"
+                      >
+                        {{ savingPlatform === row.platform ? "解绑中…" : "确认解绑" }}
+                      </AppButton>
+                      <a class="link" @click.prevent="cancelUnbind">取消</a>
+                    </template>
+                    <template v-else-if="editingPlatform === row.platform">
+                      <AppButton
+                        size="sm"
+                        variant="primary"
+                        :disabled="savingPlatform === row.platform"
+                        @click="submitBind(row)"
+                      >
+                        {{ savingPlatform === row.platform ? "保存中…" : "保存" }}
+                      </AppButton>
+                      <AppButton
+                        size="sm"
+                        :disabled="savingPlatform === row.platform"
+                        @click="cancelRebind"
+                        >取消</AppButton
+                      >
+                    </template>
+                    <template v-else>
+                      <AppButton size="sm" :disabled="!!savingPlatform" @click="startRebind(row)"
+                        >换绑</AppButton
+                      >
+                      <AppButton
+                        size="sm"
+                        variant="danger"
+                        :disabled="!!savingPlatform"
+                        @click="requestUnbind(row)"
+                        >解绑</AppButton
+                      >
+                    </template>
                   </template>
-                  <template v-else-if="editingPlatform === row.platform">
+                  <template v-else>
                     <AppButton
                       size="sm"
                       variant="primary"
                       :disabled="savingPlatform === row.platform"
                       @click="submitBind(row)"
                     >
-                      {{ savingPlatform === row.platform ? "保存中…" : "保存" }}
+                      {{ savingPlatform === row.platform ? "绑定中…" : "绑定" }}
                     </AppButton>
-                    <AppButton
-                      size="sm"
-                      :disabled="savingPlatform === row.platform"
-                      @click="cancelRebind"
-                      >取消</AppButton
-                    >
                   </template>
-                  <template v-else>
-                    <AppButton size="sm" :disabled="!!savingPlatform" @click="startRebind(row)"
-                      >换绑</AppButton
-                    >
-                    <AppButton
-                      size="sm"
-                      variant="danger"
-                      :disabled="!!savingPlatform"
-                      @click="requestUnbind(row)"
-                      >解绑</AppButton
-                    >
-                  </template>
-                </template>
-                <template v-else>
-                  <AppButton
-                    size="sm"
-                    variant="primary"
-                    :disabled="savingPlatform === row.platform"
-                    @click="submitBind(row)"
-                  >
-                    {{ savingPlatform === row.platform ? "绑定中…" : "绑定" }}
-                  </AppButton>
-                </template>
-              </span>
-            </div>
-          </template>
-        </div>
-      </section>
+                </span>
+              </div>
+            </template>
+          </div>
+        </section>
+      </template>
 
       <!-- 安全 / 偏好 / 隐私：合成一张卡，三行默认折叠 -->
       <section class="card folds">
@@ -307,7 +341,7 @@
               </div>
             </div>
 
-            <div id="plugin-sync" class="fold-sub">
+            <div v-if="!isTeacher" id="plugin-sync" class="fold-sub">
               <div class="fold-sub-t">浏览器同步插件</div>
               <p class="muted fold-desc">
                 洛谷 / QOJ
@@ -474,8 +508,9 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { useRoute, useRouter } from "vue-router"
+import { useRoute } from "vue-router"
 import AppButton from "@/components/ui/AppButton.vue"
+import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
 import API from "@/utils/api"
@@ -501,7 +536,6 @@ import Toast from "@/utils/toast"
 import type { platform } from "@/utils/type"
 import { useUserStore } from "@/stores/user"
 
-const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 
@@ -511,10 +545,11 @@ const userId = computed(() => Number(userStore.userId || 0))
 const DEFAULT_AVATAR = "/images/defaultAvatar.png"
 const userscriptUrl = PLUGIN_USERSCRIPT_URL
 
-type SectionKey = "account" | "oj" | "safe" | "pref" | "priv"
+type SectionKey = "account" | "org" | "oj" | "safe" | "pref" | "priv"
 
 const SECTION_IDS: Record<SectionKey, string> = {
   account: "sec-account",
+  org: "sec-org",
   oj: "sec-oj",
   safe: "sec-safe",
   pref: "sec-pref",
@@ -640,34 +675,34 @@ const saveAccount = async () => {
   }
 }
 
-const hasTeam = computed(() => Number(me.value?.groupId || 0) > 0)
-const groupName = ref("")
-const teamName = ref("")
+// ---------------- 学籍与班级（二期只读，来自 /auth/me） ----------------
+// 旧「所属组 / 团队」来自已下线的 groups 模型（B1 迁移 0007），团队信息等 F2 团队页接入后再展示。
+const isTeacher = computed(() => userStore.isTeacher)
+const org = computed(() => userStore.authUser)
 
-const groupDisplay = computed(() =>
-  hasTeam.value && groupName.value ? groupName.value : "未分组（系统默认）",
-)
-const teamDisplay = computed(() => {
-  if (!hasTeam.value) return "无团队"
-  return teamName.value || groupName.value || "团队 " + Number(me.value?.groupId || 0)
+const orgStudentNo = computed(() => {
+  const id10 = String(org.value?.studentId10 || "").trim()
+  const id7 = String(org.value?.studentId7 || "").trim()
+  if (id10 && id7) return `${id10}（7 位 ${id7}）`
+  return id10 || id7
 })
-
-const loadGroupAndTeam = async () => {
-  groupName.value = ""
-  teamName.value = ""
-  const groupId = Number(me.value?.groupId || 0)
-  if (!groupId) return
-  const [groupResponse, teamResponse] = await Promise.all([
-    API.user.group.get(groupId),
-    API.user.team.detail(groupId),
-  ])
-  if (groupResponse.success) groupName.value = String(groupResponse.data?.name || "").trim()
-  if (teamResponse.success) teamName.value = String(teamResponse.data?.name || "").trim()
-}
-
-const goTeamManage = () => {
-  void router.push("/profile")
-}
+const orgCollege = computed(() => String(org.value?.classCollege || "").trim())
+const orgMajor = computed(() => String(org.value?.classMajor || "").trim())
+const orgClassName = computed(() => String(org.value?.className || "").trim())
+const orgElectiveClassName = computed(() => String(org.value?.electiveClassName || "").trim())
+const hasOrgRecord = computed(
+  () =>
+    Boolean(orgStudentNo.value) ||
+    Boolean(orgCollege.value) ||
+    Boolean(orgMajor.value) ||
+    Boolean(orgClassName.value) ||
+    Boolean(orgElectiveClassName.value),
+)
+const orgEmptyDescription = computed(() =>
+  isTeacher.value
+    ? "教师账号不参与名单匹配，没有学号与班级信息。"
+    : "名单尚未带出学号与班级；请确认认领时填写的姓名与学号，或联系管理员核对名单。",
+)
 
 // ---------------- OJ 账号绑定 ----------------
 interface OjRow {
@@ -1112,6 +1147,8 @@ const normalizeOjQuery = (value: unknown): platform | null => {
 
 /** 兼容 Profile.vue 的 /changeProfile?oj=<platform> 与 #plugin-sync 深链 */
 const handleDeepLink = async () => {
+  // 教师没有 OJ 绑定 / 插件授权入口，深链直接忽略。
+  if (isTeacher.value) return
   const hash = String(route.hash || "").replace(/^#/, "")
   const ojQuery = normalizeOjQuery(route.query.oj)
   if (ojQuery) {
@@ -1139,7 +1176,10 @@ onMounted(async () => {
   await userStore.ensureInitialized()
   applyUserToForm()
   emailEnabled.value = me.value?.emailEnabled ?? false
-  await Promise.all([loadGroupAndTeam(), loadOjData(), loadPluginAuthorizations()])
+  // 教师账号无 OJ：不请求绑定 / 插件授权接口，页面也不渲染绑定入口（spec §3.2）。
+  if (!isTeacher.value) {
+    await Promise.all([loadOjData(), loadPluginAuthorizations()])
+  }
   await handleDeepLink()
 })
 </script>

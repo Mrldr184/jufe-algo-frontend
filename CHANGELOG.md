@@ -59,6 +59,15 @@
 - `App.vue` 去掉 `:key="route.fullPath"`，router-view 分支接 KeepAlive 白名单 6 页（Home / Contest / Training / Rank / CoachOverview / Tasks）+ 非白名单普通渲染；6 页加 `defineOptions` 与 `onActivated` 60s 节流刷新；`Profile.vue` 补 `?id=` watcher；router 加 `scrollBehavior`；`main.ts` 用 `requestIdleCallback` 预取 6 个页面 chunk（不新增依赖）。
 - `DESIGN_SYSTEM.md` 按 v11 基线重写（三套主题 token 表 + 酱菜红取色来源 + 间距 / 断点 / 卡片 / 表格 / 五态 / 长文本规则）；`AGENTS.md` UI 规范换新并加「换皮中 / 红线暂停」状态标记；`CHANGELOG.md` 记录本轮 7 个 PR；`README.md` 增加界面预览截图。
 
+## 未发布（二期 F1：认领注册 + 资料页学籍 + role3 守卫）
+
+- **注册页拆两个入口**（R1/R21/R23）：学生「学号 + 姓名」认领账号（7/10 位学号都接受，提示填 7 位）、教师「邀请码」注册；错误态用 v11 `ErrorState`（卡内 56px 错误条 + 重试），成功态用 `EmptyState` + 去登录；登录页提示改为「学生认领 / 教师邀请码 / 忘记密码联系管理员」。
+- **角色编号扩到 0–3**：`role.ts` 新增 `teacher: 3` / `isTeacherRole`，`roleLabel` 改为 0 学生 / 1 助教（不再显示「教练」）/ 2 管理员 / 3 教师；`stores/user` 新增 `isTeacher`，`/auth/me` 新字段（学号 7/10 位、学院、专业、行政班、选班班、状态）写入类型。
+- **路由与落地**：新增 `teacherGuard`（教师/助教/管理员可进 `/coach/overview`），`/dashboard` 父路由从 `coachGuard` 改 `adminGuard`；登录后按角色落地（教师/助教 → 全组状态、管理员 → 后台、学生 → 首页）。
+- **侧栏**：「后台管理」仅管理员可见；品牌下方「全组」入口对教师/助教/管理员显示（学生侧等 F2 团队接入）。
+- **我的资料**：新增「学籍与班级」只读卡（学号 / 学院 / 专业 / 行政班 / 选班班，教师显示空态），教师账号不再显示 OJ 绑定与插件授权入口；移除已下线的旧 groups「所属组 / 团队」行与请求。
+- **接口层**：`API.user.auth.claimRegister` 新增；`register` 改为教师邀请码专用（不再要邮箱/groupId）；`/api/user/auth/claim-register` 加入 401 豁免与 5r/m 限流下的错误透传。
+
 ## 未发布（阶段 2：授权码轮询兜底 + 脚本 0.1.4）
 
 - 授权回传改为「轮询为主 + postMessage 快路径」：新增匿名 `GET /api/user/plugin/luogu/claim-code?state=<43 位 state>`（GM_xmlhttpRequest `anonymous:true`、无 Cookie/无自定义 Header、GET；后端 B8 #31）。脚本打开授权页后立刻轮询：每 **1500ms** 一次，失败退避 **3000ms**，最多 **120 秒 / 60 次**；200 拿到 `code` 立即走既有 `exchangeToken`；404（还没生成/已领取/已过期）继续轮询；**400 INVALID_STATE 立即停止并提示「重新连接」**；429/5xx/网络错误退避重试。`settleAttempt` 保证 postMessage 与轮询只结算一次（同一 state 不重复换 token，成功后停轮询+移除监听）。

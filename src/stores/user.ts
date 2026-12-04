@@ -3,7 +3,7 @@ import { defineStore } from "pinia"
 import type { User } from "@/utils/type"
 import API, { type UserAuthMeData } from "@/utils/api"
 import Toast from "@/utils/toast"
-import { isAdminRole, isCoachRole } from "@/utils/role"
+import { isAdminRole, isCoachRole, isTeacherRole } from "@/utils/role"
 
 /** /auth/me 只返回基础资料，先用它兜底构造 User，再异步补全 spiders/links */
 const toUserProfile = (payload: UserAuthMeData): User => ({
@@ -24,6 +24,7 @@ export const useUserStore = defineStore("user", () => {
   const isLogin = ref(false)
   const isAdmin = ref(false)
   const isCoach = ref(false)
+  const isTeacher = ref(false)
   const info = ref<User | null>(null)
   const authUser = ref<UserAuthMeData | null>(null)
 
@@ -39,6 +40,7 @@ export const useUserStore = defineStore("user", () => {
     isLogin.value = false
     isAdmin.value = false
     isCoach.value = false
+    isTeacher.value = false
     info.value = null
     authUser.value = null
     initialized = false
@@ -47,9 +49,10 @@ export const useUserStore = defineStore("user", () => {
   function applyAuthUser(payload: UserAuthMeData) {
     authUser.value = payload
     isLogin.value = true
-    // 角色编号口径见 @/utils/role：0=普通用户、1=教练/教师、2=管理员
+    // 角色编号口径见 @/utils/role：0=学生、1=助教、2=管理员、3=教师
     isAdmin.value = isAdminRole(payload.roleId)
     isCoach.value = isCoachRole(payload.roleId)
+    isTeacher.value = isTeacherRole(payload.roleId)
     info.value = toUserProfile(payload)
   }
 
@@ -110,6 +113,7 @@ export const useUserStore = defineStore("user", () => {
     isLogin,
     isAdmin,
     isCoach,
+    isTeacher,
     info,
     authUser,
     userId,

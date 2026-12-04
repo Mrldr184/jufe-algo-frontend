@@ -12,8 +12,13 @@ export const httpClient = axios.create({
   withCredentials: true,
 })
 
-/** 401 全局处理需要排除的路径：会话初始化探测与登录/注册提交 */
-const AUTH_EXEMPT_PATHS = ["/api/user/auth/me", "/api/user/auth/login", "/api/user/auth/register"]
+/** 401 全局处理需要排除的路径：会话初始化探测与登录/注册/认领注册提交（公开接口） */
+const AUTH_EXEMPT_PATHS = [
+  "/api/user/auth/me",
+  "/api/user/auth/login",
+  "/api/user/auth/register",
+  "/api/user/auth/claim-register",
+]
 
 /** 登录页跳转防抖，避免并发 401 触发多次 router.replace */
 const REDIRECT_DEBOUNCE_MS = 300

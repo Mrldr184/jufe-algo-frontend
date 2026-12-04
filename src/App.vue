@@ -47,7 +47,7 @@
           </AppButton>
         </div>
 
-        <!-- 品牌下方「全组 · 未分组」入口：仅教练 / 管理员可见 -->
+        <!-- 品牌下方入口：教师 / 助教 / 管理员显示「全组」→ 全组状态；学生侧入口等团队页接入后再显示 -->
         <router-link
           v-if="isStaff"
           to="/coach/overview"
@@ -55,12 +55,7 @@
           :class="{ on: route.path.startsWith('/coach/overview') }"
         >
           <font-awesome-icon icon="fa-solid fa-people-group" class="ico" aria-hidden="true" />
-          <span class="sp-txt"><b>全组</b> · 未分组</span>
-          <font-awesome-icon
-            icon="fa-solid fa-chevron-down"
-            class="ico sp-chev"
-            aria-hidden="true"
-          />
+          <span class="sp-txt"><b>全组</b></span>
         </router-link>
 
         <nav class="sb-nav">
@@ -208,7 +203,8 @@ const keepAliveViews = ["Home", "Contest", "Training", "Rank", "CoachOverview", 
 const isKeepAliveRoute = computed(() => keepAliveViews.includes(String(route.name || "")))
 
 const isLogin = computed(() => userStore.isLogin)
-const isStaff = computed(() => userStore.isAdmin || userStore.isCoach)
+/** 全组状态入口：教师 / 助教 / 管理员（学生看不到，R16） */
+const isStaff = computed(() => userStore.isAdmin || userStore.isCoach || userStore.isTeacher)
 
 const info = computed(() => userStore.info)
 const displayName = computed(() => info.value?.name || info.value?.username || "未登录")
@@ -355,8 +351,8 @@ const navGroups = computed<NavGroup[]>(() => {
     },
   ]
 
-  // 管理组：仅教练 / 管理员可见；学生侧不显示（含「全组」入口）
-  if (isStaff.value) {
+  // 管理组：后台管理仅管理员可见（教师 / 助教不进后台，R16）
+  if (userStore.isAdmin) {
     groups.push({
       label: "管理",
       items: [{ label: "后台管理", to: "/dashboard", icon: "fa-solid fa-gauge-high" }],

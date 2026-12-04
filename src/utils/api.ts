@@ -64,9 +64,11 @@ export function normalizeApiError(error: any, fallback: string): string {
   return fallback
 }
 
+/**
+ * 教师注册（POST /api/user/auth/register，二期起只认教师邀请码）。
+ * 学生认领走 claimRegister；这里不再收邮箱 / groupId（后端也不再使用）。
+ */
 export interface UserAuthRegisterRequest {
-  email: string
-  groupId: number
   inviteCode: string
   name: string
   password: string
@@ -79,6 +81,24 @@ export interface UserAuthRegisterResponse {
   message: string
   success: boolean
   [property: string]: any
+}
+
+/** 学生认领注册（POST /api/user/auth/claim-register）：学号 + 姓名匹配已导入名单。 */
+export interface UserAuthClaimRegisterRequest {
+  /** 7 位或 10 位学号，两种格式都接受（入库双写） */
+  studentNo: string
+  /** 名单中的真实姓名（trim 后精确匹配） */
+  name: string
+  username: string
+  password: string
+  passwordConfirm: string
+}
+
+/** 认领成功结果：班级是否已从名单带出（缺选班班时提示待补录）。 */
+export interface UserAuthClaimRegisterResult {
+  userId: number
+  classAssigned: boolean
+  electiveAssigned: boolean
 }
 
 export interface UserAuthLoginRequest {
@@ -95,16 +115,32 @@ export interface UserAuthLoginResponse {
   [property: string]: any
 }
 
-/** GET /api/user/auth/me 返回的当前会话用户信息 */
+/** GET /api/user/auth/me 返回的当前会话用户信息（二期扩展学籍与班级字段） */
 export interface UserAuthMeData {
   userId: number
   username: string
   name: string
   email: string
   avatar: string
-  groupId: number
+  /** @deprecated 二期起后端不再返回组 ID（groups 模型已下线），团队信息由后续团队接口提供 */
+  groupId?: number
   roleId: number
   emailEnabled: boolean
+  /** 7 位学号（教师 / 管理员可为空） */
+  studentId7: string
+  /** 10 位学号（教师 / 管理员可为空） */
+  studentId10: string
+  /** 当前行政班 */
+  classId: number
+  className: string
+  classCollege: string
+  classMajor: string
+  /** 当前选班班 */
+  electiveClassId: number
+  electiveClassName: string
+  /** 账号状态：active / left / graduated / disabled */
+  status: string
+  isTest: boolean
   [property: string]: any
 }
 
@@ -991,6 +1027,10 @@ export default class API {
         }
         return stdRes
       },
+      /**
+       * 教师注册（二期起 register 只服务教师邀请码，role3）。
+       * 学生请走 claimRegister；旧学生邀请码已作废，后端会拒绝。
+       */
       register: async (request: UserAuthRegisterRequest): Promise<stdResponse> => {
         const stdRes: stdResponse = {
           message: "",
@@ -1003,40 +1043,36 @@ export default class API {
           return stdRes
         }
 
-        if (!Validate.checkEmail(request.email)) {
-          stdRes.message = "请输入有效邮箱"
-          return stdRes
-        }
+        const username = String(request.username || "").trim()
+        const name = String(request.name || "").trim()
+        const inviteCode = String(request.inviteCode || "").trim()
 
         if (
-          request.email === "" ||
-          request.username === "" ||
+          username === "" ||
+          name === "" ||
           request.password === "" ||
-          request.name === "" ||
           request.passwordConfirm === "" ||
-          request.inviteCode.trim() === ""
+          inviteCode === ""
         ) {
           stdRes.message = "请填写所有必填项"
           return stdRes
         }
 
-        if (request.password.length < 8) {
+        if (!Validate.checkPassword(request.password)) {
           stdRes.message = "密码长度至少为 8 位"
           return stdRes
         }
 
         if (request.password !== request.passwordConfirm) {
-          stdRes.message = "密码不一致"
+          stdRes.message = "两次输入的密码不一致"
           return stdRes
         }
 
         const payload = {
-          username: request.username,
+          username,
           password: hashPassword(request.password),
-          name: request.name,
-          email: request.email,
-          groupId: Number(request.groupId),
-          inviteCode: request.inviteCode.trim(),
+          name,
+          inviteCode,
         }
 
         try {
@@ -1053,6 +1089,82 @@ export default class API {
         } catch (error: any) {
           logApiError(error)
           stdRes.message = normalizeApiError(error, "注册失败")
+        }
+        return stdRes
+      },
+      /**
+       * 学生认领注册：学号（7/10 位）+ 姓名匹配管理员导入的名单，成功后建 role0 账号。
+       * 公开接口，后端 per-IP 5 次/分钟；错误文案（名单无此人 / 姓名不符 / 已认领）由后端透传。
+       */
+      claimRegister: async (
+        request: UserAuthClaimRegisterRequest,
+      ): Promise<stdResponse<UserAuthClaimRegisterResult>> => {
+        const stdRes: stdResponse<UserAuthClaimRegisterResult> = {
+          message: "",
+          success: false,
+          data: { userId: 0, classAssigned: false, electiveAssigned: false },
+        }
+
+        if (useUserStore().isLogin) {
+          stdRes.message = "用户已登录"
+          return stdRes
+        }
+
+        const studentNo = String(request.studentNo || "").trim()
+        const name = String(request.name || "").trim()
+        const username = String(request.username || "").trim()
+
+        if (!Validate.checkStudentNo(studentNo)) {
+          stdRes.message = "学号应为 7 位或 10 位数字"
+          return stdRes
+        }
+
+        if (name === "") {
+          stdRes.message = "请输入姓名"
+          return stdRes
+        }
+
+        if (username === "") {
+          stdRes.message = "请输入用户名"
+          return stdRes
+        }
+
+        if (!Validate.checkPassword(request.password)) {
+          stdRes.message = "密码长度至少为 8 位"
+          return stdRes
+        }
+
+        if (request.password !== request.passwordConfirm) {
+          stdRes.message = "两次输入的密码不一致"
+          return stdRes
+        }
+
+        // 后端对拿到的字符串再做 bcrypt；与其他登录/注册链路一致，先做一次 SHA-256。
+        const payload = {
+          studentNo,
+          name,
+          username,
+          password: hashPassword(request.password),
+          passwordConfirm: hashPassword(request.passwordConfirm),
+        }
+
+        try {
+          const response = await httpClient.post("/api/user/auth/claim-register", payload)
+          const body = response.data || {}
+          if (Number(body.code) === 0) {
+            stdRes.success = true
+            stdRes.message = body.message || "认领成功"
+            stdRes.data = {
+              userId: Number(body.userId) || 0,
+              classAssigned: Boolean(body.classAssigned),
+              electiveAssigned: Boolean(body.electiveAssigned),
+            }
+          } else {
+            stdRes.message = body.message || "认领失败"
+          }
+        } catch (error: any) {
+          logApiError(error)
+          stdRes.message = normalizeApiError(error, "认领失败")
         }
         return stdRes
       },

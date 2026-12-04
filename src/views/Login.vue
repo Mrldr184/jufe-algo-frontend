@@ -43,7 +43,7 @@
           >
         </form>
 
-        <div class="hint">注册需邀请码 · 忘记密码请联系管理员</div>
+        <div class="hint">学生用学号认领账号 · 教师用邀请码注册 · 忘记密码请联系管理员</div>
       </div>
     </div>
   </div>
@@ -58,6 +58,7 @@ import API from "@/utils/api"
 import AppButton from "@/components/ui/AppButton.vue"
 import AuthBrand from "@/components/auth/AuthBrand.vue"
 import { hashPassword } from "@/utils/hash"
+import { roleLandingPath } from "@/utils/role"
 import { browserCookieAvailability, redirectToSecurePage, safeRedirectPath } from "@/utils/cookie"
 import type { UserAuthLoginRequest as FormData } from "@/utils/api"
 
@@ -128,8 +129,8 @@ const handleLogin = async () => {
     }
 
     // 整页跳转（而非 SPA 路由跳转）：保证会话 Cookie 在进入业务页面前已提交给浏览器。
-    // 有站内 redirect 优先；否则教练 / 管理员落到全组状态，学生回首页。
-    const roleHome = userStore.isAdmin || userStore.isCoach ? "/coach/overview" : "/"
+    // 有站内 redirect 优先；否则按角色落地：教师/助教 → 全组状态，管理员 → 后台首页，学生 → 首页。
+    const roleHome = roleLandingPath(userStore.roleId)
     window.location.replace(safeRedirectPath(route.query.redirect, roleHome))
   } finally {
     wait.value = false
