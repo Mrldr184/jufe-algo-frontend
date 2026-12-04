@@ -6,6 +6,12 @@
 - **次版本**（如 `v1.1.2 → v1.2.0`）：加一组完整新功能。
 - **主版本**（如 `v1.x.x → v2.0.0`）：大改架构或接口不向后兼容。
 
+## 未发布（阶段 2：授权码轮询兜底 + 脚本 0.1.4）
+
+- 授权回传改为「轮询为主 + postMessage 快路径」：新增匿名 `GET /api/user/plugin/luogu/claim-code?state=<state>`（后端 B8）；脚本打开授权页后每 **1500ms** 轮询一次（最多 **120 秒 / 60 次**），200 拿到 code 立即走既有 `exchangeToken`；网络/服务端失败退避到 **3000ms**；`settleAttempt` 保证 postMessage 与轮询只结算一次（不重复换 token）。
+- 取消处理：授权页仍发 `juxfe.sync.denied`（收不到也无妨）；脚本检测 `popup.closed === true` 且轮询无结果 → 停止并提示「已取消或授权未完成」；120 秒超时提示「授权超时，请重试」。
+- 油猴脚本 0.1.3 → 0.1.4（`.user.js @version` / `.meta.js @version` / `CLIENT_VERSION` 三处同步）。
+
 ## 未发布（阶段 2：授权消息接收加固 + 脚本 0.1.3）
 
 - 修复授权弹窗复用导致 code 回不到脚本：`window.open` 的固定 window name（`juxfe-luogu-authorize`）会被浏览器复用旧弹窗（opener 可能指向已刷新的旧页面）→ 改为每次唯一名字 `juxfe-authorize-<随机串>`，保证新窗口、opener 正确。

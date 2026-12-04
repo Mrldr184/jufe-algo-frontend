@@ -3,7 +3,7 @@
 // @name:zh-CN   JUXFE Algo 同步插件
 // @name:en      JUXFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.1.3
+// @version      0.1.4
 // @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUXFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
@@ -28,6 +28,7 @@
   var LUOGU_SYNC_ENDPOINTS = {
     authorizeCode: "/api/user/plugin/luogu/authorize-code",
     token: "/api/user/plugin/luogu/token",
+    claimCode: "/api/user/plugin/luogu/claim-code",
     authorizations: "/api/user/plugin/luogu/authorizations",
     revoke: "/api/user/plugin/luogu/revoke",
     start: "/api/core/spider/luogu-sync/start",
@@ -465,6 +466,33 @@
     }
     exchangeToken(body) {
       return this.#send(LUOGU_SYNC_ENDPOINTS.token, "POST", {}, body, parseTokenResponse, false);
+    }
+    // F9：轮询领取授权码（匿名 GET，无 Cookie/Header）。
+    // 200 → 返回 code；404 → 还没生成（返回 null）；其他状态抛错，由调用方退避重试。
+    async claimCode(state) {
+      const path = LUOGU_SYNC_ENDPOINTS.claimCode + "?state=" + encodeURIComponent(state);
+      const request = { url: this.#apiBase + path, method: "GET", headers: { Accept: "application/json" } };
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        let response;
+        try {
+          response = await this.#transport.request(request);
+        } catch {
+          if (attempt < 1) {
+            await this.#sleep(500);
+            continue;
+          }
+          throw new SyncApiError(0, { code: "NETWORK_ERROR" });
+        }
+        if (response.status === 200) {
+          const body = response.body;
+          const code = body && typeof body === "object" && typeof body.code === "string" ? body.code : "";
+          if (!code) throw new SyncApiError(502, { code: "SYNC_RESPONSE_INVALID" });
+          return code;
+        }
+        if (response.status === 404) return null;
+        throw new SyncApiError(response.status, readApiError(response.body, "SYNC_UNAVAILABLE"));
+      }
+      throw new SyncApiError(0, { code: "NETWORK_ERROR" });
     }
     uploadPage(sessionToken, body) {
       return this.#send(LUOGU_SYNC_ENDPOINTS.page, "POST", {
@@ -1836,15 +1864,87 @@ button { font: inherit; cursor: pointer; border: 0; }
     }
     return 0;
   }
+  // F9：授权码领取轮询参数（postMessage 收不到时的兜底；谁先到用谁，settleAttempt 去重）。
+  var AUTHORIZE_POLL_INTERVAL_MS = 1500;
+  var AUTHORIZE_POLL_BACKOFF_MS = 3000;
+  var AUTHORIZE_POLL_TIMEOUT_MS = 120000;
+  var AUTHORIZE_POLL_MAX_ATTEMPTS = 60;
   function createGmAuthorization(options) {
     let removeListener;
+    let currentAttempt;
+    // 一次连接只允许结算一次：postMessage 快路径与轮询可能同时到达，避免重复换 token。
+    const settleAttempt = (attempt) => {
+      if (!attempt || attempt.settled) return false;
+      attempt.settled = true;
+      attempt.polling?.stop();
+      attempt.polling = void 0;
+      return true;
+    };
+    const finishWithCode = (code) => {
+      const attempt = currentAttempt;
+      if (!attempt || !settleAttempt(attempt)) return;
+      void exchange(code, attempt.pending);
+    };
+    const failAttempt = (message) => {
+      const attempt = currentAttempt;
+      if (!attempt || !settleAttempt(attempt)) return;
+      void clearPendingAuthorization();
+      reportError(message);
+    };
+    const startClaimCodePolling = (attempt) => {
+      const api = new LuoguSyncApi(options.transport);
+      let stopped = false;
+      let attempts = 0;
+      let timer = void 0;
+      const deadline = Date.now() + AUTHORIZE_POLL_TIMEOUT_MS;
+      const stop = () => {
+        stopped = true;
+        if (timer !== void 0) options.window.clearTimeout(timer);
+        timer = void 0;
+      };
+      const schedule = (delay) => {
+        if (stopped || attempt.settled) return;
+        timer = options.window.setTimeout(tick, delay);
+      };
+      const tick = async () => {
+        timer = void 0;
+        if (stopped || attempt.settled) return;
+        if (Date.now() >= deadline || attempts >= AUTHORIZE_POLL_MAX_ATTEMPTS) {
+          failAttempt("授权超时，请重试");
+          return;
+        }
+        if (attempt.popup.closed) {
+          failAttempt("已取消或授权未完成，请重试");
+          return;
+        }
+        attempts += 1;
+        let delay = AUTHORIZE_POLL_INTERVAL_MS;
+        try {
+          const code = await api.claimCode(attempt.pending.state);
+          if (stopped || attempt.settled) return;
+          if (code) {
+            finishWithCode(code);
+            return;
+          }
+        } catch {
+          // 网络/服务端瞬时失败：退避后重试，不打断 postMessage 快路径。
+          delay = AUTHORIZE_POLL_BACKOFF_MS;
+        }
+        schedule(delay);
+      };
+      schedule(AUTHORIZE_POLL_INTERVAL_MS);
+      return { stop };
+    };
     const installReceiver = (pending, popup) => {
       removeListener?.();
+      currentAttempt?.polling?.stop();
+      const attempt = { pending, popup, settled: false, polling: void 0 };
+      currentAttempt = attempt;
       const receive = createAuthorizationMessageReceiver({
         expectedState: pending.state,
         expectedSource: popup,
         accept: (message) => {
-          void exchange(message.code, pending);
+          finishWithCode(message.code);
         }
       });
       const listener = (event) => {
@@ -1853,11 +1953,12 @@ button { font: inherit; cursor: pointer; border: 0; }
         if (event.origin !== JUXFE_AUTH_ORIGIN) return;
         const denied = event.data;
         if (!denied || typeof denied !== "object" || denied.type !== "juxfe.sync.denied" || denied.state !== pending.state) return;
-        void clearPendingAuthorization();
-        reportError(denied.code === "USER_CANCELLED" ? "已取消授权" : "授权未完成，请重新连接 JUXFE Algo。");
+        failAttempt(denied.code === "USER_CANCELLED" ? "已取消授权" : "授权未完成，请重新连接 JUXFE Algo。");
       };
       options.window.addEventListener("message", listener);
       removeListener = () => options.window.removeEventListener("message", listener);
+      // postMessage 仍为快路径；同时开始轮询兜底（先到先用，settleAttempt 去重）。
+      attempt.polling = startClaimCodePolling(attempt);
     };
     const exchange = async (code, pending) => {
       try {
@@ -1961,8 +2062,10 @@ button { font: inherit; cursor: pointer; border: 0; }
         await options.storage.remove(platformStorageKey(options.platform, "pendingAuthorization"));
       },
       destroy: () => {
+        if (currentAttempt) settleAttempt(currentAttempt);
         removeListener?.();
         removeListener = void 0;
+        currentAttempt = void 0;
       }
     };
   }
@@ -1982,7 +2085,7 @@ button { font: inherit; cursor: pointer; border: 0; }
   }
 
   // src/version.ts
-  var CLIENT_VERSION = "0.1.3";
+  var CLIENT_VERSION = "0.1.4";
 
   // src/main.ts
   function initializeUserscript(runner) {

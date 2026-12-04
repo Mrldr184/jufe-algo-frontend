@@ -135,6 +135,17 @@ describe("userscript 关键契约常量", () => {
     expect(USER_JS).not.toContain('"juxfe-luogu-authorize"')
   })
 
+  it("授权码轮询兜底（F9）：claim-code 端点与轮询参数存在", () => {
+    expect(USER_JS).toContain('claimCode: "/api/user/plugin/luogu/claim-code"')
+    expect(USER_JS).toContain("async claimCode(state)")
+    expect(USER_JS).toContain("var AUTHORIZE_POLL_INTERVAL_MS = 1500;")
+    expect(USER_JS).toContain("var AUTHORIZE_POLL_BACKOFF_MS = 3000;")
+    expect(USER_JS).toContain("var AUTHORIZE_POLL_TIMEOUT_MS = 120000;")
+    expect(USER_JS).toContain("var AUTHORIZE_POLL_MAX_ATTEMPTS = 60;")
+    expect(USER_JS).toContain("attempt.popup.closed")
+    expect(USER_JS).toContain("settleAttempt")
+  })
+
   it("授权页 query 带 opener origin（F6：供授权页计算 postMessage targetOrigin）", () => {
     expect(USER_JS).toContain("origin: options.window.location.origin")
   })
