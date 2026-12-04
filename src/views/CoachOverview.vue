@@ -111,6 +111,9 @@ import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
 import { shanghaiDateParts } from "@/utils/date"
+import { useActivationRefresh } from "@/utils/activationRefresh"
+
+defineOptions({ name: "CoachOverview" })
 
 /** 后端 ranking 接口 pageSize 上限 50（超过会被静默截断），必须按页循环拉全。 */
 const RANKING_PAGE_SIZE = 50
@@ -248,6 +251,9 @@ const loadMembers = async () => {
 onMounted(() => {
   void loadMembers()
 })
+
+// PR7：KeepAlive 再次进入（距上次 >60s）刷新全组状态。
+useActivationRefresh(() => loadMembers())
 </script>
 
 <style scoped>

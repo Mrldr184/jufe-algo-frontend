@@ -2679,6 +2679,19 @@ onMounted(() => {
   getUserInfo()
 })
 
+// PR7：去掉 <component :key="route.fullPath"> 后，同一 /profile 路由内 ?id= 变化需要手动重载。
+watch(
+  () => route.query.id,
+  () => {
+    if (route.query.id) {
+      user.value.userId = Number(route.query.id)
+    } else {
+      user.value.userId = userStore.userId
+    }
+    getUserInfo()
+  },
+)
+
 onBeforeUnmount(() => {
   window.removeEventListener("resize", handleProfileResize)
   if (detailResizeTimer) {

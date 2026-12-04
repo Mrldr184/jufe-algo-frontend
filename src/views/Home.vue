@@ -228,6 +228,9 @@ import { PLATFORM_ORDER, getPlatformLabel } from "@/utils/platform"
 import { buildHeatmapRange } from "@/utils/statistics"
 import { useUserStore } from "@/stores/user"
 import { normalizeVerdict } from "@/components/home/verdict"
+import { useActivationRefresh } from "@/utils/activationRefresh"
+
+defineOptions({ name: "Home" })
 
 /**
  * 首页（v11 规格：demo layout-v11.html data-screen="home" / "home-empty"）。
@@ -614,6 +617,19 @@ onMounted(() => {
     loadSyncTime(),
   ])
 })
+
+// PR7：KeepAlive 白名单页再次进入（距上次 >60s）才重新拉数据；首次挂载不重复请求。
+useActivationRefresh(() =>
+  Promise.all([
+    loadPeriod(),
+    loadPlatformPeriod(),
+    loadSubmitLogs(),
+    loadContests(),
+    loadRanking(),
+    loadHeatmap(),
+    loadSyncTime(),
+  ]),
+)
 
 onBeforeUnmount(() => {
   window.removeEventListener("storage", handleSpiderRefreshDone)

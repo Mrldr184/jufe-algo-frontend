@@ -97,6 +97,9 @@ import { MAX_PAGE_FETCH, isLastPage, mergePageItems } from "@/utils/pagination"
 import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
+import { useActivationRefresh } from "@/utils/activationRefresh"
+
+defineOptions({ name: "Contest" })
 
 type ContestRow = CoreContestListData
 type ContestFilter = "all" | "up" | "end" | "mine"
@@ -330,6 +333,9 @@ onMounted(() => {
     nowSec.value = Math.floor(Date.now() / 1000)
   }, 30_000)
 })
+
+// PR7：再次进入时重新应用当前 query 并刷新列表（沿用页面原有加载入口 applyRoute）。
+useActivationRefresh(() => applyRoute())
 
 onUnmounted(() => {
   if (nowTimer) clearInterval(nowTimer)

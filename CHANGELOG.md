@@ -6,6 +6,53 @@
 - **次版本**（如 `v1.1.2 → v1.2.0`）：加一组完整新功能。
 - **主版本**（如 `v1.x.x → v2.0.0`）：大改架构或接口不向后兼容。
 
+## 未发布（v3.0.0 · v11 全量 UI 重构：换皮 + 新壳）
+
+> **TODO（恢复红线）**：换皮验收通过后删掉本行，并在 `AGENTS.md` 删除「本轮换皮中」状态标记、恢复「不改外观」强制项（基线改为新 `DESIGN_SYSTEM.md` / v11）。
+>
+> **backlog（下轮）**：`@fontsource/jetbrains-mono` 与 `@chinese-fonts/maple-mono-cn` 自 PR1 起已无 CSS 字体族引用（全局改系统字体栈），但删除需同步 `package.json` 与 README 致谢，本轮保留不动。
+
+本轮按 v11 评审 demo 全量重构前端外观与壳，接口、路由路径与后端不变；7 个 PR 独立验收、逐个合并。发布版本号 **v3.0.0**。
+
+### PR1 壳 + 三套主题 token + 公共设计系统（#26，已合并）
+
+- 重写 `App.vue`：公告条 40px 通栏置顶 + 侧栏 256 / 折叠 72 + 顶栏 64px（标题 / 副标题 / 去刷题 / 头像）+ ≤860 抽屉导航；删旧 320px 侧栏、页头与搜索框。
+- `theme.css` 重写为三套主题 token（白天 / 夜间 / 酱菜红，`html[data-theme]`），附老变量别名兼容层；新增 OJ 平台色 `--oj-*`。
+- `design-system.css` 重写为 demo 公共类 + 五断点工具类 + 老按钮兼容层；新增 `AppButton` 适配与四态组件 `EmptyState / LoadingState / ErrorState / NoPermission`。
+- `src/utils/theme.ts` 新增四档主题选择（系统 / 白天 / 夜间 / 酱菜红）与旧主题别名映射（nordic → 夜间、github → 白天、wxu-purple → 夜间；樱花粉已删）。
+
+### PR2 首页重画（#29，已合并）
+
+- 6 张 KPI 卡合并为 56px 战报条（周期切换 + AC / 提交 / AC 率）；新增年度热力图卡（方格 + 186px 信息栏）。
+- 首页改三列：近期比赛 / 最近提交（8 行照实显示 WA 等非 AC）/ 排行榜 top3 + 平台明细 6 行；公告移到顶部公告条，删快捷入口 2×3。
+- 新增可复用 `HeatmapCard` / `PlatformRows`；首屏 1440×900 不滚动，≤640 热力图卡内横滑。
+
+### PR3 我的资料重画（#28，已合并）
+
+- 左 200px 分组导航 + 右内容；OJ 绑定改 6 行列表（色点 / 平台 / 用户名 / AC / 上次同步 / 状态 / 操作），行内换绑 / 解绑。
+- 安全 / 偏好 / 隐私合成一张卡、三行默认折叠；删「学号」提示行；390 宽无横向滚动。
+
+### PR4 比赛列表 + 详情重画（#30，已合并）
+
+- 列表：全部 / 即将开始 / 已结束 / 我参加的 4 筛选 + 排序修正（即将开始正序在前、已结束倒序在后）。
+- 详情：标题区 + 倒计时 + 站内榜 + 我的参赛记录；站内榜空态 / 错误态 / 数据态三态按 demo。
+
+### PR5 全组状态（新页面）（#27，已合并）
+
+- 新路由 `/coach/overview`（`coachGuard`）：56px 汇总条 + 成员表（行高 48，默认「需关注优先」、可切「AC 降序」）；教练登录默认落地。
+- 本周 AC / 最后提交取 `/api/core/statistic/ranking` 的 `period / lastSubmitTime`，零后端改动；学生侧不显示入口。
+
+### PR6 结构级页面 + 五态（#31，已合并）
+
+- 训练 / 排行榜 / 消息 / 登录 / 注册按 demo 结构补齐；任务 / 题目 / 收藏 / 动态 / 数据统计保持模板不动，后台管理非管理员显示 403。
+- 五态统一接入：空态 / 加载态（卡头 12px 转圈 + 150px 占位）/ 错误态（卡内 56px 错误条 + 重试）/ 无权限（整页 403 卡）/ 长文本单行省略 + `title`。
+
+### PR7 清理与文档（#32）
+
+- 删除死组件 `Stars / Terminal / Calendar / BulletinBoard / Rank / RankPlus` 与 `rankPages`（含单测）；`heatmapUtils` 因 PR2 首页热力图仍在用而保留；`main.ts` 移除已无 CSS 引用的 JetBrains Mono / Maple Mono CN 字体 import（`package.json` 依赖与 README 致谢保留）。
+- `App.vue` 去掉 `:key="route.fullPath"`，router-view 分支接 KeepAlive 白名单 6 页（Home / Contest / Training / Rank / CoachOverview / Tasks）+ 非白名单普通渲染；6 页加 `defineOptions` 与 `onActivated` 60s 节流刷新；`Profile.vue` 补 `?id=` watcher；router 加 `scrollBehavior`；`main.ts` 用 `requestIdleCallback` 预取 6 个页面 chunk（不新增依赖）。
+- `DESIGN_SYSTEM.md` 按 v11 基线重写（三套主题 token 表 + 酱菜红取色来源 + 间距 / 断点 / 卡片 / 表格 / 五态 / 长文本规则）；`AGENTS.md` UI 规范换新并加「换皮中 / 红线暂停」状态标记；`CHANGELOG.md` 记录本轮 7 个 PR；`README.md` 增加界面预览截图。
+
 ## 未发布（阶段 2：授权码轮询兜底 + 脚本 0.1.4）
 
 - 授权回传改为「轮询为主 + postMessage 快路径」：新增匿名 `GET /api/user/plugin/luogu/claim-code?state=<43 位 state>`（GM_xmlhttpRequest `anonymous:true`、无 Cookie/无自定义 Header、GET；后端 B8 #31）。脚本打开授权页后立刻轮询：每 **1500ms** 一次，失败退避 **3000ms**，最多 **120 秒 / 60 次**；200 拿到 `code` 立即走既有 `exchangeToken`；404（还没生成/已领取/已过期）继续轮询；**400 INVALID_STATE 立即停止并提示「重新连接」**；429/5xx/网络错误退避重试。`settleAttempt` 保证 postMessage 与轮询只结算一次（同一 state 不重复换 token，成功后停轮询+移除监听）。

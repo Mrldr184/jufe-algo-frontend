@@ -198,6 +198,11 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
+  // PR7：配合 KeepAlive 缓存页 —— 浏览器后退恢复滚动位置，其余跳转回到顶部。
+  scrollBehavior(_to, _from, savedPosition) {
+    if (savedPosition) return savedPosition
+    return { top: 0 }
+  },
 })
 
 // 全局登录守卫：仅 meta.public（/login、/register）放行；

@@ -166,8 +166,13 @@
 
       <main class="main">
         <router-view v-slot="{ Component }">
-          <transition name="fade" mode="out-in">
-            <component :is="Component" :key="route.fullPath" />
+          <template v-if="isKeepAliveRoute">
+            <KeepAlive :include="keepAliveViews" :max="6">
+              <component :is="Component" />
+            </KeepAlive>
+          </template>
+          <transition v-else name="fade" mode="out-in">
+            <component :is="Component" />
           </transition>
         </router-view>
       </main>
@@ -197,6 +202,10 @@ import {
 
 const route = useRoute()
 const userStore = useUserStore()
+
+/** PR7：KeepAlive 白名单（组件名必须与各 view 的 defineOptions({ name }) 一致） */
+const keepAliveViews = ["Home", "Contest", "Training", "Rank", "CoachOverview", "Tasks"]
+const isKeepAliveRoute = computed(() => keepAliveViews.includes(String(route.name || "")))
 
 const isLogin = computed(() => userStore.isLogin)
 const isStaff = computed(() => userStore.isAdmin || userStore.isCoach)

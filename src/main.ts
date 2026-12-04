@@ -5,13 +5,6 @@ import App from "./App.vue"
 import router from "./router"
 import ToastPlugin from "./plugins/toast"
 
-// JetBrains Mono 字体
-import "@fontsource/jetbrains-mono" // Defaults to weight 400
-import "@fontsource/jetbrains-mono/400.css" // Specify weight
-import "@fontsource/jetbrains-mono/400-italic.css" // Specify weight and style
-
-import "@chinese-fonts/maple-mono-cn/dist/MapleMono-CN-Regular/result.css"
-
 // FontAwesome 图标库
 import { library } from "@fortawesome/fontawesome-svg-core"
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
@@ -103,3 +96,36 @@ app.use(router)
 app.use(ToastPlugin)
 
 app.mount("#app")
+
+/* 路由空闲预取（PR7）：只预热 KeepAlive 白名单页的 chunk，不新增依赖；失败静默 */
+const PREFETCH_VIEWS: Array<() => Promise<unknown>> = [
+  () => import("@/views/Home.vue"),
+  () => import("@/views/Contest.vue"),
+  () => import("@/views/Training.vue"),
+  () => import("@/views/Rank.vue"),
+  () => import("@/views/CoachOverview.vue"),
+  () => import("@/views/Tasks.vue"),
+]
+
+const prefetchMainRoutes = (): void => {
+  if (typeof navigator !== "undefined") {
+    const { connection } = navigator as Navigator & {
+      connection?: { saveData?: boolean }
+    }
+    if (connection?.saveData) return
+  }
+  void Promise.allSettled(PREFETCH_VIEWS.map((loadView) => loadView()))
+}
+
+void router.isReady().then(() => {
+  const idleCallback = (
+    window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => void
+    }
+  ).requestIdleCallback
+  if (typeof idleCallback === "function") {
+    idleCallback(prefetchMainRoutes, { timeout: 3000 })
+    return
+  }
+  window.setTimeout(prefetchMainRoutes, 1500)
+})

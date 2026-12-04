@@ -1,6 +1,8 @@
 # JUXFE Algo Frontend — 开发者与 AI 必读
 
 > **这是前端仓库对 AI 和协作者的唯一权威说明。** 改代码前先读完这篇；其他文档各司其职，别在别处重复抄一份导致内容漂移。
+>
+> **状态（2026-12-04 起，换皮验收前）**：本轮换皮中：视觉规范以 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v11 基线）为准，「不改外观」红线**暂停**；负责人验收通过后恢复该红线，基线改为新规范。恢复条件见 §六 末尾 TODO。
 
 ## 一、项目一句话介绍
 
@@ -43,7 +45,7 @@ src/
 ├── stores/        # Pinia 状态：useUserStore（登录态）、useBotLogStore
 ├── router/        # 路由与登录/权限守卫
 ├── utils/         # 接口封装（api.ts / http.ts）、口径与日期工具（verdict / date / trainingStatus）、Toast
-├── assets/css/    # 四套主题变量、响应式字号、全局样式
+├── assets/css/    # 三套主题 token（theme.css）、设计系统（design-system.css）、历史字号
 └── sql/           # 辅助 SQL（不参与打包）
 deploy/            # 前端部署脚本和 Nginx 模板
 .github/scripts/   # check-docs.sh：CI 文档检查脚本
@@ -75,19 +77,27 @@ deploy/            # 前端部署脚本和 Nginx 模板
 ### 4. 状态、主题与提示
 
 - `useUserStore` 管当前用户信息和 `isAdmin`/`isCoach` 判断（退出登录时会一起清干净）；角色编号 ↔ 权限的换算只在 `applyAuthUser` 里做一次。
-- 主题靠 `<html data-theme>` 切换，4 套配色变量在 `src/assets/css/theme.css`，字号断点在 `src/assets/css/fontsize.css`，常用响应断点 `1024 / 860 / 640 / 480`。
+- 主题靠 `<html data-theme>` 切换，三套配色（白天 / 夜间 / 酱菜红）在 `src/assets/css/theme.css`、切换逻辑在 `src/utils/theme.ts`；字号在 `src/assets/css/fontsize.css`（老页面仍用）；常用响应断点 `1200 / 1024 / 860 / 640 / 480`。
 - Toast 走事件总线：`src/utils/toast.ts` 发 `CustomEvent`，`ToastNotification.vue` 接住显示。
 - 页脚的 `__GIT_HASH__` 和 `__GIT_DATE__` 是构建时由 `vite.config.ts` 注入的。
 
-## 六、UI 规范（强制遵守，不能改外观）
+## 六、UI 规范（强制遵守；本轮换皮中）
 
-- **按钮统一用 `src/components/ui/AppButton.vue`**，不要在页面里新造 `.xxx-btn` 按钮视觉样式（就算留类名也只管排版位置，不管颜色、字体、圆角和 hover）。
-- **颜色一律用主题 CSS 变量**，禁止写死新色值；**字体继承全局字体**，禁止局部改成 system-ui、Arial 或微软雅黑。
-- **hover 规则**：普通和主按钮变当前主题色，危险按钮变 danger 红色。
-- **平台中文名统一**：平台展示名一律取 `src/utils/platform.ts` 的 `getPlatformLabel`（力扣 / 洛谷 / 牛客…），禁止在页面里手写平台名映射，避免再出现英文 `LeetCode`。
-- **卡片别写死高度**：普通卡片随内容自然撑开；超宽表格、热力图和长字段必须在卡片内部滚动或换行，绝对不能戳出卡片外面。
-- **改页面必须检查 4 套主题和手机宽度**，整页不能出现横向滚动条。
-- **保持现有页面视觉风格和 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) 完全一致，不引入第三方 UI 组件库**。
+> 本轮换皮中：视觉规范以 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v11 基线）为准，「不改外观」红线**暂停**；负责人验收通过后恢复该红线，基线改为新规范。
+
+- **先看基线**：任何视觉 / 布局改动以 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v11 基线）为唯一权威。规格 demo 是内部文档 `docs/前端ui重构与后端小改/prototype/layout-v11.html`（不在本仓库，**不要写成 Markdown 相对链接**）。
+- **按钮统一**：新代码一律用 `src/components/ui/AppButton.vue`（`variant` = default / primary / danger / ghost；`size` = sm / md / lg / icon），不要在页面里新造 `.xxx-btn` 视觉样式（留类名只许管排版位置）。
+- **颜色只走主题变量**（`theme.css`）：`--bg / --bg-2 / --card / --card-2 / --card-3 / --line / --line-soft / --ink / --ink-2 / --ink-3 / --accent / --primary / --ok / --bad / --warn / --oj-*`；禁止写死新色值。老变量名（`--background-color-*`、`--neon-cyan` 等）只给未重画页面兜底，**新代码禁用**。
+- **三套主题**：白天 / 夜间 / 酱菜红（`<html data-theme="light|dark|jxufe">`）；四档切换（系统 / 白天 / 夜间 / 酱菜红）在侧栏底部，逻辑在 `src/utils/theme.ts`。**改页面必须检查 3 套主题**。
+- **字体继承全局**：正文 `--font`（系统无衬线）、题号 / 代码 `--mono`；禁止局部改成 system-ui、Arial 或微软雅黑。
+- **间距只用 4 / 8 / 12 / 16 / 20 / 24 / 32**；**断点只用 1200 / 1024 / 860 / 640 / 480**；隐列用 `.hide-1200 / .hide-1024 / .hide-860 / .hide-640 / .hide-480`，不要在页面里手写自造断点。
+- **卡片**：14px 圆角 + 1px 边框 + **无重阴影**；卡头固定 40px；普通卡片不写死 `height`（用 `min-height`），超宽表格、热力图和长字段必须在卡片内部滚动或换行，绝不戳出卡片。
+- **表格行高 40–48**：排行榜 40 / 比赛列表与全组状态 48 / OJ 列表 40；数值列右对齐并加 `.num`。
+- **五态统一**：空态 `EmptyState`（40px 图标 + 一句原因 + 一个动作）；加载态 `LoadingState`（卡头 12px 转圈 + 150px 占位，不整页遮罩）；错误态 `ErrorState`（卡内 56px 错误条 + 重试，不弹 Toast）；无权限 `NoPermission`（整页 403 卡 + 两个出口）；**长文本单行省略 + `title`，数值列不省略**。
+- **平台中文名统一**：一律 `src/utils/platform.ts` 的 `getPlatformLabel`（力扣 / 洛谷 / 牛客…），禁止页面里手写映射；OJ 色点用 `--oj-*` 变量，不写死 hex。
+- **验收**：每页 3 套主题 × 1440×900 与 390 宽，整页不能出现横向滚动条；公共类的视觉样式不许在页面 `<style scoped>` 里重写（scoped 只写布局）。
+- **不引入第三方 UI 组件库**；本轮不新增依赖（`package.json` 不动）。
+- **TODO（换皮验收后恢复红线）**：负责人明确验收本轮换皮后，删除本页开头的「本轮换皮中」状态标记与本条 TODO，把「不改外观」恢复为强制项——对比基线改为 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v11 基线）；同时删除 `CHANGELOG.md` 顶部对应的 TODO 行。
 
 ## 七、协作和发版的 3 条死规矩
 
@@ -134,13 +144,13 @@ git ls-remote --heads origin   # 应该只剩 refs/heads/main
 
 ## 八、本仓库其他文档
 
-| 文档                | 给谁看      | 写什么                                 |
-| ------------------- | ----------- | -------------------------------------- |
-| `AGENTS.md`（本篇） | AI 和开发者 | 目录、命令、鉴权、UI 规范、协作红线    |
-| `CLAUDE.md`         | Claude Code | 短指针，指向本文                       |
-| `DESIGN_SYSTEM.md`  | 开发者 + AI | 按钮、卡片、主题和页面布局细节         |
-| `README.md`         | 新人 / 访客 | 项目功能、本地开发、代理约定、开源协议 |
-| `DEPLOYMENT.md`     | 运维        | 前端与 Nginx 部署一页速览              |
-| `CHANGELOG.md`      | 所有人      | 历史版本变更记录                       |
+| 文档                | 给谁看      | 写什么                                                |
+| ------------------- | ----------- | ----------------------------------------------------- |
+| `AGENTS.md`（本篇） | AI 和开发者 | 目录、命令、鉴权、UI 规范、协作红线                   |
+| `CLAUDE.md`         | Claude Code | 短指针，指向本文                                      |
+| `DESIGN_SYSTEM.md`  | 开发者 + AI | v11 基线：token、间距、断点、卡片、表格、五态、长文本 |
+| `README.md`         | 新人 / 访客 | 项目功能、本地开发、代理约定、开源协议                |
+| `DEPLOYMENT.md`     | 运维        | 前端与 Nginx 部署一页速览                             |
+| `CHANGELOG.md`      | 所有人      | 历史版本变更记录                                      |
 
 > 服务器完整部署、备份恢复和 Cookie 巡检步骤，见后端仓库 `deploy/QUICKSTART.md`。

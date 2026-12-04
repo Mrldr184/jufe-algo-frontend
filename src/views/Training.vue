@@ -72,6 +72,9 @@ import { useUserStore } from "@/stores/user"
 import { shanghaiDateParts } from "@/utils/date"
 import { PLATFORM_ORDER, getPlatformLabel } from "@/utils/platform"
 import { buildHeatmapRange } from "@/utils/statistics"
+import { useActivationRefresh } from "@/utils/activationRefresh"
+
+defineOptions({ name: "Training" })
 
 /**
  * 训练页（v11 demo data-screen="training"，结构级）。
@@ -198,4 +201,7 @@ onMounted(() => {
     }
   })()
 })
+
+// PR7：KeepAlive 再次进入（距上次 >60s）刷新热力图 / 平台明细 / 最近提交。
+useActivationRefresh(() => Promise.all([loadHeatmap(), loadPlatform(), loadLastActivity()]))
 </script>

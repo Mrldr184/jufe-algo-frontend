@@ -88,6 +88,9 @@ import LoadingState from "@/components/states/LoadingState.vue"
 import { useUserStore } from "@/stores/user"
 import { MAX_PAGE_FETCH } from "@/utils/pagination"
 import { mapTeamRankingRows, mapUserRankingRows, type RankingTableRow } from "@/utils/statistics"
+import { useActivationRefresh } from "@/utils/activationRefresh"
+
+defineOptions({ name: "Rank" })
 
 /**
  * 排行榜（v11 demo data-screen="rank"，结构级）。
@@ -215,6 +218,12 @@ const retry = () => void loadRanking(mode.value)
 const goTeam = () => router.push("/profile")
 
 onMounted(() => {
+  void loadGroupNames()
+  void loadRanking(mode.value)
+})
+
+// PR7：KeepAlive 再次进入（距上次 >60s）刷新组名与当前模式的排行榜。
+useActivationRefresh(() => {
   void loadGroupNames()
   void loadRanking(mode.value)
 })
