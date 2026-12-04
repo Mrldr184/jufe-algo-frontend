@@ -51,7 +51,8 @@ export const formatContestRelativeTime = (timestamp: unknown, now: Date = new Da
     if (diffDays === 0) return `今天 ${hhmm}`
     if (diffDays === 1) return `明天 ${hhmm}`
     if (diffDays === 2) return `后天 ${hhmm}`
-    if (diffDays === 3) return `3 天后 ${hhmm}`
+    // demo 口径：3~14 天用「N 天后」，更远回退到 MM-DD HH:mm
+    if (diffDays >= 3 && diffDays <= 14) return `${diffDays} 天后 ${hhmm}`
   }
   return `${padTwo(targetParts.month)}-${padTwo(targetParts.day)} ${hhmm}`
 }

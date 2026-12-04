@@ -41,8 +41,14 @@ describe("formatContestRelativeTime", () => {
     expect(formatContestRelativeTime(shanghaiSeconds(2026, 12, 7, 9, 0), now)).toBe("3 天后 09:00")
   })
 
-  it("超过 3 天与已结束都回退到 MM-DD HH:mm", () => {
-    expect(formatContestRelativeTime(shanghaiSeconds(2026, 12, 13, 14, 0), now)).toBe("12-13 14:00")
+  it("3~14 天用「N 天后」，超过 14 天与已结束回退到 MM-DD HH:mm", () => {
+    expect(formatContestRelativeTime(shanghaiSeconds(2026, 12, 13, 14, 0), now)).toBe(
+      "9 天后 14:00",
+    )
+    expect(formatContestRelativeTime(shanghaiSeconds(2026, 12, 18, 9, 30), now)).toBe(
+      "14 天后 09:30",
+    )
+    expect(formatContestRelativeTime(shanghaiSeconds(2026, 12, 19, 9, 30), now)).toBe("12-19 09:30")
     expect(formatContestRelativeTime(shanghaiSeconds(2026, 9, 12, 20, 0), now)).toBe("09-12 20:00")
     expect(formatContestRelativeTime(shanghaiSeconds(2026, 12, 4, 8, 0), now)).toBe("12-04 08:00")
   })

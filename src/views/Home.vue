@@ -118,11 +118,15 @@
                 <span class="time num">{{ log.timeText }}</span>
                 <i class="pdot" :data-platform="log.platform"></i>
                 <span class="pname">{{ log.platformLabel }}</span>
-                <span class="grow">
-                  <span class="qid">{{ log.problemKey }}</span>
-                  <span v-if="log.problemName" class="qname"> {{ log.problemName }}</span>
+                <span class="grow recent-problem">
+                  <span class="qid" :title="log.problemKey">{{ log.problemKey }}</span>
+                  <span v-if="log.problemName" class="qname" :title="log.problemName">
+                    {{ log.problemName }}
+                  </span>
                 </span>
-                <span class="badge" :class="log.badgeClass">{{ log.statusText }}</span>
+                <span class="badge" :class="log.badgeClass" :title="log.statusFull">
+                  {{ log.statusText }}
+                </span>
               </div>
               <router-link class="row foot" to="/allActivities">
                 <span class="grow">查看全部动态</span><span>→</span>
@@ -223,7 +227,7 @@ import { shanghaiDateParts } from "@/utils/date"
 import { PLATFORM_ORDER, getPlatformLabel } from "@/utils/platform"
 import { buildHeatmapRange } from "@/utils/statistics"
 import { useUserStore } from "@/stores/user"
-import { isAcceptedStatus } from "@/utils/verdict"
+import { normalizeVerdict } from "@/components/home/verdict"
 
 /**
  * 首页（v11 规格：demo layout-v11.html data-screen="home" / "home-empty"）。
@@ -342,44 +346,35 @@ interface ProblemParts {
   name: string
 }
 
-/** 后端 submit_log 只有一个 problem 字段：AtCoder/CF 是题号键；牛客/力扣是「键 标题」可拆两段 */
+/** 题号样式：字母数字 + 下划线/连字符（LeetCode slug、CF 105139-G、牛客 NC12345、洛谷 P1001…） */
+const PROBLEM_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
+
+/**
+ * 后端 submit_log 只有一个 problem 字段，常见格式：
+ * - CodeForces「105139-G 题名」/ 牛客「NC12345 题名」/ 力扣「slug 1. 题名」= 题号 + 题名两段；
+ * - AtCoder 只有题号（abc372_c）；洛谷 / QOJ 可能只有标题。
+ * 首段是题号样式时拆成两段（题号用 mono、题名单独省略），否则整段当题号展示。
+ */
 const splitProblem = (log: CoreSubmitLogGetByIdData): ProblemParts => {
   const problem = String(log.problem || "").trim()
   if (!problem) {
     return { key: String(log.contest || "").trim() || "未知题目", name: "" }
   }
-  if (log.platform === "LeetCode" || log.platform === "NowCoder") {
-    const spaceIndex = problem.indexOf(" ")
-    if (spaceIndex > 0 && spaceIndex < problem.length - 1) {
-      return { key: problem.slice(0, spaceIndex), name: problem.slice(spaceIndex + 1) }
+  const spaceIndex = problem.indexOf(" ")
+  if (spaceIndex > 0) {
+    const head = problem.slice(0, spaceIndex)
+    const tail = problem.slice(spaceIndex + 1).trim()
+    if (tail && head.length <= 16 && PROBLEM_KEY_PATTERN.test(head)) {
+      return { key: head, name: tail }
     }
   }
   return { key: problem, name: "" }
 }
 
-const VERDICT_LABELS: Record<string, string> = {
-  WA: "WA",
-  TLE: "TLE",
-  MLE: "MLE",
-  RE: "RE",
-  CE: "CE",
-  OLE: "OLE",
-  PE: "PE",
-  UNKNOWN: "其他",
-}
-
-/** 非 AC 照实显示（WA/TLE/RE/CE…），UNKNOWN 用中文「其他」兜底 */
-const verdictText = (status: unknown): string => {
-  const raw = String(status || "").trim()
-  if (!raw) return "—"
-  if (isAcceptedStatus(raw)) return "AC"
-  return VERDICT_LABELS[raw.toUpperCase()] || raw
-}
-const verdictBadgeClass = (status: unknown): string => (isAcceptedStatus(status) ? "ac" : "wa")
-
 const recentLogRows = computed(() =>
   submitLogs.value.slice(0, RECENT_LOG_LIMIT).map((log) => {
     const parts = splitProblem(log)
+    const verdict = normalizeVerdict(log.status)
     return {
       id: log.id,
       problem: String(log.problem || "").trim(),
@@ -388,8 +383,9 @@ const recentLogRows = computed(() =>
       timeText: formatHourMinute(log.time),
       problemKey: parts.key,
       problemName: parts.name,
-      statusText: verdictText(log.status),
-      badgeClass: verdictBadgeClass(log.status),
+      statusText: verdict.label,
+      statusFull: verdict.full,
+      badgeClass: verdict.tone,
     }
   }),
 )
@@ -624,3 +620,25 @@ onBeforeUnmount(() => {
   window.clearInterval(clockTimer)
 })
 </script>
+
+<style scoped>
+/* 排版补充（颜色/圆角/字体一律走公共类）：题号与题名分开、题名单行省略 */
+.row .recent-problem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.row .recent-problem .qid {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row .recent-problem .qname {
+  flex: 1;
+  min-width: 0;
+}
+</style>
