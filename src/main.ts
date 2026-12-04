@@ -48,6 +48,9 @@ import {
   faUsers,
   faThumbsUp,
   faEye,
+  faFileImport,
+  faSchool,
+  faChalkboardUser,
 } from "@fortawesome/free-solid-svg-icons"
 
 // 主题
@@ -97,6 +100,9 @@ library.add(
   faUsers,
   faThumbsUp,
   faEye,
+  faFileImport,
+  faSchool,
+  faChalkboardUser,
 )
 
 const pinia = createPinia()

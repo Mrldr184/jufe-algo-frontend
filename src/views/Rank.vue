@@ -106,6 +106,8 @@
             <div class="tbl th urrow">
               <span>排名</span>
               <span>用户</span>
+              <span class="hide-1024">班级</span>
+              <span class="hide-1024">团队</span>
               <span class="num">生涯 AC</span>
               <span class="num">本周 AC</span>
               <span class="num hide-1024">提交数</span>
@@ -128,6 +130,12 @@
                 <span class="gp hide-640" :title="'@' + row.username">@{{ row.username }}</span>
                 <span v-if="isMe(row.id)" class="me-tag">我</span>
               </span>
+              <span class="rank-org hide-1024" :title="userClassTitle(row)">{{
+                userClassText(row)
+              }}</span>
+              <span class="rank-org hide-1024" :title="row.teamName || '未加入团队'">{{
+                row.teamName || "—"
+              }}</span>
               <span class="num">{{ row.acTotal }}</span>
               <span class="num">{{ row.weekAc }}</span>
               <span class="num hide-1024">{{ row.submitTotal }}</span>
@@ -459,30 +467,28 @@
               <div v-else class="rows">
                 <router-link
                   v-for="task in classTasks"
-                  :key="'task-' + task.id"
+                  :key="'task-' + task.taskId"
                   class="row tall task-row"
-                  :to="'/tasks/' + task.id"
+                  :to="'/tasks/' + task.taskId"
                 >
                   <span class="grow task-main">
                     <span class="r1 task-line">
-                      <span class="st" :class="taskStatusClass(task.status, task.expired)">{{
-                        taskStatusLabel(task.status, task.expired)
-                      }}</span>
                       <span class="task-title" :title="task.title">{{ task.title }}</span>
+                      <span v-if="isSummaryExpired(task.dueAt)" class="st wait">已过期</span>
                     </span>
                     <span class="r2 task-meta">
-                      <span>{{
-                        task.creatorId === currentUserId
-                          ? "我布置的"
-                          : "来自 " + (task.creatorName || "教师")
-                      }}</span>
+                      <span class="num">{{ task.itemCount }} 项 · {{ task.totalMembers }} 人</span>
                       <span class="num">截止 {{ formatTaskDateTime(task.dueAt) }}</span>
                     </span>
                   </span>
-                  <span v-if="task.myProgress" class="num task-progress-text">
-                    {{ task.myProgress.doneItems }} / {{ task.myProgress.totalItems }}
+                  <span class="task-rate">
+                    <span class="num task-rate-count"
+                      >{{ task.doneMembers }} / {{ task.totalMembers }}</span
+                    >
+                    <span class="num task-rate-pct"
+                      >{{ formatSummaryRate(task.completionRate) }}%</span
+                    >
                   </span>
-                  <span v-else class="muted hide-640">—</span>
                 </router-link>
               </div>
             </div>
@@ -610,6 +616,8 @@
               <div class="tbl th urrow">
                 <span>排名</span>
                 <span>成员</span>
+                <span class="hide-1024">班级</span>
+                <span class="hide-1024">团队</span>
                 <span class="num">生涯 AC</span>
                 <span class="num">本周 AC</span>
                 <span class="num hide-1024">提交数</span>
@@ -632,6 +640,12 @@
                   <span class="gp hide-640" :title="'@' + row.username">{{ row.username }}</span>
                   <span v-if="isMe(row.id)" class="me-tag">我</span>
                 </span>
+                <span class="rank-org hide-1024" :title="userClassTitle(row)">{{
+                  userClassText(row)
+                }}</span>
+                <span class="rank-org hide-1024" :title="row.teamName || '未加入团队'">{{
+                  row.teamName || "—"
+                }}</span>
                 <span class="num">{{ row.acTotal }}</span>
                 <span class="num">{{ row.weekAc }}</span>
                 <span class="num hide-1024">{{ row.submitTotal }}</span>
@@ -662,7 +676,7 @@ import API, {
   type CoreStatisticClassDetailData,
   type CoreStatisticClassTeamsData,
   type CoreStatisticRankingItem,
-  type TaskListItemInfo,
+  type TaskTargetSummaryRow,
 } from "@/utils/api"
 import { useUserStore } from "@/stores/user"
 import Toast from "@/utils/toast"
@@ -698,7 +712,7 @@ import {
   sliceRankPage,
   type RankRange,
 } from "@/utils/rank"
-import { formatTaskDateTime, taskStatusClass, taskStatusLabel } from "@/utils/task"
+import { formatTaskDateTime } from "@/utils/task"
 import { shanghaiDateParts } from "@/utils/date"
 import type { HeatmapCell } from "@/components/home/heatmapYear"
 import { useActivationRefresh } from "@/utils/activationRefresh"
@@ -755,6 +769,16 @@ const teamListLink = computed(() => ({
 }))
 
 const isMe = (userId: number): boolean => userId > 0 && userId === currentUserId.value
+
+/* B7：用户行班级 / 团队展示（R17 只显示名称，不显示学号） */
+const userClassText = (row: RankUserRow): string => row.className || row.electiveClassName || "—"
+
+const userClassTitle = (row: RankUserRow): string => {
+  const parts: string[] = []
+  if (row.className) parts.push("行政班：" + row.className)
+  if (row.electiveClassName) parts.push("选班班：" + row.electiveClassName)
+  return parts.length > 0 ? parts.join("；") : "暂无班级"
+}
 
 const navigate = (next: {
   range: RankRange
@@ -999,7 +1023,7 @@ const classDetailError = ref("")
 const classTeamsData = ref<CoreStatisticClassTeamsData | null>(null)
 const classTeamsLoading = ref(false)
 const classTeamsError = ref("")
-const classTasks = ref<TaskListItemInfo[]>([])
+const classTasks = ref<TaskTargetSummaryRow[]>([])
 const classTasksLoading = ref(false)
 const classTasksError = ref("")
 let classRequestToken = 0
@@ -1075,51 +1099,32 @@ const heatCellTitle = (cell: HeatmapCell | null): string | undefined =>
 const activeChart = computed(() => buildRankActiveChart(classDetail.value?.dailyActive ?? []))
 const activeSummary = computed(() => rankActiveChartSummary(classDetail.value?.dailyActive ?? []))
 
-/** 本班任务：学生取「我收到的」，教师/助教/管理员再并上「我布置的」，前端按 class target 过滤 */
-const fetchCreatedTasks = async (): Promise<{ rows: TaskListItemInfo[]; error: string }> => {
-  const rows: TaskListItemInfo[] = []
-  for (let page = 1; page <= 3; page += 1) {
-    const response = await API.core.task.list({
-      scope: "created",
-      status: "all",
-      page,
-      pageSize: 50,
-    })
-    if (!response.success) return { rows: [], error: response.message || "获取任务列表失败" }
-    rows.push(...response.data.list)
-    const total = Number(response.data.total) || 0
-    if (rows.length >= total || response.data.list.length < 50) break
-  }
-  return { rows, error: "" }
-}
-
+/** 本班任务完成汇总（B7 target-summary：只给计数，不再前端拉 mine+created 过滤） */
 const fetchClassTasks = async (
   classId: number,
-): Promise<{ rows: TaskListItemInfo[]; error: string }> => {
-  const isStaff = userStore.isAdmin || userStore.isCoach || userStore.isTeacher
-  const [mineResponse, createdResult] = await Promise.all([
-    API.core.task.list({ scope: "mine", pageSize: 50 }),
-    isStaff ? fetchCreatedTasks() : Promise.resolve({ rows: [], error: "" }),
-  ])
-  const merged = new Map<number, TaskListItemInfo>()
-  let error = ""
-  if (mineResponse.success) {
-    for (const task of mineResponse.data.list) merged.set(task.id, task)
-  } else {
-    error = mineResponse.message || "获取任务列表失败"
-  }
-  if (createdResult.error) error = error || createdResult.error
-  for (const task of createdResult.rows) merged.set(task.id, task)
-  const rows = [...merged.values()].filter((task) =>
-    (task.targets || []).some(
-      (target) => target.targetType === "class" && Number(target.targetId) === classId,
-    ),
-  )
-  rows.sort((left, right) => {
-    if (left.expired !== right.expired) return left.expired ? 1 : -1
-    return (left.dueAt || 0) - (right.dueAt || 0)
+): Promise<{ rows: TaskTargetSummaryRow[]; error: string }> => {
+  const response = await API.core.task.targetSummary({
+    targetType: "class",
+    targetId: classId,
+    status: "active",
   })
-  return { rows: rows.slice(0, 20), error }
+  if (!response.success) {
+    return { rows: [], error: response.message || "获取任务完成汇总失败" }
+  }
+  return { rows: response.data.list, error: "" }
+}
+
+/** 完成率展示：保留 1 位小数（后端 0–100 两位小数） */
+const formatSummaryRate = (value: unknown): string => {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return "0"
+  return (Math.round(number * 10) / 10).toString()
+}
+
+/** 任务是否已过期（仅用于显示状态标签） */
+const isSummaryExpired = (dueAt: unknown): boolean => {
+  const seconds = Number(dueAt) || 0
+  return seconds > 0 && seconds * 1000 < Date.now()
 }
 
 const ensureClassDetail = async (): Promise<void> => {
@@ -1382,8 +1387,18 @@ useActivationRefresh(() => {
 
 /* ===== 榜单表格 ===== */
 .urrow {
-  grid-template-columns: 48px minmax(0, 1fr) 88px 88px 88px 112px;
+  grid-template-columns: 48px minmax(0, 1fr) minmax(0, 128px) minmax(0, 112px) 88px 88px 88px 112px;
   height: 40px;
+}
+
+/* B7：用户榜班级 / 团队列（R17：只显示名称，不显示学号；≤1024 隐列） */
+.rank-org {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-3);
+  font-size: 12px;
 }
 
 .clrow {
@@ -1556,6 +1571,24 @@ useActivationRefresh(() => {
 }
 
 /* ===== 任务 / 本班团队 ===== */
+.task-rate {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.task-rate-count {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.task-rate-pct {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
 .task-row {
   gap: 12px;
 }

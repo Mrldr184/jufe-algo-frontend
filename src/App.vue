@@ -216,6 +216,7 @@ import { roleLabel } from "@/utils/role"
 import { onTeamUpdated } from "@/utils/team"
 import { onTaskUpdated } from "@/utils/task"
 import { onCultureUpdated } from "@/utils/culture"
+import { onAdminTodoUpdated, sumAdminTodo } from "@/utils/admin"
 import {
   applyTheme,
   readStoredThemeChoice,
@@ -296,6 +297,24 @@ const refreshCultureState = async () => {
   }
 }
 
+/* ---------------- 侧栏后台红点（F6：文化待审 + 失败导入批次，仅管理员） ---------------- */
+const adminBadge = ref(0)
+let stopAdminTodoListener: (() => void) | null = null
+
+const refreshAdminState = async () => {
+  if (!isLogin.value || isPublicPage.value || !userStore.isAdmin) {
+    adminBadge.value = 0
+    return
+  }
+  const [cultureResponse, rosterResponse] = await Promise.all([
+    API.core.culture.badge(),
+    API.admin.roster.batches({ status: "failed", page: 1, pageSize: 1 }),
+  ])
+  const culturePending = cultureResponse.success ? Number(cultureResponse.data.count) || 0 : 0
+  const failedBatches = rosterResponse.success ? Number(rosterResponse.data.total) || 0 : 0
+  adminBadge.value = sumAdminTodo(culturePending, failedBatches)
+}
+
 const refreshTaskState = async () => {
   if (!isLogin.value || isPublicPage.value) {
     taskBadge.value = 0
@@ -345,6 +364,7 @@ watch([isLogin, isPublicPage], () => {
   void refreshTeamState()
   void refreshTaskState()
   void refreshCultureState()
+  void refreshAdminState()
 })
 
 /* ---------------- 主题切换（四档） ---------------- */
@@ -474,7 +494,14 @@ const navGroups = computed<NavGroup[]>(() => {
   if (userStore.isAdmin) {
     groups.push({
       label: "管理",
-      items: [{ label: "后台管理", to: "/dashboard", icon: "fa-solid fa-gauge-high" }],
+      items: [
+        {
+          label: "后台管理",
+          to: "/dashboard",
+          icon: "fa-solid fa-gauge-high",
+          badge: adminBadge.value,
+        },
+      ],
     })
   }
 
@@ -529,6 +556,7 @@ onMounted(() => {
   void refreshTeamState()
   void refreshTaskState()
   void refreshCultureState()
+  void refreshAdminState()
   stopTeamUpdatedListener = onTeamUpdated(() => {
     void refreshTeamState()
   })
@@ -537,6 +565,10 @@ onMounted(() => {
   })
   stopCultureUpdatedListener = onCultureUpdated(() => {
     void refreshCultureState()
+    void refreshAdminState()
+  })
+  stopAdminTodoListener = onAdminTodoUpdated(() => {
+    void refreshAdminState()
   })
   document.addEventListener("keydown", handleKeydown)
   document.addEventListener("click", handleDocumentClick)
@@ -551,6 +583,8 @@ onBeforeUnmount(() => {
   stopTaskUpdatedListener = null
   stopCultureUpdatedListener?.()
   stopCultureUpdatedListener = null
+  stopAdminTodoListener?.()
+  stopAdminTodoListener = null
   document.removeEventListener("keydown", handleKeydown)
   document.removeEventListener("click", handleDocumentClick)
   window.removeEventListener("resize", handleResize)

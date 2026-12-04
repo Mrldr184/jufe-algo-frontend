@@ -1,230 +1,288 @@
-<!--
-TODO:
-1.成员管理
-2.数据统计
--->
-
 <template>
-  <!-- 非管理员（教练）访问后台管理：整页 403 卡 + 两个出口；管理员保持原后台页 -->
-  <NoPermission
-    v-if="!userStore.isAdmin"
-    title="仅管理员可见"
-    description="你当前是教练身份，没有后台管理权限。"
-  >
-    <AppButton @click="goCoachOverview">去全组状态</AppButton>
-    <AppButton @click="goHome">返回主页</AppButton>
-  </NoPermission>
-
-  <BaseLayout v-else>
-    <div class="dashboardContainer">
-      <div class="tip">建议使用大屏设备访问该页面</div>
-      <div class="sections">
-        <router-link to="/dashboard/statistics" class="section" active-class="active">
-          <font-awesome-icon icon="fa-solid fa-chart-line" class="section-icon" />
-          <div class="title">
-            <div class="zh">数据统计</div>
-            <div class="en">Statistics</div>
-          </div>
-        </router-link>
-        <router-link
-          v-if="userStore.isAdmin"
-          to="/dashboard/user"
-          class="section"
-          active-class="active"
-        >
-          <font-awesome-icon icon="fa-solid fa-user" class="section-icon" />
-          <div class="title">
-            <div class="zh">用户管理</div>
-            <div class="en">User</div>
-          </div>
-        </router-link>
-        <router-link
-          v-if="userStore.isAdmin"
-          to="/dashboard/system"
-          class="section"
-          active-class="active"
-        >
-          <font-awesome-icon icon="fa-solid fa-key" class="section-icon" />
-          <div class="title">
-            <div class="zh">系统设置</div>
-            <div class="en">System</div>
-          </div>
-        </router-link>
-        <router-link
-          v-if="userStore.isCoach"
-          to="/dashboard/user"
-          class="section"
-          active-class="active"
-        >
-          <font-awesome-icon icon="fa-solid fa-user" class="section-icon" />
-          <div class="title">
-            <div class="zh">队员管理</div>
-            <div class="en">Member</div>
-          </div>
-        </router-link>
-        <router-link
-          v-if="userStore.isAdmin || userStore.isCoach"
-          to="/dashboard/bulletin"
-          class="section"
-          active-class="active"
-        >
-          <font-awesome-icon icon="fa-solid fa-bullhorn" class="section-icon" />
-          <div class="title">
-            <div class="zh">公告管理</div>
-            <div class="en">Bulletin</div>
-          </div>
-        </router-link>
+  <div class="stack">
+    <div class="strip admin-hero">
+      <div class="admin-hero-main">
+        <b>后台管理</b>
+        <span class="muted">管理员后台 · 二期教学组织与任务系统</span>
       </div>
-      <router-view v-slot="{ Component }">
-        <transition name="fade">
-          <component :is="Component" />
-        </transition>
-      </router-view>
+      <div class="admin-hero-side">
+        <span class="muted">待办</span>
+        <span class="badge" :class="todoTotal > 0 ? 'wa' : 'other'">{{
+          loadingTodo ? "…" : todoTotal
+        }}</span>
+        <span v-if="culturePending > 0" class="muted num">文化待审 {{ culturePending }}</span>
+        <span v-if="rosterFailed > 0" class="muted num">失败导入 {{ rosterFailed }}</span>
+      </div>
     </div>
-  </BaseLayout>
+
+    <div class="admin-grid">
+      <router-link v-for="card in cards" :key="card.to" :to="card.to" class="card admin-card">
+        <span class="admin-icon">
+          <font-awesome-icon :icon="card.icon" aria-hidden="true" />
+        </span>
+        <span class="admin-card-main">
+          <span class="admin-card-title">
+            {{ card.title }}
+            <span v-if="card.badge > 0" class="badge wa admin-card-badge">{{ card.badge }}</span>
+          </span>
+          <span class="admin-card-desc">{{ card.description }}</span>
+        </span>
+        <span class="link admin-card-go">进入 →</span>
+      </router-link>
+    </div>
+
+    <section class="card">
+      <div class="card-h">
+        <div class="card-t">其它后台工具</div>
+        <div class="card-s">沿用旧版后台页（v11 壳内仍可访问）</div>
+      </div>
+      <div class="card-b">
+        <div class="admin-legacy">
+          <router-link class="link" to="/dashboard/statistics">数据统计（旧版）</router-link>
+          <router-link class="link" to="/dashboard/system">运维与系统设置（旧版）</router-link>
+          <router-link class="link" to="/dashboard/bulletin">公告管理（旧版）</router-link>
+        </div>
+        <p class="note">
+          二期后台已把名单、班级、用户、团队、文化、任务、教师账号拆成 7 个 v11
+          页面；旧版页保留用于过渡， F6 收尾后可整体下线。
+        </p>
+      </div>
+    </section>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { useRouter } from "vue-router"
-import BaseLayout from "@/components/BaseLayout.vue"
-import AppButton from "@/components/ui/AppButton.vue"
-import NoPermission from "@/components/states/NoPermission.vue"
-import { useUserStore } from "@/stores/user"
+/**
+ * 后台首页（spec §11.2 / F6）：7 张卡片入口 + 待办数 = 文化待审数 + 失败导入批次数（B6 口径）。
+ * 旧版数据统计 / 系统设置 / 公告管理页保留为次级入口，便于过渡。
+ */
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import API from "@/utils/api"
+import { onAdminTodoUpdated } from "@/utils/admin"
+import { onCultureUpdated } from "@/utils/culture"
 
-const router = useRouter()
-const userStore = useUserStore()
+defineOptions({ name: "Dashboard" })
 
-const goCoachOverview = () => router.push("/coach/overview")
-const goHome = () => router.push("/")
+const loadingTodo = ref(true)
+const culturePending = ref(0)
+const rosterFailed = ref(0)
+const todoTotal = computed(() => culturePending.value + rosterFailed.value)
+
+const cards = computed(() => [
+  {
+    to: "/dashboard/roster",
+    title: "名单导入",
+    icon: "fa-solid fa-file-import",
+    description: "上传教务/选班名单，预览差异后确认导入",
+    badge: rosterFailed.value,
+  },
+  {
+    to: "/dashboard/classes",
+    title: "班级管理",
+    icon: "fa-solid fa-school",
+    description: "行政班 / 选班班、当前学期、建班改名合并删除",
+    badge: 0,
+  },
+  {
+    to: "/dashboard/users",
+    title: "用户管理",
+    icon: "fa-solid fa-users",
+    description: "学号 / 班级 / 角色 / 状态 / 测试号 / 重置密码",
+    badge: 0,
+  },
+  {
+    to: "/dashboard/teams",
+    title: "团队管理",
+    icon: "fa-solid fa-people-group",
+    description: "全站团队、强制解散与移出成员",
+    badge: 0,
+  },
+  {
+    to: "/dashboard/culture",
+    title: "文化审核",
+    icon: "fa-solid fa-book-open",
+    description: "学生投稿审核：通过 / 驳回（必填理由）",
+    badge: culturePending.value,
+  },
+  {
+    to: "/dashboard/tasks",
+    title: "任务管理",
+    icon: "fa-solid fa-clipboard-list",
+    description: "全站任务 / 归档 / 状态筛选",
+    badge: 0,
+  },
+  {
+    to: "/dashboard/teachers",
+    title: "教师账号",
+    icon: "fa-solid fa-chalkboard-user",
+    description: "教师列表、禁用、重置密码",
+    badge: 0,
+  },
+])
+
+const loadTodo = async () => {
+  loadingTodo.value = true
+  try {
+    const [cultureResponse, rosterResponse] = await Promise.all([
+      API.core.culture.badge(),
+      API.admin.roster.batches({ status: "failed", page: 1, pageSize: 1 }),
+    ])
+    if (cultureResponse.success) culturePending.value = Number(cultureResponse.data.count) || 0
+    if (rosterResponse.success) rosterFailed.value = Number(rosterResponse.data.total) || 0
+  } finally {
+    loadingTodo.value = false
+  }
+}
+
+let stopCultureListener: (() => void) | null = null
+let stopAdminTodoListener: (() => void) | null = null
+
+onMounted(() => {
+  void loadTodo()
+  stopCultureListener = onCultureUpdated(() => {
+    void loadTodo()
+  })
+  stopAdminTodoListener = onAdminTodoUpdated(() => {
+    void loadTodo()
+  })
+})
+
+onBeforeUnmount(() => {
+  stopCultureListener?.()
+  stopCultureListener = null
+  stopAdminTodoListener?.()
+  stopAdminTodoListener = null
+})
 </script>
 
 <style scoped>
-.dashboardContainer {
-  width: 100%;
-  overflow: auto;
-}
-
-.dashboardContainer::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-
-.dashboardContainer::-webkit-scrollbar-thumb {
-  background-color: var(--divider-color);
-  border-radius: 5px;
-}
-
-.sections {
-  display: flex;
-  flex-direction: row;
-}
-
-.section {
-  display: flex;
-  position: relative;
+/* 只写后台首页布局；颜色字号走公共类与主题变量。 */
+.admin-hero {
+  gap: 8px 16px;
   align-items: center;
-  height: 50px;
-  border: 1px solid var(--divider-color);
-  padding: 0 20px;
-  border-bottom: none;
-  border-right: none;
-
-  transition: all 0.2s ease-in-out;
-  cursor: pointer;
 }
 
-.section:last-child {
-  border-right: 1px solid var(--divider-color);
+.admin-hero-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-a.section {
+.admin-hero-main b {
+  font-size: 15px;
+  font-weight: var(--fw-bold);
+  color: var(--ink);
+}
+
+.admin-hero-side {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.admin-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
   color: inherit;
   text-decoration: none;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease;
 }
 
-.section.active {
-  background-color: var(--section-background-color);
+.admin-card:hover {
+  border-color: var(--accent);
+  background: var(--card-2);
 }
 
-.section:hover {
-  background-color: var(--section-background-color);
-}
-
-.section::before {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 0%;
-  height: 5px;
-  background-color: var(--section-active-color);
-  margin-right: 10px;
-
-  transition: width 0.2s ease-in-out;
-}
-
-.section.active::before {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 5px;
-  background-color: var(--section-active-color);
-  margin-right: 10px;
-}
-
-.section.active .section-icon {
-  color: var(--section-active-color);
-}
-
-.section.active .title {
-  color: var(--text-default-color);
-}
-
-.section-icon {
-  font-size: 1.5rem;
-  width: 1.5rem;
-  height: 1.5rem;
-  color: var(--section-default-color);
-
-  transition: color 0.2s ease-in-out;
-}
-
-.section .title {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  margin: 0 20px 0 10px;
-  font-size: 1rem;
-  color: var(--text-light-color);
-
-  transition: all 0.2s ease-in-out;
-}
-
-.tip {
-  display: none;
-  font-size: var(--text-2xl);
-  color: white;
-  padding: 5px 10px;
+.admin-icon {
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
-  margin-bottom: 10px;
-  background-color: red;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 18px;
 }
 
-@media (max-width: 860px) {
-  .tip {
-    display: block;
-  }
+.admin-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
 
-  .en {
-    display: none;
+.admin-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: var(--fw-medium);
+  color: var(--ink);
+}
+
+.admin-card-badge {
+  flex: none;
+}
+
+.admin-card-desc {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-clamp: 2;
+}
+
+.admin-card-go {
+  flex: none;
+  align-self: center;
+}
+
+.admin-legacy {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+
+@media (max-width: 1200px) {
+  .admin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 500px) {
-  .section .title {
-    display: none;
+@media (max-width: 640px) {
+  .admin-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .admin-hero-side {
+    margin-left: 0;
+  }
+
+  .admin-card {
+    padding: 12px;
   }
 }
 </style>

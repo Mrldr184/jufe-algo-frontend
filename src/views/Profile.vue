@@ -126,37 +126,46 @@
               </button>
             </div>
             <template v-if="teamInfo.id > 0">
-              <div class="team-stats">
-                <div class="team-stat">
-                  <span class="value">{{ teamInfo.members.length }}</span>
-                  <span class="label">成员</span>
-                </div>
-                <div class="team-stat">
-                  <span class="value">{{ teamInfo.stats.weekAc }}</span>
-                  <span class="label">本周AC</span>
-                </div>
-                <div class="team-stat">
-                  <span class="value">{{ teamInfo.stats.totalAc }}</span>
-                  <span class="label">生涯AC</span>
-                </div>
-              </div>
-              <div class="team-members">
-                <div
-                  v-for="member in teamInfo.members.slice(0, 6)"
-                  :key="member.userId"
-                  class="team-member"
-                  @click="router.push(`/profile?id=${member.userId}`)"
-                >
-                  <img :src="member.avatar || '/images/defaultAvatar.png'" alt="" />
-                  <div class="member-info">
-                    <span class="member-name">{{ member.name || member.username }}</span>
-                    <span class="member-username"
-                      >@{{ member.username }}
-                      <span v-if="member.role === 'leader'" class="member-role">组长</span></span
-                    >
+              <template v-if="isSelfProfile">
+                <div class="team-stats">
+                  <div class="team-stat">
+                    <span class="value">{{ teamInfo.members.length }}</span>
+                    <span class="label">成员</span>
                   </div>
-                  <div class="member-score">{{ member.totalAc }} AC</div>
+                  <div class="team-stat">
+                    <span class="value">{{ teamInfo.stats.weekAc }}</span>
+                    <span class="label">本周AC</span>
+                  </div>
+                  <div class="team-stat">
+                    <span class="value">{{ teamInfo.stats.totalAc }}</span>
+                    <span class="label">生涯AC</span>
+                  </div>
                 </div>
+                <div class="team-members">
+                  <div
+                    v-for="member in teamInfo.members.slice(0, 6)"
+                    :key="member.userId"
+                    class="team-member"
+                    @click="router.push(`/profile?id=${member.userId}`)"
+                  >
+                    <img :src="member.avatar || '/images/defaultAvatar.png'" alt="" />
+                    <div class="member-info">
+                      <span class="member-name">{{ member.name || member.username }}</span>
+                      <span class="member-username"
+                        >@{{ member.username }}
+                        <span v-if="member.role === 'leader'" class="member-role">组长</span></span
+                      >
+                    </div>
+                    <div class="member-score">{{ member.totalAc }} AC</div>
+                  </div>
+                </div>
+              </template>
+              <div v-else class="team-other">
+                <span class="muted">当前团队：</span>
+                <router-link class="inline-link-button" :to="'/teams/' + teamInfo.id">{{
+                  teamInfo.name
+                }}</router-link>
+                <span class="muted">（他人团队仅显示名称，不展示成员）</span>
               </div>
             </template>
             <div v-else class="team-empty">
@@ -165,7 +174,7 @@
                   ? isTeacher
                     ? "教师账号不参与团队"
                     : "还没有加入团队，去团队页申请或创建"
-                  : "他人团队信息暂不公开"
+                  : "未加入团队"
               }}
             </div>
           </div>
@@ -1458,16 +1467,18 @@ const activities = ref<ActivityItem[]>([
 /**
  * 团队信息（二期申请制）：
  * - 看自己：/user/team/my 取当前团队，再 detail 补成员与统计（totalAc/weekAc）；
- * - 看他人：后端暂未提供「用户 → 团队」映射，先展示「他人团队信息暂不公开」，
- *   等 F5/F6 排行榜 / 后台接口补齐后再接。
+ * - 看他人：B6 GET /user/team/of-user 只读映射（仅队名+队 id，不展示成员）。
  */
 const getTeamInfo = async () => {
   loadingTeam.value = true
   try {
     if (!isSelfProfile.value) {
+      // B6：他人团队只读映射（team/of-user 只返回 teamId/teamName，不含成员与学号）
+      const otherResponse = await API.user.team.ofUser(Number(user.value.userId) || 0)
+      const otherTeam = otherResponse.success ? otherResponse.data.team : null
       teamInfo.value = {
-        id: 0,
-        name: "—",
+        id: otherTeam ? otherTeam.teamId : 0,
+        name: otherTeam ? otherTeam.teamName || "团队 " + otherTeam.teamId : "未加入团队",
         members: [],
         stats: emptyProfileTeamStats(),
       }

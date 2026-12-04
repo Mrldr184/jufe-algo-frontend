@@ -23,6 +23,12 @@ const userItem = (overrides: Partial<CoreStatisticRankingItem> = {}): CoreStatis
   name: "Alice",
   avatar: "a.png",
   groupId: 3,
+  classId: 5,
+  className: "软件工程231班",
+  electiveClassId: 6,
+  electiveClassName: "算法竞赛1班",
+  teamId: 9,
+  teamName: "夜猫子小队",
   acCount: 12,
   submitCount: 30,
   lastSubmitTime: 1700000000,
@@ -218,6 +224,9 @@ describe("F5 五维榜单行映射（spec §10.2）", () => {
       submitTotal: 30,
       weekAc: 3,
       lastSubmitTime: 1700000000,
+      className: "软件工程231班",
+      electiveClassName: "算法竞赛1班",
+      teamName: "夜猫子小队",
     })
     expect(JSON.stringify(rows[0])).not.toContain("student")
   })

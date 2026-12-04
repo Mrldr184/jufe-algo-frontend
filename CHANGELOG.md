@@ -59,6 +59,21 @@
 - `App.vue` 去掉 `:key="route.fullPath"`，router-view 分支接 KeepAlive 白名单 6 页（Home / Contest / Training / Rank / CoachOverview / Tasks）+ 非白名单普通渲染；6 页加 `defineOptions` 与 `onActivated` 60s 节流刷新；`Profile.vue` 补 `?id=` watcher；router 加 `scrollBehavior`；`main.ts` 用 `requestIdleCallback` 预取 6 个页面 chunk（不新增依赖）。
 - `DESIGN_SYSTEM.md` 按 v11 基线重写（三套主题 token 表 + 酱菜红取色来源 + 间距 / 断点 / 卡片 / 表格 / 五态 / 长文本规则）；`AGENTS.md` UI 规范换新并加「换皮中 / 红线暂停」状态标记；`CHANGELOG.md` 记录本轮 7 个 PR；`README.md` 增加界面预览截图。
 
+## 未发布（二期 F6：后台 7 页 + 跨页集成 + 导航/文档收尾）
+
+- **后台首页重写**（`/dashboard`，仅管理员 `adminGuard`）：7 张卡片入口（名单导入 / 班级管理 / 用户管理 / 团队管理 / 文化审核 / 任务管理 / 教师账号）+ 待办数（文化待审 + 失败导入批次，B6 口径）；旧版数据统计 / 运维设置 / 公告管理保留为次级入口。
+- **名单导入 `/dashboard/roster`**：行政班 / 选班班名单上传（.xlsx/.csv，≤5MB/≤2000 行）、模板下载（CSV Blob）、差异预览（新增 / 变更 / 移除 + 重复学号整批拒绝提示）、确认导入（`markLeft` 勾选）、导入记录状态筛选与分页。
+- **班级管理 `/dashboard/classes`**：当前学期切换、行政班 / 选班班列表（含人数）、建班 / 编辑（学院/专业/年级/班主任）/ 合并（同类型、迁移成员）/ 软删（有成员 409 提示）、设置当前学期。
+- **用户管理 `/dashboard/users`**：关键词 / 角色 / 班级 / 状态筛选与分页；编辑学号（7/10 位自动映射 + 二次确认）/ 行政班 / 选班班 / 角色 / 状态 / 测试号；重置密码（一次性临时密码弹窗 + 复制）。
+- **团队管理 `/dashboard/teams`**：全站团队搜索 / 状态筛选 / 分页；成员查看与移出（不能移出组长）；强制解散（`confirmName` 二次确认）。
+- **文化审核 `/dashboard/culture`**：复用 `CultureReviewQueue` 组件（原 `/culture/review` 抽成组件），待审 / 已通过 / 已驳回筛选、通过 / 驳回（必填理由）、分页。
+- **任务管理 `/dashboard/tasks`**：全站任务列表 / 状态筛选 / 关键词搜索 / 分页；管理员可归档任意进行中任务（写只读快照）。
+- **教师账号 `/dashboard/teachers`**：教师（roleId=3）列表、关键词 / 状态筛选、禁用 / 启用、重置密码（一次性临时密码）。
+- **跨页集成**：`/profile` 他人团队改用 `GET /user/team/of-user`（只读队名，不展示成员/学号）；建任务「班级」改为 `GET /user/classes` 下拉多选（不再手填 ID）；排行榜用户行补「班级 / 团队」列（B7 `classId/className/electiveClassId/electiveClassName/teamId/teamName`，≤1024 隐列，不显示学号）；班级详情「任务完成情况」改用 `GET /core/task/target-summary`（只给计数，显示完成人数 / 完成率，点任务进详情）。
+- **侧栏与清理**：`App.vue` 侧栏「后台管理」显示待办红点（`ADMIN_TODO_EVENT` 刷新）；删除旧 `Dashboard/User.vue`，`/dashboard/user` 重定向到 `/dashboard/users`；旧组字段/接口保持 deprecated 兜底（F5 已收口），旧版后台页保留过渡。
+- **接口层**：`api.ts` 新增 `API.user.classes.list`、`API.user.team.ofUser`、`API.admin.{user,classes,org,roster}` 与 `API.core.task.targetSummary`；`utils/admin.ts`（后台文案 / 学期校验 / 学号双格式映射 / 待办汇总 / 刷新事件 / 临时密码弹窗组件）。
+- **文档/测试**：`AGENTS.md` 增「二期 F6 后台管理速查」；新增 `admin.test.ts`、`adminApi.test.ts` 并更新 `statistics.test.ts`（榜单组织字段）。
+
 ## 未发布（二期 F4：文化板块 · 5 栏目 / Markdown / 投稿审核 / 图片 / 收藏 / 荣誉墙）
 
 - **新增 `/culture` 文化页**（spec §9 / §11.2）：5 栏目 Tab（新闻活动 / 题解心得 / 图集照片 / 荣誉墙 / 社团介绍）；文章栏目按后端置顶优先展示卡片（封面 / 标题 / 摘要 / 标签 / 点赞数 / 阅读数 / 时间）；「我的投稿」模式查看全部投稿及待审 / 已通过 / 已驳回状态与驳回理由；教师 / 助教 / 管理员显示待审数 badge 与「审核」入口；荣誉墙 Tab 直接读 `/culture/honors` 结构化记录（category=honor 文章不混入普通列表）。

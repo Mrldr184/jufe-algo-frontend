@@ -68,30 +68,41 @@
       </template>
       <template v-else>
         <p class="note">
-          班级列表接口随 F6 后台班级页上线；当前可填写班级 ID（管理员可在后台用户列表看到班级 ID），
-          创建后任务详情会显示班级名称。
+          按当前学期班级列表多选（行政班 / 选班班）；没有可选班级请先在后台建班或导入名单。
         </p>
-        <div class="manual-add">
+        <div class="class-filter-row">
           <input
-            v-model="classIdInput"
-            class="inp manual-id"
-            type="number"
-            min="1"
-            step="1"
-            placeholder="班级 ID"
+            v-model="classKeyword"
+            class="inp class-filter"
+            type="search"
+            placeholder="筛选班级名称 / 学院 / 专业"
             :disabled="disabled"
           />
-          <input
-            v-model="classNameInput"
-            class="inp manual-name"
-            type="text"
-            maxlength="64"
-            placeholder="班级名称（可选，仅展示）"
-            :disabled="disabled"
-          />
-          <AppButton size="sm" :disabled="disabled || !classIdInput.trim()" @click="addManualClass">
-            添加班级
+          <AppButton size="sm" :disabled="disabled || classLoading" @click="loadClasses">
+            刷新
           </AppButton>
+        </div>
+        <p v-if="classError" class="picker-error">{{ classError }}</p>
+        <p v-else-if="classLoading" class="muted">正在加载班级…</p>
+        <p v-else-if="filteredClasses.length === 0" class="muted">
+          {{ classOptions.length === 0 ? "当前学期没有可选班级" : "没有匹配的班级" }}
+        </p>
+        <div v-else class="option-list class-list">
+          <div v-for="item in filteredClasses" :key="item.id" class="option-row">
+            <span class="option-name" :title="item.name">
+              {{ item.name }}
+              <span class="option-tag">{{ classTypeLabel(item.type) }} · {{ item.term }}</span>
+              <span class="muted option-sub">{{ item.members }} 人</span>
+            </span>
+            <AppButton
+              size="sm"
+              :variant="hasTarget('class', item.id) ? 'default' : 'primary'"
+              :disabled="disabled || hasTarget('class', item.id)"
+              @click="addTarget({ targetType: 'class', targetId: item.id, targetName: item.name })"
+            >
+              {{ hasTarget("class", item.id) ? "已添加" : "添加" }}
+            </AppButton>
+          </div>
         </div>
       </template>
     </div>
@@ -238,15 +249,16 @@
 /**
  * 布置对象选择器（建/改任务共用，spec §8.3 角色矩阵）。
  *
- * - 班级：助教=本人选班班；管理员/教师可多选（班级列表接口未开放前按 ID 添加）；
+ * - 班级：助教=本人选班班；管理员/教师从 GET /user/classes 班级列表多选（B6）；
  * - 团队：组长=本队；教师/管理员可搜索全站团队；
  * - 个人：学生=本人；助教=本人选班班学生（搜索后添加，后端校验）；教师/管理员=任意成员。
  * 组件只负责选择，不负责提交；父组件最终交后端二次校验。
  */
 import { computed, onMounted, ref, watch } from "vue"
-import API, { type TeamListItem } from "@/utils/api"
+import API, { type ClassListItem, type TeamListItem } from "@/utils/api"
 import { useUserStore } from "@/stores/user"
 import AppButton from "@/components/ui/AppButton.vue"
+import { classTypeLabel } from "@/utils/admin"
 import { formatTaskTargetLabel, taskTargetKey, TASK_TARGET_TYPE_LABELS } from "@/utils/task"
 import type { TaskTargetDraft } from "@/utils/taskDraft"
 
@@ -339,17 +351,34 @@ const addSelf = () => {
   addTarget({ targetType: "user", targetId: selfId.value, targetName: selfName.value })
 }
 
-/* ---------------- 班级（非助教：按 ID 添加） ---------------- */
-const classIdInput = ref("")
-const classNameInput = ref("")
+/* ---------------- 班级（教师/管理员：B6 /user/classes 多选） ---------------- */
+const classOptions = ref<ClassListItem[]>([])
+const classLoading = ref(false)
+const classError = ref("")
+const classKeyword = ref("")
 
-const addManualClass = () => {
-  const id = Math.floor(Number(classIdInput.value) || 0)
-  if (id <= 0) return
-  const name = classNameInput.value.trim()
-  addTarget({ targetType: "class", targetId: id, targetName: name })
-  classIdInput.value = ""
-  classNameInput.value = ""
+const filteredClasses = computed(() => {
+  const keyword = classKeyword.value.trim().toLowerCase()
+  if (!keyword) return classOptions.value
+  return classOptions.value.filter((item) =>
+    (item.name + item.college + item.major).toLowerCase().includes(keyword),
+  )
+})
+
+const loadClasses = async () => {
+  if (isStudent.value || isCoach.value || classLoading.value) return
+  classLoading.value = true
+  classError.value = ""
+  try {
+    const response = await API.user.classes.list()
+    if (!response.success) {
+      classError.value = response.message || "获取班级列表失败"
+      return
+    }
+    classOptions.value = response.data.list
+  } finally {
+    classLoading.value = false
+  }
 }
 
 /* ---------------- 团队 ---------------- */
@@ -444,7 +473,8 @@ onMounted(() => {
     void loadMyTeam()
   } else {
     activeTab.value = "class"
-    // 教师/管理员先拉一页团队做初始候选，避免打开团队 Tab 是空的
+    // 教师/管理员先拉班级列表与一页团队做初始候选
+    void loadClasses()
     void searchTeams()
   }
 })
@@ -530,26 +560,22 @@ onMounted(() => {
   padding-top: 4px;
 }
 
-.manual-add {
+.class-filter-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
-.manual-id {
-  width: 120px;
+.class-filter {
+  flex: 1 1 200px;
+  max-width: 320px;
   height: 32px;
   font-size: 12px;
-  flex: none;
 }
 
-.manual-name {
-  width: 200px;
-  height: 32px;
-  font-size: 12px;
-  flex: 1 1 160px;
-  max-width: 260px;
+.class-list {
+  max-height: 260px;
+  overflow-y: auto;
 }
 
 .search-row {

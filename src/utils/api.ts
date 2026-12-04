@@ -526,6 +526,8 @@ export interface CoreStatisticRankingItem {
   describe?: string
   classId?: number
   className?: string
+  electiveClassId?: number
+  electiveClassName?: string
   classType?: "admin" | "elective" | string
   term?: string
   teamId?: number
@@ -844,6 +846,198 @@ export interface AdminTeamListData {
 }
 
 /* ------------------------------------------------------------------------- */
+/* 二期后台（B1/B6）：班级 / 后台用户 / 名单导入 / 用户当前团队映射            */
+/* 响应为扁平 { code, message, ... }（B1/B6 手写接口），这里统一封装成 data。  */
+/* ------------------------------------------------------------------------- */
+
+export type ClassType = "admin" | "elective"
+export type RosterKind = ClassType
+export type RosterBatchStatus = "previewed" | "committed" | "failed"
+export type AdminUserStatus = "active" | "left" | "graduated" | "disabled"
+
+/** 班级行（GET /api/user/classes；staff 可读） */
+export interface ClassListItem {
+  id: number
+  type: ClassType | string
+  name: string
+  term: string
+  college: string
+  major: string
+  grade: string
+  /** 当前引用该班的未删除用户数（含离校/毕业，用于删除保护） */
+  members: number
+}
+
+export interface ClassListData {
+  /** 实际生效的学期（term 缺省时由后端取当前学期） */
+  term: string
+  list: ClassListItem[]
+}
+
+export interface ClassListRequest {
+  term?: string
+  type?: ClassType | ""
+}
+
+/** 用户当前团队只读映射（GET /api/user/team/of-user；未加入团队 team=null） */
+export interface TeamOfUserData {
+  team: { teamId: number; teamName: string } | null
+}
+
+/** 后台用户行（邮箱仅管理员可见） */
+export interface AdminUserItem {
+  userId: number
+  username: string
+  name: string
+  email: string
+  avatar: string
+  roleId: number
+  roleName: string
+  studentId7: string
+  studentId10: string
+  classId: number
+  className: string
+  electiveClassId: number
+  electiveClassName: string
+  status: AdminUserStatus | string
+  isTest: boolean
+  createdAt: number
+}
+
+export interface AdminUserListRequest {
+  page?: number
+  pageSize?: number
+  keyword?: string
+  classId?: number
+  /** "0" / "1" / "2" / "3"；不传为全部 */
+  roleId?: string
+  status?: AdminUserStatus | ""
+}
+
+export interface AdminUserListData {
+  page: number
+  pageSize: number
+  total: number
+  list: AdminUserItem[]
+}
+
+/** 修改用户学号/班级/角色/状态/is_test（后端按字段是否存在做更新） */
+export interface AdminUserUpdateOrgRequest {
+  userId: number
+  studentId7?: string
+  studentId10?: string
+  /** 0 表示清空行政班 */
+  classId?: number
+  /** 0 表示清空选班班 */
+  electiveClassId?: number
+  status?: AdminUserStatus | string
+  roleId?: number
+  isTest?: boolean
+}
+
+export interface AdminUserResetPasswordData {
+  /** 一次性临时密码，仅本次响应可见 */
+  tempPassword: string
+}
+
+export interface AdminClassCreateRequest {
+  type: ClassType | string
+  term: string
+  name: string
+  college?: string
+  major?: string
+  grade?: string
+  headTeacherId?: number
+}
+
+export interface AdminClassUpdateRequest {
+  classId: number
+  name?: string
+  college?: string
+  major?: string
+  grade?: string
+  headTeacherId?: number
+}
+
+export interface AdminClassActionData {
+  classId: number
+  /** merge 时迁移的成员数 */
+  movedUsers: number
+}
+
+export interface AdminOrgTermData {
+  term: string
+  oldTerm: string
+}
+
+/** 名单预览差异行（新增 / 变更 / 移除共用） */
+export interface RosterPreviewRow {
+  rowNo: number
+  studentId7: string
+  studentId10: string
+  name: string
+  className: string
+  oldClassName?: string
+}
+
+export interface RosterPreviewData {
+  batchId: number
+  kind: RosterKind | string
+  term: string
+  fileName: string
+  total: number
+  added: number
+  updated: number
+  removed: number
+  /** 文件内重复学号行号（整批拒绝时后端返回 400） */
+  duplicates: number[]
+  addedRows: RosterPreviewRow[]
+  updatedRows: RosterPreviewRow[]
+  removedRows: RosterPreviewRow[]
+}
+
+export interface RosterCommitRequest {
+  batchId: number
+  /** 消失者是否标离校（默认 false，仅置 absent） */
+  markLeft?: boolean
+}
+
+export interface RosterCommitData {
+  added: number
+  updated: number
+  removed: number
+  markLeft: boolean
+}
+
+export interface RosterBatchItem {
+  id: number
+  kind: RosterKind | string
+  term: string
+  fileName: string
+  uploadedBy: number
+  totalRows: number
+  addedRows: number
+  updatedRows: number
+  removedRows: number
+  status: RosterBatchStatus | string
+  createdAt: number
+  committedAt: number
+}
+
+export interface RosterBatchListRequest {
+  page?: number
+  pageSize?: number
+  status?: RosterBatchStatus | ""
+}
+
+export interface RosterBatchListData {
+  page: number
+  pageSize: number
+  total: number
+  list: RosterBatchItem[]
+}
+
+/* ------------------------------------------------------------------------- */
 /* 二期文化板块（spec §9 / openapi Culture；后端 B4 已实现）                      */
 /* 响应为 { code, message, data }，这里统一转成 stdResponse.data。               */
 /* ------------------------------------------------------------------------- */
@@ -1101,6 +1295,109 @@ const normalizeCultureListData = (
     total: Number(record.total) || 0,
     list: Array.isArray(record.list) ? record.list.map(normalizeCultureArticle) : [],
   }
+}
+
+/** B6 班级行归一化（字段缺失时给安全默认值） */
+const normalizeClassItem = (raw: unknown): ClassListItem => {
+  const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
+  return {
+    id: Number(record.id) || 0,
+    type: String(record.type || "admin"),
+    name: String(record.name || ""),
+    term: String(record.term || ""),
+    college: String(record.college || ""),
+    major: String(record.major || ""),
+    grade: String(record.grade || ""),
+    members: Number(record.members) || 0,
+  }
+}
+
+/** 后台用户行归一化 */
+const normalizeAdminUserItem = (raw: unknown): AdminUserItem => {
+  const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
+  return {
+    userId: Number(record.userId) || 0,
+    username: String(record.username || ""),
+    name: String(record.name || ""),
+    email: String(record.email || ""),
+    avatar: String(record.avatar || ""),
+    roleId: Number(record.roleId) || 0,
+    roleName: String(record.roleName || ""),
+    studentId7: String(record.studentId7 || ""),
+    studentId10: String(record.studentId10 || ""),
+    classId: Number(record.classId) || 0,
+    className: String(record.className || ""),
+    electiveClassId: Number(record.electiveClassId) || 0,
+    electiveClassName: String(record.electiveClassName || ""),
+    status: String(record.status || "active"),
+    isTest: Boolean(record.isTest),
+    createdAt: Number(record.createdAt) || 0,
+  }
+}
+
+/** 名单预览差异行归一化 */
+const normalizeRosterRow = (raw: unknown): RosterPreviewRow => {
+  const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
+  return {
+    rowNo: Number(record.rowNo) || 0,
+    studentId7: String(record.studentId7 || ""),
+    studentId10: String(record.studentId10 || ""),
+    name: String(record.name || ""),
+    className: String(record.className || ""),
+    oldClassName: String(record.oldClassName || ""),
+  }
+}
+
+/** 名单预览响应归一化（扁平结构） */
+const normalizeRosterPreview = (body: any): RosterPreviewData => ({
+  batchId: Number(body?.batchId) || 0,
+  kind: String(body?.kind || ""),
+  term: String(body?.term || ""),
+  fileName: String(body?.fileName || ""),
+  total: Number(body?.total) || 0,
+  added: Number(body?.added) || 0,
+  updated: Number(body?.updated) || 0,
+  removed: Number(body?.removed) || 0,
+  duplicates: Array.isArray(body?.duplicates)
+    ? body.duplicates.map((row: unknown) => Number(row) || 0)
+    : [],
+  addedRows: Array.isArray(body?.addedRows) ? body.addedRows.map(normalizeRosterRow) : [],
+  updatedRows: Array.isArray(body?.updatedRows) ? body.updatedRows.map(normalizeRosterRow) : [],
+  removedRows: Array.isArray(body?.removedRows) ? body.removedRows.map(normalizeRosterRow) : [],
+})
+
+/** 名单批次行归一化 */
+const normalizeRosterBatch = (raw: unknown): RosterBatchItem => {
+  const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
+  return {
+    id: Number(record.id) || 0,
+    kind: String(record.kind || ""),
+    term: String(record.term || ""),
+    fileName: String(record.fileName || ""),
+    uploadedBy: Number(record.uploadedBy) || 0,
+    totalRows: Number(record.totalRows) || 0,
+    addedRows: Number(record.addedRows) || 0,
+    updatedRows: Number(record.updatedRows) || 0,
+    removedRows: Number(record.removedRows) || 0,
+    status: String(record.status || "previewed"),
+    createdAt: Number(record.createdAt) || 0,
+    committedAt: Number(record.committedAt) || 0,
+  }
+}
+
+/** 从 Blob 错误体里解析后端中文 message（导出/模板下载用） */
+const messageFromBlobError = async (error: any, fallback: string): Promise<string> => {
+  const data = error?.response?.data
+  if (data instanceof Blob) {
+    try {
+      const text = await data.text()
+      const parsed = JSON.parse(text)
+      if (parsed?.message) return String(parsed.message)
+    } catch {
+      // 非 JSON 时保留兜底文案
+    }
+  }
+  return normalizeApiError(error, fallback)
 }
 
 /** 投稿 / 发布请求体归一化：trim 文本、过滤空标签、数字归零 */
@@ -1420,6 +1717,37 @@ export interface TaskStatsData {
   unfinished: TaskUnfinishedMemberInfo[]
   byTarget: TaskTargetStatInfo[]
   dataSyncedAt: number
+}
+
+/** 班级/团队任务完成汇总（B7 target-summary；登录可读，只给计数） */
+export interface TaskTargetSummaryRow {
+  taskId: number
+  title: string
+  startAt: number
+  dueAt: number
+  status: TaskStatus | string
+  itemCount: number
+  /** 该对象当前成员数（仅 status=active，实时解析） */
+  totalMembers: number
+  /** 完成全部任务项的成员数 */
+  doneMembers: number
+  /** 完成百分比（0–100，保留两位小数；无成员为 0） */
+  completionRate: number
+}
+
+export interface TaskTargetSummaryData {
+  targetType: TaskTargetType | string
+  targetId: number
+  targetName: string
+  total: number
+  list: TaskTargetSummaryRow[]
+}
+
+export interface TaskTargetSummaryRequest {
+  targetType: TaskTargetType | string
+  targetId: number
+  /** 任务状态过滤，缺省 active */
+  status?: "active" | "archived" | "all"
 }
 
 /** 归档快照里的任务项（与 TaskItemInfo 字段一致，JSON 快照自带 title） */
@@ -1852,6 +2180,14 @@ const emptyTaskStatsData = (): TaskStatsData => ({
   unfinished: [],
   byTarget: [],
   dataSyncedAt: 0,
+})
+
+const emptyTaskTargetSummary = (): TaskTargetSummaryData => ({
+  targetType: "class",
+  targetId: 0,
+  targetName: "",
+  total: 0,
+  list: [],
 })
 
 const emptyTaskArchiveSnapshot = (): TaskArchiveSnapshotData => ({
@@ -2806,6 +3142,50 @@ export default class API {
           null,
         )
       },
+      /** B6：用户当前团队只读映射（他人主页展示；未加入团队 team=null） */
+      ofUser: async (userId: number): Promise<stdResponse<TeamOfUserData>> => {
+        const id = Number(userId) || 0
+        return apiCall<TeamOfUserData>(
+          () => httpClient.get("/api/user/team/of-user", { params: { userId: id } }),
+          (response) => {
+            const body = response.data || {}
+            const rawTeam = body.team
+            const team =
+              rawTeam && Number(rawTeam.teamId) > 0
+                ? { teamId: Number(rawTeam.teamId), teamName: String(rawTeam.teamName || "") }
+                : null
+            return { data: { team }, message: body.message || "获取用户团队成功" }
+          },
+          "获取用户团队失败",
+          { team: null },
+        )
+      },
+    },
+    /**
+     * B6 班级读接口：教师/助教/管理员可读（学生 403），term 缺省当前学期。
+     * 任务建任务对象下拉与后台班级页共用；返回扁平 { code, message, term, list }。
+     */
+    classes: {
+      list: async (request: ClassListRequest = {}): Promise<stdResponse<ClassListData>> => {
+        const params: Record<string, string> = {}
+        if (request.term) params.term = String(request.term).trim()
+        if (request.type) params.type = request.type
+        return apiCall<ClassListData>(
+          () => httpClient.get("/api/user/classes", { params }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                term: String(body.term || ""),
+                list: Array.isArray(body.list) ? body.list.map(normalizeClassItem) : [],
+              },
+              message: body.message || "获取班级列表成功",
+            }
+          },
+          "获取班级列表失败",
+          { term: "", list: [] },
+        )
+      },
     },
     message: {
       conversations: async (
@@ -3151,6 +3531,281 @@ export default class API {
           "获取后台任务列表失败",
           emptyTaskListData(page, pageSize),
         )
+      },
+    },
+    /** B1/B6 后台用户管理（仅管理员）：列表 / 改组织信息 / 重置密码 */
+    user: {
+      list: async (request: AdminUserListRequest = {}): Promise<stdResponse<AdminUserListData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 20, 100)
+        const params: Record<string, string | number> = { page, pageSize }
+        const keyword = String(request.keyword || "").trim()
+        if (keyword) params.keyword = keyword
+        if (Number(request.classId) > 0) params.classId = Number(request.classId)
+        if (request.roleId) params.roleId = String(request.roleId)
+        if (request.status) params.status = request.status
+        return apiCall<AdminUserListData>(
+          () => httpClient.get("/api/user/admin/user/list", { params }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                page: Number(body.page) || page,
+                pageSize: Number(body.pageSize) || pageSize,
+                total: Number(body.total) || 0,
+                list: Array.isArray(body.list) ? body.list.map(normalizeAdminUserItem) : [],
+              },
+              message: body.message || "获取用户列表成功",
+            }
+          },
+          "获取用户列表失败",
+          { page, pageSize, total: 0, list: [] },
+        )
+      },
+      /** 改学号/班级/角色/状态/is_test（角色或状态变化后端强制重登） */
+      updateOrg: async (request: AdminUserUpdateOrgRequest): Promise<stdResponse> => {
+        const body: Record<string, unknown> = { userId: Number(request?.userId) || 0 }
+        if (request?.studentId7 !== undefined) body.studentId7 = String(request.studentId7).trim()
+        if (request?.studentId10 !== undefined)
+          body.studentId10 = String(request.studentId10).trim()
+        if (request?.classId !== undefined) body.classId = Number(request.classId) || 0
+        if (request?.electiveClassId !== undefined)
+          body.electiveClassId = Number(request.electiveClassId) || 0
+        if (request?.status !== undefined) body.status = request.status
+        if (request?.roleId !== undefined) body.roleId = Number(request.roleId) || 0
+        if (request?.isTest !== undefined) body.isTest = Boolean(request.isTest)
+        return apiCall(
+          () => httpClient.post("/api/user/admin/user/update-org", body),
+          (response) => ({ message: response.data?.message || "用户信息已更新" }),
+          "更新用户信息失败",
+          null,
+        )
+      },
+      /** 重置密码：返回一次性临时密码（仅本次可见） */
+      resetPassword: async (userId: number): Promise<stdResponse<AdminUserResetPasswordData>> => {
+        const id = Number(userId) || 0
+        return apiCall<AdminUserResetPasswordData>(
+          () => httpClient.post("/api/user/admin/user/reset-password", { userId: id }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: { tempPassword: String(body.tempPassword || "") },
+              message: body.message || "密码已重置",
+            }
+          },
+          "重置密码失败",
+          { tempPassword: "" },
+        )
+      },
+    },
+    /** B6 班级管理写接口（仅管理员；读接口复用 API.user.classes.list） */
+    classes: {
+      create: async (
+        request: AdminClassCreateRequest,
+      ): Promise<stdResponse<AdminClassActionData>> => {
+        const body: Record<string, unknown> = {
+          type: String(request?.type || "admin"),
+          term: String(request?.term || "").trim(),
+          name: String(request?.name || "").trim(),
+          college: String(request?.college || "").trim(),
+          major: String(request?.major || "").trim(),
+          grade: String(request?.grade || "").trim(),
+        }
+        if (Number(request?.headTeacherId) > 0) body.headTeacherId = Number(request.headTeacherId)
+        return apiCall<AdminClassActionData>(
+          () => httpClient.post("/api/user/admin/classes/create", body),
+          (response) => {
+            const data = response.data || {}
+            return {
+              data: {
+                classId: Number(data.classId) || 0,
+                movedUsers: Number(data.movedUsers) || 0,
+              },
+              message: data.message || "班级已创建",
+            }
+          },
+          "创建班级失败",
+          { classId: 0, movedUsers: 0 },
+        )
+      },
+      update: async (
+        request: AdminClassUpdateRequest,
+      ): Promise<stdResponse<AdminClassActionData>> => {
+        const body: Record<string, unknown> = { classId: Number(request?.classId) || 0 }
+        if (request?.name !== undefined) body.name = String(request.name).trim()
+        if (request?.college !== undefined) body.college = String(request.college).trim()
+        if (request?.major !== undefined) body.major = String(request.major).trim()
+        if (request?.grade !== undefined) body.grade = String(request.grade).trim()
+        if (request?.headTeacherId !== undefined)
+          body.headTeacherId = Number(request.headTeacherId) || 0
+        return apiCall<AdminClassActionData>(
+          () => httpClient.post("/api/user/admin/classes/update", body),
+          (response) => {
+            const data = response.data || {}
+            return {
+              data: {
+                classId: Number(data.classId) || Number(request?.classId) || 0,
+                movedUsers: 0,
+              },
+              message: data.message || "班级已更新",
+            }
+          },
+          "更新班级失败",
+          { classId: Number(request?.classId) || 0, movedUsers: 0 },
+        )
+      },
+      /** 软删班级（有成员引用时后端 409「班级仍有成员」） */
+      remove: async (classId: number): Promise<stdResponse> => {
+        return apiCall(
+          () =>
+            httpClient.post("/api/user/admin/classes/delete", { classId: Number(classId) || 0 }),
+          (response) => ({ message: response.data?.message || "班级已归档" }),
+          "删除班级失败",
+          null,
+        )
+      },
+      /** 合并班级（仅同类型；成员迁到目标班后归档源班） */
+      merge: async (
+        sourceClassId: number,
+        targetClassId: number,
+      ): Promise<stdResponse<AdminClassActionData>> => {
+        const body = {
+          sourceClassId: Number(sourceClassId) || 0,
+          targetClassId: Number(targetClassId) || 0,
+        }
+        return apiCall<AdminClassActionData>(
+          () => httpClient.post("/api/user/admin/classes/merge", body),
+          (response) => {
+            const data = response.data || {}
+            return {
+              data: {
+                classId: Number(data.classId) || 0,
+                movedUsers: Number(data.movedUsers) || 0,
+              },
+              message: data.message || "班级已合并",
+            }
+          },
+          "合并班级失败",
+          { classId: 0, movedUsers: 0 },
+        )
+      },
+    },
+    /** B6 当前学期设置（仅管理员） */
+    org: {
+      setTerm: async (term: string): Promise<stdResponse<AdminOrgTermData>> => {
+        const value = String(term || "").trim()
+        return apiCall<AdminOrgTermData>(
+          () => httpClient.post("/api/user/admin/org/term", { term: value }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                term: String(body.term || value),
+                oldTerm: String(body.oldTerm || ""),
+              },
+              message: body.message || "当前学期已设置",
+            }
+          },
+          "设置当前学期失败",
+          { term: value, oldTerm: "" },
+        )
+      },
+    },
+    /** B1/B6 名单导入（仅管理员）：模板下载 / 上传预览 / 确认提交 / 批次列表 */
+    roster: {
+      preview: async (
+        file: File,
+        kind: RosterKind,
+        term: string,
+      ): Promise<stdResponse<RosterPreviewData>> => {
+        const form = new FormData()
+        form.append("file", file, file?.name || "roster.xlsx")
+        form.append("kind", String(kind || "admin"))
+        form.append("term", String(term || "").trim())
+        return apiCall<RosterPreviewData>(
+          () => httpClient.post("/api/user/admin/roster/preview", form),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: normalizeRosterPreview(body),
+              message: body.message || "名单预览成功",
+            }
+          },
+          "上传名单失败",
+          normalizeRosterPreview({}),
+        )
+      },
+      /** 确认导入（markLeft=false 只置 absent，不动用户状态） */
+      commit: async (request: RosterCommitRequest): Promise<stdResponse<RosterCommitData>> => {
+        const body = {
+          batchId: Number(request?.batchId) || 0,
+          markLeft: Boolean(request?.markLeft),
+        }
+        return apiCall<RosterCommitData>(
+          () => httpClient.post("/api/user/admin/roster/commit", body),
+          (response) => {
+            const data = response.data || {}
+            return {
+              data: {
+                added: Number(data.added) || 0,
+                updated: Number(data.updated) || 0,
+                removed: Number(data.removed) || 0,
+                markLeft: Boolean(data.markLeft),
+              },
+              message: data.message || "名单导入成功",
+            }
+          },
+          "确认导入失败",
+          { added: 0, updated: 0, removed: 0, markLeft: false },
+        )
+      },
+      /** 导入批次分页（status=previewed/committed/failed） */
+      batches: async (
+        request: RosterBatchListRequest = {},
+      ): Promise<stdResponse<RosterBatchListData>> => {
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 10, 50)
+        const params: Record<string, string | number> = { page, pageSize }
+        if (request.status) params.status = request.status
+        return apiCall<RosterBatchListData>(
+          () => httpClient.get("/api/user/admin/roster/batches", { params }),
+          (response) => {
+            const body = response.data || {}
+            return {
+              data: {
+                page: Number(body.page) || page,
+                pageSize: Number(body.pageSize) || pageSize,
+                total: Number(body.total) || 0,
+                list: Array.isArray(body.list) ? body.list.map(normalizeRosterBatch) : [],
+              },
+              message: body.message || "获取导入记录成功",
+            }
+          },
+          "获取导入记录失败",
+          { page, pageSize, total: 0, list: [] },
+        )
+      },
+      /** 下载名单模板（CSV 流；带 Cookie） */
+      template: async (kind: RosterKind): Promise<stdResponse<{ filename: string }>> => {
+        const value = kind === "elective" ? "elective" : "admin"
+        try {
+          const response = await httpClient.get("/api/user/admin/roster/template", {
+            params: { kind: value },
+            responseType: "blob",
+          })
+          const blob = response.data as Blob
+          const disposition = String(response.headers?.["content-disposition"] || "")
+          const matched = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)
+          const filename =
+            decodeURIComponent(matched?.[1] || "") ||
+            (value === "elective" ? "roster-elective-template.csv" : "roster-admin-template.csv")
+          triggerBrowserDownload(blob, filename)
+          return { message: "模板已开始下载", success: true, data: { filename } }
+        } catch (error: any) {
+          const message = await messageFromBlobError(error, "下载名单模板失败")
+          logApiError(error)
+          return { message, success: false, data: { filename: "" } }
+        }
       },
     },
   }
@@ -3692,6 +4347,46 @@ export default class API {
           },
           "获取任务统计失败",
           emptyTaskStatsData(),
+        )
+      },
+      /** 班级/团队任务完成汇总（B7 target-summary：只给计数，登录可读；班级详情「任务完成情况」用） */
+      targetSummary: async (
+        request: TaskTargetSummaryRequest,
+      ): Promise<stdResponse<TaskTargetSummaryData>> => {
+        const targetType = request?.targetType === "team" ? "team" : "class"
+        const targetId = Number(request?.targetId) || 0
+        const params: Record<string, string | number> = { targetType, targetId }
+        if (request?.status) params.status = request.status
+        return apiCall<TaskTargetSummaryData>(
+          () => httpClient.get("/api/core/task/target-summary", { params }),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: {
+                targetType: String(data.targetType || targetType),
+                targetId: Number(data.targetId) || targetId,
+                targetName: String(data.targetName || ""),
+                total: Number(data.total) || 0,
+                list: Array.isArray(data.list)
+                  ? data.list.map((item: any) => ({
+                      taskId: Number(item?.taskId) || 0,
+                      title: String(item?.title || ""),
+                      startAt: Number(item?.startAt) || 0,
+                      dueAt: Number(item?.dueAt) || 0,
+                      status: String(item?.status || "active"),
+                      itemCount: Number(item?.itemCount) || 0,
+                      totalMembers: Number(item?.totalMembers) || 0,
+                      doneMembers: Number(item?.doneMembers) || 0,
+                      completionRate: Number(item?.completionRate) || 0,
+                    }))
+                  : [],
+              },
+              message: body.message || "获取任务完成汇总成功",
+            }
+          },
+          "获取任务完成汇总失败",
+          emptyTaskTargetSummary(),
         )
       },
       /**

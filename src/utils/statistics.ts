@@ -98,7 +98,7 @@ export const mapTeamRankingRows = (
 /** 排行榜时间窗：生涯 / 本周（spec §10.1） */
 export type RankWindow = "career" | "week"
 
-/** 用户榜行：姓名 + 账号 + 生涯/本周 AC + 提交 + 最近提交（不展示学号） */
+/** 用户榜行：姓名 + 账号 + 班级/团队（R17 展示用，不展示学号）+ 生涯/本周 AC + 提交 + 最近提交 */
 export interface RankUserRow {
   kind: "user"
   rank: number
@@ -106,6 +106,12 @@ export interface RankUserRow {
   name: string
   username: string
   avatar: string
+  /** 当前行政班（B7：学生/教师/管理员行都可能为空） */
+  className: string
+  /** 当前选班班（无选班为空） */
+  electiveClassName: string
+  /** 当前团队（无团队为空） */
+  teamName: string
   acTotal: number
   submitTotal: number
   weekAc: number
@@ -157,6 +163,9 @@ export const mapUserRankRows = (
       name: item.name || item.username || `用户 ${userId}`,
       username: item.username || "",
       avatar: item.avatar || "",
+      className: String(item.className || ""),
+      electiveClassName: String(item.electiveClassName || ""),
+      teamName: String(item.teamName || ""),
       acTotal: toNumber(item.acCount),
       submitTotal: toNumber(item.submitCount),
       weekAc: weekAcOf(item),
