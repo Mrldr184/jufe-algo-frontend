@@ -83,6 +83,17 @@
 - **接口层**：`api.ts` 新增 `API.core.task.{list,detail,create,update,archive,manualCheck,stats,export,badge,archiveDetail}` 与 `API.admin.task.list`（字段以 openapi Task / AdminTask 为准）；新增 `utils/task.ts`（状态 / 来源文案、北京时间与 datetime-local 互转、进度百分比、刷新事件）与 `utils/taskDraft.ts`（表单草稿、提交转换、与后端一致的校验）；新增 `components/task/{TaskTargetPicker,TaskItemEditor}` 与 `components/home/MyTasksCard`；任务页移出 KeepAlive 白名单（返回列表时拉取最新进度）。
 - **已知接口缺口（已在 PR 说明，不改后端）**：① 后端没有教师可见的班级列表接口（F6 后台班级页再补），当前班级对象按班级 ID 添加，创建后在任务详情显示后端解析的班级名称；② 后端没有「人工确认记录列表」接口，撤销仅在确认后的本次页面会话内可用，刷新后需后续 member×item source 接口补齐。
 
+## 未发布（二期 F5：排行榜五维 / 班级详情 / 全组状态班级筛选 + 旧组收口）
+
+- **/rank 重写**（spec §10 / §11.2）：范围下拉「全站用户 / 全站班级 / 全站团队 / 指定班级 / 指定团队」+ 时间窗「生涯 / 本周」+ 分页 + 复制分享链接；URL `/rank?scope=class&id=xx`（班级详情）与 `scope=team&id=xx`（队内榜）可分享。
+- **五维榜单**：用户行显示姓名 / 账号 / 生涯 / 本周 AC / 提交数 / 最近提交（不展示学号）；班级行显示班级 / 类型 / 学期 / 人数 / 合计 AC / 人均 AC / 本周 AC（默认人均 AC 降序）；团队行显示团队 / 人数 / 合计 AC / 人均 AC / 本周 AC。本周窗前端按 `period.ac.thisWeek` 重排并重排 rank。
+- **指定班级同页 6 块**：汇总条 → 成员表（卡内滚动）→ 班内排行 Top10 → 热力图（每日 AC 合计，≤640 卡内横滑默认最近一周）+ 活跃人数曲线（内联 SVG）→ 任务完成情况（task/list 前端按 class target 过滤）→ 本班团队（class-teams）。班级下拉数据取 ranking mode=class，不依赖 B6。
+- **指定团队**：队内榜（mode=user&teamId + mode=team&teamId 汇总）。
+- **/coach/overview 班级筛选**：全部 / 行政班 / 选班班（数据取 ranking mode=class），复用 `mode=user&classId` + period/lastSubmitTime；保留「需关注优先 / AC 降序」。
+- **接口层**：`api.ts` ranking 扩展 mode=class、classId/teamId，新增 `classDetail` / `classTeams`；新增 `utils/rank.ts`（URL 解析与分享、分页、热力图整形、活跃曲线坐标、班级类型文案）；`utils/statistics.ts` 新增五维行映射与时间窗排序（旧映射保留给后台数据统计页）。
+- **旧组收口**：删除 Rank 旧「团队 Tab / 组名映射」、`Dashboard/Group.vue` 与 `/dashboard/group` 路由/入口、后台用户页分组弹窗、后台统计页「团队数量」卡、`API.user.group.*` / 分组类型 / 分组单测；`grep -r "/api/user/group/" src` 为空。
+- **单测**：新增 rank 纯函数与五维映射/本周排序/热力与曲线坐标断言（vitest 38 files / 308 tests）。
+
 ## 未发布（二期 F2：团队页 · 申请制 / 审批 / 红点）
 
 - **新增 `/teams` 团队页**（spec §7 / §11.2）：我的团队（成员 / 本周 AC / 人均 AC / 本周活跃 / 生涯 AC）+ 全站团队列表（搜索 + 分页）+ 我的申请状态；创建团队（自动成为组长）与申请加入（申请理由）使用 v11 风格 `AppModal` 弹窗。

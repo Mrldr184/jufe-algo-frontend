@@ -66,7 +66,8 @@ export const mapUserRankingRows = (
 }
 
 /**
- * 团队排名行映射：后端已按 group 聚合 ac/submit/members，前端不再逐团队请求 detail。
+ * 团队排名行映射（兼容旧「数据统计」后台页）：B5 起行字段为 teamId/teamName/totalAc/weekAc，
+ * 这里优先读新字段，旧 groupId/groupName 仅作历史兜底。
  * @param startRank 当前页首行的全局排名（(page-1)*pageSize+1）
  */
 export const mapTeamRankingRows = (
@@ -77,17 +78,161 @@ export const mapTeamRankingRows = (
     const members = toNumber(item.members)
     return {
       rank: startRank + index,
-      id: toNumber(item.groupId ?? item.id),
+      id: toNumber(item.teamId ?? item.id ?? item.groupId),
       avatar: item.avatar || "",
-      name: item.groupName || item.name || `团队 ${item.groupId ?? item.id}`,
+      name: item.teamName || item.groupName || item.name || `团队 ${item.teamId ?? item.id}`,
       subText: item.describe || "",
-      acTotal: toNumber(item.acCount),
+      acTotal: toNumber(item.totalAc ?? item.acCount),
       submitTotal: toNumber(item.submitCount),
       lastSubmit: lastSubmitText(item.lastSubmitTime),
       members,
       scoreMembers: members,
     }
   })
+}
+
+/* ------------------------------------------------------------------------- */
+/* F5 五维排行榜行（用户 / 班级 / 团队）与排序、分页（spec §10.2 / §10.4）        */
+/* ------------------------------------------------------------------------- */
+
+/** 排行榜时间窗：生涯 / 本周（spec §10.1） */
+export type RankWindow = "career" | "week"
+
+/** 用户榜行：姓名 + 账号 + 生涯/本周 AC + 提交 + 最近提交（不展示学号） */
+export interface RankUserRow {
+  kind: "user"
+  rank: number
+  id: number
+  name: string
+  username: string
+  avatar: string
+  acTotal: number
+  submitTotal: number
+  weekAc: number
+  lastSubmitTime: number
+}
+
+/** 班级榜行：班级 / 类型 / 学期 / 人数 / 合计 AC / 人均 AC / 本周 AC */
+export interface RankClassRow {
+  kind: "class"
+  rank: number
+  id: number
+  name: string
+  classType: string
+  term: string
+  members: number
+  totalAc: number
+  avgAc: number
+  weekAc: number
+}
+
+/** 团队榜行：团队 / 人数 / 合计 AC / 人均 AC / 本周 AC */
+export interface RankTeamRow {
+  kind: "team"
+  rank: number
+  id: number
+  name: string
+  members: number
+  totalAc: number
+  avgAc: number
+  weekAc: number
+}
+
+export type RankRow = RankUserRow | RankClassRow | RankTeamRow
+
+const weekAcOf = (item: CoreStatisticRankingItem): number =>
+  toNumber(item.period?.ac?.thisWeek ?? item.weekAc)
+
+/** 用户榜行映射（全站 / 班级内 / 团队内共用） */
+export const mapUserRankRows = (
+  items: CoreStatisticRankingItem[],
+  startRank = 1,
+): RankUserRow[] => {
+  return items.map((item, index) => {
+    const userId = toNumber(item.userId ?? item.id)
+    return {
+      kind: "user",
+      rank: startRank + index,
+      id: userId,
+      name: item.name || item.username || `用户 ${userId}`,
+      username: item.username || "",
+      avatar: item.avatar || "",
+      acTotal: toNumber(item.acCount),
+      submitTotal: toNumber(item.submitCount),
+      weekAc: weekAcOf(item),
+      lastSubmitTime: toNumber(item.lastSubmitTime),
+    }
+  })
+}
+
+/** 班级榜行映射（全站班级榜 / 单班过滤） */
+export const mapClassRankRows = (
+  items: CoreStatisticRankingItem[],
+  startRank = 1,
+): RankClassRow[] => {
+  return items.map((item, index) => {
+    const classId = toNumber(item.classId ?? item.id)
+    return {
+      kind: "class",
+      rank: startRank + index,
+      id: classId,
+      name: item.className || item.name || `班级 ${classId}`,
+      classType: String(item.classType || ""),
+      term: String(item.term || ""),
+      members: toNumber(item.members),
+      totalAc: toNumber(item.totalAc ?? item.acCount),
+      avgAc: toNumber(item.avgAc),
+      weekAc: toNumber(item.weekAc ?? item.period?.ac?.thisWeek),
+    }
+  })
+}
+
+/** 团队榜行映射（全站团队榜 / 单团队过滤） */
+export const mapTeamRankRows = (
+  items: CoreStatisticRankingItem[],
+  startRank = 1,
+): RankTeamRow[] => {
+  return items.map((item, index) => {
+    const teamId = toNumber(item.teamId ?? item.id)
+    return {
+      kind: "team",
+      rank: startRank + index,
+      id: teamId,
+      name: item.teamName || item.name || `团队 ${teamId}`,
+      members: toNumber(item.members),
+      totalAc: toNumber(item.totalAc ?? item.acCount),
+      avgAc: toNumber(item.avgAc),
+      weekAc: toNumber(item.weekAc ?? item.period?.ac?.thisWeek),
+    }
+  })
+}
+
+/** 排序指标：用户=生涯/本周 AC；班级/团队=人均（生涯窗）或本周 AC（本周窗） */
+const rankMetricOf = (row: RankRow, window: RankWindow): number => {
+  if (row.kind === "user") return window === "week" ? row.weekAc : row.acTotal
+  return window === "week" ? row.weekAc : row.avgAc
+}
+
+/** 次级排序指标：合计 AC（保证与后端「并列按合计 AC、ID 升序」口径一致） */
+const rankTieOf = (row: RankRow): number => (row.kind === "user" ? row.acTotal : row.totalAc)
+
+/**
+ * 按时间窗排序并重排 rank（后端默认按生涯排序；本周窗必须前端按 period.ac.thisWeek 重排）。
+ * 返回新数组，不修改入参；rank 从 startRank 开始连续编号。
+ */
+export const sortRankRows = <T extends RankRow>(
+  rows: readonly T[],
+  window: RankWindow,
+  startRank = 1,
+): T[] => {
+  const sorted = [...rows].sort((left, right) => {
+    const metricDiff = rankMetricOf(right, window) - rankMetricOf(left, window)
+    if (metricDiff !== 0) return metricDiff
+    const tieDiff = rankTieOf(right) - rankTieOf(left)
+    if (tieDiff !== 0) return tieDiff
+    return left.id - right.id
+  })
+  return sorted.map((row, index) => ({ ...row, rank: startRank + index }))
 }
 
 /** 后端热力图接口要求 YYYY-MM-DD（Asia/Shanghai）；统一由 date.ts 生成，禁止本地拼 YYYYMMDD。 */

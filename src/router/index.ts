@@ -89,7 +89,7 @@ const routes: RouteRecordRaw[] = [
     path: "/rank",
     name: "Rank",
     component: () => import("@/views/Rank.vue"),
-    meta: { title: "排行榜", subtitle: "全站 / 团队排名" },
+    meta: { title: "排行榜", subtitle: "全站 / 班级 / 团队 · 可分享" },
   },
   {
     // 二期团队（申请制）：我的团队 + 全站团队列表 + 我的申请。
@@ -110,7 +110,7 @@ const routes: RouteRecordRaw[] = [
     name: "CoachOverview",
     component: () => import("@/views/CoachOverview.vue"),
     beforeEnter: teacherGuard,
-    meta: { title: "全组状态", subtitle: "成员与本周训练概览" },
+    meta: { title: "全组状态", subtitle: "班级筛选 · 成员与本周训练概览" },
   },
   {
     // 二期文化：5 栏目（4 文章栏目 + 荣誉墙结构化记录）、投稿/审核、荣誉墙、我的收藏。
@@ -191,11 +191,6 @@ const routes: RouteRecordRaw[] = [
     redirect: "/dashboard/statistics",
     meta: { title: "后台管理", subtitle: "管理员后台" },
     children: [
-      {
-        path: "group",
-        name: "Group",
-        component: () => import("@/views/Dashboard/Group.vue"),
-      },
       {
         path: "user",
         name: "User",

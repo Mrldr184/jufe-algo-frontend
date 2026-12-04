@@ -15,13 +15,7 @@ import {
   type PluginAuthorizeCodeRequest,
   type PluginAuthorizeCodeResult,
 } from "./pluginSync"
-import {
-  isLastPage,
-  MAX_PAGE_FETCH,
-  mergePageItems,
-  normalizePageSize,
-  totalPagesOf,
-} from "./pagination"
+import { normalizePageSize } from "./pagination"
 import type { User as UserProfileGetByIdResponse, platform } from "./type"
 
 const recordLocalPasswordChangeSuccess = (userId: number) => {
@@ -495,24 +489,50 @@ export interface CoreStatisticPeriodItem {
   [property: string]: any
 }
 
-/** 批量排行榜请求（GET /core/statistic/ranking，后端一次聚合全站指标，替代逐人 N+1 请求）。 */
+/** 排行榜模式：用户 / 班级 / 团队（B5 重写，spec §10.2）。 */
+export type RankingMode = "user" | "class" | "team"
+
+/**
+ * 批量排行榜请求（GET /core/statistic/ranking，后端一次聚合 + 内存分页，pageSize ≤50）。
+ * mode=user 支持 classId（班级内用户榜）或 teamId（团队内用户榜），二者不能同时指定；
+ * mode=class/team 时对应 id 作为单对象过滤。
+ */
 export interface CoreStatisticRankingRequest {
-  mode?: "user" | "team"
+  mode?: RankingMode | string
+  classId?: number
+  teamId?: number
   page?: number
   pageSize?: number
   [property: string]: any
 }
 
-/** 排行榜行：用户模式含 userId/username/period；团队模式含 groupId/groupName/members。 */
+/**
+ * 排行榜行（B5 契约）：
+ * - user 行：userId/username/name/avatar/acCount/submitCount/lastSubmitTime/period；
+ * - class 行：classId/className(=name)/classType/term/members/totalAc/avgAc/weekAc；
+ * - team 行：teamId/teamName(=name)/members/totalAc/avgAc/weekAc。
+ * groupId/groupName 为旧字段（已在 B5 标注 deprecated，恒 0/空，下一版删除），前端只读新字段。
+ */
 export interface CoreStatisticRankingItem {
   id: number
   userId?: number
   username?: string
   name: string
   avatar: string
-  groupId: number
+  /** @deprecated 旧分组已下线，恒为 0；请读 classId / teamId */
+  groupId?: number
+  /** @deprecated 旧分组名恒为空；请读 className / teamName */
   groupName?: string
   describe?: string
+  classId?: number
+  className?: string
+  classType?: "admin" | "elective" | string
+  term?: string
+  teamId?: number
+  teamName?: string
+  totalAc?: number
+  avgAc?: number
+  weekAc?: number
   acCount: number
   submitCount: number
   lastSubmitTime: number
@@ -522,7 +542,7 @@ export interface CoreStatisticRankingItem {
 }
 
 export interface CoreStatisticRankingData {
-  mode: "user" | "team"
+  mode: RankingMode | string
   page: number
   pageSize: number
   total: number
@@ -537,73 +557,80 @@ export interface CoreStatisticRankingResponse {
   [property: string]: any
 }
 
-export interface UserProfileMoveGroupRequest {
-  userId: number
-  groupId: number
+/** 班级详情 — 汇总条（GET /core/statistic/class-detail，spec §10.4）。 */
+export interface CoreStatisticClassDetailSummary {
+  classId: number
+  className: string
+  /** admin=行政班 / elective=选班班 */
+  classType: string
+  term: string
+  members: number
+  totalAc: number
+  /** 人均生涯 AC（向下取整） */
+  avgAc: number
+  weekAc: number
 }
 
-export interface UserProfileMoveGroupResponse {
-  code: string
-  message: string
-}
-
-export interface UserGroupListResponse {
-  list: Group[]
-  total: number
-  totalPage: number
-  currentPage: number
-  [property: string]: any
-}
-
-export interface Group {
-  describe: string
-  id: number
-  name: string
-  users: UserGroupUser[]
-  [property: string]: any
-}
-
-export interface UserGroupCreateRequest {
-  name: string
-  describe: string
-}
-
-export interface UserGroupCreateResponse {
-  id: number
-  message: string
-}
-
-export interface UserGroupDeleteResponse {
-  success: boolean
-}
-
-export interface UserGroupUpdateRequest {
-  id: number
-  name: string
-  describe: string
-}
-
-export interface UserGroupUpdateResponse {
-  success: boolean
-}
-
-export interface UserGroupGetResponse {
-  describe: string
-  avatar?: string
-  id: number
-  name: string
-  ownerId?: number
-  users: UserGroupUser[]
-  [property: string]: any
-}
-
-export interface UserGroupUser {
-  avatar: string
-  groupId: number
-  lastSubmit: string
-  name: string
+/** 班级成员行（同时作为班内榜，按生涯 AC 降序；不返回学号） */
+export interface CoreStatisticClassMemberRow {
+  rank: number
   userId: number
   username: string
+  name: string
+  avatar: string
+  totalAc: number
+  weekAc: number
+  /** 最近提交 Unix 秒（无提交为 0） */
+  lastSubmitTime: number
+}
+
+/** 每日序列点（热力图 / 活跃曲线用，上海自然日 YYYY-MM-DD） */
+export interface CoreStatisticDailyPoint {
+  date: string
+  count: number
+}
+
+export interface CoreStatisticClassDetailData {
+  summary: CoreStatisticClassDetailSummary
+  /** 成员表 = 班内榜；按生涯 AC 降序 */
+  members: CoreStatisticClassMemberRow[]
+  /** 近 365 天每日 AC 合计（力扣无历史逐日 AC，只含 submit_logs 明细） */
+  dailyAc: CoreStatisticDailyPoint[]
+  /** 近 365 天每日活跃人数（任意提交 ∪ 力扣日汇总，按用户去重） */
+  dailyActive: CoreStatisticDailyPoint[]
+}
+
+export interface CoreStatisticClassDetailResponse {
+  code: number
+  message: string
+  data: CoreStatisticClassDetailData
+  [property: string]: any
+}
+
+/** 本班团队行（队长当前属于该班的 active 团队，class-teams） */
+export interface CoreStatisticClassTeamRow {
+  teamId: number
+  teamName: string
+  leaderId: number
+  leaderName: string
+  members: number
+  totalAc: number
+  avgAc: number
+  weekAc: number
+}
+
+export interface CoreStatisticClassTeamsData {
+  classId: number
+  className: string
+  classType: string
+  term: string
+  teams: CoreStatisticClassTeamRow[]
+}
+
+export interface CoreStatisticClassTeamsResponse {
+  code: number
+  message: string
+  data: CoreStatisticClassTeamsData
   [property: string]: any
 }
 
@@ -2480,22 +2507,6 @@ export default class API {
           { total: 0, totalPage: 0, currentPage: page, list: [] },
         )
       },
-      moveGroup: async (request: UserProfileMoveGroupRequest): Promise<stdResponse> => {
-        return apiCall(
-          () =>
-            httpClient.post<UserProfileMoveGroupResponse>(
-              "/api/user/profile/move-group",
-              request,
-              {},
-            ),
-          (response) => {
-            if (response.status !== 200) return { message: "移动用户组失败" }
-            return { message: response.data.message || "移动用户组成功" }
-          },
-          "移动用户组失败",
-          null,
-        )
-      },
       setEmailEnabled: async (userId: number, enabled: boolean): Promise<stdResponse> => {
         return apiCall(
           () => httpClient.post("/api/user/profile/set-email-enabled", { userId, enabled }),
@@ -2529,134 +2540,6 @@ export default class API {
           },
           "设置角色失败",
           null,
-        )
-      },
-    },
-    group: {
-      /**
-       * 分组列表（BIZ-15）：后端 `group.ListRequest` 只认 `page`/`size`（不是 pageNum/pageSize），
-       * 且 `ListReply` 只有 list/total、没有 totalPage；前端不要依赖 totalPage 字段。
-       */
-      list: async (page: number, pageSize = 5): Promise<stdResponse<UserGroupListResponse>> => {
-        const size = normalizePageSize(pageSize, 5)
-        return apiCall<UserGroupListResponse>(
-          () =>
-            httpClient.get<UserGroupListResponse>("/api/user/group/list", {
-              params: { page, size },
-            }),
-          (response) => {
-            if (response.status !== 200) return { message: "获取分组列表失败" }
-            const body = response.data || {}
-            const total = Number((body as any).total) || 0
-            return {
-              data: {
-                list: Array.isArray(body.list) ? body.list : [],
-                total,
-                totalPage: totalPagesOf(total, size),
-                currentPage: page,
-              },
-              message: body.message || "获取分组列表成功",
-            }
-          },
-          "获取分组列表失败",
-          { list: [], total: 0, totalPage: 0, currentPage: page },
-        )
-      },
-      /**
-       * 拉取全部分组（BIZ-15）：循环取页直到“本页条数 < size”为止，不依赖 totalPage。
-       * 供教练下拉框、组筛选等需要全量的场景使用。
-       */
-      listAll: async (pageSize = 100): Promise<stdResponse<UserGroupListResponse>> => {
-        const size = normalizePageSize(pageSize, 100)
-        const pages: Group[][] = []
-        let total = 0
-        const stdRes: stdResponse<UserGroupListResponse> = {
-          message: "",
-          success: false,
-          data: { list: [], total: 0, totalPage: 0, currentPage: 1 },
-        }
-        try {
-          for (let page = 1; page <= MAX_PAGE_FETCH; page += 1) {
-            const response = await httpClient.get("/api/user/group/list", {
-              params: { page, size },
-            })
-            const body = response.data || {}
-            const failure = readBusinessFailure(body)
-            if (failure.failed) {
-              stdRes.message = failure.message || "获取分组列表失败"
-              return stdRes
-            }
-            const list: Group[] = Array.isArray(body.list) ? body.list : []
-            total = Math.max(total, Number(body.total) || 0)
-            pages.push(list)
-            if (isLastPage(list.length, size)) break
-          }
-          stdRes.success = true
-          stdRes.message = "获取分组列表成功"
-          stdRes.data = {
-            list: mergePageItems(pages, (item) => Number((item as Group).id)),
-            total,
-            totalPage: totalPagesOf(total, size),
-            currentPage: 1,
-          }
-        } catch (error: any) {
-          logApiError(error)
-          stdRes.message = normalizeApiError(error, "获取分组列表失败")
-        }
-        return stdRes
-      },
-      create: async (
-        request: UserGroupCreateRequest,
-      ): Promise<stdResponse<UserGroupCreateResponse>> => {
-        return apiCall<UserGroupCreateResponse>(
-          () => httpClient.post<UserGroupCreateResponse>("/api/user/group/create", request, {}),
-          (response) => {
-            if (response.status !== 200) return { message: "创建分组失败" }
-            return {
-              data: response.data,
-              message: response.data.message || "创建分组成功",
-            }
-          },
-          "创建分组失败",
-          { id: 0, message: "" },
-        )
-      },
-      delete: async (id: number): Promise<stdResponse<UserGroupDeleteResponse>> => {
-        return apiCall<UserGroupDeleteResponse>(
-          () => httpClient.post<UserGroupDeleteResponse>(`/api/user/group/delete`, { id }),
-          (response) => {
-            if (!response.data.success) return { message: "删除分组失败" }
-            return { data: response.data, message: "删除分组成功" }
-          },
-          "删除分组失败",
-          { success: false },
-        )
-      },
-      update: async (
-        request: UserGroupUpdateRequest,
-      ): Promise<stdResponse<UserGroupUpdateResponse>> => {
-        return apiCall<UserGroupUpdateResponse>(
-          () => httpClient.post<UserGroupUpdateResponse>(`/api/user/group/update`, request, {}),
-          (response) => {
-            if (response.status !== 200) return { message: "更新分组失败" }
-            return { data: response.data, message: "更新分组成功" }
-          },
-          "更新分组失败",
-          { success: false },
-        )
-      },
-      get: async (id: number): Promise<stdResponse<UserGroupGetResponse>> => {
-        return apiCall<UserGroupGetResponse>(
-          () =>
-            httpClient.get<UserGroupGetResponse>(`/api/user/group/get`, {
-              params: { id },
-            }),
-          (response) => {
-            if (response.status !== 200) return { message: "获取分组失败" }
-            return { data: response.data, message: "获取分组成功" }
-          },
-          "获取分组失败",
-          { id: 0, name: "", describe: "", users: [] },
         )
       },
     },
@@ -4361,34 +4244,126 @@ export default class API {
           { code: "", data: { ac: emptyPeriodItem, submit: emptyPeriodItem } },
         )
       },
+      /**
+       * 批量排行榜（B5）：mode=user|class|team + 可选 classId/teamId + 内存分页（pageSize ≤50）。
+       * 后端返回 { code,message,data:{mode,page,pageSize,total,list} }；本封装只做参数归一。
+       */
       ranking: async (
         request: CoreStatisticRankingRequest = {},
       ): Promise<stdResponse<CoreStatisticRankingResponse>> => {
-        const mode = request.mode === "team" ? "team" : "user"
+        const mode: RankingMode =
+          request.mode === "class" ? "class" : request.mode === "team" ? "team" : "user"
+        const page = Math.max(1, Math.floor(Number(request.page) || 1))
+        const pageSize = normalizePageSize(request.pageSize, 50, 50)
+        const params: Record<string, string | number> = { mode, page, pageSize }
+        const classId = Math.floor(Number(request.classId) || 0)
+        const teamId = Math.floor(Number(request.teamId) || 0)
+        if (classId > 0) params.classId = classId
+        if (teamId > 0) params.teamId = teamId
         return apiCall<CoreStatisticRankingResponse>(
-          () =>
-            httpClient.get<CoreStatisticRankingResponse>("/api/core/statistic/ranking", {
-              params: request,
-            }),
+          () => httpClient.get("/api/core/statistic/ranking", { params }),
           (response) => {
             if (response.status !== 200) return { message: "获取排行榜失败" }
+            const body = response.data || {}
+            const data = body.data || {}
             return {
-              data: response.data,
-              message: response.data.message || "获取排行榜成功",
+              data: {
+                code: Number(body.code) || 0,
+                message: String(body.message || ""),
+                data: {
+                  mode: String(data.mode || mode),
+                  page: Number(data.page) || page,
+                  pageSize: Number(data.pageSize) || pageSize,
+                  total: Number(data.total) || 0,
+                  list: Array.isArray(data.list) ? data.list : [],
+                },
+              },
+              message: body.message || "获取排行榜成功",
             }
           },
           "获取排行榜失败",
           {
             code: 0,
             message: "",
-            data: {
-              mode,
-              page: request.page || 1,
-              pageSize: request.pageSize || 10,
-              total: 0,
-              list: [],
-            },
+            data: { mode, page, pageSize, total: 0, list: [] },
           },
+        )
+      },
+      /** 班级详情（spec §10.4）：汇总条 + 成员表（班内榜）+ 近 365 天每日 AC 合计 / 活跃人数。 */
+      classDetail: async (classId: number): Promise<stdResponse<CoreStatisticClassDetailData>> => {
+        const id = Math.floor(Number(classId) || 0)
+        return apiCall<CoreStatisticClassDetailData>(
+          () =>
+            httpClient.get("/api/core/statistic/class-detail", {
+              params: { classId: id },
+            }),
+          (response) => {
+            if (response.status !== 200) return { message: "获取班级详情失败" }
+            const body = response.data || {}
+            const data = body.data || {}
+            const summary = data.summary || {}
+            return {
+              data: {
+                summary: {
+                  classId: Number(summary.classId) || id,
+                  className: String(summary.className || ""),
+                  classType: String(summary.classType || ""),
+                  term: String(summary.term || ""),
+                  members: Number(summary.members) || 0,
+                  totalAc: Number(summary.totalAc) || 0,
+                  avgAc: Number(summary.avgAc) || 0,
+                  weekAc: Number(summary.weekAc) || 0,
+                },
+                members: Array.isArray(data.members) ? data.members : [],
+                dailyAc: Array.isArray(data.dailyAc) ? data.dailyAc : [],
+                dailyActive: Array.isArray(data.dailyActive) ? data.dailyActive : [],
+              },
+              message: body.message || "获取班级详情成功",
+            }
+          },
+          "获取班级详情失败",
+          {
+            summary: {
+              classId: id,
+              className: "",
+              classType: "",
+              term: "",
+              members: 0,
+              totalAc: 0,
+              avgAc: 0,
+              weekAc: 0,
+            },
+            members: [],
+            dailyAc: [],
+            dailyActive: [],
+          },
+        )
+      },
+      /** 本班团队（class-teams）：队长当前属于该班的 active 团队 + 团队统计。 */
+      classTeams: async (classId: number): Promise<stdResponse<CoreStatisticClassTeamsData>> => {
+        const id = Math.floor(Number(classId) || 0)
+        return apiCall<CoreStatisticClassTeamsData>(
+          () =>
+            httpClient.get("/api/core/statistic/class-teams", {
+              params: { classId: id },
+            }),
+          (response) => {
+            if (response.status !== 200) return { message: "获取本班团队失败" }
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: {
+                classId: Number(data.classId) || id,
+                className: String(data.className || ""),
+                classType: String(data.classType || ""),
+                term: String(data.term || ""),
+                teams: Array.isArray(data.teams) ? data.teams : [],
+              },
+              message: body.message || "获取本班团队成功",
+            }
+          },
+          "获取本班团队失败",
+          { classId: id, className: "", classType: "", term: "", teams: [] },
         )
       },
       platformPeriod: async (

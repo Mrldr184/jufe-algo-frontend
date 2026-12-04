@@ -22,9 +22,7 @@
                 <th style="width: 60px">头像</th>
                 <th style="width: 120px">用户名</th>
                 <th style="width: 120px">昵称</th>
-                <th style="width: 120px">
-                  {{ userStore.isCoach ? "分组" : "角色" }}
-                </th>
+                <th style="width: 120px">角色</th>
                 <th style="width: 240px">最后提交日期</th>
                 <th>操作</th>
               </tr>
@@ -43,16 +41,14 @@
                   {{ item.name }}
                 </td>
                 <td @click="router.push(`/profile?id=${item.userId}`)">
-                  {{ userStore.isCoach ? getGroupName(item.groupId) : getRoleName(item.roleId) }}
+                  {{ getRoleName(item.roleId) }}
                 </td>
                 <td @click="router.push(`/profile?id=${item.userId}`)">
                   {{ formatDate(item.lastSubmit) }}
                 </td>
                 <td>
                   <div class="actions" @click.stop>
-                    <button class="btn btn-primary" @click="openEditModal(item)">
-                      {{ userStore.isAdmin ? "改角色" : "改分组" }}
-                    </button>
+                    <button class="btn btn-primary" @click="openEditModal(item)">改角色</button>
                     <button
                       v-if="userStore.isAdmin"
                       class="btn btn-primary"
@@ -209,42 +205,6 @@
     </div>
   </div>
 
-  <!-- 分组选择弹窗 -->
-  <div class="modal-overlay" v-if="showGroupModal" @click="closeGroupModal">
-    <div class="modal" @click.stop>
-      <div class="modal-header">
-        <span>更改用户分组</span>
-        <button class="modal-close" @click="closeGroupModal">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="modal-user">
-          <span class="label">用户：</span>
-          <span>{{ selectedUser?.name }} ({{ selectedUser?.username }})</span>
-        </div>
-        <div class="modal-role">
-          <span class="label">分组：</span>
-          <div class="role-options">
-            <div
-              v-for="group in groups"
-              :key="group.id"
-              class="role-option"
-              :class="{ active: selectedGroupId === group.id }"
-              @click="selectedGroupId = group.id"
-            >
-              {{ group.name }}
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-primary" @click="handleGroupConfirm" :disabled="groupLoading">
-          确认
-        </button>
-        <button class="btn" @click="closeGroupModal">取消</button>
-      </div>
-    </div>
-  </div>
-
   <!-- 管理员重置密码弹窗 -->
   <div class="modal-overlay" v-if="showPasswordModal" @click="closePasswordModal">
     <div class="modal" @click.stop>
@@ -366,7 +326,6 @@ interface Response {
 
 interface User {
   avatar: string
-  groupId: number
   lastSubmit: string
   name: string
   roleId?: number
@@ -389,12 +348,6 @@ const showRoleModal = ref(false)
 const selectedUser = ref<User | null>(null)
 const selectedRoleId = ref<number>(0)
 const roleLoading = ref(false)
-
-// 分组相关
-const groups = ref<{ id: number; name: string }[]>([])
-const showGroupModal = ref(false)
-const selectedGroupId = ref<number>(0)
-const groupLoading = ref(false)
 
 const showPasswordModal = ref(false)
 const selectedPasswordUser = ref<User | null>(null)
@@ -456,11 +409,6 @@ const getRoleName = (roleId: number | undefined) => {
   return role?.name || `角色${roleId}`
 }
 
-const getGroupName = (groupId: number) => {
-  const group = groups.value.find((g) => g.id === groupId)
-  return group?.name || `组${groupId}`
-}
-
 const loadRoles = async () => {
   const response = await API.user.role.list()
   if (response.success) {
@@ -470,30 +418,12 @@ const loadRoles = async () => {
 
 const openEditModal = async (user: User) => {
   selectedUser.value = user
-  if (userStore.isAdmin) {
-    // 获取完整用户信息（包含 roleId）
-    const resp = await API.user.profile.getById(Number(user.userId))
-    if (resp.success && resp.data.roleId !== undefined) {
-      selectedRoleId.value = resp.data.roleId
-    }
-    showRoleModal.value = true
-  } else {
-    // 教练：获取分组列表 + 当前用户分组
-    selectedGroupId.value = user.groupId
-    await loadGroups()
-    showGroupModal.value = true
+  // 获取完整用户信息（包含 roleId）
+  const resp = await API.user.profile.getById(Number(user.userId))
+  if (resp.success && resp.data.roleId !== undefined) {
+    selectedRoleId.value = resp.data.roleId
   }
-}
-
-// BIZ-15：后端 group.ListReply 没有 totalPage，且只认 page/size；
-// 统一走 listAll（循环取页直到不足一页）拿到全量分组，修复"下拉只有第一页"。
-const loadGroups = async () => {
-  const response = await API.user.group.listAll()
-  if (!response.success) {
-    Toast.stdResponse(response, false)
-    return
-  }
-  groups.value = response.data.list.map((g) => ({ id: g.id, name: g.name }))
+  showRoleModal.value = true
 }
 
 const closeRoleModal = () => {
@@ -518,31 +448,6 @@ const handleRoleConfirm = async () => {
   } finally {
     // BIZ-06：失败也恢复按钮。
     roleLoading.value = false
-  }
-}
-
-const closeGroupModal = () => {
-  showGroupModal.value = false
-  selectedUser.value = null
-  selectedGroupId.value = 0
-}
-
-const handleGroupConfirm = async () => {
-  if (!selectedUser.value) return
-  groupLoading.value = true
-  try {
-    const response = await API.user.profile.moveGroup({
-      userId: Number(selectedUser.value.userId),
-      groupId: selectedGroupId.value,
-    })
-    Toast.stdResponse(response)
-    if (response.success) {
-      closeGroupModal()
-      refresh()
-    }
-  } finally {
-    // BIZ-06：失败也恢复按钮。
-    groupLoading.value = false
   }
 }
 
@@ -782,7 +687,6 @@ const refresh = () => {
 onMounted(() => {
   getData(1)
   loadRoles()
-  loadGroups()
   fetchSpiderJobs()
 })
 </script>

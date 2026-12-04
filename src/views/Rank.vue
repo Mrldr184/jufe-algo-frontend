@@ -1,240 +1,1701 @@
 <template>
   <div class="stack">
-    <div class="seg-tabs" role="tablist" aria-label="排行榜视图">
-      <button
-        type="button"
-        class="t"
-        role="tab"
-        :class="{ on: mode === 'user' }"
-        :aria-selected="mode === 'user'"
-        @click="switchMode('user')"
-      >
-        用户
-      </button>
-      <button
-        type="button"
-        class="t"
-        role="tab"
-        :class="{ on: mode === 'team' }"
-        :aria-selected="mode === 'team'"
-        @click="switchMode('team')"
-      >
-        团队
-      </button>
+    <!-- 范围下拉 + 时间窗 + 分享（spec §10.1；URL /rank?scope=class&id=xx 可分享） -->
+    <div class="strip rank-toolbar">
+      <div class="gap-cell rank-range">
+        <span class="lb">范围</span>
+        <select
+          class="inp rank-select"
+          name="rankRange"
+          aria-label="排行榜范围"
+          :value="rangeSelectValue"
+          @change="onRangeChange"
+        >
+          <option v-for="option in RANK_RANGE_OPTIONS" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+        <select
+          v-if="range === 'class-detail'"
+          class="inp rank-select rank-select-target"
+          name="rankClass"
+          aria-label="选择班级"
+          :value="String(targetId)"
+          @change="onClassPick"
+        >
+          <option value="0" disabled>
+            {{ classOptionsLoading ? "班级加载中…" : "选择班级" }}
+          </option>
+          <option v-for="item in classOptions" :key="item.id" :value="String(item.id)">
+            {{ item.name }} · {{ classTypeLabel(item.classType) }}
+          </option>
+        </select>
+        <select
+          v-if="range === 'team-detail'"
+          class="inp rank-select rank-select-target"
+          name="rankTeam"
+          aria-label="选择团队"
+          :value="String(targetId)"
+          @change="onTeamPick"
+        >
+          <option value="0" disabled>
+            {{ teamOptionsLoading ? "团队加载中…" : "选择团队" }}
+          </option>
+          <option v-for="item in teamOptions" :key="item.id" :value="String(item.id)">
+            {{ item.name }}
+          </option>
+        </select>
+      </div>
+      <span class="sep"></span>
+      <div class="seg-tabs strip-seg" role="group" aria-label="时间窗">
+        <button
+          type="button"
+          class="t"
+          :class="{ on: rankWindow === 'career' }"
+          :aria-pressed="rankWindow === 'career'"
+          @click="setWindow('career')"
+        >
+          生涯
+        </button>
+        <button
+          type="button"
+          class="t"
+          :class="{ on: rankWindow === 'week' }"
+          :aria-pressed="rankWindow === 'week'"
+          @click="setWindow('week')"
+        >
+          本周
+        </button>
+      </div>
+      <div class="rank-actions">
+        <span v-if="currentTitle" class="rank-current" :title="currentTitle">{{
+          currentTitle
+        }}</span>
+        <AppButton size="sm" :disabled="shareBusy" @click="copyShareLink">复制分享链接</AppButton>
+        <AppButton size="sm" :disabled="anyLoading" @click="reload">刷新</AppButton>
+      </div>
     </div>
 
-    <LoadingState v-if="loading" title="排行榜" subtitle="按刷题数" />
-
-    <div v-else class="card">
+    <!-- 全站用户 / 全站班级 / 全站团队 榜单 -->
+    <section v-if="isListView" class="card">
       <div class="card-h">
-        <div class="card-t">排行榜</div>
-        <div class="card-s">按刷题数</div>
+        <div class="card-t">{{ listTitle }}</div>
+        <div class="card-s hide-640">{{ listSubtitle }}</div>
+        <div class="r">
+          <span v-if="listLoading" class="spin" aria-hidden="true"></span>
+          <span class="muted num">{{ windowLabel }} · 共 {{ sortedRows.length }} 条</span>
+        </div>
       </div>
       <div class="card-b">
-        <ErrorState v-if="errorText" title="排行榜加载失败" :message="errorText" @retry="retry" />
+        <div v-if="listLoading" class="load-b"></div>
+        <ErrorState
+          v-else-if="listError"
+          :title="listTitle + '加载失败'"
+          :message="listError"
+          @retry="reload"
+        />
         <EmptyState
-          v-else-if="rows.length === 0"
-          :icon="mode === 'team' ? 'inbox' : 'trophy'"
-          :title="mode === 'team' ? '还没有团队' : '暂无排行数据'"
-          :description="
-            mode === 'team'
-              ? '新建团队后，成员会按团队汇总排名。'
-              : '等同学们提交后，这里会出现全站排行。'
-          "
-        >
-          <AppButton v-if="mode === 'team'" variant="primary" size="sm" @click="goTeam">
-            新建团队
-          </AppButton>
-        </EmptyState>
+          v-else-if="sortedRows.length === 0"
+          :icon="listMode === 'user' ? 'trophy' : 'inbox'"
+          :title="listEmptyTitle"
+          :description="listEmptyDescription"
+        />
         <template v-else>
-          <div class="tbl th rkrow">
-            <span>排名</span>
-            <span>{{ mode === "user" ? "用户" : "团队" }}</span>
-            <span class="hide-1024">{{ mode === "user" ? "组" : "成员" }}</span>
-            <span class="num">刷题数</span>
-            <span class="num hide-640">提交数</span>
-          </div>
-          <div
-            v-for="row in rows"
-            :key="rowKey(row)"
-            class="tbl rkrow"
-            :class="{ top3: row.rank <= 3 }"
-          >
-            <span class="num">{{ row.rank }}</span>
-            <span class="who">
-              <span class="nm" :title="row.name">{{ row.name }}</span>
-              <span v-if="isMe(row)" class="me-tag">我</span>
-            </span>
-            <span class="muted hide-1024 group-cell" :title="groupColumn(row)">{{
-              groupColumn(row)
-            }}</span>
-            <span class="num">{{ row.acTotal }}</span>
-            <span class="num hide-640">{{ row.submitTotal }}</span>
+          <!-- 用户榜：姓名 / 账号（不展示学号），生涯与本周 AC 双列 -->
+          <template v-if="listMode === 'user'">
+            <div class="tbl th urrow">
+              <span>排名</span>
+              <span>用户</span>
+              <span class="num">生涯 AC</span>
+              <span class="num">本周 AC</span>
+              <span class="num hide-1024">提交数</span>
+              <span class="num hide-640">最近提交</span>
+            </div>
+            <router-link
+              v-for="row in pageUserRows"
+              :key="'user-' + row.id"
+              class="tbl urrow"
+              :class="{ top3: row.rank <= 3 }"
+              :to="'/profile?id=' + row.id"
+            >
+              <span class="num">{{ row.rank }}</span>
+              <span class="who">
+                <span class="avatar">
+                  <img v-if="row.avatar" :src="row.avatar" alt="" />
+                  <template v-else>{{ row.name.slice(0, 1) }}</template>
+                </span>
+                <span class="nm" :title="row.name">{{ row.name }}</span>
+                <span class="gp hide-640" :title="'@' + row.username">@{{ row.username }}</span>
+                <span v-if="isMe(row.id)" class="me-tag">我</span>
+              </span>
+              <span class="num">{{ row.acTotal }}</span>
+              <span class="num">{{ row.weekAc }}</span>
+              <span class="num hide-1024">{{ row.submitTotal }}</span>
+              <span class="num hide-640">{{ formatRankDateTime(row.lastSubmitTime) }}</span>
+            </router-link>
+          </template>
+
+          <!-- 班级榜：班级 / 类型 / 学期 / 人数 / 合计 AC / 人均 AC / 本周 AC -->
+          <template v-else-if="listMode === 'class'">
+            <div class="tbl th clrow">
+              <span>排名</span>
+              <span>班级</span>
+              <span class="hide-640">类型</span>
+              <span class="hide-1024">学期</span>
+              <span class="num">人数</span>
+              <span class="num hide-1024">合计 AC</span>
+              <span class="num">人均 AC</span>
+              <span class="num">本周 AC</span>
+            </div>
+            <button
+              v-for="row in pageClassRows"
+              :key="'class-' + row.id"
+              type="button"
+              class="tbl clrow clrow-btn"
+              :class="{ top3: row.rank <= 3 }"
+              :title="'查看 ' + row.name + ' 班级详情'"
+              @click="openClassDetail(row.id)"
+            >
+              <span class="num">{{ row.rank }}</span>
+              <span class="who">
+                <span class="nm" :title="row.name">{{ row.name }}</span>
+              </span>
+              <span class="hide-640">
+                <span class="badge" :class="classTypeBadgeClass(row.classType)">{{
+                  classTypeLabel(row.classType)
+                }}</span>
+              </span>
+              <span class="muted num hide-1024">{{ row.term || "—" }}</span>
+              <span class="num">{{ row.members }}</span>
+              <span class="num hide-1024">{{ row.totalAc }}</span>
+              <span class="num">{{ row.avgAc }}</span>
+              <span class="num">{{ row.weekAc }}</span>
+            </button>
+          </template>
+
+          <!-- 团队榜：团队 / 人数 / 合计 AC / 人均 AC / 本周 AC -->
+          <template v-else>
+            <div class="tbl th tmrow">
+              <span>排名</span>
+              <span>团队</span>
+              <span class="num">人数</span>
+              <span class="num hide-640">合计 AC</span>
+              <span class="num">人均 AC</span>
+              <span class="num">本周 AC</span>
+            </div>
+            <button
+              v-for="row in pageTeamRows"
+              :key="'team-' + row.id"
+              type="button"
+              class="tbl tmrow tmrow-btn"
+              :class="{ top3: row.rank <= 3 }"
+              :title="'查看 ' + row.name + ' 队内榜'"
+              @click="openTeamDetail(row.id)"
+            >
+              <span class="num">{{ row.rank }}</span>
+              <span class="who">
+                <span class="nm" :title="row.name">{{ row.name }}</span>
+              </span>
+              <span class="num">{{ row.members }}</span>
+              <span class="num hide-640">{{ row.totalAc }}</span>
+              <span class="num">{{ row.avgAc }}</span>
+              <span class="num">{{ row.weekAc }}</span>
+            </button>
+          </template>
+
+          <div v-if="listTotalPages > 1" class="pager">
+            <AppButton
+              size="sm"
+              :disabled="listLoading || state.page <= 1"
+              @click="changePage(state.page - 1)"
+            >
+              上一页
+            </AppButton>
+            <span class="muted num">第 {{ state.page }} / {{ listTotalPages }} 页</span>
+            <AppButton
+              size="sm"
+              :disabled="listLoading || state.page >= listTotalPages"
+              @click="changePage(state.page + 1)"
+            >
+              下一页
+            </AppButton>
           </div>
         </template>
       </div>
-    </div>
+    </section>
+
+    <!-- 指定班级：6 块（汇总 → 成员表 → 班内排行 → 热力图/活跃曲线 → 任务 → 本班团队） -->
+    <template v-else-if="range === 'class-detail'">
+      <LoadingState
+        v-if="classDetailLoading && !classDetail"
+        title="班级详情"
+        subtitle="正在加载汇总、成员与每日数据"
+      />
+      <div v-else-if="classDetailError" class="card">
+        <ErrorState title="班级详情加载失败" :message="classDetailError" @retry="reload" />
+      </div>
+      <template v-else-if="classDetail">
+        <section class="card class-summary">
+          <div class="card-h">
+            <div class="card-t" :title="classSummary.className">
+              {{ classSummary.className || "班级详情" }}
+            </div>
+            <span class="badge" :class="classTypeBadgeClass(classSummary.classType)">{{
+              classTypeLabel(classSummary.classType)
+            }}</span>
+            <div class="card-s">{{ classSummary.term || "学期未设置" }}</div>
+            <div class="r">
+              <router-link class="link rank-back" :to="classListLink">← 全站班级</router-link>
+            </div>
+          </div>
+          <div class="card-b">
+            <div class="rank-metrics">
+              <div class="m">
+                <span>人数</span><b>{{ classSummary.members }}</b>
+              </div>
+              <div class="m">
+                <span>合计 AC</span><b>{{ classSummary.totalAc }}</b>
+              </div>
+              <div class="m">
+                <span>人均 AC</span><b>{{ classSummary.avgAc }}</b>
+              </div>
+              <div class="m">
+                <span>本周 AC</span><b>{{ classSummary.weekAc }}</b>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="grid2">
+          <!-- 成员表（= 班内榜；按生涯 AC 降序） -->
+          <section class="card">
+            <div class="card-h">
+              <div class="card-t">成员表</div>
+              <div class="card-s">按生涯 AC 降序</div>
+              <div class="r">
+                <span class="muted num">{{ classSummary.members }} 人</span>
+              </div>
+            </div>
+            <div class="card-b">
+              <EmptyState
+                v-if="classMembers.length === 0"
+                icon="inbox"
+                title="该班暂无成员"
+                description="名单导入或学生认领后，成员会出现在这里。"
+              />
+              <div v-else class="cm-scroll">
+                <div class="tbl th cmrow">
+                  <span>排名</span>
+                  <span>成员</span>
+                  <span class="num">生涯 AC</span>
+                  <span class="num">本周 AC</span>
+                  <span class="num hide-640">最近提交</span>
+                </div>
+                <router-link
+                  v-for="member in classMembers"
+                  :key="'cm-' + member.userId"
+                  class="tbl cmrow"
+                  :class="{ top3: member.rank <= 3 }"
+                  :to="'/profile?id=' + member.userId"
+                >
+                  <span class="num">{{ member.rank }}</span>
+                  <span class="who">
+                    <span class="avatar">
+                      <img v-if="member.avatar" :src="member.avatar" alt="" />
+                      <template v-else>{{ memberName(member).slice(0, 1) }}</template>
+                    </span>
+                    <span class="nm" :title="memberName(member)">{{ memberName(member) }}</span>
+                    <span v-if="member.userId === currentUserId" class="me-tag">我</span>
+                  </span>
+                  <span class="num">{{ member.totalAc }}</span>
+                  <span class="num">{{ member.weekAc }}</span>
+                  <span class="num hide-640">{{ formatRankDateTime(member.lastSubmitTime) }}</span>
+                </router-link>
+              </div>
+            </div>
+          </section>
+
+          <!-- 班内排行 Top 10 -->
+          <section class="card">
+            <div class="card-h">
+              <div class="card-t">班内排行</div>
+              <div class="card-s">按{{ windowLabel }} Top 10</div>
+            </div>
+            <div class="card-b">
+              <EmptyState
+                v-if="classTopRows.length === 0"
+                icon="trophy"
+                title="暂无排行数据"
+                description="等同学们提交后，这里会出现班内排行。"
+              />
+              <div v-else class="rows">
+                <router-link
+                  v-for="(member, index) in classTopRows"
+                  :key="'top-' + member.userId"
+                  class="row s rank-line"
+                  :class="{ top: index < 3 }"
+                  :to="'/profile?id=' + member.userId"
+                >
+                  <span class="rank-no">{{ index + 1 }}</span>
+                  <span class="grow rank-name" :title="memberName(member)">{{
+                    memberName(member)
+                  }}</span>
+                  <span class="rank-bar" aria-hidden="true">
+                    <i :style="{ width: classTopBarPercent(member) + '%' }"></i>
+                  </span>
+                  <span class="num rank-ac">{{ classTopMetric(member) }}</span>
+                </router-link>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 热力图（每日 AC 合计）+ 活跃人数曲线 -->
+        <section class="card">
+          <div class="card-h">
+            <div class="card-t">训练热力</div>
+            <div class="card-s">近 365 天每日 AC 合计 · 力扣无历史逐日 AC，不计入方块</div>
+          </div>
+          <div class="card-b">
+            <div class="heat-wrap">
+              <div ref="heatScrollEl" class="heat-scroll">
+                <div class="heat-main">
+                  <div class="months" aria-hidden="true">
+                    <span v-for="month in 12" :key="month">{{ month }}月</span>
+                  </div>
+                  <div class="heat" role="img" :aria-label="heatmapLabel">
+                    <i
+                      v-for="(cell, index) in heatView.cells"
+                      :key="'heat-' + index"
+                      :class="heatCellClass(cell)"
+                      :title="heatCellTitle(cell)"
+                    ></i>
+                  </div>
+                </div>
+              </div>
+              <div class="heat-stats">
+                <div class="hs-row">{{ heatView.year }} 年 · 每日 AC 合计</div>
+                <div class="hs-row">
+                  活跃 <b class="num">{{ heatView.activeDays }}</b> 天 · 最长连续
+                  <b class="num">{{ heatView.longestStreak }}</b> 天
+                </div>
+                <div class="hs-row">
+                  合计 <b class="num">{{ heatView.totalAc }}</b> AC
+                </div>
+                <div class="hs-row hs-legend">
+                  <span>少</span>
+                  <i class="sq"></i>
+                  <i class="sq l1"></i>
+                  <i class="sq l2"></i>
+                  <i class="sq l3"></i>
+                  <i class="sq l4"></i>
+                  <span>多</span>
+                </div>
+              </div>
+            </div>
+            <div class="active-head">
+              <span class="active-title">每日活跃人数</span>
+              <span class="muted"
+                >峰值 {{ activeSummary.peak }} 人 · 平均 {{ activeSummary.average }} 人 · 活跃
+                {{ activeSummary.activeDays }} 天</span
+              >
+            </div>
+            <div v-if="activeChart.points.length > 0" class="active-chart">
+              <svg
+                :viewBox="'0 0 ' + activeChart.width + ' ' + activeChart.height"
+                role="img"
+                aria-label="每日活跃人数曲线"
+              >
+                <path class="chart-area" :d="activeChart.areaPath" />
+                <path class="chart-line" :d="activeChart.linePath" />
+                <line
+                  class="chart-base"
+                  x1="0"
+                  :y1="activeChart.height - 18"
+                  :x2="activeChart.width"
+                  :y2="activeChart.height - 18"
+                />
+                <text
+                  v-for="label in activeChart.monthLabels"
+                  :key="'axis-' + label.x + label.text"
+                  :x="label.x"
+                  :y="activeChart.height - 4"
+                  class="chart-axis hide-640"
+                >
+                  {{ label.text }}
+                </text>
+              </svg>
+            </div>
+            <p v-else class="muted active-empty">近 365 天暂无活跃记录。</p>
+          </div>
+        </section>
+
+        <div class="grid2">
+          <!-- 任务完成情况（class 任务；学生=我收到的，教师/助教/管理员=我布置的） -->
+          <section class="card">
+            <div class="card-h">
+              <div class="card-t">任务完成情况</div>
+              <div class="card-s">本班任务 · 点任务查看明细</div>
+              <div class="r">
+                <span v-if="classTasksLoading" class="spin" aria-hidden="true"></span>
+                <span class="muted num">{{ classTasks.length }} 个</span>
+              </div>
+            </div>
+            <div class="card-b">
+              <ErrorState
+                v-if="classTasksError"
+                title="任务加载失败"
+                :message="classTasksError"
+                @retry="reload"
+              />
+              <EmptyState
+                v-else-if="!classTasksLoading && classTasks.length === 0"
+                icon="inbox"
+                title="本班暂无任务"
+                description="教师给本班布置任务后，会显示在这里。"
+              >
+                <router-link class="link" to="/tasks">去任务页 →</router-link>
+              </EmptyState>
+              <div v-else class="rows">
+                <router-link
+                  v-for="task in classTasks"
+                  :key="'task-' + task.id"
+                  class="row tall task-row"
+                  :to="'/tasks/' + task.id"
+                >
+                  <span class="grow task-main">
+                    <span class="r1 task-line">
+                      <span class="st" :class="taskStatusClass(task.status, task.expired)">{{
+                        taskStatusLabel(task.status, task.expired)
+                      }}</span>
+                      <span class="task-title" :title="task.title">{{ task.title }}</span>
+                    </span>
+                    <span class="r2 task-meta">
+                      <span>{{
+                        task.creatorId === currentUserId
+                          ? "我布置的"
+                          : "来自 " + (task.creatorName || "教师")
+                      }}</span>
+                      <span class="num">截止 {{ formatTaskDateTime(task.dueAt) }}</span>
+                    </span>
+                  </span>
+                  <span v-if="task.myProgress" class="num task-progress-text">
+                    {{ task.myProgress.doneItems }} / {{ task.myProgress.totalItems }}
+                  </span>
+                  <span v-else class="muted hide-640">—</span>
+                </router-link>
+              </div>
+            </div>
+          </section>
+
+          <!-- 本班团队（队长当前属于该班的 active 团队） -->
+          <section class="card">
+            <div class="card-h">
+              <div class="card-t">本班团队</div>
+              <div class="card-s">按队长所在班匹配</div>
+              <div class="r">
+                <span v-if="classTeamsLoading" class="spin" aria-hidden="true"></span>
+                <span class="muted num">{{ classTeamsData?.teams.length || 0 }} 个</span>
+              </div>
+            </div>
+            <div class="card-b">
+              <ErrorState
+                v-if="classTeamsError"
+                title="本班团队加载失败"
+                :message="classTeamsError"
+                @retry="reload"
+              />
+              <EmptyState
+                v-else-if="!classTeamsLoading && !classTeamsData?.teams.length"
+                icon="inbox"
+                title="本班暂无团队"
+                description="队长属于该班的团队会出现在这里。"
+              >
+                <router-link class="link" to="/teams">去团队页 →</router-link>
+              </EmptyState>
+              <div v-else class="rows">
+                <router-link
+                  v-for="team in classTeamsData?.teams || []"
+                  :key="'ct-' + team.teamId"
+                  class="row tall ct-row"
+                  :to="'/teams/' + team.teamId"
+                >
+                  <span class="grow">
+                    <span class="r1 ct-name" :title="team.teamName">{{ team.teamName }}</span>
+                    <span class="r2">
+                      <span>组长 {{ team.leaderName || "—" }}</span>
+                      <span class="num">{{ team.members }} 人</span>
+                    </span>
+                  </span>
+                  <span class="ct-metrics">
+                    <span class="ct-metric"
+                      ><i>合计</i><b class="num">{{ team.totalAc }}</b></span
+                    >
+                    <span class="ct-metric hide-640"
+                      ><i>人均</i><b class="num">{{ team.avgAc }}</b></span
+                    >
+                    <span class="ct-metric"
+                      ><i>本周</i><b class="num">{{ team.weekAc }}</b></span
+                    >
+                  </span>
+                </router-link>
+              </div>
+            </div>
+          </section>
+        </div>
+      </template>
+      <div v-else class="card">
+        <EmptyState icon="search" title="班级不存在或已归档" description="请从全站班级榜重新选择。">
+          <router-link class="link" :to="classListLink">← 全站班级</router-link>
+        </EmptyState>
+      </div>
+    </template>
+
+    <!-- 指定团队：队内榜 -->
+    <template v-else-if="range === 'team-detail'">
+      <LoadingState
+        v-if="teamDetailLoading && !teamSummary"
+        title="队内榜"
+        subtitle="正在加载团队成员与统计"
+      />
+      <div v-else-if="teamDetailError" class="card">
+        <ErrorState title="队内榜加载失败" :message="teamDetailError" @retry="reload" />
+      </div>
+      <template v-else>
+        <section class="card">
+          <div class="card-h">
+            <div class="card-t">{{ teamSummary?.name || "队内榜" }}</div>
+            <div class="card-s">团队成员生涯 / 本周 AC</div>
+            <div class="r">
+              <router-link class="link rank-back" :to="teamListLink">← 全站团队</router-link>
+              <router-link v-if="teamSummary" class="link" :to="'/teams/' + teamSummary.id"
+                >团队主页 →</router-link
+              >
+            </div>
+          </div>
+          <div class="card-b">
+            <div class="rank-metrics">
+              <div class="m">
+                <span>成员</span><b>{{ teamSummary?.members || 0 }}</b>
+              </div>
+              <div class="m">
+                <span>合计 AC</span><b>{{ teamSummary?.totalAc || 0 }}</b>
+              </div>
+              <div class="m">
+                <span>人均 AC</span><b>{{ teamSummary?.avgAc || 0 }}</b>
+              </div>
+              <div class="m">
+                <span>本周 AC</span><b>{{ teamSummary?.weekAc || 0 }}</b>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h">
+            <div class="card-t">队内榜</div>
+            <div class="card-s">按{{ windowLabel }}排序</div>
+            <div class="r">
+              <span class="muted num">{{ teamMemberRows.length }} 人</span>
+            </div>
+          </div>
+          <div class="card-b">
+            <EmptyState
+              v-if="teamMemberRows.length === 0"
+              icon="inbox"
+              title="该队暂无成员"
+              description="团队成员确定后，会显示在这里。"
+            />
+            <template v-else>
+              <div class="tbl th urrow">
+                <span>排名</span>
+                <span>成员</span>
+                <span class="num">生涯 AC</span>
+                <span class="num">本周 AC</span>
+                <span class="num hide-1024">提交数</span>
+                <span class="num hide-640">最近提交</span>
+              </div>
+              <router-link
+                v-for="row in teamMemberRows"
+                :key="'tm-' + row.id"
+                class="tbl urrow"
+                :class="{ top3: row.rank <= 3 }"
+                :to="'/profile?id=' + row.id"
+              >
+                <span class="num">{{ row.rank }}</span>
+                <span class="who">
+                  <span class="avatar">
+                    <img v-if="row.avatar" :src="row.avatar" alt="" />
+                    <template v-else>{{ row.name.slice(0, 1) }}</template>
+                  </span>
+                  <span class="nm" :title="row.name">{{ row.name }}</span>
+                  <span class="gp hide-640" :title="'@' + row.username">{{ row.username }}</span>
+                  <span v-if="isMe(row.id)" class="me-tag">我</span>
+                </span>
+                <span class="num">{{ row.acTotal }}</span>
+                <span class="num">{{ row.weekAc }}</span>
+                <span class="num hide-1024">{{ row.submitTotal }}</span>
+                <span class="num hide-640">{{ formatRankDateTime(row.lastSubmitTime) }}</span>
+              </router-link>
+            </template>
+          </div>
+        </section>
+      </template>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue"
+/**
+ * 排行榜 + 班级详情（spec §10 / §11.2；B5 五维榜单）。
+ *
+ * 范围：全站用户 / 全站班级 / 全站团队 / 指定班级 / 指定团队；
+ * 时间窗：生涯 / 本周（本周窗前端按 period.ac.thisWeek 重排，后端默认按生涯排序）；
+ * 指定班级：同页 6 块（汇总 → 成员表 → 班内排行 → 热力图+活跃曲线 → 任务 → 本班团队），
+ *   URL /rank?scope=class&id=xx 可分享；班级下拉数据来自 ranking mode=class，不依赖 B6。
+ * 指定团队：队内榜（mode=user&teamId + mode=team&teamId 汇总）。
+ * 口径：学生可看所有班级，不展示学号；零贡献成员照常上榜（R19）。
+ */
+import { computed, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import API, { type CoreStatisticRankingItem } from "@/utils/api"
+import API, {
+  type CoreStatisticClassDetailData,
+  type CoreStatisticClassTeamsData,
+  type CoreStatisticRankingItem,
+  type TaskListItemInfo,
+} from "@/utils/api"
+import { useUserStore } from "@/stores/user"
+import Toast from "@/utils/toast"
 import AppButton from "@/components/ui/AppButton.vue"
 import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
-import { useUserStore } from "@/stores/user"
-import { MAX_PAGE_FETCH } from "@/utils/pagination"
-import { mapTeamRankingRows, mapUserRankingRows, type RankingTableRow } from "@/utils/statistics"
+import {
+  mapClassRankRows,
+  mapTeamRankRows,
+  mapUserRankRows,
+  sortRankRows,
+  type RankClassRow,
+  type RankRow,
+  type RankTeamRow,
+  type RankUserRow,
+  type RankWindow,
+} from "@/utils/statistics"
+import {
+  buildRankActiveChart,
+  buildRankHeatmap,
+  classTypeBadgeClass,
+  classTypeLabel,
+  formatRankDateTime,
+  parseRankQuery,
+  RANK_FETCH_PAGE_SIZE,
+  RANK_MAX_FETCH_PAGES,
+  RANK_PAGE_SIZE,
+  RANK_RANGE_OPTIONS,
+  rankActiveChartSummary,
+  rankQueryFor,
+  rankTotalPages,
+  sliceRankPage,
+  type RankRange,
+} from "@/utils/rank"
+import { formatTaskDateTime, taskStatusClass, taskStatusLabel } from "@/utils/task"
+import { shanghaiDateParts } from "@/utils/date"
+import type { HeatmapCell } from "@/components/home/heatmapYear"
 import { useActivationRefresh } from "@/utils/activationRefresh"
 
 defineOptions({ name: "Rank" })
 
-/**
- * 排行榜（v11 demo data-screen="rank"，结构级）。
- *
- * 结构：用户/团队分段 tab + 卡内 .tbl.rkrow（前 3 名 .top3 2px 色条）；窄屏隐列由公共类负责
- * （≤1024 隐「组」、≤640 隐「提交数」）。
- * 数据：GET /core/statistic/ranking，pageSize 上限 50（后端会静默 clamp），必须按页循环拉全；
- *   行映射复用 utils/statistics 里已被单测覆盖的 mapUserRankingRows / mapTeamRankingRows。
- * 组名：ranking 用户模式只返回 groupId，用 API.user.group.listAll() 映射；失败 / 未分组兜底「—」/「未分组」。
- */
-type RankMode = "user" | "team"
+type ListMode = "user" | "class" | "team"
 
-interface RankingFetchResult {
-  ok: boolean
-  message?: string
-  rows: RankingTableRow[]
+interface ClassOption {
+  id: number
+  name: string
+  classType: string
+  term: string
 }
 
-/** 后端 maxRankingPageSize = 50，超过会被静默截断；页数上限复用 MAX_PAGE_FETCH 防死循环 */
-const RANKING_PAGE_SIZE = 50
+interface TeamOption {
+  id: number
+  name: string
+}
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-const mode = ref<RankMode>(route.query.mode === "team" ? "team" : "user")
-const loading = ref(false)
-const errorText = ref("")
-const rows = ref<RankingTableRow[]>([])
-const groupNames = ref<Record<number, string>>({})
+const currentUserId = computed(() => Number(userStore.userId) || 0)
+const isStaff = computed(() => userStore.isAdmin || userStore.isCoach || userStore.isTeacher)
 
-/** 已加载模式缓存：切回不重复请求；换模式时按需重新拉 */
-const cache = new Map<RankMode, RankingTableRow[]>()
-let requestToken = 0
+/* ------------------------------------------------------------------ */
+/* 路由状态：query 即真相源（可分享）                                    */
+/* ------------------------------------------------------------------ */
+const state = computed(() => parseRankQuery(route.query as Record<string, unknown>))
+const range = computed(() => state.value.range)
+const rankWindow = computed(() => state.value.window)
+const targetId = computed(() => state.value.targetId)
+const windowLabel = computed(() => (rankWindow.value === "week" ? "本周" : "生涯"))
+const listMode = computed<ListMode | "">(() =>
+  range.value === "user"
+    ? "user"
+    : range.value === "class"
+      ? "class"
+      : range.value === "team"
+        ? "team"
+        : "",
+)
+const isListView = computed(() => listMode.value !== "")
+const rangeSelectValue = computed(() => range.value)
+const classListLink = computed(() => ({
+  path: "/rank",
+  query: rankQueryFor({ range: "class", window: rankWindow.value }),
+}))
+const teamListLink = computed(() => ({
+  path: "/rank",
+  query: rankQueryFor({ range: "team", window: rankWindow.value }),
+}))
 
-const isMe = (row: RankingTableRow): boolean =>
-  mode.value === "user" && row.id === Number(userStore.userId)
+const isMe = (userId: number): boolean => userId > 0 && userId === currentUserId.value
 
-const rowKey = (row: RankingTableRow): string => mode.value + "-" + String(row.id)
-
-/** 第三列：用户模式显示组名（groupId=0「未分组」，映射失败「—」），团队模式显示成员数 */
-const groupColumn = (row: RankingTableRow): string => {
-  if (mode.value === "team") return String(row.members) + " 人"
-  const groupId = Number(row.groupId || 0)
-  if (!groupId) return "未分组"
-  return groupNames.value[groupId] || "—"
+const navigate = (next: {
+  range: RankRange
+  targetId?: number
+  window?: RankWindow
+  page?: number
+}): void => {
+  void router.replace({
+    path: "/rank",
+    query: rankQueryFor({
+      range: next.range,
+      targetId: next.targetId ?? 0,
+      window: next.window ?? rankWindow.value,
+      page: next.page ?? 1,
+    }),
+  })
 }
 
-const loadGroupNames = async () => {
-  const response = await API.user.group.listAll()
-  if (!response.success) return
-  const map: Record<number, string> = {}
-  for (const group of response.data?.list || []) {
-    const id = Number(group.id)
-    const name = String(group.name || "").trim()
-    if (id > 0 && name) map[id] = name
-  }
-  groupNames.value = map
+const setWindow = (next: RankWindow): void => {
+  if (next === rankWindow.value) return
+  navigate({ range: range.value, targetId: targetId.value, window: next, page: 1 })
 }
 
-const fetchAllRanking = async (target: RankMode): Promise<RankingFetchResult> => {
-  const totalResponse = await API.core.statistic.ranking({ mode: target, page: 1, pageSize: 1 })
-  if (!totalResponse.success) {
-    return { ok: false, message: totalResponse.message || "加载排行榜失败", rows: [] }
-  }
-  const total = Math.max(0, Math.floor(Number(totalResponse.data?.data?.total) || 0))
-  if (total === 0) return { ok: true, rows: [] }
+const changePage = (next: number): void => {
+  navigate({ range: range.value, window: rankWindow.value, page: next })
+}
 
-  const pageCount = Math.min(Math.ceil(total / RANKING_PAGE_SIZE), MAX_PAGE_FETCH)
-  const list: RankingTableRow[] = []
-  for (let page = 1; page <= pageCount; page += 1) {
+/* ------------------------------------------------------------------ */
+/* 榜单列表（全站用户/班级/团队）：拉全量后前端按时间窗排序 + 分页        */
+/* ------------------------------------------------------------------ */
+const rawCache = new Map<ListMode, RankRow[]>()
+const listRows = ref<RankRow[]>([])
+const listLoading = ref(false)
+const listError = ref("")
+let listRequestToken = 0
+
+const listTitle = computed(() => {
+  if (listMode.value === "class") return "班级排行榜"
+  if (listMode.value === "team") return "团队排行榜"
+  return "用户排行榜"
+})
+const listSubtitle = computed(() => {
+  if (listMode.value === "class") return "当前成员生涯 AC 合计 · 默认人均 AC 降序"
+  if (listMode.value === "team") return "活跃团队成员合计 · 默认人均 AC 降序"
+  return "按刷题 AC 排序 · 学生可看全部班级 · 不展示学号"
+})
+const listEmptyTitle = computed(() => {
+  if (listMode.value === "class") return "还没有班级数据"
+  if (listMode.value === "team") return "还没有团队数据"
+  return "暂无排行数据"
+})
+const listEmptyDescription = computed(() => {
+  if (listMode.value === "class") return "名单导入或学生认领后，班级会出现在这里。"
+  if (listMode.value === "team") return "新建团队后，成员会按团队汇总排名。"
+  return "等同学们提交后，这里会出现全站排行。"
+})
+const sortedRows = computed<RankRow[]>(() =>
+  isListView.value ? sortRankRows(listRows.value, rankWindow.value) : [],
+)
+const pageUserRows = computed<RankUserRow[]>(() =>
+  listMode.value === "user"
+    ? sliceRankPage(sortedRows.value as RankUserRow[], state.value.page, RANK_PAGE_SIZE)
+    : [],
+)
+const pageClassRows = computed<RankClassRow[]>(() =>
+  listMode.value === "class"
+    ? sliceRankPage(sortedRows.value as RankClassRow[], state.value.page, RANK_PAGE_SIZE)
+    : [],
+)
+const pageTeamRows = computed<RankTeamRow[]>(() =>
+  listMode.value === "team"
+    ? sliceRankPage(sortedRows.value as RankTeamRow[], state.value.page, RANK_PAGE_SIZE)
+    : [],
+)
+const listTotalPages = computed(() => rankTotalPages(sortedRows.value.length, RANK_PAGE_SIZE))
+
+const mapItems = (mode: ListMode, items: CoreStatisticRankingItem[]): RankRow[] => {
+  if (mode === "class") return mapClassRankRows(items)
+  if (mode === "team") return mapTeamRankRows(items)
+  return mapUserRankRows(items)
+}
+
+const fetchRankingPages = async (
+  mode: ListMode,
+  scope: { classId?: number; teamId?: number } = {},
+): Promise<{ rows: CoreStatisticRankingItem[]; total: number; error: string }> => {
+  const first = await API.core.statistic.ranking({ mode, ...scope, page: 1, pageSize: 1 })
+  if (!first.success) return { rows: [], total: 0, error: first.message || "获取排行榜失败" }
+  const total = Math.max(0, Number(first.data?.data?.total) || 0)
+  if (total === 0) return { rows: [], total: 0, error: "" }
+  const pages = Math.min(Math.ceil(total / RANK_FETCH_PAGE_SIZE), RANK_MAX_FETCH_PAGES)
+  const rows: CoreStatisticRankingItem[] = []
+  for (let page = 1; page <= pages; page += 1) {
     const response = await API.core.statistic.ranking({
-      mode: target,
+      mode,
+      ...scope,
       page,
-      pageSize: RANKING_PAGE_SIZE,
+      pageSize: RANK_FETCH_PAGE_SIZE,
     })
     if (!response.success) {
-      return { ok: false, message: response.message || "加载排行榜失败", rows: [] }
+      return { rows: [], total, error: response.message || "获取排行榜失败" }
     }
-    const pageList: CoreStatisticRankingItem[] = response.data?.data?.list || []
-    if (pageList.length === 0) break
-    const startRank = (page - 1) * RANKING_PAGE_SIZE + 1
-    list.push(
-      ...(target === "team"
-        ? mapTeamRankingRows(pageList, startRank)
-        : mapUserRankingRows(pageList, startRank)),
-    )
-    if (list.length >= total || pageList.length < RANKING_PAGE_SIZE) break
+    const pageRowsData = response.data?.data?.list || []
+    if (pageRowsData.length === 0) break
+    rows.push(...pageRowsData)
+    if (rows.length >= total || pageRowsData.length < RANK_FETCH_PAGE_SIZE) break
   }
-  return { ok: true, rows: list }
+  return { rows, total, error: "" }
 }
 
-const loadRanking = async (target: RankMode) => {
-  const token = ++requestToken
-  loading.value = true
-  errorText.value = ""
-  rows.value = []
-  try {
-    const result = await fetchAllRanking(target)
-    if (token !== requestToken) return
-    if (!result.ok) {
-      errorText.value = result.message || "加载排行榜失败"
-      return
-    }
-    cache.set(target, result.rows)
-    if (mode.value === target) rows.value = result.rows
-  } finally {
-    if (token === requestToken) loading.value = false
-  }
-}
-
-const switchMode = (next: RankMode) => {
-  if (mode.value === next) return
-  mode.value = next
-  const cached = cache.get(next)
-  if (cached) {
-    errorText.value = ""
-    rows.value = cached
+const ensureList = async (force = false): Promise<void> => {
+  const mode = listMode.value
+  if (!mode) return
+  if (!force && rawCache.has(mode)) {
+    listRows.value = rawCache.get(mode) || []
+    listError.value = ""
     return
   }
-  void loadRanking(next)
+  const token = ++listRequestToken
+  listLoading.value = true
+  listError.value = ""
+  try {
+    const result = await fetchRankingPages(mode)
+    if (token !== listRequestToken) return
+    if (result.error) {
+      listRows.value = []
+      listError.value = result.error
+      return
+    }
+    const rows = mapItems(mode, result.rows)
+    rawCache.set(mode, rows)
+    listRows.value = rows
+  } finally {
+    if (token === listRequestToken) listLoading.value = false
+  }
 }
 
-const retry = () => void loadRanking(mode.value)
-const goTeam = () => router.push("/profile")
+/* ------------------------------------------------------------------ */
+/* 指定班级 / 指定团队下拉数据（来自 ranking mode=class/team，不依赖 B6）  */
+/* ------------------------------------------------------------------ */
+const classOptions = ref<ClassOption[]>([])
+const classOptionsLoading = ref(false)
+const classOptionsLoaded = ref(false)
+const teamOptions = ref<TeamOption[]>([])
+const teamOptionsLoading = ref(false)
+const teamOptionsLoaded = ref(false)
 
-onMounted(() => {
-  void loadGroupNames()
-  void loadRanking(mode.value)
+const ensureClassOptions = async (force = false): Promise<ClassOption[]> => {
+  if (classOptionsLoaded.value && !force) return classOptions.value
+  classOptionsLoading.value = true
+  try {
+    const result = await fetchRankingPages("class")
+    if (!result.error) {
+      classOptions.value = mapClassRankRows(result.rows).map((row) => ({
+        id: row.id,
+        name: row.name,
+        classType: row.classType,
+        term: row.term,
+      }))
+      classOptionsLoaded.value = true
+    }
+  } finally {
+    classOptionsLoading.value = false
+  }
+  return classOptions.value
+}
+
+const ensureTeamOptions = async (force = false): Promise<TeamOption[]> => {
+  if (teamOptionsLoaded.value && !force) return teamOptions.value
+  teamOptionsLoading.value = true
+  try {
+    const result = await fetchRankingPages("team")
+    if (!result.error) {
+      teamOptions.value = mapTeamRankRows(result.rows).map((row) => ({
+        id: row.id,
+        name: row.name,
+      }))
+      teamOptionsLoaded.value = true
+    }
+  } finally {
+    teamOptionsLoading.value = false
+  }
+  return teamOptions.value
+}
+
+const onRangeChange = async (event: Event): Promise<void> => {
+  const select = event.target as HTMLSelectElement
+  const value = String(select.value || "") as RankRange
+  if (value === "class-detail") {
+    const options = await ensureClassOptions()
+    const next = options.find((item) => item.id === targetId.value) || options[0]
+    if (!next) {
+      select.value = rangeSelectValue.value
+      Toast.warn("暂无班级数据，先看看全站班级榜吧")
+      navigate({ range: "class", window: rankWindow.value })
+      return
+    }
+    navigate({ range: "class-detail", targetId: next.id, window: rankWindow.value })
+    return
+  }
+  if (value === "team-detail") {
+    const options = await ensureTeamOptions()
+    const next = options.find((item) => item.id === targetId.value) || options[0]
+    if (!next) {
+      select.value = rangeSelectValue.value
+      Toast.warn("暂无团队数据，先看看全站团队榜吧")
+      navigate({ range: "team", window: rankWindow.value })
+      return
+    }
+    navigate({ range: "team-detail", targetId: next.id, window: rankWindow.value })
+    return
+  }
+  navigate({ range: value, window: rankWindow.value })
+}
+
+const onClassPick = (event: Event): void => {
+  const id = Number((event.target as HTMLSelectElement).value) || 0
+  if (id <= 0) return
+  navigate({ range: "class-detail", targetId: id, window: rankWindow.value })
+}
+
+const onTeamPick = (event: Event): void => {
+  const id = Number((event.target as HTMLSelectElement).value) || 0
+  if (id <= 0) return
+  navigate({ range: "team-detail", targetId: id, window: rankWindow.value })
+}
+
+const openClassDetail = (classId: number): void => {
+  navigate({ range: "class-detail", targetId: classId, window: rankWindow.value })
+}
+
+const openTeamDetail = (teamId: number): void => {
+  navigate({ range: "team-detail", targetId: teamId, window: rankWindow.value })
+}
+
+/* ------------------------------------------------------------------ */
+/* 指定班级详情：6 块（汇总 / 成员 / 班内榜 / 热力+活跃 / 任务 / 团队）    */
+/* ------------------------------------------------------------------ */
+const classDetail = ref<CoreStatisticClassDetailData | null>(null)
+const classDetailLoading = ref(false)
+const classDetailError = ref("")
+const classTeamsData = ref<CoreStatisticClassTeamsData | null>(null)
+const classTeamsLoading = ref(false)
+const classTeamsError = ref("")
+const classTasks = ref<TaskListItemInfo[]>([])
+const classTasksLoading = ref(false)
+const classTasksError = ref("")
+let classRequestToken = 0
+
+const emptyClassSummary = {
+  classId: 0,
+  className: "",
+  classType: "",
+  term: "",
+  members: 0,
+  totalAc: 0,
+  avgAc: 0,
+  weekAc: 0,
+}
+const classSummary = computed(() => classDetail.value?.summary ?? emptyClassSummary)
+
+const memberName = (member: { name: string; username: string; userId: number }): string =>
+  member.name || member.username || "用户 " + member.userId
+
+/** 成员表：后端已按生涯 AC 降序（= 班内榜口径），时间窗只影响「班内排行」 */
+const classMembers = computed(() => classDetail.value?.members ?? [])
+const classTopRows = computed(() => {
+  const members = [...classMembers.value]
+  if (rankWindow.value === "week") {
+    members.sort(
+      (left, right) =>
+        right.weekAc - left.weekAc || right.totalAc - left.totalAc || left.userId - right.userId,
+    )
+  }
+  return members.slice(0, 10)
+})
+const classTopMax = computed(() =>
+  Math.max(
+    1,
+    ...classTopRows.value.map((member) =>
+      rankWindow.value === "week" ? member.weekAc : member.totalAc,
+    ),
+  ),
+)
+const classTopMetric = (member: { weekAc: number; totalAc: number }): number =>
+  rankWindow.value === "week" ? member.weekAc : member.totalAc
+const classTopBarPercent = (member: { weekAc: number; totalAc: number }): number =>
+  Math.min(100, Math.round((classTopMetric(member) / classTopMax.value) * 100))
+
+/** 热力图（每日 AC 合计）：按当前上海年铺格子；力扣无逐日 AC，不计入 */
+const currentShanghaiYear = computed(() => shanghaiDateParts(new Date()).year)
+const heatView = computed(() =>
+  buildRankHeatmap(classDetail.value?.dailyAc ?? [], currentShanghaiYear.value),
+)
+/** ≤640 热力图 898px 定宽，默认滚到最近一周（与首页热力图一致） */
+const heatScrollEl = ref<HTMLElement | null>(null)
+const scrollHeatToLatest = (): void => {
+  const el = heatScrollEl.value
+  if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = el.scrollWidth
+}
+const heatmapLabel = computed(
+  () =>
+    String(heatView.value.year) +
+    " 年班级每日 AC 热力图：活跃 " +
+    String(heatView.value.activeDays) +
+    " 天，合计 " +
+    String(heatView.value.totalAc) +
+    " AC",
+)
+const heatCellClass = (cell: HeatmapCell | null): string => {
+  if (!cell) return "is-empty"
+  return cell.level > 0 ? "l" + String(cell.level) : ""
+}
+const heatCellTitle = (cell: HeatmapCell | null): string | undefined =>
+  cell ? cell.date + " · " + String(cell.count) + " AC" : undefined
+
+/** 活跃人数曲线（内联 SVG）+ 概览 */
+const activeChart = computed(() => buildRankActiveChart(classDetail.value?.dailyActive ?? []))
+const activeSummary = computed(() => rankActiveChartSummary(classDetail.value?.dailyActive ?? []))
+
+/** 本班任务：学生取「我收到的」，教师/助教/管理员再并上「我布置的」，前端按 class target 过滤 */
+const fetchCreatedTasks = async (): Promise<{ rows: TaskListItemInfo[]; error: string }> => {
+  const rows: TaskListItemInfo[] = []
+  for (let page = 1; page <= 3; page += 1) {
+    const response = await API.core.task.list({
+      scope: "created",
+      status: "all",
+      page,
+      pageSize: 50,
+    })
+    if (!response.success) return { rows: [], error: response.message || "获取任务列表失败" }
+    rows.push(...response.data.list)
+    const total = Number(response.data.total) || 0
+    if (rows.length >= total || response.data.list.length < 50) break
+  }
+  return { rows, error: "" }
+}
+
+const fetchClassTasks = async (
+  classId: number,
+): Promise<{ rows: TaskListItemInfo[]; error: string }> => {
+  const isStaff = userStore.isAdmin || userStore.isCoach || userStore.isTeacher
+  const [mineResponse, createdResult] = await Promise.all([
+    API.core.task.list({ scope: "mine", pageSize: 50 }),
+    isStaff ? fetchCreatedTasks() : Promise.resolve({ rows: [], error: "" }),
+  ])
+  const merged = new Map<number, TaskListItemInfo>()
+  let error = ""
+  if (mineResponse.success) {
+    for (const task of mineResponse.data.list) merged.set(task.id, task)
+  } else {
+    error = mineResponse.message || "获取任务列表失败"
+  }
+  if (createdResult.error) error = error || createdResult.error
+  for (const task of createdResult.rows) merged.set(task.id, task)
+  const rows = [...merged.values()].filter((task) =>
+    (task.targets || []).some(
+      (target) => target.targetType === "class" && Number(target.targetId) === classId,
+    ),
+  )
+  rows.sort((left, right) => {
+    if (left.expired !== right.expired) return left.expired ? 1 : -1
+    return (left.dueAt || 0) - (right.dueAt || 0)
+  })
+  return { rows: rows.slice(0, 20), error }
+}
+
+const ensureClassDetail = async (): Promise<void> => {
+  const classId = targetId.value
+  if (!classId) return
+  const token = ++classRequestToken
+  classDetailLoading.value = true
+  classDetailError.value = ""
+  classTeamsLoading.value = true
+  classTeamsError.value = ""
+  classTasksLoading.value = true
+  classTasksError.value = ""
+  try {
+    const [detailResponse, teamsResponse, tasksResult] = await Promise.all([
+      API.core.statistic.classDetail(classId),
+      API.core.statistic.classTeams(classId),
+      fetchClassTasks(classId),
+    ])
+    if (token !== classRequestToken) return
+    if (detailResponse.success) {
+      classDetail.value = detailResponse.data
+    } else {
+      classDetail.value = null
+      classDetailError.value = detailResponse.message || "获取班级详情失败"
+    }
+    if (teamsResponse.success) {
+      classTeamsData.value = teamsResponse.data
+    } else {
+      classTeamsData.value = null
+      classTeamsError.value = teamsResponse.message || "获取本班团队失败"
+    }
+    classTasks.value = tasksResult.rows
+    classTasksError.value = tasksResult.error
+  } finally {
+    if (token === classRequestToken) {
+      classDetailLoading.value = false
+      classTeamsLoading.value = false
+      classTasksLoading.value = false
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 指定团队：队内榜（汇总取 mode=team&teamId，成员取 mode=user&teamId）    */
+/* ------------------------------------------------------------------ */
+const teamSummary = ref<RankTeamRow | null>(null)
+const teamUserRows = ref<RankUserRow[]>([])
+const teamDetailLoading = ref(false)
+const teamDetailError = ref("")
+let teamRequestToken = 0
+
+const teamMemberRows = computed<RankUserRow[]>(() =>
+  sortRankRows(teamUserRows.value, rankWindow.value),
+)
+
+const ensureTeamDetail = async (): Promise<void> => {
+  const teamId = targetId.value
+  if (!teamId) return
+  const token = ++teamRequestToken
+  teamDetailLoading.value = true
+  teamDetailError.value = ""
+  try {
+    const [teamResponse, memberResult] = await Promise.all([
+      API.core.statistic.ranking({ mode: "team", teamId, page: 1, pageSize: 1 }),
+      fetchRankingPages("user", { teamId }),
+    ])
+    if (token !== teamRequestToken) return
+    const teamRow =
+      teamResponse.success && teamResponse.data?.data?.list.length
+        ? mapTeamRankRows(teamResponse.data.data.list)[0]
+        : null
+    teamSummary.value = teamRow ?? null
+    if (memberResult.error) {
+      teamUserRows.value = []
+      teamDetailError.value = memberResult.error
+    } else {
+      teamUserRows.value = mapUserRankRows(memberResult.rows)
+    }
+  } finally {
+    if (token === teamRequestToken) teamDetailLoading.value = false
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 分享 / 刷新 / 数据加载编排                                           */
+/* ------------------------------------------------------------------ */
+const shareBusy = ref(false)
+
+const copyShareLink = async (): Promise<void> => {
+  if (shareBusy.value) return
+  shareBusy.value = true
+  const href = router.resolve({
+    path: "/rank",
+    query: rankQueryFor({
+      range: range.value,
+      targetId: targetId.value,
+      window: rankWindow.value,
+      page:
+        range.value === "user" || range.value === "class" || range.value === "team"
+          ? state.value.page
+          : 1,
+    }),
+  }).href
+  const url = window.location.origin + href
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url)
+    } else {
+      const textarea = document.createElement("textarea")
+      textarea.value = url
+      textarea.style.position = "fixed"
+      textarea.style.opacity = "0"
+      document.body.appendChild(textarea)
+      textarea.select()
+      document.execCommand("copy")
+      document.body.removeChild(textarea)
+    }
+    Toast.success("分享链接已复制")
+  } catch {
+    Toast.error("复制失败，请手动复制地址栏链接")
+  } finally {
+    shareBusy.value = false
+  }
+}
+
+const currentTitle = computed(() => {
+  if (range.value === "class-detail") return classSummary.value.className
+  if (range.value === "team-detail") return teamSummary.value?.name || ""
+  return ""
 })
 
-// PR7：KeepAlive 再次进入（距上次 >60s）刷新组名与当前模式的排行榜。
+const anyLoading = computed(
+  () => listLoading.value || classDetailLoading.value || teamDetailLoading.value,
+)
+
+const reload = (): void => {
+  if (isListView.value) {
+    rawCache.delete(listMode.value as ListMode)
+    void ensureList(true)
+    return
+  }
+  if (range.value === "class-detail") {
+    void ensureClassDetail()
+    return
+  }
+  if (range.value === "team-detail") void ensureTeamDetail()
+}
+
+const ensureForRoute = (): void => {
+  if (isListView.value) {
+    void ensureList()
+    return
+  }
+  if (range.value === "class-detail") {
+    if (targetId.value > 0) {
+      void ensureClassDetail()
+      void ensureClassOptions()
+    }
+    return
+  }
+  if (range.value === "team-detail" && targetId.value > 0) {
+    void ensureTeamDetail()
+    void ensureTeamOptions()
+  }
+}
+
+// 班级详情数据到达后把热力图滚到最近一周（≤640 卡内横向滚动）
+watch(
+  () => classDetail.value?.dailyAc?.length || 0,
+  async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)))
+    scrollHeatToLatest()
+  },
+)
+
+// query 变化（范围 / 目标 / 窗口 / 页）时按需加载；窗口切换只触发重排，不重复请求
+watch(
+  () => [range.value, targetId.value] as const,
+  () => {
+    ensureForRoute()
+  },
+  { immediate: true },
+)
+
+// 当前页超出总页数时（分享链接陈旧 / 数据缩水）收敛到最后一页
+watch(
+  () => [listTotalPages.value, state.value.page, isListView.value] as const,
+  () => {
+    if (!isListView.value) return
+    if (listTotalPages.value > 0 && state.value.page > listTotalPages.value) {
+      changePage(listTotalPages.value)
+    }
+  },
+)
+
+// PR7：KeepAlive 再次进入（距上次 >60s）刷新当前视图
 useActivationRefresh(() => {
-  void loadGroupNames()
-  void loadRanking(mode.value)
+  reload()
 })
 </script>
 
 <style scoped>
-/* 只补布局：组名 / 成员列过长时单行省略（数值列不省略） */
-.group-cell {
+/* ===== 顶部工具条 ===== */
+.rank-toolbar {
+  gap: 8px 12px;
+}
+
+.rank-range {
+  flex-wrap: wrap;
+}
+
+.rank-select {
+  width: auto;
+  min-width: 132px;
+  max-width: 220px;
+  height: 32px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.rank-select-target {
+  min-width: 180px;
+  max-width: 280px;
+}
+
+.rank-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.rank-current {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.rank-back {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ct-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.ct-metric i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+/* ===== 榜单表格 ===== */
+.urrow {
+  grid-template-columns: 48px minmax(0, 1fr) 88px 88px 88px 112px;
+  height: 40px;
+}
+
+.clrow {
+  grid-template-columns: 48px minmax(0, 1fr) 64px 88px 64px 88px 80px 80px;
+  height: 44px;
+}
+
+.tmrow {
+  grid-template-columns: 48px minmax(0, 1fr) 64px 88px 80px 80px;
+  height: 44px;
+}
+
+.clrow-btn,
+.tmrow-btn {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--font);
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.clrow-btn:hover,
+.tmrow-btn:hover {
+  background: var(--card-2);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+/* ===== 汇总条（班级 / 团队详情） ===== */
+.rank-metrics {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 4px 0;
+}
+
+/* ===== 班级成员表（卡内滚动，首屏不整页滚） ===== */
+.cm-scroll {
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.cmrow {
+  grid-template-columns: 48px minmax(0, 1fr) 88px 80px 112px;
+  height: 44px;
+}
+
+.cm-scroll .tbl.th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+}
+
+.rank-line {
+  gap: 8px;
+}
+
+.rank-bar {
+  flex: none;
+  width: 80px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+  overflow: hidden;
+}
+
+.rank-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--r-pill);
+}
+
+.rank-line.top .rank-no {
+  color: var(--warn);
+  font-weight: var(--fw-bold);
+}
+
+/* ===== 热力图 + 活跃曲线 ===== */
+.heat-wrap {
+  display: flex;
+  gap: 20px;
+  padding: 4px 0 8px;
+}
+
+.heat-wrap .heat-scroll {
+  flex: 1;
+  min-width: 0;
+}
+
+.heat-stats {
+  flex: none;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-2);
+  line-height: 20px;
+}
+
+.heat-stats b {
+  color: var(--ink);
+}
+
+.heat i.is-empty {
+  background: transparent;
+}
+
+.active-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 0 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.active-title {
+  font-size: 13px;
+  font-weight: var(--fw-medium);
+  color: var(--ink);
+}
+
+.active-chart {
+  width: 100%;
+}
+
+.active-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-area {
+  fill: var(--accent-soft);
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.chart-base {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  font-size: 9px;
+  fill: var(--ink-3);
+}
+
+.active-empty {
+  padding: 8px 0 4px;
+}
+
+/* ===== 任务 / 本班团队 ===== */
+.task-row {
+  gap: 12px;
+}
+
+.task-main {
+  min-width: 0;
+}
+
+.task-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.task-title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.task-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.task-progress-text {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.ct-row {
+  gap: 12px;
+}
+
+.ct-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ct-metrics {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--ink-2);
+}
+
+/* ===== 断点（仅 1200 / 1024 / 640；390 不横向滚动） ===== */
+@media (max-width: 1024px) {
+  .urrow {
+    grid-template-columns: 44px minmax(0, 1fr) 80px 80px 96px;
+  }
+
+  .clrow {
+    grid-template-columns: 44px minmax(0, 1fr) 64px 64px 80px 80px;
+  }
+
+  .cmrow {
+    grid-template-columns: 44px minmax(0, 1fr) 80px 72px 96px;
+  }
+}
+
+@media (max-width: 640px) {
+  .class-summary .card-t {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .class-summary .card-s {
+    display: none;
+  }
+
+  .rank-select {
+    min-width: 112px;
+    max-width: 168px;
+  }
+
+  .rank-select-target {
+    min-width: 150px;
+    max-width: 240px;
+  }
+
+  .rank-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .rank-current {
+    max-width: 100%;
+  }
+
+  .urrow {
+    grid-template-columns: 36px minmax(0, 1fr) 56px 56px;
+    gap: 8px;
+  }
+
+  .clrow {
+    grid-template-columns: 36px minmax(0, 1fr) 48px 56px 56px;
+    gap: 8px;
+  }
+
+  .tmrow {
+    grid-template-columns: 36px minmax(0, 1fr) 56px 56px;
+    gap: 8px;
+  }
+
+  .cmrow {
+    grid-template-columns: 36px minmax(0, 1fr) 56px 56px;
+    gap: 8px;
+  }
+
+  .cm-scroll {
+    max-height: none;
+  }
+
+  .heat-wrap {
+    display: block;
+  }
+
+  .heat-wrap .heat-scroll {
+    overflow-x: auto;
+  }
+
+  .heat-stats {
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    margin-top: 8px;
+  }
+
+  .ct-metrics {
+    gap: 8px;
+  }
 }
 </style>

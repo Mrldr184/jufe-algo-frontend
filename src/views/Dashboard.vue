@@ -1,6 +1,5 @@
 <!--
 TODO:
-1.组管理
 1.成员管理
 2.数据统计
 -->
@@ -25,13 +24,6 @@ TODO:
           <div class="title">
             <div class="zh">数据统计</div>
             <div class="en">Statistics</div>
-          </div>
-        </router-link>
-        <router-link to="/dashboard/group" class="section" active-class="active">
-          <font-awesome-icon icon="fa-solid fa-people-group" class="section-icon" />
-          <div class="title">
-            <div class="zh">组管理</div>
-            <div class="en">Group</div>
           </div>
         </router-link>
         <router-link

@@ -29,16 +29,6 @@
         <div class="stat-card">
           <div class="card-header">
             <div class="card-title">
-              <div class="title-main">团队数量</div>
-            </div>
-          </div>
-          <div class="card-data">
-            <div class="data-value">{{ groupCount }}</div>
-          </div>
-        </div>
-        <div class="stat-card">
-          <div class="card-header">
-            <div class="card-title">
               <div class="title-main">总AC</div>
             </div>
           </div>
@@ -444,17 +434,6 @@ const getTrend = (curr: number, prev: number): string => {
   }
 }
 
-const groupCount = ref(0)
-
-const getGroupCount = async () => {
-  const response = await API.user.group.list(1)
-
-  if (response.success) {
-    Toast.stdResponse(response, false)
-    groupCount.value = Number(response.data.total) || 0
-  }
-}
-
 const acDataDaily = ref<DailyData[]>([])
 const submitDataDaily = ref<DailyData[]>([])
 const isCompactScreen = ref(false)
@@ -688,7 +667,7 @@ onMounted(async () => {
   loadingChart.value = true
   loadingRanking.value = showRanking.value
   try {
-    await Promise.all([getUserCount(), getPeriodData(), getGroupCount(), getStatisticExplanation()])
+    await Promise.all([getUserCount(), getPeriodData(), getStatisticExplanation()])
     loadingStats.value = false
   } finally {
     // loadingStats handled above

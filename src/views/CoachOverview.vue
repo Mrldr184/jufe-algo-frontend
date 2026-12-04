@@ -1,10 +1,6 @@
 <template>
   <div class="stack">
-    <LoadingState v-if="loading" title="全部成员" subtitle="正在加载成员数据" />
-
-    <div v-else-if="errorText" class="card">
-      <ErrorState title="加载失败" :message="errorText" @retry="loadMembers" />
-    </div>
+    <LoadingState v-if="loading && !loaded" title="全部成员" subtitle="正在加载成员数据" />
 
     <template v-else>
       <div class="strip">
@@ -20,6 +16,29 @@
         <div class="m">
           <span>需关注</span><b>{{ attentionCount }}</b
           ><span>人</span>
+        </div>
+        <span class="sep"></span>
+        <div class="gap-cell">
+          <span class="lb">班级</span>
+          <select
+            class="inp coach-select"
+            name="classFilter"
+            aria-label="班级筛选"
+            :value="String(selectedClassId)"
+            @change="onClassChange"
+          >
+            <option value="0">全部成员</option>
+            <optgroup v-if="adminClassOptions.length > 0" label="行政班">
+              <option v-for="item in adminClassOptions" :key="item.id" :value="String(item.id)">
+                {{ item.name }}
+              </option>
+            </optgroup>
+            <optgroup v-if="electiveClassOptions.length > 0" label="选班班">
+              <option v-for="item in electiveClassOptions" :key="item.id" :value="String(item.id)">
+                {{ item.name }}
+              </option>
+            </optgroup>
+          </select>
         </div>
         <span class="sep"></span>
         <div class="gap-cell">
@@ -49,11 +68,34 @@
 
       <div class="card">
         <div class="card-h">
-          <div class="card-t">全部成员</div>
-          <div class="card-s">{{ memberTotal }} 人</div>
+          <div class="card-t">{{ currentClass ? currentClass.name : "全部成员" }}</div>
+          <div class="card-s">
+            {{
+              currentClass
+                ? classTypeLabel(currentClass.classType) + " · " + currentClass.term
+                : "全部班级"
+            }}
+          </div>
+          <div class="r">
+            <span class="spin" v-if="loading" aria-hidden="true"></span>
+            <span class="muted num">{{ memberTotal }} 人</span>
+          </div>
         </div>
         <div class="card-b">
-          <template v-if="sortedMembers.length > 0">
+          <ErrorState v-if="errorText" title="加载失败" :message="errorText" @retry="loadMembers" />
+          <EmptyState
+            v-else-if="!loading && sortedMembers.length === 0"
+            :icon="selectedClassId > 0 ? 'search' : 'inbox'"
+            :title="selectedClassId > 0 ? '该班暂无成员' : '还没有成员'"
+            :description="
+              selectedClassId > 0
+                ? '名单导入或学生认领后，成员会出现在这里。'
+                : '等同学注册并绑定 OJ 账号后，这里会显示全组的生涯与本周训练数据。'
+            "
+          >
+            <AppButton size="sm" @click="loadMembers">刷新</AppButton>
+          </EmptyState>
+          <template v-else>
             <div class="tbl th mrow">
               <span>成员</span>
               <span class="num">生涯 AC</span>
@@ -63,14 +105,19 @@
               <span class="num hide-1024">最后提交</span>
               <span class="status-cell">状态</span>
             </div>
-            <div v-for="member in sortedMembers" :key="member.userId" class="tbl mrow">
+            <router-link
+              v-for="member in sortedMembers"
+              :key="member.userId"
+              class="tbl mrow"
+              :to="'/profile?id=' + member.userId"
+            >
               <span class="who">
                 <span class="avatar">
                   <img v-if="member.avatar" :src="member.avatar" alt="" />
                   <template v-else>{{ member.avatarText }}</template>
                 </span>
                 <span class="nm" :title="member.name">{{ member.name }}</span>
-                <span class="gp">{{ member.groupName }}</span>
+                <span v-if="member.userId === currentUserId" class="me-tag">我</span>
               </span>
               <span class="num">{{ member.acCount }}</span>
               <span class="num hide-640">{{ member.submitCount }}</span>
@@ -83,34 +130,37 @@
                 </template>
                 <span v-else class="muted">—</span>
               </span>
-            </div>
+            </router-link>
           </template>
-          <EmptyState
-            v-else
-            title="还没有成员"
-            description="等同学注册并绑定 OJ 账号后，这里会显示全组的生涯与本周训练数据。"
-          >
-            <AppButton size="sm" @click="loadMembers">刷新</AppButton>
-          </EmptyState>
         </div>
       </div>
 
       <p class="foot-note">
-        「需关注」= 生涯 0 提交；合计 AC / 合计提交为成员之和。本周 AC 与最后提交取自
-        /api/core/statistic/ranking 的 period / lastSubmitTime。
+        「需关注」= 生涯 0 提交；合计 AC / 合计提交为成员之和。班级筛选复用 ranking
+        mode=user&classId，本周 AC 与最后提交取自 period / lastSubmitTime。学生不可进本页。
       </p>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
+/**
+ * 全组状态（spec §10.5 / §11.2；教师/助教/管理员）。
+ *
+ * - 班级筛选：全部 / 行政班 / 选班班（具体班），复用 ranking mode=user + classId，
+ *   不新增后端页面接口；班级下拉数据来自 ranking mode=class（不依赖 B6）。
+ * - 排序：「需关注优先」（0 提交优先）→ 生涯 AC 降序，可切「AC 降序」。
+ * - 零贡献成员照常上榜（R19）；不展示学号/邮箱。
+ */
 import { computed, onMounted, ref } from "vue"
 import API, { type CoreStatisticRankingItem } from "@/utils/api"
+import { useUserStore } from "@/stores/user"
 import AppButton from "@/components/ui/AppButton.vue"
 import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
 import { shanghaiDateParts } from "@/utils/date"
+import { classTypeLabel, formatRankDateTime } from "@/utils/rank"
 import { useActivationRefresh } from "@/utils/activationRefresh"
 
 defineOptions({ name: "CoachOverview" })
@@ -122,12 +172,18 @@ const MAX_RANKING_PAGES = 40
 
 type SortMode = "attention" | "ac"
 
+interface ClassOption {
+  id: number
+  name: string
+  classType: string
+  term: string
+}
+
 interface CoachMemberRow {
   userId: number
   name: string
   avatar: string
   avatarText: string
-  groupName: string
   acCount: number
   submitCount: number
   weekAc: number | null
@@ -136,28 +192,35 @@ interface CoachMemberRow {
   needAttention: boolean
 }
 
+const userStore = useUserStore()
+const currentUserId = computed(() => Number(userStore.userId) || 0)
+
 const loading = ref(false)
+const loaded = ref(false)
 const errorText = ref("")
 const memberTotal = ref(0)
 const members = ref<CoachMemberRow[]>([])
 const sortMode = ref<SortMode>("attention")
+
+const classOptions = ref<ClassOption[]>([])
+const classOptionsLoaded = ref(false)
+const selectedClassId = ref(0)
+
+const adminClassOptions = computed(() =>
+  classOptions.value.filter((item) => item.classType !== "elective"),
+)
+const electiveClassOptions = computed(() =>
+  classOptions.value.filter((item) => item.classType === "elective"),
+)
+const currentClass = computed(
+  () => classOptions.value.find((item) => item.id === selectedClassId.value) || null,
+)
 
 const toNumber = (value: unknown): number => {
   const num = Number(value)
   return Number.isFinite(num) ? num : 0
 }
 
-const padTwo = (value: number): string => String(value).padStart(2, "0")
-
-/** 秒级时间戳 → Asia/Shanghai 的 MM-DD HH:mm；0 / 非法值显示「—」。 */
-const formatLastSubmit = (timeSeconds: unknown): string => {
-  const seconds = toNumber(timeSeconds)
-  if (seconds <= 0) return "—"
-  const parts = shanghaiDateParts(new Date(seconds * 1000))
-  return `${padTwo(parts.month)}-${padTwo(parts.day)} ${padTwo(parts.hour)}:${padTwo(parts.minute)}`
-}
-
-/** AC 率取整百分比（与 demo 一致，如 29%）；0 提交显示「—」，不出现 NaN。 */
 const formatAcRate = (acCount: number, submitCount: number): string => {
   if (submitCount <= 0) return "—"
   return `${Math.round((acCount / submitCount) * 100)}%`
@@ -165,7 +228,7 @@ const formatAcRate = (acCount: number, submitCount: number): string => {
 
 const toMemberRow = (item: CoreStatisticRankingItem): CoachMemberRow => {
   const userId = toNumber(item.userId ?? item.id)
-  const name = String(item.name || item.username || `用户 ${userId}`)
+  const name = String(item.name || item.username || "用户 " + userId)
   const acCount = toNumber(item.acCount)
   const submitCount = toNumber(item.submitCount)
   const weekAcValue = item.period?.ac?.thisWeek
@@ -178,11 +241,10 @@ const toMemberRow = (item: CoreStatisticRankingItem): CoachMemberRow => {
     name,
     avatar: item.avatar || "",
     avatarText: name.slice(0, 1),
-    groupName: String(item.groupName || "").trim() || "未分组",
     acCount,
     submitCount,
     weekAc,
-    lastSubmitText: formatLastSubmit(item.lastSubmitTime),
+    lastSubmitText: formatRankDateTime(item.lastSubmitTime),
     acRate: formatAcRate(acCount, submitCount),
     needAttention: submitCount === 0,
   }
@@ -205,14 +267,55 @@ const sortedMembers = computed(() => {
   return list
 })
 
-const loadMembers = async () => {
-  if (loading.value) return
+/** 班级下拉：ranking mode=class 全量活跃班级（≤20），失败时只保留「全部成员」 */
+const loadClassOptions = async (): Promise<void> => {
+  if (classOptionsLoaded.value) return
+  const first = await API.core.statistic.ranking({ mode: "class", page: 1, pageSize: 1 })
+  if (!first.success) return
+  const total = Math.max(0, Number(first.data?.data?.total) || 0)
+  if (total === 0) {
+    classOptionsLoaded.value = true
+    return
+  }
+  const pages = Math.min(Math.ceil(total / RANKING_PAGE_SIZE), RANKING_PAGE_SIZE)
+  const options: ClassOption[] = []
+  for (let page = 1; page <= pages; page += 1) {
+    const response = await API.core.statistic.ranking({
+      mode: "class",
+      page,
+      pageSize: RANKING_PAGE_SIZE,
+    })
+    if (!response.success) break
+    const pageList = response.data?.data?.list || []
+    for (const item of pageList) {
+      const id = toNumber(item.classId ?? item.id)
+      if (id <= 0) continue
+      options.push({
+        id,
+        name: String(item.className || item.name || "班级 " + id),
+        classType: String(item.classType || ""),
+        term: String(item.term || ""),
+      })
+    }
+    if (options.length >= total || pageList.length < RANKING_PAGE_SIZE) break
+  }
+  classOptions.value = options
+  classOptionsLoaded.value = true
+}
+
+const loadMembers = async (): Promise<void> => {
   loading.value = true
   errorText.value = ""
   members.value = []
   try {
+    const classId = selectedClassId.value
     // 先取 total（pageSize=1），再按 50/页拉全，避免被后端 pageSize 上限静默截断。
-    const first = await API.core.statistic.ranking({ mode: "user", page: 1, pageSize: 1 })
+    const first = await API.core.statistic.ranking({
+      mode: "user",
+      classId: classId > 0 ? classId : undefined,
+      page: 1,
+      pageSize: 1,
+    })
     if (!first.success) {
       memberTotal.value = 0
       errorText.value = first.message || "加载全组状态失败"
@@ -227,6 +330,7 @@ const loadMembers = async () => {
     for (let page = 1; page <= pageCount; page += 1) {
       const response = await API.core.statistic.ranking({
         mode: "user",
+        classId: classId > 0 ? classId : undefined,
         page,
         pageSize: RANKING_PAGE_SIZE,
       })
@@ -241,23 +345,42 @@ const loadMembers = async () => {
       if (list.length >= total || pageList.length < RANKING_PAGE_SIZE) break
     }
     members.value = list.map(toMemberRow)
-    // 翻页保护截断时以实际取到的人数为准，避免汇总条与表格行数不一致。
     if (members.value.length < memberTotal.value) memberTotal.value = members.value.length
   } finally {
     loading.value = false
+    loaded.value = true
   }
 }
 
-onMounted(() => {
-  void loadMembers()
+const onClassChange = async (event: Event): Promise<void> => {
+  const next = Number((event.target as HTMLSelectElement).value) || 0
+  if (next === selectedClassId.value) return
+  selectedClassId.value = next
+  await loadMembers()
+}
+
+onMounted(async () => {
+  await Promise.all([loadClassOptions(), loadMembers()])
 })
 
-// PR7：KeepAlive 再次进入（距上次 >60s）刷新全组状态。
-useActivationRefresh(() => loadMembers())
+// PR7：KeepAlive 再次进入（距上次 >60s）刷新班级下拉与当前班级成员。
+useActivationRefresh(() => {
+  void loadClassOptions()
+  void loadMembers()
+})
 </script>
 
 <style scoped>
-/* 仅排版：状态列里徽章与「0 提交」的间距，颜色/圆角/字号全部来自公共类。 */
+/* 仅排版：筛选下拉高度 / 状态列间距；颜色圆角字号全部来自公共类。 */
+.coach-select {
+  width: auto;
+  min-width: 132px;
+  max-width: 240px;
+  height: 32px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
 .status-cell {
   display: inline-flex;
   align-items: center;
@@ -266,10 +389,7 @@ useActivationRefresh(() => loadMembers())
 
 /*
  * ≤640：design-system 的 .mrow 只有 3 列，但本页可见 4 列（成员 / 生涯AC / 本周AC / 状态），
- * 只补第 4 列时状态列会换行压到下一行，因此补成 4 列并收窄数值列。
- * 列宽按 390 宽核算：成员列约 101px（头像 28 + 姓名约 65，3 字姓名不省略），
- * 状态下「0 提交」在窄屏改由 title 承载（保留 .st「需关注」20px），避免挤掉姓名；
- * 行距收 8px、隐去全表都是「未分组」的组名（纯冗余）。
+ * 补成 4 列并收窄数值列，避免状态列换行把行撑高。
  */
 @media (max-width: 640px) {
   .mrow {
@@ -279,8 +399,13 @@ useActivationRefresh(() => loadMembers())
   .status-note {
     display: none;
   }
-  .who .gp {
+  /* 390 宽：姓名列优先，隐去「我」标签（个人主页仍可辨认） */
+  .mrow .me-tag {
     display: none;
+  }
+  .coach-select {
+    min-width: 110px;
+    max-width: 190px;
   }
 }
 </style>
