@@ -3,7 +3,8 @@
 # 登录/注册 5r/m，普通 API 30r/s；超限统一 429。
 limit_req_zone $binary_remote_addr zone=algo_login:10m rate=5r/m;
 limit_req_zone $binary_remote_addr zone=algo_api:10m rate=30r/s;
-# 阶段 2 插件 token 端点：5r/m，防暴力枚举（locations.inc 里精确匹配引用）。
+# 阶段 2 插件 token 端点：5r/m + burst 15（locations.inc 精确匹配引用）。
+# burst 放宽是因为校队学生常共用同一 NAT 出口 IP，避免多人同时首次授权被 429。
 limit_req_zone $binary_remote_addr zone=algo_plugin_token:10m rate=5r/m;
 limit_req_status 429;
 

@@ -6,7 +6,9 @@ import {
   buildPluginDeniedMessage,
   formatPluginDate,
   formatPluginDateTime,
+  isAllowedPluginOpenerOrigin,
   isPluginPlatform,
+  normalizePluginOrigin,
   normalizePluginAuthorization,
   normalizePluginAuthorizationList,
   normalizePluginAuthorizeCodeResult,
@@ -17,6 +19,7 @@ import {
   PLUGIN_ERROR_CODES,
   PLUGIN_SCOPE,
   postPluginMessage,
+  resolvePluginOpenerOrigins,
   toUnixSeconds,
 } from "../pluginSync"
 
@@ -50,7 +53,15 @@ describe("pluginSync.parsePluginAuthorizeQuery", () => {
       clientVersion: "2.1.0",
       riskVersion: "2026-12-04-v1",
       scope: PLUGIN_SCOPE,
+      openerOrigin: "",
     })
+  })
+
+  it("读取 origin 参数（脚本传入的运行页 origin，供授权页计算 targetOrigin）", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ origin: "https://www.luogu.com.cn" }))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.params.openerOrigin).toBe("https://www.luogu.com.cn")
   })
 
   it("兼容 URLSearchParams 与平台大小写", () => {
@@ -338,5 +349,61 @@ describe("pluginSync 设备列表归一化", () => {
     expect(formatPluginDate(now)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(formatPluginDateTime(0, "未使用")).toBe("未使用")
     expect(formatPluginDateTime(now)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+  })
+})
+
+describe("pluginSync opener origin（F6：postMessage targetOrigin 方向修复）", () => {
+  it("query.origin 命中白名单时优先使用", () => {
+    const resolved = resolvePluginOpenerOrigins({
+      openerOrigin: "https://www.luogu.com.cn",
+      referrer: "https://qoj.ac/",
+      platform: "LuoGu",
+    })
+    expect(resolved.source).toBe("query")
+    expect(resolved.candidates).toEqual(["https://www.luogu.com.cn"])
+  })
+
+  it("query.origin 非法时回退到 document.referrer 的 origin", () => {
+    const resolved = resolvePluginOpenerOrigins({
+      openerOrigin: "https://evil.example",
+      referrer: "https://www.luogu.com.cn/record/list?user=1",
+      platform: "LuoGu",
+    })
+    expect(resolved.source).toBe("referrer")
+    expect(resolved.origin).toBe("https://www.luogu.com.cn")
+    expect(resolved.candidates).toEqual(["https://www.luogu.com.cn"])
+  })
+
+  it("query 与 referrer 都不可用时回退到平台候选列表", () => {
+    const luogu = resolvePluginOpenerOrigins({
+      openerOrigin: "",
+      referrer: "",
+      platform: "LuoGu",
+    })
+    expect(luogu.source).toBe("candidates")
+    expect(luogu.candidates).toEqual(["https://www.luogu.com.cn", "https://luogu.com.cn"])
+
+    const qoj = resolvePluginOpenerOrigins({ platform: "QOJ" })
+    expect(qoj.source).toBe("candidates")
+    expect(qoj.candidates).toEqual(["https://qoj.ac"])
+  })
+
+  it("平台未知且无可用 origin 时返回空候选（页面据此报错，不静默）", () => {
+    const resolved = resolvePluginOpenerOrigins({ openerOrigin: "https://evil.example" })
+    expect(resolved.source).toBe("none")
+    expect(resolved.candidates).toEqual([])
+  })
+
+  it("origin 归一化与白名单精确匹配（拒绝前缀/伪装域/非 http(s)）", () => {
+    expect(normalizePluginOrigin("https://www.luogu.com.cn/")).toBe("https://www.luogu.com.cn")
+    expect(normalizePluginOrigin("not-a-url")).toBe("")
+    expect(normalizePluginOrigin("")).toBe("")
+    expect(isAllowedPluginOpenerOrigin("https://www.luogu.com.cn")).toBe(true)
+    expect(isAllowedPluginOpenerOrigin("https://luogu.com.cn/")).toBe(true)
+    expect(isAllowedPluginOpenerOrigin("https://qoj.ac")).toBe(true)
+    expect(isAllowedPluginOpenerOrigin("https://www.luogu.com.cn.evil.example")).toBe(false)
+    expect(isAllowedPluginOpenerOrigin("http://www.luogu.com.cn")).toBe(false)
+    expect(isAllowedPluginOpenerOrigin("https://47.98.117.254")).toBe(false)
+    expect(isAllowedPluginOpenerOrigin("javascript:alert(1)")).toBe(false)
   })
 })

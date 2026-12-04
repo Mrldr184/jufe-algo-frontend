@@ -112,6 +112,7 @@ import {
   PLUGIN_PLATFORM_LABELS,
   PLUGIN_RISK_POINTS,
   postPluginMessage,
+  resolvePluginOpenerOrigins,
   type PluginAuthorizeParams,
   type PluginAuthorizeParseFailure,
   type PluginBridgeMessage,
@@ -130,13 +131,33 @@ const platformLabel = computed(() =>
   params.value ? PLUGIN_PLATFORM_LABELS[params.value.platform] : "",
 )
 
-/** 回传消息的目标 origin：必须是本站精确 origin（不是洛谷域，也不能用 "*"） */
-const currentOrigin = (): string => (typeof window === "undefined" ? "" : window.location.origin)
+/**
+ * 回传消息的 targetOrigin（F6 修 P0）：
+ * postMessage 的 targetOrigin 必须是**接收方（opener = 洛谷/QOJ 页面里的脚本）**的 origin，
+ * 不能是本站 origin —— 传错会被浏览器静默丢弃，授权码永远回不到脚本。
+ * 优先级：query.origin（脚本传入的运行页 origin）→ document.referrer → 平台候选列表，全部过白名单。
+ */
+const openerResolution = computed(() =>
+  resolvePluginOpenerOrigins({
+    openerOrigin: params.value?.openerOrigin,
+    referrer: typeof document === "undefined" ? "" : document.referrer,
+    platform: params.value?.platform ?? null,
+  }),
+)
 
-/** 把消息发给打开本页的脚本；返回是否发送成功（无 opener 时为 false） */
+/**
+ * 把消息发给打开本页的脚本。
+ * source=query/referrer 时只发 1 个精确 origin；回退到候选列表时逐个发（不匹配的会被浏览器丢弃）。
+ */
 const postToOpener = (message: PluginBridgeMessage): boolean => {
-  if (typeof window === "undefined") return false
-  return postPluginMessage(window.opener as unknown as Window, message, currentOrigin())
+  if (typeof window === "undefined" || !window.opener) return false
+  const origins = openerResolution.value.candidates
+  if (origins.length === 0) return false
+  let sent = false
+  for (const origin of origins) {
+    if (postPluginMessage(window.opener as unknown as Window, message, origin)) sent = true
+  }
+  return sent
 }
 
 /** 关闭弹窗；浏览器忽略 window.close() 时给出兜底提示，避免用户以为卡住 */

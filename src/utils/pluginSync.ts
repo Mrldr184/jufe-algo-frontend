@@ -34,6 +34,77 @@ export const PLUGIN_PLATFORM_LABELS: Record<PluginPlatform, string> = {
   QOJ: "QOJ",
 }
 
+/**
+ * 授权页回传消息的 opener 白名单：只有脚本实际运行的洛谷 / QOJ 域。
+ *
+ * 背景（F6 修 P0）：postMessage 的 targetOrigin 必须是**接收方（opener）**的 origin，
+ * 不能是本站 origin（本站与洛谷/QOJ 跨域，传错会被浏览器静默丢弃，授权码永远回不去）。
+ * 白名单只放这三个精确 origin，任何其它来源都不作为 targetOrigin。
+ */
+export const PLUGIN_OPENER_ORIGIN_WHITELIST = [
+  "https://www.luogu.com.cn",
+  "https://luogu.com.cn",
+  "https://qoj.ac",
+] as const
+
+/** 平台 → opener origin 候选：query.origin 与 document.referrer 都不可用时逐个 postMessage（不匹配的自然丢弃）。 */
+export const PLUGIN_OPENER_ORIGIN_CANDIDATES: Record<PluginPlatform, readonly string[]> = {
+  LuoGu: ["https://www.luogu.com.cn", "https://luogu.com.cn"],
+  QOJ: ["https://qoj.ac"],
+}
+
+/** 归一化 origin（scheme://host[:port]）；非法 / 空值返回 ""。 */
+export const normalizePluginOrigin = (value: unknown): string => {
+  const text = typeof value === "string" ? value.trim() : ""
+  if (!text) return ""
+  try {
+    return new URL(text).origin
+  } catch {
+    return ""
+  }
+}
+
+/** origin 是否在授权页回传白名单内（精确匹配，不做前缀/通配）。 */
+export const isAllowedPluginOpenerOrigin = (value: unknown): boolean => {
+  const origin = normalizePluginOrigin(value)
+  return origin !== "" && (PLUGIN_OPENER_ORIGIN_WHITELIST as readonly string[]).includes(origin)
+}
+
+export type PluginOpenerOriginSource = "query" | "referrer" | "candidates" | "none"
+
+export interface PluginOpenerOriginResolution {
+  /** 首选 targetOrigin：query.origin 或 document.referrer 命中白名单时给出；为空表示需要走候选回退 */
+  origin: string
+  source: PluginOpenerOriginSource
+  /** 实际要逐个 postMessage 的 origin 列表（source=query/referrer 时只有 1 个） */
+  candidates: string[]
+}
+
+/**
+ * 计算授权页回传消息的 targetOrigin（F6）。
+ * 优先级：query.origin（脚本用 location.origin 传入）→ document.referrer 的 origin → 平台候选列表。
+ * 三者都必须过白名单；白名单外的一律忽略，绝不把任意 origin 当 targetOrigin。
+ */
+export const resolvePluginOpenerOrigins = (input: {
+  openerOrigin?: unknown
+  referrer?: unknown
+  platform?: PluginPlatform | null
+}): PluginOpenerOriginResolution => {
+  const fromQuery = normalizePluginOrigin(input.openerOrigin)
+  if (fromQuery && isAllowedPluginOpenerOrigin(fromQuery)) {
+    return { origin: fromQuery, source: "query", candidates: [fromQuery] }
+  }
+  const fromReferrer = normalizePluginOrigin(input.referrer)
+  if (fromReferrer && isAllowedPluginOpenerOrigin(fromReferrer)) {
+    return { origin: fromReferrer, source: "referrer", candidates: [fromReferrer] }
+  }
+  const candidates = input.platform ? [...PLUGIN_OPENER_ORIGIN_CANDIDATES[input.platform]] : []
+  if (candidates.length > 0) {
+    return { origin: "", source: "candidates", candidates }
+  }
+  return { origin: "", source: "none", candidates: [] }
+}
+
 /** 授权页错误码：优先复用后端 §6.2 授权域错误码，前端本地失败码只用于提示 */
 export const PLUGIN_ERROR_CODES = {
   invalidState: "INVALID_STATE",
@@ -78,6 +149,8 @@ export interface PluginAuthorizeParams {
   clientVersion: string
   riskVersion: string
   scope: typeof PLUGIN_SCOPE
+  /** 脚本 window.open 时传入的运行页 origin（未经白名单校验，展示/回传前由 resolvePluginOpenerOrigins 过滤） */
+  openerOrigin: string
 }
 
 export interface PluginAuthorizeParseSuccess {
@@ -292,6 +365,7 @@ export const parsePluginAuthorizeQuery = (
       clientVersion,
       riskVersion,
       scope: PLUGIN_SCOPE,
+      openerOrigin: normalizePluginOrigin(readQueryValue(query, "origin")),
     },
   }
 }

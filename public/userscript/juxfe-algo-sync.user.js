@@ -3,7 +3,7 @@
 // @name:zh-CN   JUXFE Algo 同步插件
 // @name:en      JUXFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.1.1
+// @version      0.1.2
 // @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUXFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
@@ -1916,7 +1916,9 @@ button { font: inherit; cursor: pointer; border: 0; }
           client_version: options.clientVersion,
           risk_version: RISK_VERSION,
           scope: "oj.sync",
-          platform: pending.platform ?? "LuoGu"
+          platform: pending.platform ?? "LuoGu",
+          // 授权页据此计算 postMessage 的 targetOrigin（接收方 = 当前洛谷/QOJ 页面）。
+          origin: options.window.location.origin
         });
         popup.location.href = `${DEFAULT_API_BASE}/plugin/sync/authorize?${query}`;
       } catch {
@@ -1964,7 +1966,7 @@ button { font: inherit; cursor: pointer; border: 0; }
   }
 
   // src/version.ts
-  var CLIENT_VERSION = "0.1.1";
+  var CLIENT_VERSION = "0.1.2";
 
   // src/main.ts
   function initializeUserscript(runner) {

@@ -6,6 +6,13 @@
 - **次版本**（如 `v1.1.2 → v1.2.0`）：加一组完整新功能。
 - **主版本**（如 `v1.x.x → v2.0.0`）：大改架构或接口不向后兼容。
 
+## 未发布（阶段 2：授权回传 P0 修复 + 脚本 0.1.2）
+
+- 修复授权页 `postMessage` 的 `targetOrigin` 方向错误（P0）：原先把本站 origin 当 targetOrigin，而接收方是洛谷/QOJ 页面里的脚本，浏览器会静默丢弃消息、授权码永远回不到脚本，页面却提示「授权成功」。现改为：脚本 `window.open` 时在 query 带 `origin=<运行页 origin>`；授权页按白名单（`www.luogu.com.cn` / `luogu.com.cn` / `qoj.ac`）校验后作为 targetOrigin，缺失/非法时回退 `document.referrer` 的 origin，再不行逐个候选 origin 发送（不匹配的自然丢弃）。消息类型与 state 回传不变，脚本侧仍校验 `event.origin === 本站` + `event.source === popup` + state。
+- 新增 `resolvePluginOpenerOrigins` / `isAllowedPluginOpenerOrigin` / `normalizePluginOrigin` 纯函数与 5 组单测（正常/缺参回退/非法被拒/候选列表/归一化）。
+- 油猴脚本 0.1.1 → 0.1.2（三处版本号同步）：授权页 query 增加 `origin` 参数。
+- Nginx：token 端点 `algo_plugin_token` 的 `burst` 5 → 15，避免校队学生共用 NAT 出口时多人同时首次授权被 429（稳态仍 5r/m）。
+
 ## 未发布（阶段 2：油猴脚本 + 静态托管）
 
 - 新增 `public/userscript/juxfe-algo-sync.user.js` / `juxfe-algo-sync.meta.js`（0.1.0，基于 goalgo 已测试构建产物只改常量）：API base 与授权页指向 `https://47.98.117.254`；端点为 `/api/user/plugin/luogu/*` 与 `/api/core/spider/luogu-sync/*`；插件 Header 改 `X-Juxfe-Plugin-Token` / `X-Juxfe-Sync-Session`；风险版本 `2026-12-04-v1`、scope `oj.sync`；消息类型 `juxfe.sync.authorized` / `juxfe.sync.denied`；GM 存储前缀 `goalgo.*` → `juxfe.*` 并在首次运行提示卸载旧 GoAlgo 脚本；删除 `document.cookie` 读取（D14，UID 只从页面解析）；「检查更新」改为读取 `.meta.js` 的 `@version`。

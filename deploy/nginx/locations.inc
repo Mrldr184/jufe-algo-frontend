@@ -31,7 +31,9 @@ location = /api/user/auth/register {
 # 阶段 2 插件 token 端点（v5 §6.5）：无 Cookie、PKCE 换 device_token，
 # 单独 5r/m 限流防暴力枚举；精确匹配优先于 /api/user/ 前缀。
 location = /api/user/plugin/luogu/token {
-    limit_req zone=algo_plugin_token burst=5 nodelay;
+    # 校队学生常共用同一 NAT 出口 IP，burst 放宽到 15 容忍多人同时首次授权；
+    # 稳态仍是 5r/m（zone 在站点模板定义），只防暴力枚举，不误伤正常授权。
+    limit_req zone=algo_plugin_token burst=15 nodelay;
     proxy_pass http://${API_UPSTREAM}/v1/user/plugin/luogu/token;
     proxy_http_version 1.1;
     proxy_set_header Host $host;

@@ -122,6 +122,10 @@ describe("userscript 关键契约常量", () => {
     expect(META_JS).toContain("// @connect      www.luogu.com.cn")
   })
 
+  it("授权页 query 带 opener origin（F6：供授权页计算 postMessage targetOrigin）", () => {
+    expect(USER_JS).toContain("origin: options.window.location.origin")
+  })
+
   it("自动同步保留 0~12 小时档位（0=关闭，默认 6）", () => {
     expect(USER_JS).toContain("var DEFAULT_AUTO_SYNC_HOURS = 6;")
     expect(USER_JS).toContain("value >= 0 && value <= 12")
