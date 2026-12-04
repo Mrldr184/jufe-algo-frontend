@@ -60,6 +60,18 @@ TODO:
             <div class="en">Member</div>
           </div>
         </router-link>
+        <router-link
+          v-if="userStore.isAdmin || userStore.isCoach"
+          to="/dashboard/bulletin"
+          class="section"
+          active-class="active"
+        >
+          <font-awesome-icon icon="fa-solid fa-bullhorn" class="section-icon" />
+          <div class="title">
+            <div class="zh">公告管理</div>
+            <div class="en">Bulletin</div>
+          </div>
+        </router-link>
       </div>
       <router-view v-slot="{ Component }">
         <transition name="fade">

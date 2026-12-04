@@ -43,10 +43,16 @@
                   <td>{{ formatTime(item.updatedAt) }}</td>
                   <td>
                     <div class="actions">
-                      <button class="btn btn-primary" @click="openEditModal(item)">编辑</button>
-                      <button class="btn btn-danger" @click="handleDelete(item.id, item.title)">
+                      <AppButton size="sm" variant="primary" @click="openEditModal(item)">
+                        编辑
+                      </AppButton>
+                      <AppButton
+                        size="sm"
+                        variant="danger"
+                        @click="handleDelete(item.id, item.title)"
+                      >
                         删除
-                      </button>
+                      </AppButton>
                     </div>
                   </td>
                 </tr>
@@ -87,7 +93,7 @@
 
     <!-- 创建/编辑弹窗 -->
     <div class="modal-overlay" v-if="showModal" @click="closeModal">
-      <div class="modal" @click.stop>
+      <div class="modal modal-wide" @click.stop>
         <div class="modal-header">
           <span>{{ editingId ? "编辑公告" : "创建公告" }}</span>
           <button class="modal-close" @click="closeModal">&times;</button>
@@ -112,17 +118,51 @@
               <button type="button" class="toolbar-btn" @click="insertTag('s')" title="删除线">
                 <s>S</s>
               </button>
-              <button type="button" class="toolbar-btn" @click="insertLink" title="链接">🔗</button>
-              <button type="button" class="toolbar-btn" @click="insertTag('h3')" title="标题">
+              <button type="button" class="toolbar-btn" @click="insertTag('h3')" title="标题 h3">
                 H
               </button>
+              <button type="button" class="toolbar-btn" @click="insertLink" title="链接">🔗</button>
+              <span class="toolbar-divider" aria-hidden="true"></span>
+              <button type="button" class="toolbar-btn" @click="insertList('ol')" title="有序列表">
+                1.
+              </button>
+              <button type="button" class="toolbar-btn" @click="insertList('ul')" title="无序列表">
+                •
+              </button>
+              <button type="button" class="toolbar-btn" @click="insertParagraph" title="段落 p">
+                ¶
+              </button>
+              <button type="button" class="toolbar-btn" @click="insertLineBreak" title="换行 br">
+                ↵
+              </button>
+              <button
+                type="button"
+                class="toolbar-btn toolbar-btn-toggle"
+                :title="previewEnabled ? '隐藏实时预览' : '显示实时预览'"
+                @click="previewEnabled = !previewEnabled"
+              >
+                {{ previewEnabled ? "隐藏预览" : "实时预览" }}
+              </button>
             </div>
-            <textarea
-              ref="textareaRef"
-              v-model="form.content"
-              placeholder="请输入公告内容"
-              rows="10"
-            ></textarea>
+            <div class="editor-shell" :class="{ 'is-preview': previewEnabled }">
+              <textarea
+                ref="textareaRef"
+                v-model="form.content"
+                class="editor-input"
+                placeholder="请输入公告内容（支持 HTML；纯换行会被忽略，请用工具栏“换行”按钮）"
+                rows="14"
+              ></textarea>
+              <div v-if="previewEnabled" class="editor-preview">
+                <div class="editor-preview-label">实时预览</div>
+                <div
+                  v-if="sanitizedPreview"
+                  class="editor-preview-content"
+                  v-html="sanitizedPreview"
+                  @click.prevent
+                ></div>
+                <div v-else class="editor-preview-empty">输入内容后这里会实时显示排版效果</div>
+              </div>
+            </div>
           </div>
           <div class="form-group-checkbox">
             <label>
@@ -132,10 +172,10 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-primary" @click="handleSubmit" :disabled="submitting">
+          <AppButton variant="primary" :disabled="submitting" @click="handleSubmit">
             {{ submitting ? "提交中..." : "确认" }}
-          </button>
-          <button class="btn" @click="closeModal">取消</button>
+          </AppButton>
+          <AppButton @click="closeModal">取消</AppButton>
         </div>
       </div>
     </div>
@@ -151,10 +191,10 @@
           <p>确定要删除公告「{{ deletingTitle }}」吗？此操作不可撤销。</p>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-danger" @click="confirmDelete" :disabled="deleting">
+          <AppButton variant="danger" :disabled="deleting" @click="confirmDelete">
             {{ deleting ? "删除中..." : "确认删除" }}
-          </button>
-          <button class="btn" @click="showDeleteConfirm = false">取消</button>
+          </AppButton>
+          <AppButton @click="showDeleteConfirm = false">取消</AppButton>
         </div>
       </div>
     </div>
@@ -163,9 +203,19 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from "vue"
+import DOMPurify from "dompurify"
 import API, { type BulletinInfo } from "@/utils/api"
 import Toast from "@/utils/toast"
 import LoadingOverlay from "@/components/LoadingOverlay.vue"
+import AppButton from "@/components/ui/AppButton.vue"
+import {
+  insertInlineTag,
+  insertLineBreak as insertLineBreakAt,
+  insertLink as insertLinkAt,
+  insertList as insertListAt,
+  insertParagraph as insertParagraphAt,
+  type EditorSelection,
+} from "@/utils/bulletinEditor"
 
 const loading = ref(true)
 const bulletins = ref<BulletinInfo[]>([])
@@ -210,6 +260,10 @@ const form = ref({
   isPinned: false,
 })
 
+/** 编辑器实时预览开关；预览内容经 DOMPurify 清洗后再渲染。 */
+const previewEnabled = ref(true)
+const sanitizedPreview = computed(() => DOMPurify.sanitize(form.value.content || ""))
+
 const openCreateModal = () => {
   editingId.value = null
   form.value = { title: "", content: "", isPinned: false }
@@ -233,35 +287,51 @@ const closeModal = () => {
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 
-const insertTag = (tag: string) => {
-  const ta = textareaRef.value
-  if (!ta) return
-  const start = ta.selectionStart
-  const end = ta.selectionEnd
-  const text = form.value.content
-  const selected = text.slice(start, end)
-  const replacement = `<${tag}>${selected || ""}</${tag}>`
-  form.value.content = text.slice(0, start) + replacement + text.slice(end)
+const applyEditorResult = (result: EditorSelection) => {
+  form.value.content = result.value
   nextTick(() => {
+    const ta = textareaRef.value
+    if (!ta) return
     ta.focus()
-    ta.setSelectionRange(start + 2 + tag.length, start + replacement.length - 3 - tag.length)
+    ta.setSelectionRange(result.selectionStart, result.selectionEnd)
   })
 }
 
-const insertLink = () => {
+/** 取当前选区；textarea 还没挂载时退化为文末光标。 */
+const currentSelection = (): [number, number] => {
   const ta = textareaRef.value
-  if (!ta) return
-  const start = ta.selectionStart
-  const end = ta.selectionEnd
-  const text = form.value.content
-  const selected = text.slice(start, end) || "链接文字"
+  if (!ta) {
+    const end = form.value.content.length
+    return [end, end]
+  }
+  return [ta.selectionStart, ta.selectionEnd]
+}
+
+const insertTag = (tag: string) => {
+  const [start, end] = currentSelection()
+  applyEditorResult(insertInlineTag(form.value.content, start, end, tag))
+}
+
+const insertList = (tag: "ol" | "ul") => {
+  const [start, end] = currentSelection()
+  applyEditorResult(insertListAt(form.value.content, start, end, tag))
+}
+
+const insertParagraph = () => {
+  const [start, end] = currentSelection()
+  applyEditorResult(insertParagraphAt(form.value.content, start, end))
+}
+
+const insertLineBreak = () => {
+  const [start, end] = currentSelection()
+  applyEditorResult(insertLineBreakAt(form.value.content, start, end))
+}
+
+const insertLink = () => {
+  const [start, end] = currentSelection()
   const url = prompt("请输入链接地址", "https://")
   if (!url) return
-  const replacement = `<a href="${url}" target="_blank">${selected}</a>`
-  form.value.content = text.slice(0, start) + replacement + text.slice(end)
-  nextTick(() => {
-    ta.focus()
-  })
+  applyEditorResult(insertLinkAt(form.value.content, start, end, url))
 }
 
 const handleSubmit = async () => {
@@ -424,35 +494,6 @@ onMounted(() => {
     gap: 8px;
   }
 
-  .btn {
-    font-size: var(--text-sm);
-    font-weight: 800;
-    line-height: 1;
-    padding: 5px 10px;
-    border-radius: var(--control-radius);
-    border: 1px solid var(--divider-color);
-    color: var(--text-secondary-color);
-    background-color: var(--background-color-2);
-    font-family: inherit;
-    transition:
-      background-color 0.2s ease,
-      border-color 0.2s ease,
-      color 0.2s ease;
-    cursor: pointer;
-  }
-
-  .btn:hover,
-  .btn-primary:hover {
-    color: white;
-    border-color: var(--neon-cyan);
-    background-color: var(--neon-cyan);
-  }
-
-  .btn-danger:hover {
-    background-color: #f00;
-    color: #fff;
-  }
-
   .pinned-yes {
     color: var(--neon-cyan);
     font-weight: 500;
@@ -461,6 +502,11 @@ onMounted(() => {
   .pinned-no {
     color: var(--text-light-color);
   }
+}
+
+.modal.modal-wide {
+  width: 880px;
+  max-width: 94vw;
 }
 
 /* Modal styles */
@@ -483,6 +529,8 @@ onMounted(() => {
   border-radius: 8px;
   width: 500px;
   max-width: 90vw;
+  max-height: 92vh;
+  overflow-y: auto;
 
   .modal-header {
     display: flex;
@@ -610,48 +658,127 @@ onMounted(() => {
   }
 }
 
-.modal-footer .btn {
+.toolbar-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 2px;
+  background-color: var(--divider-color);
+}
+
+.toolbar-btn-toggle {
+  margin-left: auto;
+}
+
+.editor-shell {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.editor-shell .editor-input {
+  flex: 1 1 50%;
+  min-width: 0;
+  min-height: 260px;
+}
+
+.editor-preview {
+  flex: 1 1 50%;
+  min-width: 0;
+  min-height: 260px;
+  max-height: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px dashed var(--divider-color);
+  border-radius: 6px;
+  background-color: var(--background-color-1);
+}
+
+.editor-preview-label {
   font-size: var(--text-sm);
-  font-weight: 800;
-  line-height: 1;
-  padding: 5px 10px;
-  border-radius: var(--control-radius);
-  border: 1px solid var(--divider-color);
-  color: var(--text-secondary-color);
-  background-color: var(--background-color-2);
-  font-family: inherit;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
-  cursor: pointer;
+  color: var(--text-light-color);
 }
 
-.modal-footer .btn:hover {
-  color: white;
-  border-color: var(--neon-cyan);
-  background-color: var(--neon-cyan);
+.editor-preview-empty {
+  font-size: var(--text-sm);
+  color: var(--text-light-color);
 }
 
-.modal-footer .btn-primary {
-  background-color: var(--neon-cyan);
-  color: var(--background-color-1);
-  border-color: var(--neon-cyan);
+.editor-preview-content {
+  font-size: var(--text-base);
+  line-height: 1.7;
+  color: var(--text-default-color);
+  overflow-wrap: anywhere;
+
+  :deep(h1),
+  :deep(h2),
+  :deep(h3),
+  :deep(h4),
+  :deep(h5),
+  :deep(h6) {
+    margin: 4px 0 8px;
+    font-size: var(--text-lg);
+    line-height: 1.4;
+  }
+
+  :deep(p) {
+    margin: 0 0 8px;
+  }
+
+  :deep(ol),
+  :deep(ul) {
+    margin: 0 0 8px;
+    padding-left: 22px;
+  }
+
+  :deep(li) {
+    margin: 2px 0;
+  }
+
+  :deep(a) {
+    color: var(--neon-cyan);
+    text-decoration: underline;
+    cursor: default;
+  }
+
+  :deep(b),
+  :deep(strong) {
+    font-weight: 800;
+  }
+
+  :deep(pre),
+  :deep(code) {
+    padding: 2px 4px;
+    border-radius: 4px;
+    background-color: var(--background-color-2);
+  }
 }
 
-.modal-footer .btn-primary:hover {
-  opacity: 0.9;
+@media (max-width: 860px) {
+  .modal.modal-wide {
+    width: 94vw;
+  }
+
+  .editor-shell {
+    flex-direction: column;
+  }
+
+  .editor-shell .editor-input,
+  .editor-preview {
+    min-height: 180px;
+  }
+
+  .editor-preview {
+    max-height: 240px;
+  }
+
+  .toolbar-btn-toggle {
+    margin-left: 0;
+  }
 }
 
-.modal-footer .btn-danger {
-  background-color: #f00;
-  color: #fff;
-  border-color: #f00;
-}
-
-.modal-footer .btn-danger:hover {
-  opacity: 0.9;
-}
 .empty-placeholder {
   text-align: center;
   padding: 40px 20px;

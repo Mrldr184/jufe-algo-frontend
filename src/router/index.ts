@@ -103,6 +103,13 @@ const routes: RouteRecordRaw[] = [
         component: () => import("@/views/Dashboard/System.vue"),
         beforeEnter: adminGuard,
       },
+      {
+        // 公告管理：后台页此前是孤儿页面（LIVE-30），挂到 dashboard 下复用 coachGuard。
+        // 权限与后端 CanManageBulletin 一致：教练 / 管理员可发公告。
+        path: "bulletin",
+        name: "DashboardBulletin",
+        component: () => import("@/views/Dashboard/Bulletin.vue"),
+      },
     ],
   },
   {
