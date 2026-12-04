@@ -83,7 +83,8 @@ const handleLogin = async () => {
     if (!response.success) return
 
     // 登录接口成功不代表浏览器保存了 HttpOnly 会话 Cookie；立即请求 /auth/me 做二次确认。
-    const sessionReady = await useUserStore().ensureInitialized(true)
+    const userStore = useUserStore()
+    const sessionReady = await userStore.ensureInitialized(true)
     if (!sessionReady) {
       Toast.error(
         "登录成功，但浏览器没有保存登录 Cookie：请允许本站 Cookie、关闭无痕模式，并确认通过 https 访问后重试。",
@@ -92,7 +93,9 @@ const handleLogin = async () => {
     }
 
     // 整页跳转（而非 SPA 路由跳转）：保证会话 Cookie 在进入业务页面前已提交给浏览器。
-    window.location.replace(safeRedirectPath(route.query.redirect))
+    // 有站内 redirect 优先；否则教练 / 管理员落到全组状态，学生回首页。
+    const roleHome = userStore.isAdmin || userStore.isCoach ? "/coach/overview" : "/"
+    window.location.replace(safeRedirectPath(route.query.redirect, roleHome))
   } finally {
     wait.value = false
   }
