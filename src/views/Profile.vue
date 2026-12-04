@@ -90,17 +90,22 @@
           </div>
           <div class="actions">
             <template v-if="currentUserId === Number(user.userId)">
-              <button class="btn def" @click="showUpdateConfirm">更新OJ数据</button>
-              <button class="btn def" @click="router.push('/changeprofile')">编辑个人资料</button>
-              <button class="btn dan" @click="showLogoutConfirm">退出登录</button>
+              <AppButton block size="sm" @click="showUpdateConfirm">更新OJ数据</AppButton>
+              <AppButton block size="sm" @click="router.push('/changeProfile')"
+                >编辑个人资料</AppButton
+              >
+              <AppButton block size="sm" variant="danger" @click="showLogoutConfirm"
+                >退出登录</AppButton
+              >
             </template>
-            <button
+            <AppButton
               v-else-if="canShowProfileMessageAction"
-              class="btn def"
+              block
+              size="sm"
               @click="openDirectMessage"
             >
               发消息
-            </button>
+            </AppButton>
           </div>
           <div class="team-card" style="position: relative">
             <LoadingOverlay :show="loadingTeam" />
@@ -707,17 +712,22 @@
             v-if="currentUserId && (isSelfProfile || canShowProfileMessageAction)"
           >
             <template v-if="currentUserId === Number(user.userId)">
-              <button class="btn def" @click="showUpdateConfirm">更新OJ数据</button>
-              <button class="btn def" @click="router.push('/changeprofile')">编辑个人资料</button>
-              <button class="btn dan" @click="showLogoutConfirm">退出登录</button>
+              <AppButton block size="sm" @click="showUpdateConfirm">更新OJ数据</AppButton>
+              <AppButton block size="sm" @click="router.push('/changeProfile')"
+                >编辑个人资料</AppButton
+              >
+              <AppButton block size="sm" variant="danger" @click="showLogoutConfirm"
+                >退出登录</AppButton
+              >
             </template>
-            <button
+            <AppButton
               v-else-if="canShowProfileMessageAction"
-              class="btn def"
+              block
+              size="sm"
               @click="openDirectMessage"
             >
               发消息
-            </button>
+            </AppButton>
           </div>
         </div>
       </div>
@@ -928,6 +938,7 @@
 
 <script setup lang="ts">
 import BaseLayout from "@/components/BaseLayout.vue"
+import AppButton from "@/components/ui/AppButton.vue"
 import {
   computed,
   defineAsyncComponent,
