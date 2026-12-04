@@ -143,6 +143,13 @@ const routes: RouteRecordRaw[] = [
     component: () => import("@/views/Problem/Upload.vue"),
   },
   {
+    // 浏览器插件授权页：由油猴脚本 window.open 打开，复用全局登录守卫（?redirect 回跳）。
+    // 契约见 docs/implementation_plan.md v5 §6.4.1。
+    path: "/plugin/sync/authorize",
+    name: "PluginSyncAuthorize",
+    component: () => import("@/views/plugin/SyncAuthorize.vue"),
+  },
+  {
     path: "/:pathMatch(.*)*",
     name: "NotFound",
     component: () => import("@/views/NotFound.vue"),

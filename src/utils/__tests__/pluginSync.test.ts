@@ -1,0 +1,342 @@
+import { describe, expect, it, vi } from "vitest"
+
+import {
+  buildPluginAuthorizeCodeRequest,
+  buildPluginAuthorizedMessage,
+  buildPluginDeniedMessage,
+  formatPluginDate,
+  formatPluginDateTime,
+  isPluginPlatform,
+  normalizePluginAuthorization,
+  normalizePluginAuthorizationList,
+  normalizePluginAuthorizeCodeResult,
+  normalizePluginPlatform,
+  parsePluginAuthorizeQuery,
+  pluginAuthorizationStatus,
+  pluginAuthorizationStatusLabel,
+  PLUGIN_ERROR_CODES,
+  PLUGIN_SCOPE,
+  postPluginMessage,
+  toUnixSeconds,
+} from "../pluginSync"
+
+const CHALLENGE = "A".repeat(43)
+
+const validQuery = (overrides: Record<string, string> = {}): Record<string, string> => ({
+  state: "state-abcdefghijklmnop",
+  code_challenge: CHALLENGE,
+  code_challenge_method: "S256",
+  platform: "LuoGu",
+  oj_uid: "123456",
+  client_kind: "userscript",
+  client_version: "2.1.0",
+  risk_version: "2026-12-04-v1",
+  scope: PLUGIN_SCOPE,
+  ...overrides,
+})
+
+describe("pluginSync.parsePluginAuthorizeQuery", () => {
+  it("解析合法 query（Record）并归一字段名", () => {
+    const result = parsePluginAuthorizeQuery(validQuery())
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.params).toEqual({
+      state: "state-abcdefghijklmnop",
+      codeChallenge: CHALLENGE,
+      codeChallengeMethod: "S256",
+      platform: "LuoGu",
+      ojUid: "123456",
+      clientKind: "userscript",
+      clientVersion: "2.1.0",
+      riskVersion: "2026-12-04-v1",
+      scope: PLUGIN_SCOPE,
+    })
+  })
+
+  it("兼容 URLSearchParams 与平台大小写", () => {
+    const params = new URLSearchParams(validQuery({ platform: "qoj", oj_uid: "alice" }))
+    const result = parsePluginAuthorizeQuery(params)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.params.platform).toBe("QOJ")
+    expect(result.params.ojUid).toBe("alice")
+  })
+
+  it("缺 state 时返回 INVALID_STATE 且保留原始 state（空串）", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ state: "" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidState)
+    expect(result.state).toBe("")
+    expect(result.message).toContain("state")
+  })
+
+  it("state 过短（<16）时拒绝，且保留原始 state 供回传", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ state: "too-short" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidState)
+    expect(result.state).toBe("too-short")
+  })
+
+  it("平台不受支持时返回 INVALID_PLATFORM", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ platform: "LeetCode" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidPlatform)
+    expect(result.state).toBe("state-abcdefghijklmnop")
+  })
+
+  it("code_challenge 不是 43 位 base64url 时返回 INVALID_PKCE_CHALLENGE", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ code_challenge: "short" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidPkceChallenge)
+  })
+
+  it("code_challenge_method 不是 S256 时返回 INVALID_PKCE_CHALLENGE", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ code_challenge_method: "plain" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidPkceChallenge)
+  })
+
+  it("缺 oj_uid 时返回 CONNECT_REQUIRED（提示先绑定账号）", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ oj_uid: "" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.connectRequired)
+  })
+
+  it("洛谷 oj_uid 非数字时返回 INVALID_OJ_UID", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ platform: "LuoGu", oj_uid: "alice" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidOjUid)
+  })
+
+  it("QOJ oj_uid 含非法字符时返回 INVALID_OJ_UID", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ platform: "QOJ", oj_uid: "alice-x" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidOjUid)
+  })
+
+  it("client_kind 非 userscript 时返回 INVALID_CLIENT_KIND", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ client_kind: "app" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidClientKind)
+  })
+
+  it("client_version 非法时返回 INVALID_CLIENT_VERSION", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ client_version: "" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidClientVersion)
+  })
+
+  it("risk_version 缺失时返回 RISK_VERSION_MISMATCH", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ risk_version: "" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.riskVersionMismatch)
+  })
+
+  it("scope 不是 oj.sync 时返回 INVALID_SCOPE", () => {
+    const result = parsePluginAuthorizeQuery(validQuery({ scope: "all" }))
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidScope)
+  })
+
+  it("数组型 query 取第一个值", () => {
+    const result = parsePluginAuthorizeQuery({ ...validQuery(), platform: ["LuoGu", "QOJ"] })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.params.platform).toBe("LuoGu")
+  })
+})
+
+describe("pluginSync 请求体与回传消息", () => {
+  it("authorize-code 请求体带 riskAccepted=true 且字段齐全", () => {
+    const parsed = parsePluginAuthorizeQuery(validQuery())
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(buildPluginAuthorizeCodeRequest(parsed.params)).toEqual({
+      platform: "LuoGu",
+      ojUid: "123456",
+      clientKind: "userscript",
+      clientVersion: "2.1.0",
+      codeChallenge: CHALLENGE,
+      codeChallengeMethod: "S256",
+      state: "state-abcdefghijklmnop",
+      riskAccepted: true,
+      riskVersion: "2026-12-04-v1",
+      scope: "oj.sync",
+    })
+  })
+
+  it("授权成功 / 取消消息类型与载荷符合脚本契约", () => {
+    expect(buildPluginAuthorizedMessage("s1", "code-1")).toEqual({
+      type: "juxfe.sync.authorized",
+      state: "s1",
+      code: "code-1",
+    })
+    expect(buildPluginDeniedMessage("s1", "USER_CANCELLED")).toEqual({
+      type: "juxfe.sync.denied",
+      state: "s1",
+      code: "USER_CANCELLED",
+    })
+  })
+
+  it("无 opener / 非法 targetOrigin 时不发送并返回 false", () => {
+    const postMessage = vi.fn()
+    const target = { postMessage }
+    expect(postPluginMessage(null, buildPluginDeniedMessage("s", "X"), "https://a.cn")).toBe(false)
+    expect(postPluginMessage(undefined, buildPluginDeniedMessage("s", "X"), "https://a.cn")).toBe(
+      false,
+    )
+    expect(postPluginMessage(target, buildPluginDeniedMessage("s", "X"), "")).toBe(false)
+    expect(postPluginMessage(target, buildPluginDeniedMessage("s", "X"), "null")).toBe(false)
+    expect(postPluginMessage(target, buildPluginDeniedMessage("s", "X"), "*")).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+  })
+
+  it("authorize-code 响应归一化：兼容顶层 / snake_case / 空响应", () => {
+    expect(
+      normalizePluginAuthorizeCodeResult({
+        code: "code-1",
+        state: "state-1",
+        expiresAt: 123,
+        scope: "oj.sync",
+      }),
+    ).toEqual({ code: "code-1", state: "state-1", expiresAt: 123, scope: "oj.sync" })
+    expect(
+      normalizePluginAuthorizeCodeResult({
+        code: "code-2",
+        state: "state-2",
+        expires_at: "456",
+        scope: "oj.sync",
+      }),
+    ).toEqual({ code: "code-2", state: "state-2", expiresAt: 456, scope: "oj.sync" })
+    expect(normalizePluginAuthorizeCodeResult(null)).toEqual({
+      code: "",
+      state: "",
+      expiresAt: 0,
+      scope: "",
+    })
+  })
+
+  it("有 opener 时用精确 origin 发送消息", () => {
+    const postMessage = vi.fn()
+    const message = buildPluginAuthorizedMessage("s1", "code-1")
+    expect(postPluginMessage({ postMessage }, message, "https://47.98.117.254")).toBe(true)
+    expect(postMessage).toHaveBeenCalledWith(message, "https://47.98.117.254")
+  })
+})
+
+describe("pluginSync 设备列表归一化", () => {
+  const now = 1_800_000_000
+
+  it("兼容 camelCase 字段", () => {
+    const item = normalizePluginAuthorization(
+      {
+        id: 7,
+        provider: "luogu",
+        platform: "LuoGu",
+        ojUid: "123456",
+        clientVersion: "2.1.0",
+        acceptedAt: now - 100,
+        expiresAt: now + 100,
+        lastUsedAt: now - 10,
+      },
+      now,
+    )
+    expect(item.platformLabel).toBe("洛谷")
+    expect(item.ojUid).toBe("123456")
+    expect(item.status).toBe("active")
+    expect(item.lastUsedAt).toBe(now - 10)
+  })
+
+  it("兼容 snake_case 与字符串 / RFC3339 时间戳", () => {
+    const item = normalizePluginAuthorization(
+      {
+        id: "9",
+        provider: "qoj",
+        platform: "QOJ",
+        oj_uid: "alice",
+        client_version: "2.1.0",
+        accepted_at: String(now - 100),
+        expires_at: "2030-01-01T00:00:00Z",
+        last_used_at: "0",
+      },
+      now,
+    )
+    expect(item.id).toBe(9)
+    expect(item.ojUid).toBe("alice")
+    expect(item.clientVersion).toBe("2.1.0")
+    expect(item.acceptedAt).toBe(now - 100)
+    expect(item.expiresAt).toBe(Date.parse("2030-01-01T00:00:00Z") / 1000)
+    expect(item.lastUsedAt).toBe(0)
+    expect(item.status).toBe("active")
+  })
+
+  it("过期 / 已撤销状态推导", () => {
+    const base = {
+      id: 1,
+      provider: "luogu",
+      platform: "LuoGu",
+      ojUid: "1",
+      clientVersion: "2.1.0",
+      acceptedAt: now - 1000,
+      lastUsedAt: 0,
+    }
+    expect(pluginAuthorizationStatus({ expiresAt: now - 1, revokedAt: 0 }, now)).toBe("expired")
+    expect(pluginAuthorizationStatus({ expiresAt: now + 1, revokedAt: now - 5 }, now)).toBe(
+      "revoked",
+    )
+    expect(normalizePluginAuthorization({ ...base, expiresAt: now - 1 }, now).status).toBe(
+      "expired",
+    )
+    expect(
+      normalizePluginAuthorization({ ...base, expiresAt: now + 1, revokedAt: now - 5 }, now).status,
+    ).toBe("revoked")
+    expect(pluginAuthorizationStatusLabel("active")).toBe("生效中")
+    expect(pluginAuthorizationStatusLabel("expired")).toBe("已过期")
+    expect(pluginAuthorizationStatusLabel("revoked")).toBe("已撤销")
+  })
+
+  it("列表归一化过滤非对象项并保持顺序", () => {
+    const list = normalizePluginAuthorizationList(
+      [
+        { id: 2, platform: "QOJ", ojUid: "b", expiresAt: now + 10 },
+        null,
+        "junk",
+        { id: 1, platform: "LuoGu", ojUid: "a", expiresAt: now + 10 },
+      ],
+      now,
+    )
+    expect(list.map((item) => item.id)).toEqual([2, 1])
+    expect(normalizePluginAuthorizationList(null)).toEqual([])
+  })
+
+  it("平台归一与判断", () => {
+    expect(normalizePluginPlatform("luogu")).toBe("LuoGu")
+    expect(normalizePluginPlatform("QOJ")).toBe("QOJ")
+    expect(normalizePluginPlatform("AtCoder")).toBeNull()
+    expect(isPluginPlatform("LuoGu")).toBe(true)
+    expect(isPluginPlatform("LeetCode")).toBe(false)
+  })
+
+  it("时间格式化与时间戳归一", () => {
+    expect(toUnixSeconds(0)).toBe(0)
+    expect(toUnixSeconds(-1)).toBe(0)
+    expect(toUnixSeconds("1710000000")).toBe(1710000000)
+    expect(toUnixSeconds("not-a-time")).toBe(0)
+    expect(formatPluginDate(0)).toBe("—")
+    expect(formatPluginDate(now)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(formatPluginDateTime(0, "未使用")).toBe("未使用")
+    expect(formatPluginDateTime(now)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+  })
+})

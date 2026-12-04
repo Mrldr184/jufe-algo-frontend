@@ -41,25 +41,40 @@
               </span>
             </div>
             <div class="details" v-if="user">
-              <div class="item" v-for="oj in ojPlatforms" :key="oj.key">
-                <div class="name">{{ oj.label }}</div>
-                <div
-                  class="link"
-                  :class="
-                    !(!user.links[oj.key] && currentUserId !== Number(user.userId)) ? 'go' : ''
-                  "
-                >
-                  <div v-if="!user.links[oj.key] && currentUserId !== Number(user.userId)">
-                    未绑定
-                  </div>
-                  <router-link
-                    v-else-if="!user.links[oj.key] && currentUserId === Number(user.userId)"
-                    :to="`/changeProfile?oj=${oj.key}`"
-                    >去绑定</router-link
+              <template v-for="oj in ojPlatforms" :key="oj.key">
+                <div class="item">
+                  <div class="name">{{ oj.label }}</div>
+                  <div
+                    class="link"
+                    :class="
+                      !(!user.links[oj.key] && currentUserId !== Number(user.userId)) ? 'go' : ''
+                    "
                   >
-                  <a v-else target="_blank" :href="user.links[oj.key]">主页</a>
+                    <div v-if="!user.links[oj.key] && currentUserId !== Number(user.userId)">
+                      未绑定
+                    </div>
+                    <router-link
+                      v-else-if="!user.links[oj.key] && currentUserId === Number(user.userId)"
+                      :to="`/changeProfile?oj=${oj.key}`"
+                      >去绑定</router-link
+                    >
+                    <a v-else target="_blank" :href="user.links[oj.key]">主页</a>
+                  </div>
                 </div>
-              </div>
+                <div
+                  v-if="
+                    !user.links[oj.key] &&
+                    currentUserId === Number(user.userId) &&
+                    isPluginPlatform(oj.key)
+                  "
+                  class="plugin-sync-hint"
+                >
+                  <span>洛谷 / QOJ 支持用浏览器插件同步：</span>
+                  <router-link :to="`/changeProfile?oj=${oj.key}#plugin-sync`">
+                    用浏览器插件同步
+                  </router-link>
+                </div>
+              </template>
             </div>
             <div class="moblie-details">
               <template v-for="oj in ojPlatforms" :key="oj.key">
@@ -944,6 +959,7 @@ import Toast from "@/utils/toast"
 import type { User } from "@/utils/type"
 import Link from "@/utils/link"
 import { getPlatformLabel } from "@/utils/platform"
+import { isPluginPlatform } from "@/utils/pluginSync"
 import { formatSyncTimestamp } from "@/utils/syncTime"
 import Bot from "@/utils/bot"
 import {
@@ -2804,6 +2820,22 @@ onBeforeUnmount(() => {
                 color: var(--text-reverse-color);
                 text-decoration: none;
               }
+            }
+          }
+
+          > .plugin-sync-hint {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: -4px;
+            font-size: var(--text-xs);
+            line-height: 1.6;
+            color: var(--text-light-color);
+            overflow-wrap: anywhere;
+
+            > a {
+              color: var(--neon-cyan);
+              text-decoration: underline;
             }
           }
         }

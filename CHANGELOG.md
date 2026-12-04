@@ -6,6 +6,14 @@
 - **次版本**（如 `v1.1.2 → v1.2.0`）：加一组完整新功能。
 - **主版本**（如 `v1.x.x → v2.0.0`）：大改架构或接口不向后兼容。
 
+## 未发布（浏览器插件授权页 + 设备管理）
+
+- 新增插件授权页 `/plugin/sync/authorize`（由油猴脚本 `window.open` 弹窗打开）：解析并校验 `state` / `code_challenge` / `platform` / `oj_uid` 等 query，展示平台、OJ 账号与风险说明；确认后调 `POST /api/user/plugin/luogu/authorize-code`，再通过 `window.opener.postMessage` 回传 `juxfe.sync.authorized` / `juxfe.sync.denied`（targetOrigin 精确到本站）；query 非法、被弹窗拦截或无 opener 时给中文提示，不静默。
+- `api.ts` 新增 `API.user.plugin`（authorizeCode / listAuthorizations / revoke），兼容后端手写 Kratos 响应与旧式 `{code,data}` 包装。
+- 「修改个人资料」新增「浏览器同步插件」卡片：安装 / 更新脚本入口、三步指引、已授权设备列表（平台 / 账号 / 插件版本 / 授权时间 / 到期 / 最近使用）、撤销（二次确认）与重新授权入口。
+- 个人资料页对未绑定的洛谷 / QOJ 增加「用浏览器插件同步」引导链接（跳到插件卡片并定位）。
+- 新增 `src/utils/pluginSync.ts` 纯函数与 26 条单测（query 解析、请求体 / 回传消息构造、设备归一化与状态推导、时间格式化）。
+
 ## 未发布（公告后台路由 + 编辑器）
 
 - 挂载后台公告管理路由 `/dashboard/bulletin`（挂在 `/dashboard` 下复用 `coachGuard`，教练/管理员可见），后台侧栏新增「公告管理」入口，修复公告管理页无路由、管理员无法发公告的问题。

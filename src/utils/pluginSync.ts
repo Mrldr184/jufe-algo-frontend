@@ -1,0 +1,466 @@
+/**
+ * 浏览器同步插件授权页纯函数（不依赖 DOM，便于单测）。
+ *
+ * 契约来源：docs/implementation_plan.md v5 §6.4.1「授权页契约（必须与脚本一致，写死不要改）」。
+ * 本文件只负责 query 解析与校验、请求体 / 回传消息构造、设备列表归一化；
+ * DOM、window.opener、路由跳转留在页面组件里，保证纯函数可单测。
+ */
+
+/** 授权页路由（脚本 window.open 打开的地址） */
+export const PLUGIN_AUTHORIZE_ROUTE = "/plugin/sync/authorize"
+
+/** 授权成功回传消息类型（脚本按此名字匹配，不可改） */
+export const PLUGIN_AUTHORIZED_MESSAGE = "juxfe.sync.authorized"
+
+/** 取消 / 失败回传消息类型（脚本按此名字匹配，不可改） */
+export const PLUGIN_DENIED_MESSAGE = "juxfe.sync.denied"
+
+/** 固定同步范围 */
+export const PLUGIN_SCOPE = "oj.sync"
+
+/** 固定客户端类型 */
+export const PLUGIN_CLIENT_KIND = "userscript"
+
+/** 用户脚本安装地址（Vite 会把 public/ 原样拷进 dist） */
+export const PLUGIN_USERSCRIPT_URL = "/userscript/juxfe-algo-sync.user.js"
+
+/** 当前支持的平台（与后端 platform 枚举一致，注意大小写） */
+export const PLUGIN_PLATFORMS = ["LuoGu", "QOJ"] as const
+export type PluginPlatform = (typeof PLUGIN_PLATFORMS)[number]
+
+/** 平台中文展示名 */
+export const PLUGIN_PLATFORM_LABELS: Record<PluginPlatform, string> = {
+  LuoGu: "洛谷",
+  QOJ: "QOJ",
+}
+
+/** 授权页错误码：优先复用后端 §6.2 授权域错误码，前端本地失败码只用于提示 */
+export const PLUGIN_ERROR_CODES = {
+  invalidState: "INVALID_STATE",
+  invalidPlatform: "INVALID_PLATFORM",
+  invalidScope: "INVALID_SCOPE",
+  invalidClientKind: "INVALID_CLIENT_KIND",
+  invalidClientVersion: "INVALID_CLIENT_VERSION",
+  invalidPkceChallenge: "INVALID_PKCE_CHALLENGE",
+  riskVersionMismatch: "RISK_VERSION_MISMATCH",
+  connectRequired: "CONNECT_REQUIRED",
+  invalidOjUid: "INVALID_OJ_UID",
+  stateMismatch: "AUTHORIZATION_STATE_MISMATCH",
+  cancelled: "USER_CANCELLED",
+  authorizeFailed: "AUTHORIZE_FAILED",
+} as const
+
+/** 授权页风险说明（与公告 / 脚本文案保持一致） */
+export const PLUGIN_RISK_POINTS = [
+  "只读取你在洛谷 / QOJ 的本人提交记录（题目、时间、语言、判题结果），不读取题解或代码内容。",
+  "只使用你当前浏览器的登录态，插件不会获取、保存或上传你的账号密码。",
+  "授权按设备记录，可随时在「修改个人资料 → 浏览器同步插件」里撤销。",
+] as const
+
+/** 插件安装三步指引（修改个人资料页展示） */
+export const PLUGIN_INSTALL_STEPS = [
+  "安装 Tampermonkey（油猴）浏览器扩展。",
+  "点「安装 / 更新油猴脚本」链接安装脚本，并确认脚本已启用。",
+  "打开洛谷 / QOJ 页面，点插件悬浮窗的「连接」，在弹窗里确认授权。",
+] as const
+
+/** 授权页 query（兼容 vue-router 的 Record 与 URLSearchParams，便于单测） */
+export type PluginAuthorizeQuery = Record<string, unknown> | URLSearchParams
+
+/** 解析并校验通过后的授权参数（字段名统一转成 camelCase） */
+export interface PluginAuthorizeParams {
+  state: string
+  codeChallenge: string
+  codeChallengeMethod: "S256"
+  platform: PluginPlatform
+  ojUid: string
+  clientKind: typeof PLUGIN_CLIENT_KIND
+  clientVersion: string
+  riskVersion: string
+  scope: typeof PLUGIN_SCOPE
+}
+
+export interface PluginAuthorizeParseSuccess {
+  ok: true
+  params: PluginAuthorizeParams
+}
+
+export interface PluginAuthorizeParseFailure {
+  ok: false
+  /** 原始 state（可能为空串）：取消 / 失败回传时原样带回，由脚本自行比对 */
+  state: string
+  code: string
+  message: string
+}
+
+export type PluginAuthorizeParseResult = PluginAuthorizeParseSuccess | PluginAuthorizeParseFailure
+
+/** POST /api/user/plugin/luogu/authorize-code 请求体（后端 B2 契约 §6.2） */
+export interface PluginAuthorizeCodeRequest {
+  platform: PluginPlatform
+  ojUid: string
+  clientKind: string
+  clientVersion: string
+  codeChallenge: string
+  codeChallengeMethod: "S256"
+  state: string
+  riskAccepted: boolean
+  riskVersion: string
+  scope: string
+}
+
+/** 授权成功 / 取消回传给脚本的消息载荷（§6.4.1 写死） */
+export interface PluginAuthorizedMessage {
+  type: typeof PLUGIN_AUTHORIZED_MESSAGE
+  state: string
+  code: string
+}
+
+export interface PluginDeniedMessage {
+  type: typeof PLUGIN_DENIED_MESSAGE
+  state: string
+  code: string
+}
+
+export type PluginBridgeMessage = PluginAuthorizedMessage | PluginDeniedMessage
+
+/** 设备授权状态（前端按 expires_at / revoked_at 推导） */
+export type PluginAuthorizationStatus = "active" | "expired" | "revoked"
+
+/** 已授权设备（列表展示用；后端字段缺失时给安全默认值） */
+export interface PluginAuthorizationInfo {
+  id: number
+  provider: string
+  platform: string
+  platformLabel: string
+  ojUid: string
+  clientVersion: string
+  acceptedAt: number
+  expiresAt: number
+  lastUsedAt: number
+  revokedAt: number
+  status: PluginAuthorizationStatus
+}
+
+// 以下规则与后端 app/user/internal/service/plugin_authorization.go 的校验保持一致，
+// 前端先拦一遍只是为了少一次失败往返；最终以服务端校验为准。
+const STATE_MIN_LENGTH = 16
+const STATE_MAX_LENGTH = 256
+const BASE64URL_43_PATTERN = /^[A-Za-z0-9_-]{43}$/
+const LUOGU_UID_PATTERN = /^[1-9][0-9]{0,18}$/
+const QOJ_USERNAME_PATTERN = /^[A-Za-z0-9_]{1,64}$/
+
+/** 与后端 validatePluginState 一致：只校验长度 16~256 */
+const isValidState = (value: string): boolean =>
+  value.length >= STATE_MIN_LENGTH && value.length <= STATE_MAX_LENGTH
+
+/** 与后端 validatePluginOjUID 一致：洛谷纯数字 UID，QOJ 字母数字下划线 */
+const isValidOjUid = (platform: PluginPlatform, value: string): boolean =>
+  platform === "LuoGu" ? LUOGU_UID_PATTERN.test(value) : QOJ_USERNAME_PATTERN.test(value)
+
+/** 读取 query 单个值：数组取第一个，null/undefined 归一为空串，统一 trim */
+const readQueryValue = (query: PluginAuthorizeQuery, key: string): string => {
+  if (typeof URLSearchParams !== "undefined" && query instanceof URLSearchParams) {
+    return (query.get(key) || "").trim()
+  }
+  const raw = (query as Record<string, unknown>)[key]
+  if (Array.isArray(raw)) return String(raw[0] ?? "").trim()
+  if (raw === null || raw === undefined) return ""
+  return String(raw).trim()
+}
+
+const parseFailure = (
+  state: string,
+  code: string,
+  message: string,
+): PluginAuthorizeParseFailure => ({
+  ok: false,
+  state,
+  code,
+  message,
+})
+
+/** 平台名归一：接受大小写差异，其余返回 null（非法平台） */
+export const normalizePluginPlatform = (value: string): PluginPlatform | null => {
+  const text = String(value || "").trim()
+  const matched = PLUGIN_PLATFORMS.find((item) => item.toLowerCase() === text.toLowerCase())
+  return matched ?? null
+}
+
+/** 是否为插件支持同步的平台（Profile 页引导链接用） */
+export const isPluginPlatform = (value: string): value is PluginPlatform =>
+  normalizePluginPlatform(value) !== null
+
+/**
+ * 解析并校验授权页 query。
+ * 任一项不合法都返回 ok:false + 错误码 + 中文提示，页面据此展示错误并回传 denied。
+ */
+export const parsePluginAuthorizeQuery = (
+  query: PluginAuthorizeQuery,
+): PluginAuthorizeParseResult => {
+  const state = readQueryValue(query, "state")
+  if (!isValidState(state)) {
+    return parseFailure(
+      state,
+      PLUGIN_ERROR_CODES.invalidState,
+      "授权请求缺少有效的 state 参数，请回到插件面板重新点「连接」。",
+    )
+  }
+
+  const method = readQueryValue(query, "code_challenge_method")
+  const codeChallenge = readQueryValue(query, "code_challenge")
+  if (method !== "S256" || !BASE64URL_43_PATTERN.test(codeChallenge)) {
+    return parseFailure(
+      state,
+      PLUGIN_ERROR_CODES.invalidPkceChallenge,
+      "授权请求的 PKCE 校验参数不合法（需要 S256 + 43 位 code_challenge），请更新插件后重试。",
+    )
+  }
+
+  const platform = normalizePluginPlatform(readQueryValue(query, "platform"))
+  if (!platform) {
+    return parseFailure(
+      state,
+      PLUGIN_ERROR_CODES.invalidPlatform,
+      "授权请求的平台不受支持（仅支持洛谷 / QOJ），请更新插件后重试。",
+    )
+  }
+
+  const ojUid = readQueryValue(query, "oj_uid")
+  if (!ojUid) {
+    return parseFailure(
+      state,
+      PLUGIN_ERROR_CODES.connectRequired,
+      "授权请求缺少 OJ 账号，请先在「修改个人资料」绑定洛谷 / QOJ 账号后重试。",
+    )
+  }
+  if (!isValidOjUid(platform, ojUid)) {
+    return parseFailure(
+      state,
+      PLUGIN_ERROR_CODES.invalidOjUid,
+      platform === "LuoGu"
+        ? "洛谷账号应为数字 UID，请先在「修改个人资料」重新绑定后再授权。"
+        : "QOJ 用户名只能包含字母、数字、下划线，请先在「修改个人资料」重新绑定后再授权。",
+    )
+  }
+
+  const clientKind = readQueryValue(query, "client_kind")
+  if (clientKind !== PLUGIN_CLIENT_KIND) {
+    return parseFailure(
+      state,
+      PLUGIN_ERROR_CODES.invalidClientKind,
+      "授权请求的客户端类型不合法（需要 userscript），请更新插件后重试。",
+    )
+  }
+
+  const clientVersion = readQueryValue(query, "client_version")
+  if (clientVersion.length === 0 || clientVersion.length > 32) {
+    return parseFailure(
+      state,
+      PLUGIN_ERROR_CODES.invalidClientVersion,
+      "授权请求缺少有效的插件版本号，请更新插件后重试。",
+    )
+  }
+
+  const riskVersion = readQueryValue(query, "risk_version")
+  if (riskVersion.length === 0 || riskVersion.length > 32) {
+    return parseFailure(
+      state,
+      PLUGIN_ERROR_CODES.riskVersionMismatch,
+      "授权请求的风险说明版本缺失，请刷新插件（或重新安装脚本）后重试。",
+    )
+  }
+
+  const scope = readQueryValue(query, "scope")
+  if (scope !== PLUGIN_SCOPE) {
+    return parseFailure(
+      state,
+      PLUGIN_ERROR_CODES.invalidScope,
+      "授权请求的同步范围不合法（需要 oj.sync），请更新插件后重试。",
+    )
+  }
+
+  return {
+    ok: true,
+    params: {
+      state,
+      codeChallenge,
+      codeChallengeMethod: "S256",
+      platform,
+      ojUid,
+      clientKind: PLUGIN_CLIENT_KIND,
+      clientVersion,
+      riskVersion,
+      scope: PLUGIN_SCOPE,
+    },
+  }
+}
+
+/** 构造 authorize-code 请求体：risk_accepted 由用户点「确认连接」即视为 true */
+export const buildPluginAuthorizeCodeRequest = (
+  params: PluginAuthorizeParams,
+): PluginAuthorizeCodeRequest => ({
+  platform: params.platform,
+  ojUid: params.ojUid,
+  clientKind: params.clientKind,
+  clientVersion: params.clientVersion,
+  codeChallenge: params.codeChallenge,
+  codeChallengeMethod: params.codeChallengeMethod,
+  state: params.state,
+  riskAccepted: true,
+  riskVersion: params.riskVersion,
+  scope: params.scope,
+})
+
+/** 构造授权成功消息 */
+export const buildPluginAuthorizedMessage = (
+  state: string,
+  code: string,
+): PluginAuthorizedMessage => ({
+  type: PLUGIN_AUTHORIZED_MESSAGE,
+  state,
+  code,
+})
+
+/** 构造取消 / 失败消息 */
+export const buildPluginDeniedMessage = (state: string, code: string): PluginDeniedMessage => ({
+  type: PLUGIN_DENIED_MESSAGE,
+  state,
+  code,
+})
+
+/** window.opener 的最小接口：只要求 postMessage，便于单测注入假对象 */
+export interface PluginMessageTarget {
+  postMessage: (message: unknown, targetOrigin: string) => void
+}
+
+/**
+ * 向脚本回传消息。
+ * targetOrigin 必须是本站精确 origin（不是洛谷域，也不能用 "*"）；无 opener 时返回 false，
+ * 由页面显示「请从插件面板打开」的提示，绝不静默。
+ */
+export const postPluginMessage = (
+  target: PluginMessageTarget | null | undefined,
+  message: PluginBridgeMessage,
+  targetOrigin: string,
+): boolean => {
+  if (!target || typeof target.postMessage !== "function") return false
+  if (!targetOrigin || targetOrigin === "null" || targetOrigin === "*") return false
+  try {
+    target.postMessage(message, targetOrigin)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** 秒级时间戳归一：兼容 number、protojson 字符串与 RFC3339 字符串；非法 / 非正数返回 0 */
+export const toUnixSeconds = (value: unknown): number => {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value > 0 ? Math.floor(value) : 0
+  }
+  const text = typeof value === "string" ? value.trim() : ""
+  if (!text) return 0
+  if (/^\d+$/.test(text)) return Number(text)
+  const parsed = Date.parse(text)
+  return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : 0
+}
+
+/** 读取字段：优先 camelCase，兼容后端 snake_case（B2 并行实现，字段名以联调为准） */
+const readField = (raw: Record<string, unknown>, camel: string, snake?: string): unknown => {
+  if (raw[camel] !== undefined && raw[camel] !== null) return raw[camel]
+  if (snake && raw[snake] !== undefined && raw[snake] !== null) return raw[snake]
+  return undefined
+}
+
+/** 按 expires_at / revoked_at 推导设备状态 */
+export const pluginAuthorizationStatus = (
+  item: Pick<PluginAuthorizationInfo, "expiresAt" | "revokedAt">,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): PluginAuthorizationStatus => {
+  if (item.revokedAt > 0) return "revoked"
+  if (item.expiresAt > 0 && item.expiresAt <= nowSeconds) return "expired"
+  return "active"
+}
+
+/** 设备状态中文名 */
+export const pluginAuthorizationStatusLabel = (status: PluginAuthorizationStatus): string => {
+  if (status === "active") return "生效中"
+  if (status === "expired") return "已过期"
+  return "已撤销"
+}
+
+/** 归一化单条设备授权：兼容 camelCase / snake_case 与字符串时间戳 */
+export const normalizePluginAuthorization = (
+  raw: Record<string, unknown>,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): PluginAuthorizationInfo => {
+  const platform = String(readField(raw, "platform") ?? "").trim()
+  const item: PluginAuthorizationInfo = {
+    id: Number(readField(raw, "id", "ID") ?? 0) || 0,
+    provider: String(readField(raw, "provider") ?? "").trim(),
+    platform,
+    platformLabel: PLUGIN_PLATFORM_LABELS[platform as PluginPlatform] || platform || "未知平台",
+    ojUid: String(readField(raw, "ojUid", "oj_uid") ?? "").trim(),
+    clientVersion: String(readField(raw, "clientVersion", "client_version") ?? "").trim(),
+    acceptedAt:
+      toUnixSeconds(readField(raw, "acceptedAt", "accepted_at")) ||
+      toUnixSeconds(readField(raw, "createdAt", "created_at")),
+    expiresAt: toUnixSeconds(readField(raw, "expiresAt", "expires_at")),
+    lastUsedAt: toUnixSeconds(readField(raw, "lastUsedAt", "last_used_at")),
+    revokedAt: toUnixSeconds(readField(raw, "revokedAt", "revoked_at")),
+    status: "active",
+  }
+  item.status = pluginAuthorizationStatus(item, nowSeconds)
+  return item
+}
+
+/** 归一化设备列表：过滤非对象项，保持后端顺序（最新在前） */
+export const normalizePluginAuthorizationList = (
+  rawList: unknown,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): PluginAuthorizationInfo[] => {
+  if (!Array.isArray(rawList)) return []
+  return rawList
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+    .map((item) => normalizePluginAuthorization(item, nowSeconds))
+}
+
+/** POST authorize-code 的响应（只返回一次授权码；字段名兼容 snake_case） */
+export interface PluginAuthorizeCodeResult {
+  code: string
+  state: string
+  expiresAt: number
+  scope: string
+}
+
+/** 归一化 authorize-code 响应：后端 protojson / 手写 JSON 均兼容 */
+export const normalizePluginAuthorizeCodeResult = (raw: unknown): PluginAuthorizeCodeResult => {
+  const record = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
+  return {
+    code: String(readField(record, "code") ?? "").trim(),
+    state: String(readField(record, "state") ?? "").trim(),
+    expiresAt: toUnixSeconds(readField(record, "expiresAt", "expires_at")),
+    scope: String(readField(record, "scope") ?? "").trim(),
+  }
+}
+
+/** 日期（YYYY-MM-DD）；非法 / 非正数返回 "—" */
+export const formatPluginDate = (value: unknown): string => {
+  const seconds = toUnixSeconds(value)
+  if (seconds <= 0) return "—"
+  return new Date(seconds * 1000).toLocaleDateString("sv-SE")
+}
+
+/** 日期时间（YYYY-MM-DD HH:mm）；非法 / 非正数返回 fallback */
+export const formatPluginDateTime = (value: unknown, fallback = "—"): string => {
+  const seconds = toUnixSeconds(value)
+  if (seconds <= 0) return fallback
+  return new Date(seconds * 1000).toLocaleString("sv-SE", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}

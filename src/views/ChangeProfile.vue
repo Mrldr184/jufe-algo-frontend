@@ -154,18 +154,107 @@
         </div>
       </div>
     </div>
+    <div class="pluginSync" id="plugin-sync">
+      <div class="info">
+        <div class="title">浏览器同步插件</div>
+        <div class="desc">
+          洛谷 / QOJ
+          的提交记录改由你在本机浏览器里同步：插件只用当前登录态读取本人提交，不会拿到账号密码，服务器也无需保存你的
+          OJ 凭据。
+        </div>
+        <div class="plugin-install">
+          <a class="plugin-install-link" :href="userscriptUrl" target="_blank" rel="noopener">
+            安装 / 更新油猴脚本
+          </a>
+          <span class="plugin-install-hint">需先安装 Tampermonkey（油猴）扩展</span>
+        </div>
+        <ol class="plugin-steps">
+          <li v-for="step in PLUGIN_INSTALL_STEPS" :key="step">{{ step }}</li>
+        </ol>
+        <div class="plugin-devices">
+          <div class="plugin-devices-head">
+            <span class="plugin-devices-title">已授权设备</span>
+            <AppButton
+              size="sm"
+              type="button"
+              :disabled="pluginLoading"
+              @click="loadPluginAuthorizations"
+            >
+              {{ pluginLoading ? "加载中…" : "刷新" }}
+            </AppButton>
+          </div>
+          <div v-if="pluginError" class="oj-hint is-error">{{ pluginError }}</div>
+          <div v-else-if="pluginLoading && pluginAuthorizations.length === 0" class="plugin-empty">
+            正在加载…
+          </div>
+          <div v-else-if="pluginAuthorizations.length === 0" class="plugin-empty">
+            还没有授权设备。按上面三步完成后，这里会出现设备记录。
+          </div>
+          <div v-else class="plugin-device-list">
+            <div v-for="item in pluginAuthorizations" :key="item.id" class="plugin-device">
+              <div class="plugin-device-main">
+                <div class="plugin-device-title">
+                  <span class="plugin-device-platform">{{ item.platformLabel }}</span>
+                  <span class="plugin-device-uid">{{ item.ojUid }}</span>
+                  <span class="plugin-device-status" :class="`is-${item.status}`">
+                    {{ pluginAuthorizationStatusLabel(item.status) }}
+                  </span>
+                </div>
+                <div class="plugin-device-meta">
+                  <span>插件版本 {{ item.clientVersion || "未知" }}</span>
+                  <span>授权于 {{ formatPluginDate(item.acceptedAt) }}</span>
+                  <span>到期 {{ formatPluginDate(item.expiresAt) }}</span>
+                  <span>最近使用 {{ formatPluginDateTime(item.lastUsedAt, "未使用") }}</span>
+                </div>
+              </div>
+              <AppButton
+                v-if="item.status === 'active'"
+                size="sm"
+                variant="danger"
+                type="button"
+                :disabled="pluginRevokingId === item.id"
+                @click="handlePluginRevoke(item)"
+              >
+                {{ pluginRevokingId === item.id ? "撤销中…" : "撤销" }}
+              </AppButton>
+            </div>
+          </div>
+          <div class="plugin-reauth">
+            <AppButton
+              size="sm"
+              type="button"
+              @click="showPluginReauthHint = !showPluginReauthHint"
+            >
+              重新授权
+            </AppButton>
+            <span v-if="showPluginReauthHint" class="plugin-reauth-hint">
+              打开洛谷 / QOJ 页面 → 点插件悬浮窗「连接」→
+              在弹窗里确认，即可生成新的设备授权；旧设备可在上方撤销。
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
   </BaseLayout>
 </template>
 <script setup lang="ts">
 import BaseLayout from "@/components/BaseLayout.vue"
 import AppButton from "@/components/ui/AppButton.vue"
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onMounted, ref, watch } from "vue"
 import { useRouter, useRoute } from "vue-router"
 import API from "@/utils/api"
 import type { UserProfileUpdateRequest as FormData } from "@/utils/api"
 import Toast from "@/utils/toast"
 import Link, { type platform } from "@/utils/link"
 import { getPlatformLabel } from "@/utils/platform"
+import {
+  formatPluginDate,
+  formatPluginDateTime,
+  PLUGIN_INSTALL_STEPS,
+  PLUGIN_USERSCRIPT_URL,
+  pluginAuthorizationStatusLabel,
+  type PluginAuthorizationInfo,
+} from "@/utils/pluginSync"
 import { useUserStore } from "@/stores/user"
 
 const router = useRouter()
@@ -476,11 +565,58 @@ const handleOjConfirm = async () => {
   }
 }
 
+// ---------------- 浏览器同步插件（洛谷 / QOJ 阶段 2） ----------------
+// 授权页由油猴脚本弹窗打开（/plugin/sync/authorize），这里只负责安装入口、
+// 设备列表与撤销；后端接口见 docs/implementation_plan.md v5 §6.2。
+const userscriptUrl = PLUGIN_USERSCRIPT_URL
+const pluginAuthorizations = ref<PluginAuthorizationInfo[]>([])
+const pluginLoading = ref(false)
+const pluginError = ref("")
+const pluginRevokingId = ref(0)
+const showPluginReauthHint = ref(false)
+
+const loadPluginAuthorizations = async () => {
+  if (!userStore.info) return
+  pluginLoading.value = true
+  pluginError.value = ""
+  try {
+    const response = await API.user.plugin.listAuthorizations()
+    if (response.success) {
+      pluginAuthorizations.value = response.data
+    } else {
+      pluginError.value = response.message || "获取授权设备失败"
+    }
+  } finally {
+    pluginLoading.value = false
+  }
+}
+
+const handlePluginRevoke = async (item: PluginAuthorizationInfo) => {
+  const confirmed = window.confirm(
+    `确认撤销「${item.platformLabel} ${item.ojUid}」这台设备的插件授权吗？撤销后该浏览器需要重新连接才能继续同步。`,
+  )
+  if (!confirmed) return
+  pluginRevokingId.value = item.id
+  try {
+    const response = await API.user.plugin.revoke({ authorizationId: item.id })
+    Toast.stdResponse(response)
+    if (response.success) await loadPluginAuthorizations()
+  } finally {
+    pluginRevokingId.value = 0
+  }
+}
+
 onMounted(async () => {
   // 路由守卫已 await 过一次初始化；硬刷新/并发场景在这里兜底再等一次
   // （ensureInitialized 内部并发去重，不会重复请求 /auth/me）。
   await userStore.ensureInitialized()
   applyUserToForm()
+  await loadPluginAuthorizations()
+  // Profile 页「用浏览器插件同步」带 #plugin-sync 跳过来时，直接定位到插件卡片。
+  if (route.hash === "#plugin-sync") {
+    await nextTick()
+    document.getElementById("plugin-sync")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
 })
 </script>
 <style scoped>
@@ -759,6 +895,178 @@ onMounted(async () => {
   margin-top: 32px;
 }
 
+.pluginSync {
+  width: min(100% - 28px, 720px);
+  margin: 24px auto 0;
+  color: var(--text-default-color);
+
+  > .info {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    > .title {
+      font-size: var(--text-lg);
+      font-weight: bold;
+    }
+
+    > .desc {
+      font-size: var(--text-sm);
+      line-height: 1.7;
+      color: var(--text-light-color);
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .plugin-install {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+
+    > .plugin-install-link {
+      font-size: var(--text-base);
+      color: var(--neon-cyan);
+      text-decoration: underline;
+      overflow-wrap: anywhere;
+    }
+
+    > .plugin-install-hint {
+      font-size: var(--text-xs);
+      color: var(--text-light-color);
+    }
+  }
+
+  .plugin-steps {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: var(--text-sm);
+    line-height: 1.7;
+    color: var(--text-light-color);
+    overflow-wrap: anywhere;
+  }
+
+  .plugin-devices {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--divider-color);
+    border-radius: 6px;
+    background-color: var(--background-color-2);
+  }
+
+  .plugin-devices-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    > .plugin-devices-title {
+      font-size: var(--text-base);
+      font-weight: 600;
+    }
+  }
+
+  .plugin-empty {
+    font-size: var(--text-sm);
+    color: var(--text-light-color);
+    overflow-wrap: anywhere;
+  }
+
+  .plugin-device-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .plugin-device {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--divider-color);
+    border-radius: 6px;
+    background-color: var(--background-color-1);
+
+    > .plugin-device-main {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1 1 260px;
+    }
+  }
+
+  .plugin-device-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+
+    > .plugin-device-platform {
+      font-size: var(--text-base);
+      font-weight: 600;
+    }
+
+    > .plugin-device-uid {
+      font-size: var(--text-sm);
+      color: var(--text-light-color);
+      overflow-wrap: anywhere;
+    }
+
+    > .plugin-device-status {
+      font-size: var(--text-xs);
+      padding: 1px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--divider-color);
+
+      &.is-active {
+        color: var(--ds-control-primary);
+        border-color: var(--ds-control-primary);
+      }
+
+      &.is-expired {
+        color: var(--text-light-color);
+      }
+
+      &.is-revoked {
+        color: var(--ds-control-danger);
+        border-color: var(--ds-control-danger);
+      }
+    }
+  }
+
+  .plugin-device-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    font-size: var(--text-xs);
+    color: var(--text-light-color);
+    overflow-wrap: anywhere;
+  }
+
+  .plugin-reauth {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+
+    > .plugin-reauth-hint {
+      flex: 1 1 240px;
+      font-size: var(--text-xs);
+      line-height: 1.6;
+      color: var(--text-light-color);
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
 @media (max-width: 900px) {
   .editProfile,
   .addOj {
@@ -936,6 +1244,38 @@ onMounted(async () => {
   .addOj > .info > .item > .select > .selected,
   .addOj > .info > .item > .select > .options > .option {
     padding: 9px 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .pluginSync {
+    width: min(100% - 20px, 520px);
+    margin-top: 18px;
+  }
+
+  .plugin-device {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .plugin-device > .app-button {
+    width: 100%;
+  }
+
+  .plugin-devices-head > .app-button,
+  .plugin-reauth > .app-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 430px) {
+  .pluginSync {
+    width: min(100% - 16px, 390px);
+  }
+
+  .plugin-device-meta {
+    flex-direction: column;
+    gap: 2px;
   }
 }
 </style>

@@ -9,6 +9,13 @@ import { useUserStore } from "@/stores/user"
 import { hashPassword } from "@/utils/hash"
 import Link from "./link"
 import {
+  normalizePluginAuthorizationList,
+  normalizePluginAuthorizeCodeResult,
+  type PluginAuthorizationInfo,
+  type PluginAuthorizeCodeRequest,
+  type PluginAuthorizeCodeResult,
+} from "./pluginSync"
+import {
   isLastPage,
   MAX_PAGE_FETCH,
   mergePageItems,
@@ -1872,6 +1879,66 @@ export default class API {
           },
           "获取用户操作日志失败",
           { code: 0, message: "", data: [], total: 0 },
+        )
+      },
+    },
+    plugin: {
+      /** 授权页确认后换取一次性授权码（Cookie 会话鉴权） */
+      authorizeCode: async (
+        request: PluginAuthorizeCodeRequest,
+      ): Promise<stdResponse<PluginAuthorizeCodeResult>> => {
+        return apiCall<PluginAuthorizeCodeResult>(
+          () => httpClient.post("/api/user/plugin/luogu/authorize-code", request, {}),
+          (response) => {
+            // 后端手写 Kratos 路由直接返回 {code,state,expiresAt,scope}；
+            // 旧式包装则是 {code:0,data:{...}}，两种都兼容。
+            const body = response.data ?? {}
+            return {
+              data: normalizePluginAuthorizeCodeResult(body.data ?? body),
+              message: body.message || "授权成功",
+            }
+          },
+          "发起授权失败",
+          { code: "", state: "", expiresAt: 0, scope: "" },
+        )
+      },
+      /** 本人已授权的插件设备列表 */
+      listAuthorizations: async (): Promise<stdResponse<PluginAuthorizationInfo[]>> => {
+        return apiCall<PluginAuthorizationInfo[]>(
+          () => httpClient.get("/api/user/plugin/luogu/authorizations"),
+          (response) => {
+            // 后端返回 {authorizations:[...]}；兼容 {code:0,data:[...]} 与 {data:{items:[]}}。
+            const body = response.data ?? {}
+            const payload = body.data ?? body
+            const rows = Array.isArray(payload)
+              ? payload
+              : Array.isArray(payload?.authorizations)
+                ? payload.authorizations
+                : Array.isArray(payload?.items)
+                  ? payload.items
+                  : []
+            return {
+              data: normalizePluginAuthorizationList(rows),
+              message: body.message || "获取授权设备成功",
+            }
+          },
+          "获取授权设备失败",
+          [],
+        )
+      },
+      /** 撤销单个设备（authorizationId）或全部设备（all=true），只能撤本人 */
+      revoke: async (request: {
+        authorizationId?: number
+        all?: boolean
+      }): Promise<stdResponse> => {
+        return apiCall(
+          () => httpClient.post("/api/user/plugin/luogu/revoke", request, {}),
+          (response) => ({
+            message:
+              response.data?.message || (request.all ? "已撤销全部设备授权" : "已撤销该设备授权"),
+          }),
+          "撤销设备授权失败",
+          null,
         )
       },
     },
