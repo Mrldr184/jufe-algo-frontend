@@ -1,182 +1,208 @@
-/* 默认主题 = 专业（白底克莱因蓝） */
+/*
+ * JUXFE Algo 主题 token（v11 基线，2026-12-04）
+ *
+ * 规格来源：docs/前端ui重构与后端小改/prototype/layout-v11.html
+ * 三套主题：白天 light / 夜间 dark / 酱菜红 jxufe（绛红深色，江财体系配色）。
+ * 换肤由 <html data-theme> 控制；默认跟随系统，由 src/utils/theme.ts 解析。
+ *
+ * 「酱菜红」取色依据（2026-12-04 实测江财各站 CSS 规则）：
+ * - 图书馆 lib.jxufe.edu.cn：#D51226（页面主色，饱和度 92）、#D20117、#A9161F
+ * - 官网 www.jxufe.edu.cn：#8A1617×24 / #8C1515×14 / #B81C22 / #BD081D / #FF0035
+ * - 招生就业 zsjy.jxufe.edu.cn：#E8271F / #BC2025；教务处 jwc.jxufe.edu.cn：#D03634
+ * 基准取 #D51226（各站出现最多、最饱和的站点主色）；强调用学校标准色「映山红」
+ * CMYK C10 M100 Y90 K0 ≈ #E5001A；深底链接/选中态提亮为 #FF4D5E 保证可读。
+ * 注意：--bad（#FF8A80）比 --accent 更浅更粉，避免 WA / 错误态与链接、选中态撞色。
+ */
+
+:root,
+html[data-theme="light"] {
+  color-scheme: light;
+
+  /* 字体：系统无衬线（中文正常）；数字 / 题号用 --mono + tabular-nums */
+  --font:
+    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Noto Color Emoji";
+  --mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+    monospace;
+
+  /* 圆角 / 间距 / 骨架尺寸 */
+  --r-card: 14px;
+  --r-ctl: 8px;
+  --r-pill: 999px;
+  --pad-page: 24px;
+  --gap: 16px;
+  --ann: 0px; /* 公告条高度：App.vue 有公告时置 40px */
+
+  /* 底色与卡片 */
+  --bg: oklch(100% 0 0);
+  --bg-2: oklch(98.5% 0 0);
+  --card: oklch(100% 0 0);
+  --card-2: oklch(97% 0 0);
+  --card-3: oklch(92.2% 0 0);
+
+  /* 边框 */
+  --line: oklch(92.2% 0 0);
+  --line-soft: oklch(94% 0 0);
+
+  /* 文字 */
+  --ink: oklch(14.5% 0 0);
+  --ink-2: oklch(55.6% 0 0);
+  --ink-3: oklch(65% 0 0);
+
+  /* 主题色 / 主按钮 */
+  --accent: oklch(48.8% 0.243 264.376);
+  --accent-soft: oklch(48.8% 0.243 264.376 / 0.1);
+  --primary: oklch(20.5% 0 0);
+  --primary-ink: oklch(98.5% 0 0);
+
+  /* 语义色 */
+  --ok: oklch(45% 0.14 152);
+  --ok-soft: oklch(45% 0.14 152 / 0.1);
+  --bad: oklch(57.7% 0.245 27.325);
+  --bad-soft: oklch(57.7% 0.245 27.325 / 0.1);
+  --warn: oklch(48% 0.12 85);
+
+  --shadow: 0 1px 2px oklch(0% 0 0 / 0.05);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+
+  /* OJ 平台品牌色（色点 / 去刷题菜单 / 平台明细） */
+  --oj-atcoder: #6b7280;
+  --oj-codeforces: #2563eb;
+  --oj-nowcoder: #e8552f;
+  --oj-luogu: #12a3a3;
+  --oj-leetcode: #f59e0b;
+  --oj-qoj: #7c3aed;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: oklch(20% 0 0);
+  --bg-2: oklch(22% 0 0);
+  --card: oklch(24% 0 0);
+  --card-2: oklch(30% 0 0);
+  --card-3: oklch(30% 0 0);
+
+  --line: oklch(100% 0 0 / 0.12);
+  --line-soft: oklch(100% 0 0 / 0.08);
+
+  --ink: oklch(98.5% 0 0);
+  --ink-2: oklch(72% 0 0);
+  --ink-3: oklch(62% 0 0);
+
+  --accent: oklch(48.8% 0.243 264.376);
+  --accent-soft: oklch(48.8% 0.243 264.376 / 0.16);
+  --primary: oklch(92.2% 0 0);
+  --primary-ink: oklch(22% 0 0);
+
+  --ok: oklch(72% 0.17 152);
+  --ok-soft: oklch(72% 0.17 152 / 0.14);
+  --bad: oklch(70.4% 0.191 22.216);
+  --bad-soft: oklch(70.4% 0.191 22.216 / 0.14);
+  --warn: oklch(80% 0.13 85);
+
+  --shadow: none;
+}
+
+html[data-theme="jxufe"] {
+  color-scheme: dark;
+
+  --bg: #2b0608;
+  --bg-2: #370a0e;
+  --card: #431016;
+  --card-2: #55161e;
+  --card-3: #631c24;
+
+  --line: rgba(255, 181, 171, 0.16);
+  --line-soft: rgba(255, 181, 171, 0.1);
+
+  --ink: #fff2ef;
+  --ink-2: #e8bdb6;
+  --ink-3: #c08e88;
+
+  --accent: #ff4d5e;
+  --accent-soft: rgba(213, 18, 38, 0.22);
+  --primary: #d51226;
+  --primary-ink: #fff6f4;
+
+  --ok: #5fd39b;
+  --ok-soft: rgba(95, 211, 155, 0.14);
+  --bad: #ff8a80;
+  --bad-soft: rgba(255, 138, 128, 0.15);
+  --warn: #f2c063;
+
+  --shadow: none;
+}
+
+/* ===== 老变量兼容层（未重画的页面继续用旧变量名，自动跟随三套主题） =====
+ * 新页面禁止再用这些旧变量，一律用上面的新 token。
+ */
 :root {
-  --background-color-1: #ffffff;
-  --background-color-2: #fcfcfd;
-  --background-color-3: #f1f2f5;
-  --background-header: linear-gradient(
-    45deg,
-    rgba(0, 112, 243, 0.06) 0%,
-    #ffffff 100px,
-    #ffffff calc(100% - 100px),
-    rgba(0, 112, 243, 0.06) 100%
+  --background-color-1: var(--bg);
+  --background-color-2: var(--bg-2);
+  --background-color-3: var(--card-2);
+  --background-color-content: var(--card);
+  --background-color-header: var(--bg);
+  --background-header: var(--bg-2);
+  --divider-color: var(--line);
+  --border-color: var(--line);
+  --section-background-color: var(--card-2);
+  --section-active-color: var(--accent);
+  --section-default-color: var(--ink-2);
+  --text-default-color: var(--ink);
+  --text-light-color: var(--ink-2);
+  --text-reverse-color: var(--primary-ink);
+  --text-secondary-color: var(--ink-2);
+  --text-link-color: var(--accent);
+  --input-active-color: var(--accent);
+  --active-color: var(--accent);
+  --success-color: var(--ok);
+  --card-icon-background-color: var(--card-2);
+  --neon-cyan: var(--accent);
+  --gradient-cyber: linear-gradient(
+    135deg,
+    var(--accent) 0%,
+    var(--primary) 50%,
+    var(--accent) 100%
   );
-  --background-color-header: #ffffff;
-  --background-color-content: #ffffff;
-  --divider-color: #e5e7eb;
-  --section-background-color: rgba(0, 0, 0, 0.025);
-  --section-active-color: #0070f3;
-  --section-default-color: #6b7280;
-
-  --text-default-color: #111827;
-  --text-light-color: #6b7280;
-  --text-reverse-color: #ffffff;
-
-  --text-link-color: #0070f3;
-  --input-active-color: #0070f3;
-
-  --card-icon-background-color: #e5e7eb;
-
-  --neon-cyan: #0070f3;
-
-  --gradient-cyber: linear-gradient(135deg, #0070f3 0%, #7928ca 50%, #0070f3 100%);
-
-  --text-secondary-color: var(--text-light-color);
-  --border-color: var(--divider-color);
-  --control-radius: 8px;
+  --heatmap-ac-color: var(--accent);
+  --control-radius: var(--r-ctl);
   --control-height: 32px;
   --control-padding-x: 12px;
   --control-padding-y: 6px;
 }
 
-/* 极客 — Nord 暗色主题 */
-[data-theme="nordic"] {
-  --background-color-1: #2e3440;
-  --background-color-2: #3b4252;
-  --background-color-3: #434c5e;
-  --background-header: linear-gradient(
-    45deg,
-    rgba(136, 192, 208, 0.1) 0%,
-    #3b4252 100px,
-    #3b4252 calc(100% - 100px),
-    rgba(136, 192, 208, 0.1) 100%
-  );
-  --background-color-header: #3b4252;
-  --background-color-content: #3b4252;
-  --divider-color: #434c5e;
-  --section-background-color: rgba(136, 192, 208, 0.06);
-  --section-active-color: #88c0d0;
-  --section-default-color: #d8dee9;
-
-  --text-default-color: #eceff4;
-  --text-light-color: #d8dee9;
-  --text-reverse-color: #2e3440;
-
-  --text-link-color: #88c0d0;
-  --input-active-color: #88c0d0;
-
-  --card-icon-background-color: #434c5e;
-
-  --neon-cyan: #88c0d0;
-
-  --gradient-cyber: linear-gradient(135deg, #88c0d0 0%, #81a1c1 50%, #5e81ac 100%);
+/* ===== 基础样式 ===== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-/* 专业 — GitHub/Vercel 风格 */
-[data-theme="github"] {
-  --background-color-1: #ffffff;
-  --background-color-2: #fcfcfd;
-  --background-color-3: #f1f2f5;
-  --background-header: linear-gradient(
-    45deg,
-    rgba(0, 112, 243, 0.06) 0%,
-    #ffffff 100px,
-    #ffffff calc(100% - 100px),
-    rgba(0, 112, 243, 0.06) 100%
-  );
-  --background-color-header: #ffffff;
-  --background-color-content: #ffffff;
-  --divider-color: #e5e7eb;
-  --section-background-color: rgba(0, 0, 0, 0.025);
-  --section-active-color: #0070f3;
-  --section-default-color: #6b7280;
-
-  --text-default-color: #111827;
-  --text-light-color: #6b7280;
-  --text-reverse-color: #ffffff;
-
-  --text-link-color: #0070f3;
-  --input-active-color: #0070f3;
-
-  --card-icon-background-color: #e5e7eb;
-
-  --neon-cyan: #0070f3;
-
-  --gradient-cyber: linear-gradient(135deg, #0070f3 0%, #7928ca 50%, #0070f3 100%);
-}
-
-/* 樱花粉 — 柔和暖色主题 */
-[data-theme="sakura"] {
-  --background-color-1: #fff8f8;
-  --background-color-2: #fff0f3;
-  --background-color-3: #ffe4e8;
-  --background-header: linear-gradient(
-    45deg,
-    rgba(255, 107, 138, 0.08) 0%,
-    #fff0f3 100px,
-    #fff0f3 calc(100% - 100px),
-    rgba(255, 107, 138, 0.08) 100%
-  );
-  --background-color-header: #fff0f3;
-  --background-color-content: #fff8f8;
-  --divider-color: #ffdce5;
-  --section-background-color: rgba(255, 107, 138, 0.05);
-  --section-active-color: #ff6b8a;
-  --section-default-color: #9b7b84;
-
-  --text-default-color: #2d1b24;
-  --text-light-color: #8b6b78;
-  --text-reverse-color: #ffffff;
-
-  --text-link-color: #ff6b8a;
-  --input-active-color: #ff6b8a;
-
-  --card-icon-background-color: #ffe4e8;
-
-  --neon-cyan: #ff6b8a;
-
-  --gradient-cyber: linear-gradient(135deg, #ff85a2 0%, #ff6b8a 50%, #ff4070 100%);
-}
-
-/* 锡院紫 — 清华紫浅色，参考 Gemini 对比度建议 */
-[data-theme="wxu-purple"] {
-  --background-color-1: #ffffff;
-  --background-color-2: #fdfcff;
-  --background-color-3: #f3e8ff;
-  --background-header: linear-gradient(
-    45deg,
-    rgba(121, 40, 202, 0.08) 0%,
-    #ffffff 100px,
-    #ffffff calc(100% - 100px),
-    rgba(121, 40, 202, 0.08) 100%
-  );
-  --background-color-header: #ffffff;
-  --background-color-content: #ffffff;
-  --divider-color: #e9d5ff;
-  --section-background-color: rgba(121, 40, 202, 0.04);
-  --section-active-color: #7928ca;
-  --section-default-color: #6b7280;
-
-  --text-default-color: #1e1b4b;
-  --text-light-color: #6b5b8a;
-  --text-reverse-color: #ffffff;
-
-  --text-link-color: #7928ca;
-  --input-active-color: #7928ca;
-
-  --card-icon-background-color: #e9d5ff;
-
-  --neon-cyan: #7928ca;
-
-  --gradient-cyber: linear-gradient(135deg, #8b5cf6 0%, #7928ca 50%, #a78bfa 100%);
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  font-family: "Jetbrains Mono", "Maple Mono CN", monospace;
-  background-color: var(--background-color-1);
-  color: var(--text-default-color);
-  transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
 }
 
 button,
@@ -186,101 +212,55 @@ select {
   font-family: inherit;
 }
 
-button {
-  min-height: var(--control-height);
-  padding: var(--control-padding-y) var(--control-padding-x);
-  border: 1px solid var(--divider-color);
-  border-radius: var(--control-radius);
-  color: var(--text-secondary-color);
-  background-color: var(--background-color-2);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    opacity 0.2s ease;
+img,
+svg,
+canvas,
+video {
+  max-width: 100%;
 }
 
-button:hover:not(:disabled) {
-  color: white;
-  border-color: var(--neon-cyan);
-  background-color: var(--neon-cyan);
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
 }
 
-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-input,
-textarea,
-select {
-  border: 1px solid var(--divider-color);
-  border-radius: var(--control-radius);
-  color: var(--text-default-color);
-  background-color: var(--background-color-1);
-  font-size: var(--text-base);
-  outline: none;
-  transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease,
-    color 0.2s ease;
-}
-
-input:focus,
-textarea:focus,
-select:focus {
-  border-color: var(--input-active-color);
-}
-
-a {
-  color: var(--text-link-color);
-}
-
+/* 老页面表格样式（未重画页面兜底；新页面用 .tbl 网格，不用 table） */
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-base);
-  border: 1px solid var(--divider-color);
-  background-color: var(--background-color-1);
+  font-size: 13px;
+  border: 1px solid var(--line);
+  background: var(--card);
 }
 
 table th,
 table td {
-  padding: 12px 15px;
+  padding: 10px 12px;
   text-align: left;
-  border-bottom: 1px solid var(--divider-color);
-}
-
-table td a {
-  color: var(--text-link-color);
+  border-bottom: 1px solid var(--line-soft);
 }
 
 table th {
-  background-color: var(--background-color-1);
+  background: var(--bg-2);
+  color: var(--ink-2);
+  font-weight: 600;
 }
 
 table tr:nth-child(even) {
-  background-color: var(--background-color-2);
+  background: var(--bg-2);
 }
 
 table tr:hover {
-  background-color: var(--background-color-3);
+  background: var(--card-2);
 }
 
-@media (max-width: 768px) {
-  .terminal-content {
-    padding: 12px;
-  }
+table td a {
+  color: var(--accent);
+}
 
-  table th {
-    padding: 4px;
-  }
-
+@media (max-width: 860px) {
+  table th,
   table td {
-    padding: 4px;
+    padding: 6px 8px;
   }
 }

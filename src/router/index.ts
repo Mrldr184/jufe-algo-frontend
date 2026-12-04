@@ -5,6 +5,10 @@ declare module "vue-router" {
   interface RouteMeta {
     /** 仅登录页、注册页公开；其余页面都要求会话已完成初始化且已登录 */
     public?: boolean
+    /** 顶栏主标题（壳的文案唯一来源） */
+    title?: string
+    /** 顶栏副标题 */
+    subtitle?: string
   }
 }
 
@@ -37,50 +41,77 @@ const routes: RouteRecordRaw[] = [
     path: "/",
     name: "Home",
     component: () => import("@/views/Home.vue"),
+    meta: { title: "主页", subtitle: "今天也来刷两题吧" },
+  },
+  {
+    path: "/training",
+    name: "Training",
+    component: () => import("@/views/Training.vue"),
+    meta: { title: "训练", subtitle: "热力图与趋势" },
   },
   {
     path: "/profile",
     name: "Profile",
     component: () => import("@/views/Profile.vue"),
+    meta: { title: "用户主页", subtitle: "刷题数据与队伍信息" },
   },
   {
     path: "/changeProfile",
     name: "ChangeProfile",
     component: () => import("@/views/ChangeProfile.vue"),
+    meta: { title: "我的资料", subtitle: "账号信息 · OJ 绑定 · 安全 · 偏好 · 隐私" },
   },
   {
     path: "/allActivities",
     name: "AllActivities",
     component: () => import("@/views/AllActivities.vue"),
+    meta: { title: "动态", subtitle: "全站提交动态" },
   },
   {
     path: "/statistics",
     name: "Statistics Overview",
     component: () => import("@/views/StatisticsOverview.vue"),
+    meta: { title: "数据统计", subtitle: "全站数据概览" },
   },
   {
     path: "/login",
     name: "Login",
     component: () => import("@/views/Login.vue"),
-    meta: { public: true },
+    meta: { public: true, title: "登录", subtitle: "" },
   },
   {
     path: "/register",
     name: "Register",
     component: () => import("@/views/Register.vue"),
-    meta: { public: true },
+    meta: { public: true, title: "注册", subtitle: "" },
   },
-  // {
-  //   path: '/rank',
-  //   name: 'Rank',
-  //   component: () => import('@/views/Rank.vue')
-  // },
+  {
+    path: "/rank",
+    name: "Rank",
+    component: () => import("@/views/Rank.vue"),
+    meta: { title: "排行榜", subtitle: "全站 / 团队排名" },
+  },
+  {
+    // 教练落地页：仅教练 / 管理员可见，学生侧导航不显示入口。
+    path: "/coach/overview",
+    name: "CoachOverview",
+    component: () => import("@/views/CoachOverview.vue"),
+    beforeEnter: coachGuard,
+    meta: { title: "全组状态", subtitle: "成员与本周训练概览" },
+  },
+  {
+    path: "/tasks",
+    name: "Tasks",
+    component: () => import("@/views/Tasks.vue"),
+    meta: { title: "任务", subtitle: "建设中" },
+  },
   {
     path: "/dashboard",
     name: "Dashboard",
     component: () => import("@/views/Dashboard.vue"),
     beforeEnter: coachGuard,
     redirect: "/dashboard/statistics",
+    meta: { title: "后台管理", subtitle: "管理员后台" },
     children: [
       {
         path: "group",
@@ -116,31 +147,37 @@ const routes: RouteRecordRaw[] = [
     path: "/bulletin",
     name: "Messages",
     component: () => import("@/views/Bulletin.vue"),
+    meta: { title: "消息", subtitle: "站内公告与私信" },
   },
   {
     path: "/contest",
     name: "Contest",
     component: () => import("@/views/Contest.vue"),
+    meta: { title: "比赛", subtitle: "比赛列表与站内榜" },
   },
   {
     path: "/contest/:id",
     name: "Contest Details",
     component: () => import("@/views/Contest/Details.vue"),
+    meta: { title: "比赛", subtitle: "比赛详情与站内榜" },
   },
   {
     path: "/star",
     name: "Star",
     component: () => import("@/views/Star.vue"),
+    meta: { title: "收藏", subtitle: "我的收藏" },
   },
   {
     path: "/problem",
     name: "Problem",
     component: () => import("@/views/Problem.vue"),
+    meta: { title: "题目", subtitle: "题库" },
   },
   {
     path: "/problem/upload",
     name: "Problem Upload",
     component: () => import("@/views/Problem/Upload.vue"),
+    meta: { title: "上传题目", subtitle: "题目管理" },
   },
   {
     // 浏览器插件授权页：由油猴脚本 window.open 打开，复用全局登录守卫（?redirect 回跳）。
@@ -148,11 +185,13 @@ const routes: RouteRecordRaw[] = [
     path: "/plugin/sync/authorize",
     name: "PluginSyncAuthorize",
     component: () => import("@/views/plugin/SyncAuthorize.vue"),
+    meta: { title: "插件授权", subtitle: "浏览器同步授权" },
   },
   {
     path: "/:pathMatch(.*)*",
     name: "NotFound",
     component: () => import("@/views/NotFound.vue"),
+    meta: { title: "页面不存在", subtitle: "404" },
   },
 ]
 

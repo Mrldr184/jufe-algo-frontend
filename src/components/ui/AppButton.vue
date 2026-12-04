@@ -13,7 +13,7 @@
 withDefaults(
   defineProps<{
     variant?: "default" | "primary" | "danger" | "ghost"
-    size?: "sm" | "md"
+    size?: "sm" | "md" | "lg" | "icon"
     type?: "button" | "submit" | "reset"
     disabled?: boolean
     block?: boolean
@@ -34,51 +34,90 @@ withDefaults(
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 1px solid var(--ds-control-border);
-  border-radius: var(--ds-radius-sm);
-  color: var(--ds-control-text);
-  background: var(--ds-control-bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  color: var(--ink-2);
+  background: var(--card);
   cursor: pointer;
-  font-family: var(--ds-font-family);
-  font-weight: var(--ds-control-font-weight);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
   line-height: 1;
-  letter-spacing: 0.02em;
   white-space: nowrap;
+  min-width: 0;
   transition:
-    background-color var(--ds-motion-fast),
-    border-color var(--ds-motion-fast),
-    color var(--ds-motion-fast),
-    opacity var(--ds-motion-fast),
-    box-shadow var(--ds-motion-fast);
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    opacity 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .app-button-sm {
-  min-height: var(--ds-control-height-sm);
-  padding: 4px var(--ds-control-padding-x-sm);
-  font-size: var(--ds-control-font-size);
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
 }
 
 .app-button-md {
-  min-height: var(--ds-control-height-md);
-  padding: 6px var(--ds-control-padding-x-md);
-  font-size: var(--text-base);
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
 }
 
-.app-button-primary,
+.app-button-lg {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.app-button-icon {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  flex: none;
+}
+
 .app-button:hover:not(:disabled) {
-  border-color: var(--ds-control-primary) !important;
-  color: var(--ds-control-primary-text) !important;
-  background: var(--ds-control-primary) !important;
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--card);
+}
+
+.app-button-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-weight: 500;
+}
+
+.app-button-primary:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-ink);
+  opacity: 0.9;
+}
+
+.app-button-danger {
+  color: var(--bad);
 }
 
 .app-button-danger:hover:not(:disabled) {
-  border-color: var(--ds-control-danger) !important;
-  color: #fff !important;
-  background: var(--ds-control-danger) !important;
+  border-color: var(--bad);
+  background: var(--bad);
+  color: #fff;
 }
 
 .app-button-ghost {
-  background: transparent !important;
+  background: transparent;
+  border-color: transparent;
+}
+
+.app-button-ghost:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--card-2);
+  color: var(--ink);
 }
 
 .app-button.is-block {
@@ -92,6 +131,6 @@ withDefaults(
 
 .app-button:focus-visible {
   outline: none;
-  box-shadow: var(--ds-focus-ring);
+  box-shadow: var(--focus-ring);
 }
 </style>

@@ -25,3 +25,28 @@ export const getPlatformLabel = (platform?: string | null): string => {
   if (!key) return ""
   return PLATFORM_LABELS[key] || key
 }
+/** 展示顺序（与 demo 一致）：AtCoder / CodeForces / 牛客 / 洛谷 / 力扣 / QOJ */
+export const PLATFORM_ORDER = [
+  "AtCoder",
+  "CodeForces",
+  "NowCoder",
+  "LuoGu",
+  "LeetCode",
+  "QOJ",
+] as const
+
+/** 平台品牌色 CSS 变量名：颜色只在 theme.css 里定义，页面禁止写死 hex */
+const PLATFORM_COLOR_VARS: Record<string, string> = {
+  AtCoder: "var(--oj-atcoder)",
+  CodeForces: "var(--oj-codeforces)",
+  NowCoder: "var(--oj-nowcoder)",
+  LuoGu: "var(--oj-luogu)",
+  LeetCode: "var(--oj-leetcode)",
+  QOJ: "var(--oj-qoj)",
+}
+
+/** 取平台品牌色 CSS 变量表达式；未知平台回退到中性色变量 */
+export const getPlatformColorVar = (platform?: string | null): string => {
+  const key = typeof platform === "string" ? platform.trim() : ""
+  return PLATFORM_COLOR_VARS[key] || "var(--ink-3)"
+}

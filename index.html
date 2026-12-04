@@ -5,14 +5,52 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>JUXFE - Algo</title>
     <style>
+      /* 首屏底色：主题脚本执行前先按 data-theme 铺底，避免白屏闪烁 */
       body {
         margin: 0;
-        /* 防止黑暗模式用户加载页面闪烁 */
-        background-color: #424242;
+      }
+      html[data-theme="light"] body {
+        background-color: #ffffff;
+      }
+      html[data-theme="dark"] body {
+        background-color: oklch(20% 0 0);
+      }
+      html[data-theme="jxufe"] body {
+        background-color: #2b0608;
       }
     </style>
+    <script>
+      // 首屏主题引导：与 src/utils/theme.ts 的归一规则保持一致（旧值兼容 + 跟随系统）。
+      // 只负责在 CSS 加载前给 <html data-theme> 一个可用的值，后续切换由 App.vue 接管。
+      ;(function () {
+        try {
+          var raw = localStorage.getItem("theme")
+          var legacy = { nordic: "dark", github: "light", "wxu-purple": "dark" }
+          var choice
+          if (raw === "system" || raw === "light" || raw === "dark" || raw === "jxufe") {
+            choice = raw
+          } else if (raw && legacy[raw]) {
+            choice = legacy[raw]
+          } else if (raw === "sakura") {
+            choice = "light"
+          } else {
+            choice = "system"
+          }
+          var resolved =
+            choice === "system"
+              ? window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light"
+              : choice
+          document.documentElement.setAttribute("data-theme", resolved)
+        } catch (error) {
+          document.documentElement.setAttribute("data-theme", "light")
+        }
+      })()
+    </script>
   </head>
 
   <body>

@@ -43,6 +43,12 @@ import {
   faArrowsRotate,
   faMagnifyingGlassChart,
   faClipboardList,
+  faInbox,
+  faLock,
+  faMagnifyingGlass,
+  faCircleExclamation,
+  faBars,
+  faChevronDown,
 } from "@fortawesome/free-solid-svg-icons"
 
 // 主题
@@ -80,6 +86,12 @@ library.add(
   faThumbtack,
   faArrowRight,
   faNewspaper,
+  faInbox,
+  faLock,
+  faMagnifyingGlass,
+  faCircleExclamation,
+  faBars,
+  faChevronDown,
 )
 
 const pinia = createPinia()

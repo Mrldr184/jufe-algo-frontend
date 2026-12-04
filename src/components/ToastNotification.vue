@@ -76,81 +76,73 @@ defineExpose({
 <style scoped>
 .toast-container {
   position: fixed;
-  top: 20px;
-  right: 20px;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
   z-index: 9999;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  /* 鼠标事件穿透，临时解决移动端遮挡问题 */
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  /* 鼠标事件穿透，避免遮挡页面操作 */
   pointer-events: none;
 }
 
 .toast {
-  min-width: 300px;
-  padding: 12px 16px;
-  border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  border: 1px solid #ccc;
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-  margin-bottom: 10px;
+  max-width: min(560px, calc(100vw - 32px));
+  min-height: 40px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
 }
 
-.toast-enter-active {
-  transition: all 0.3s ease;
-}
-
+.toast-enter-active,
 .toast-leave-active {
-  transition: all 0.3s ease;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
 }
 
-.toast-enter-from {
-  opacity: 0;
-  transform: translateX(100%);
-}
-
-.toast-enter-to {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.toast-leave-from {
-  opacity: 1;
-  transform: translateX(0);
-}
-
+.toast-enter-from,
 .toast-leave-to {
   opacity: 0;
-  transform: translateX(100%);
+  transform: translateY(8px);
 }
 
 .toast.success {
-  background-color: #4caf5090;
-  color: white;
-  /* border-left: 4px solid #388e3c; */
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
+}
+.toast.success .toast-content {
+  color: var(--ok);
 }
 
 .toast.warn {
-  background-color: #ff980090;
-  color: black;
-  /* border-left: 4px solid #f57c00; */
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--line));
+}
+.toast.warn .toast-content {
+  color: var(--warn);
 }
 
 .toast.error {
-  background-color: #f4433690;
-  color: white;
-  /* border-left: 4px solid #d32f2f; */
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--line));
+}
+.toast.error .toast-content {
+  color: var(--bad);
 }
 
-.toast.info {
-  background-color: #2196f390;
-  color: white;
-  /* border-left: 4px solid #1976d2; */
+.toast.info .toast-content {
+  color: var(--ink-2);
 }
 
 .toast-content {
-  font-size: var(--text-base);
-  line-height: 1.4;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 </style>

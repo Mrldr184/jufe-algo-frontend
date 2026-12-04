@@ -1,962 +1,932 @@
 <template>
-  <div class="container">
-    <!-- 侧边栏 -->
-    <div class="sidebar">
-      <div class="sidebar-logo">
-        <div class="logo-icon">
-          <div class="logo-glitch">JUXFE-Algo</div>
-        </div>
-      </div>
-
-      <div class="sections">
-        <router-link to="/" class="section navigation-item" active-class="active">
-          <font-awesome-icon icon="fa-solid fa-house" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">首页</span>
-              <span class="en">Home</span>
-            </div>
-            <div class="item-description">数据总览</div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link>
-
-        <!-- <router-link to="/rank" class="section navigation-item" active-class="active">
-          <font-awesome-icon icon="fa-solid fa-trophy" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">排行榜</span>
-              <span class="en">Rank</span>
-            </div>
-            <div class="item-description">查看排行数据</div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link> -->
-
-        <router-link to="/contest" class="section navigation-item" active-class="active">
-          <font-awesome-icon icon="fa-solid fa-flag" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">比赛</span>
-              <span class="en">Contest</span>
-            </div>
-            <div class="item-description">查看比赛数据</div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link>
-
-        <router-link to="/allActivities" class="section navigation-item" active-class="active">
-          <font-awesome-icon icon="fa-solid fa-newspaper" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">动态</span>
-              <span class="en">Activities</span>
-            </div>
-            <div class="item-description">查看近期动态</div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link>
-
-        <router-link to="/bulletin" class="section navigation-item" active-class="active">
-          <font-awesome-icon icon="fa-solid fa-envelope" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">消息</span>
-              <span class="en">Messages</span>
-            </div>
-            <div class="item-description">查看消息通知</div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link>
-
-        <router-link
-          to="/profile"
-          class="section navigation-item"
-          active-class="active"
-          v-if="isLogin"
-        >
-          <font-awesome-icon icon="fa-solid fa-user" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">个人资料</span>
-              <span class="en">Profile</span>
-            </div>
-            <div class="item-description">查看/修改个人资料</div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link>
-
-        <router-link to="/statistics" class="section navigation-item" active-class="active">
-          <font-awesome-icon icon="fa-solid fa-chart-line" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">数据统计</span>
-              <span class="en">Statistics</span>
-            </div>
-            <div class="item-description">查看全站数据</div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link>
-
-        <!-- <router-link to="/problem" class="section navigation-item" active-class="active">
-          <font-awesome-icon icon="fa-solid fa-list" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">公共题单</span>
-              <span class="en">Problem</span>
-            </div>
-            <div class="item-description">上传或练习题目</div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link> -->
-
-        <!-- <router-link to="/star" class="section navigation-item" active-class="active" v-if="isLogin">
-          <font-awesome-icon icon="fa-solid fa-star" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">收藏</span>
-              <span class="en">Star</span>
-            </div>
-            <div class="item-description">查看或管理您的收藏</div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link> -->
-
-        <router-link
-          to="/dashboard"
-          class="section navigation-item"
-          active-class="active"
-          v-if="isLogin && (isAdmin || isCoach)"
-        >
-          <font-awesome-icon icon="fa-solid fa-gauge-high" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">{{ isAdmin ? "后台管理" : "教练管理" }}</span>
-              <span class="en">{{ isAdmin ? "Dashboard" : "Coach" }}</span>
-            </div>
-            <div class="item-description">{{ isAdmin ? "管理学生和小组" : "管理队员和分组" }}</div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link>
-
-        <!-- 主题切换 -->
-        <div class="section navigation-item theme-switcher">
-          <font-awesome-icon icon="fa-solid fa-palette" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">主题</span>
-              <span class="en">Theme</span>
-            </div>
-            <div class="theme-selector" @click.stop>
-              <div
-                v-for="opt in themeOptions"
-                :key="opt.key"
-                class="theme-swatch"
-                :class="{ active: currentTheme === opt.key }"
-                @click="setTheme(opt.key)"
-              >
-                <div class="swatch-dot" :style="{ background: themePreviewColors[opt.key] }"></div>
-                <span>{{ opt.label }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <router-link
-          to="/login"
-          class="section navigation-item"
-          active-class="active"
-          v-if="!isLogin"
-        >
-          <font-awesome-icon icon="fa-solid fa-gauge-high" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">登录账号</span>
-              <span class="en">Login</span>
-            </div>
-            <div class="item-description"></div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link>
-
-        <router-link
-          to="/register"
-          class="section navigation-item"
-          active-class="active"
-          v-if="!isLogin"
-        >
-          <font-awesome-icon icon="fa-solid fa-gauge-high" class="item-icon" />
-          <div class="item-content">
-            <div class="item-title">
-              <span class="zh">注册账号</span>
-              <span class="en">register</span>
-            </div>
-            <div class="item-description"></div>
-          </div>
-          <div class="item-indicator">▶</div>
-        </router-link>
-      </div>
-
-      <!-- 状态栏 -->
-      <div class="sidebar-footer">
-        <div class="system-info">
-          <span class="info-item">v1.1.5</span>
-          <span class="info-divider">|</span>
-          <span class="info-item">{{ currentTime }}</span>
-        </div>
-        <div class="logo-status">
-          <div class="status-indicator" :class="{ 'status-online': true }"></div>
-          <span class="status-text">{{ currentThemeLabel }}</span>
-        </div>
+  <div
+    class="app-shell"
+    :class="{
+      'is-collapsed': collapsed,
+      'is-nav-open': navOpen,
+      'is-public': isPublicPage,
+    }"
+  >
+    <!-- 公告条：通栏置顶 40px，内容居中；无公告时整条隐藏（--ann 置 0） -->
+    <div v-if="announcement" class="annbar">
+      <div class="annbar-in">
+        <span class="badge ac">公告</span>
+        <span class="ann-msg" :title="announcement.title">{{ announcement.title }}</span>
+        <span class="ann-date num">{{ formatAnnDate(announcement.createdAt) }}</span>
+        <router-link class="link" to="/bulletin">查看公告 →</router-link>
       </div>
     </div>
 
-    <!-- 主内容区 -->
-    <div class="content">
-      <div class="content-header">
-        <div class="header-info">
-          <span class="info-label">></span>
-          <span class="info-value">{{ currentRouteName }}</span>
+    <template v-if="!isPublicPage">
+      <!-- 侧栏：公告条下方，256 / 折叠 72；≤860 变抽屉 -->
+      <aside class="sidebar" aria-label="主导航">
+        <div class="sb-head">
+          <span class="brand-mark" aria-hidden="true">J</span>
+          <div class="sb-brand">
+            <div class="brand-txt">JUXFE Algo</div>
+          </div>
+          <AppButton
+            size="icon"
+            variant="ghost"
+            class="sb-toggle"
+            aria-label="折叠 / 展开侧栏"
+            @click="toggleCollapse"
+          >
+            <svg
+              class="ico"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16" />
+            </svg>
+          </AppButton>
         </div>
-        <div class="header-tabs">
-          <div class="tab" @click="router.back()">返回</div>
-        </div>
-      </div>
 
-      <div class="announcements">
-        <div
-          class="announcement"
-          v-for="anno in annos"
-          :key="anno.id"
-          :class="anno.type"
-          v-show="!anno.isclosed"
+        <!-- 品牌下方「全组 · 未分组」入口：仅教练 / 管理员可见 -->
+        <router-link
+          v-if="isStaff"
+          to="/coach/overview"
+          class="space-row"
+          :class="{ on: route.path.startsWith('/coach/overview') }"
         >
-          <span class="content">{{ anno.content }}</span>
-          <span class="close" @click="closeAnno(anno.id)"></span>
-        </div>
-      </div>
+          <font-awesome-icon icon="fa-solid fa-people-group" class="ico" aria-hidden="true" />
+          <span class="sp-txt"><b>全组</b> · 未分组</span>
+          <font-awesome-icon
+            icon="fa-solid fa-chevron-down"
+            class="ico sp-chev"
+            aria-hidden="true"
+          />
+        </router-link>
 
-      <div class="content-main">
+        <nav class="sb-nav">
+          <template v-for="group in navGroups" :key="group.label">
+            <template v-if="group.items.length > 0">
+              <div class="group-label">{{ group.label }}</div>
+              <router-link
+                v-for="item in group.items"
+                :key="item.to"
+                :to="item.to"
+                class="nav-item"
+                :class="{ on: isNavActive(item) }"
+              >
+                <font-awesome-icon :icon="item.icon" class="ico" aria-hidden="true" />
+                <span>{{ item.label }}</span>
+              </router-link>
+            </template>
+          </template>
+        </nav>
+
+        <div class="sb-foot">
+          <div class="theme-row">
+            <span>主题</span>
+            <div class="theme-seg" role="group" aria-label="主题切换">
+              <button
+                v-for="opt in THEME_CHOICES"
+                :key="opt.key"
+                type="button"
+                class="theme-opt"
+                :class="{ on: themeChoice === opt.key }"
+                @click="chooseTheme(opt.key)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+          <button type="button" class="sb-user" title="退出登录" @click="handleLogout">
+            <span class="avatar">
+              <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+              <template v-else>{{ userInitial }}</template>
+            </span>
+            <div>
+              <div class="nm">{{ displayName }}</div>
+              <div class="role">{{ roleName }}</div>
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      <div class="scrim" aria-hidden="true" @click="closeDrawer"></div>
+    </template>
+
+    <div class="content">
+      <!-- 顶栏 64px：标题 + 副标题 + 去刷题 + 头像（没有搜索框） -->
+      <header v-if="!isPublicPage" class="topbar">
+        <div class="topbar-in">
+          <AppButton
+            size="icon"
+            variant="ghost"
+            class="hamb"
+            aria-label="打开抽屉导航"
+            @click="navOpen = !navOpen"
+          >
+            <font-awesome-icon icon="fa-solid fa-bars" aria-hidden="true" />
+          </AppButton>
+          <div class="top-tt">
+            <div class="top-title">{{ pageTitle }}</div>
+            <div class="top-sub">{{ pageSubtitle }}</div>
+          </div>
+          <div class="top-right">
+            <div class="menu-wrap">
+              <AppButton
+                size="sm"
+                aria-haspopup="true"
+                :aria-expanded="goMenuOpen"
+                @click.stop="goMenuOpen = !goMenuOpen"
+              >
+                去刷题
+                <font-awesome-icon icon="fa-solid fa-chevron-down" aria-hidden="true" />
+              </AppButton>
+              <div v-if="goMenuOpen" class="menu">
+                <a
+                  v-for="oj in practiceLinks"
+                  :key="oj.platform"
+                  class="menu-i"
+                  :href="oj.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  @click="goMenuOpen = false"
+                >
+                  <span class="qi" :data-platform="oj.platform">{{ oj.mark }}</span>
+                  <span>{{ getPlatformLabel(oj.platform) }}</span>
+                </a>
+              </div>
+            </div>
+            <span class="avatar" :title="displayName">
+              <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+              <template v-else>{{ userInitial }}</template>
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main class="main">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" :key="route.fullPath" />
           </transition>
         </router-view>
-      </div>
+      </main>
     </div>
+
     <ToastNotification />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
-import generateRainbowText from "./utils/format"
 import { useUserStore } from "@/stores/user"
-import router from "./router"
-import ToastNotification from "./components/ToastNotification.vue"
-import type { Anno } from "./utils/type"
-import AnnoStore from "./utils/anno"
-import Bot from "./utils/bot"
-import Random from "./utils/random"
+import API, { type BulletinInfo } from "@/utils/api"
+import ToastNotification from "@/components/ToastNotification.vue"
+import AppButton from "@/components/ui/AppButton.vue"
+import { getPlatformLabel } from "@/utils/platform"
+import { roleLabel } from "@/utils/role"
+import {
+  applyTheme,
+  readStoredThemeChoice,
+  THEME_CHOICES,
+  watchSystemTheme,
+  writeStoredThemeChoice,
+  type ThemeChoice,
+} from "@/utils/theme"
 
 const route = useRoute()
-
 const userStore = useUserStore()
 
 const isLogin = computed(() => userStore.isLogin)
-const isAdmin = computed(() => userStore.isAdmin)
-const isCoach = computed(() => userStore.isCoach)
+const isStaff = computed(() => userStore.isAdmin || userStore.isCoach)
 
-// 获取当前路由名称用于显示
-const currentRouteName = computed(() => {
-  const name = route.name?.toString() || "home"
-  return name.replace(/_/g, " ")
-})
+const info = computed(() => userStore.info)
+const displayName = computed(() => info.value?.name || info.value?.username || "未登录")
+const avatarUrl = computed(() => info.value?.avatar || "")
+const userInitial = computed(() => displayName.value.slice(0, 1))
+const roleName = computed(() => roleLabel(userStore.roleId))
 
-if (import.meta.env.DEV) {
-  const text = `
- ██████╗██╗    ██╗██╗  ██╗██╗   ██╗       █████╗ ██╗      ██████╗  ██████╗
-██╔════╝██║    ██║╚██╗██╔╝██║   ██║      ██╔══██╗██║     ██╔════╝ ██╔═══██╗
-██║     ██║ █╗ ██║ ╚███╔╝ ██║   ██║█████╗███████║██║     ██║  ███╗██║   ██║
-██║     ██║███╗██║ ██╔██╗ ██║   ██║╚════╝██╔══██║██║     ██║   ██║██║   ██║
-╚██████╗╚███╔███╔╝██╔╝ ██╗╚██████╔╝      ██║  ██║███████╗╚██████╔╝╚██████╔╝
- ╚═════╝ ╚══╝╚══╝ ╚═╝  ╚═╝ ╚═════╝       ╚═╝  ╚═╝╚══════╝ ╚═════╝  ╚═════╝ `
+/** 登录 / 注册页不渲染壳（demo body.no-shell） */
+const isPublicPage = computed(() => route.meta.public === true)
+const pageTitle = computed(() => String(route.meta.title || "JUXFE Algo"))
+const pageSubtitle = computed(() => String(route.meta.subtitle || ""))
 
-  const info = `
-===================================
-GitHash   ${__GIT_HASH__}
-GitDate   ${__GIT_DATE__}
------------------------------------
-Fonts     Jetbrains Mono
-          Maple Mono CN
-Icons     Font Awesome
------------------------------------
-Frontend  Aoralsfout
-Backend   srcenchen
-          hyhgfrgh
-===================================`
+/* ---------------- 公告条 ---------------- */
+const announcement = ref<BulletinInfo | null>(null)
 
-  const rainbowText = generateRainbowText(text)
-  const rainbowInfo = generateRainbowText(info)
-
-  console.log(
-    `
-${rainbowText.string}
-
-Welcome to JUXFE - Algo
-
-${rainbowInfo.string}
-`,
-    ...rainbowText.format,
-    ...rainbowInfo.format,
-  )
+const formatAnnDate = (createdAt: number): string => {
+  const seconds = Number(createdAt || 0)
+  if (!seconds) return ""
+  const date = new Date(seconds * 1000)
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+  return month + "-" + day
 }
 
-// 主题系统
-type ThemeName = "nordic" | "github" | "wxu-purple" | "sakura"
+const loadAnnouncement = async () => {
+  if (!isLogin.value || isPublicPage.value) {
+    announcement.value = null
+    return
+  }
+  const response = await API.core.bulletin.list(1, 1)
+  announcement.value = response.success ? (response.data.data[0] ?? null) : null
+}
 
-const themeOptions: { key: ThemeName; label: string }[] = [
-  { key: "github", label: "专业" },
-  { key: "nordic", label: "极客" },
-  { key: "wxu-purple", label: "锡院紫" },
-  { key: "sakura", label: "樱花" },
+/** 公告条高度同步给固定定位的侧栏 / 顶栏；没有公告时为 0 */
+const syncAnnbarHeight = () => {
+  document.documentElement.style.setProperty("--ann", announcement.value ? "40px" : "0px")
+}
+
+watch(announcement, syncAnnbarHeight, { immediate: true })
+watch([isLogin, isPublicPage], () => {
+  void loadAnnouncement()
+})
+
+/* ---------------- 主题切换（四档） ---------------- */
+const themeChoice = ref<ThemeChoice>(readStoredThemeChoice())
+let stopSystemWatch: (() => void) | null = null
+
+const stopSystemThemeWatch = () => {
+  if (stopSystemWatch) {
+    stopSystemWatch()
+    stopSystemWatch = null
+  }
+}
+
+const applyCurrentTheme = () => {
+  applyTheme(themeChoice.value)
+}
+
+const chooseTheme = (choice: ThemeChoice) => {
+  themeChoice.value = choice
+  writeStoredThemeChoice(choice)
+  applyCurrentTheme()
+  stopSystemThemeWatch()
+  if (choice === "system") {
+    stopSystemWatch = watchSystemTheme(() => applyCurrentTheme())
+  }
+}
+
+/* ---------------- 侧栏折叠 / 抽屉 ---------------- */
+const collapsed = ref(false)
+const navOpen = ref(false)
+
+const isMobileViewport = () => window.matchMedia("(max-width: 860px)").matches
+
+const toggleCollapse = () => {
+  // ≤860 时折叠按钮不生效：抽屉由顶栏汉堡控制
+  if (isMobileViewport()) return
+  collapsed.value = !collapsed.value
+}
+
+const closeDrawer = () => {
+  navOpen.value = false
+}
+
+/* ---------------- 顶栏「去刷题」菜单 ---------------- */
+const goMenuOpen = ref(false)
+
+interface PracticeLink {
+  platform: string
+  url: string
+  mark: string
+}
+
+/** 去刷题：直接去对应 OJ 的题库 / 首页（不伪造绑定数据） */
+const practiceLinks: PracticeLink[] = [
+  { platform: "AtCoder", url: "https://atcoder.jp/", mark: "A" },
+  { platform: "LuoGu", url: "https://www.luogu.com.cn/", mark: "洛" },
+  { platform: "NowCoder", url: "https://ac.nowcoder.com/", mark: "N" },
+  { platform: "CodeForces", url: "https://codeforces.com/problemset", mark: "CF" },
+  { platform: "LeetCode", url: "https://leetcode.cn/problemset/", mark: "扣" },
+  { platform: "QOJ", url: "https://qoj.ac/", mark: "Q" },
 ]
 
-const themePreviewColors: Record<ThemeName, string> = {
-  nordic: "#88C0D0",
-  github: "#0070F3",
-  "wxu-purple": "#7928CA",
-  sakura: "#FF6B8A",
+/* ---------------- 侧栏导航分组 ---------------- */
+interface NavItem {
+  label: string
+  to: string
+  icon: string
+  exact?: boolean
 }
 
-const validThemes = new Set<string>(themeOptions.map((t) => t.key))
+interface NavGroup {
+  label: string
+  items: NavItem[]
+}
 
-const getTheme = (): ThemeName => {
-  const theme = localStorage.getItem("theme")
-  if (theme && validThemes.has(theme)) {
-    return theme as ThemeName
+const navGroups = computed<NavGroup[]>(() => {
+  const groups: NavGroup[] = [
+    {
+      label: "浏览",
+      items: [
+        { label: "主页", to: "/", icon: "fa-solid fa-house", exact: true },
+        { label: "训练", to: "/training", icon: "fa-solid fa-chart-line" },
+        { label: "比赛", to: "/contest", icon: "fa-solid fa-flag" },
+        { label: "题目", to: "/problem", icon: "fa-solid fa-list" },
+        { label: "收藏", to: "/star", icon: "fa-solid fa-star" },
+      ],
+    },
+    {
+      label: "全站",
+      items: [
+        { label: "排行榜", to: "/rank", icon: "fa-solid fa-trophy" },
+        { label: "数据统计", to: "/statistics", icon: "fa-solid fa-magnifying-glass-chart" },
+        { label: "动态", to: "/allActivities", icon: "fa-solid fa-newspaper" },
+        { label: "消息", to: "/bulletin", icon: "fa-solid fa-envelope" },
+      ],
+    },
+    {
+      label: "我的",
+      items: [
+        { label: "任务", to: "/tasks", icon: "fa-solid fa-clipboard-list" },
+        { label: "我的资料", to: "/changeProfile", icon: "fa-solid fa-user" },
+      ],
+    },
+  ]
+
+  // 管理组：仅教练 / 管理员可见；学生侧不显示（含「全组」入口）
+  if (isStaff.value) {
+    groups.push({
+      label: "管理",
+      items: [{ label: "后台管理", to: "/dashboard", icon: "fa-solid fa-gauge-high" }],
+    })
   }
-  localStorage.setItem("theme", "github")
-  return "github"
-}
 
-const setTheme = (theme: ThemeName) => {
-  localStorage.setItem("theme", theme)
-  currentTheme.value = theme
-  document.documentElement.setAttribute("data-theme", theme)
-}
-
-const currentTheme = ref<ThemeName>(getTheme())
-
-const currentThemeLabel = computed(() => {
-  return themeOptions.find((t) => t.key === currentTheme.value)?.label.toUpperCase() || "DARK_MODE"
+  return groups
 })
 
-const annos = ref<Anno[]>([])
-
-const currentTime = ref("")
-let clockInterval: ReturnType<typeof setInterval> | null = null
-
-const updateClock = () => {
-  const now = new Date()
-  currentTime.value =
-    now.getHours().toString().padStart(2, "0") + ":" + now.getMinutes().toString().padStart(2, "0")
+const isNavActive = (item: NavItem): boolean => {
+  if (item.exact) return route.path === item.to
+  return route.path === item.to || route.path.startsWith(item.to + "/")
 }
 
-const closeAnno = (id: number) => {
-  AnnoStore.closeAnno(id)
-  annos.value = AnnoStore.getStorageAnnos()
+/* ---------------- 退出登录 ---------------- */
+const handleLogout = async () => {
+  goMenuOpen.value = false
+  navOpen.value = false
+  await userStore.logout()
 }
+
+/* ---------------- 全局副作用 ---------------- */
+const handleKeydown = (event: KeyboardEvent) => {
+  if (event.key !== "Escape") return
+  navOpen.value = false
+  goMenuOpen.value = false
+}
+
+const handleResize = () => {
+  if (isMobileViewport()) {
+    collapsed.value = false
+    return
+  }
+  navOpen.value = false
+}
+
+const handleDocumentClick = () => {
+  goMenuOpen.value = false
+}
+
+const handleRouteChange = () => {
+  navOpen.value = false
+  goMenuOpen.value = false
+}
+
+watch(() => route.fullPath, handleRouteChange)
+watch(pageTitle, (title) => {
+  document.title = title + " · JUXFE Algo"
+})
 
 onMounted(() => {
-  updateClock()
-  clockInterval = setInterval(updateClock, 60000)
-  setTheme(getTheme())
-  void userStore.ensureInitialized()
-  AnnoStore.syncAnnos()
-  if (Random.range(0, 1)) {
-    Bot.getHitokoto()
-  } else {
-    Bot.tip.timeTip()
-  }
-  Bot.tip.loginTip()
-  annos.value = AnnoStore.getStorageAnnos()
+  chooseTheme(readStoredThemeChoice())
+  syncAnnbarHeight()
+  void loadAnnouncement()
+  document.addEventListener("keydown", handleKeydown)
+  document.addEventListener("click", handleDocumentClick)
+  window.addEventListener("resize", handleResize)
 })
 
-onUnmounted(() => {
-  if (clockInterval) clearInterval(clockInterval)
+onBeforeUnmount(() => {
+  stopSystemThemeWatch()
+  document.removeEventListener("keydown", handleKeydown)
+  document.removeEventListener("click", handleDocumentClick)
+  window.removeEventListener("resize", handleResize)
 })
 </script>
 
 <style scoped>
-/* 过渡动画 */
+/* ===== 壳：公告条 / 侧栏 / 顶栏 / 抽屉 ===== */
+.app-shell {
+  min-height: 100vh;
+  padding-top: var(--ann);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* 公告条：通栏置顶，内容居中 */
+.annbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 40px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13px;
+}
+.annbar-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+}
+.annbar .ann-msg {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.annbar .ann-date {
+  color: var(--ink-3);
+  font-size: 12px;
+  flex: none;
+}
+.annbar .link {
+  flex: none;
+}
+
+/* 侧栏 */
+.sidebar {
+  width: 256px;
+  flex: none;
+  background: var(--bg-2);
+  border-right: 1px solid var(--line);
+  position: fixed;
+  left: 0;
+  top: var(--ann);
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 86;
+  transition:
+    width 0.16s ease,
+    transform 0.2s ease;
+}
+.sb-head {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 16px;
+  flex: none;
+}
+.sb-brand {
+  min-width: 0;
+  flex: 1;
+}
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--primary);
+  color: var(--primary-ink);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 14px;
+  flex: none;
+}
+.brand-txt {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.sb-toggle {
+  flex: none;
+  color: var(--ink-3);
+}
+.space-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: 0 12px 12px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+  flex: none;
+  text-decoration: none;
+}
+.space-row:hover,
+.space-row.on {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.space-row .sp-txt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.space-row .sp-txt b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.space-row .sp-chev {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-3);
+}
+.sb-nav {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 12px 12px;
+}
+.group-label {
+  font-size: 11px;
+  color: var(--ink-3);
+  letter-spacing: 0.06em;
+  padding: 12px 8px 4px;
+  line-height: 17px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 9px;
+  color: var(--ink-2);
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.nav-item:hover {
+  background: var(--card-2);
+  color: var(--ink);
+}
+.nav-item.on {
+  background: var(--card-2);
+  color: var(--ink);
+  font-weight: 500;
+}
+.nav-item .ico {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.sb-foot {
+  border-top: 1px solid var(--line-soft);
+  padding: 8px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+.theme-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 9px;
+  color: var(--ink-2);
+  font-size: 13px;
+  flex: none;
+}
+.theme-seg {
+  display: flex;
+  margin-left: auto;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card-2);
+}
+.theme-opt {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 11px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: var(--font);
+  white-space: nowrap;
+}
+.theme-opt.on {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+}
+.sb-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 9px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-family: var(--font);
+  text-align: left;
+  width: 100%;
+}
+.sb-user:hover {
+  background: var(--card-2);
+}
+.sb-user .nm {
+  font-size: 13px;
+  line-height: 18px;
+}
+.sb-user .role {
+  font-size: 11px;
+  color: var(--ink-3);
+  line-height: 16px;
+}
+
+/* 内容区 */
+.content {
+  margin-left: 256px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  transition: margin-left 0.16s ease;
+}
+.topbar {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--pad-page);
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--bg);
+  position: sticky;
+  top: var(--ann);
+  z-index: 20;
+  flex: none;
+}
+.topbar-in {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.hamb {
+  display: none;
+  color: var(--ink-3);
+}
+.top-tt {
+  min-width: 0;
+  flex: 1;
+}
+.top-title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-sub {
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.main {
+  flex: 1;
+  padding: 24px var(--pad-page);
+  max-width: 1340px;
+  width: 100%;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+/* 去刷题菜单 */
+.menu-wrap {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 176px;
+  z-index: 50;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px;
+  box-shadow: var(--shadow);
+}
+.menu-i {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+  text-decoration: none;
+}
+.menu-i:hover {
+  background: var(--card-2);
+  color: var(--ink);
+}
+.qi {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fff;
+  flex: none;
+  background: var(--ink-3);
+}
+.qi[data-platform="AtCoder"] {
+  background: var(--oj-atcoder);
+}
+.qi[data-platform="CodeForces"] {
+  background: var(--oj-codeforces);
+}
+.qi[data-platform="NowCoder"] {
+  background: var(--oj-nowcoder);
+}
+.qi[data-platform="LuoGu"] {
+  background: var(--oj-luogu);
+}
+.qi[data-platform="LeetCode"] {
+  background: var(--oj-leetcode);
+}
+.qi[data-platform="QOJ"] {
+  background: var(--oj-qoj);
+}
+
+/* 遮罩 */
+.scrim {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--ann);
+  bottom: 0;
+  background: oklch(0% 0 0 / 0.4);
+  z-index: 85;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+/* 折叠态（>860 才生效） */
+.app-shell.is-collapsed .sidebar {
+  width: 72px;
+}
+.app-shell.is-collapsed .sb-brand,
+.app-shell.is-collapsed .space-row .sp-txt,
+.app-shell.is-collapsed .space-row .sp-chev,
+.app-shell.is-collapsed .group-label,
+.app-shell.is-collapsed .nav-item span,
+.app-shell.is-collapsed .theme-row,
+.app-shell.is-collapsed .sb-user div {
+  display: none;
+}
+.app-shell.is-collapsed .nav-item,
+.app-shell.is-collapsed .sb-user {
+  justify-content: center;
+  padding: 0;
+}
+.app-shell.is-collapsed .sb-head {
+  justify-content: center;
+  height: 64px;
+  padding: 0;
+}
+.app-shell.is-collapsed .brand-mark {
+  display: none;
+}
+.app-shell.is-collapsed .space-row {
+  justify-content: center;
+  padding: 0;
+}
+.app-shell.is-collapsed .content {
+  margin-left: 72px;
+}
+
+/* 登录 / 注册：不渲染壳 */
+.app-shell.is-public {
+  padding-top: 0;
+}
+.app-shell.is-public .content {
+  margin-left: 0;
+}
+.app-shell.is-public .main {
+  padding: 0;
+  max-width: none;
+}
+
+/* 过渡 */
 .fade-enter-active,
 .fade-leave-active {
   transition:
-    opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    opacity 0.18s ease,
+    transform 0.18s ease;
 }
-
 .fade-enter-from {
   opacity: 0;
-  transform: translateY(10px);
+  transform: translateY(6px);
 }
-
 .fade-leave-to {
   opacity: 0;
-  transform: translateY(-10px);
+  transform: translateY(-6px);
 }
 
-/* 主容器 */
-.container {
-  display: flex;
-  min-height: 100vh;
-  background-color: var(--background-color-1);
-  color: var(--text-default-color);
-  overflow: hidden;
-}
-
-/* 侧边栏 */
-.container > .sidebar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 100vh;
-  width: 320px;
-  background-color: var(--background-color-2);
-  border-right: 1px solid var(--divider-color);
-  display: flex;
-  flex-direction: column;
-  z-index: 1100;
-  transition:
-    background-color 0.3s ease,
-    width 0.3s ease;
-}
-
-/* 侧边栏logo区域 */
-.sidebar-logo {
-  padding: 24px;
-  border-bottom: 1px solid var(--divider-color);
-}
-
-.logo-icon {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.logo-glitch {
-  font-size: 2.5rem;
-  font-weight: bolder;
-  /* color: var(--neon-cyan) */
-  color: var(--text-default-color);
-  position: relative;
-  letter-spacing: 1px;
-}
-
-.logo-icon img {
-  width: 70px;
-}
-
-/* 状态指示器 */
-.logo-status {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 16px;
-  padding: 8px 12px;
-  background-color: var(--section-background-color);
-  border-radius: 4px;
-  border: 1px solid var(--divider-color);
-}
-
-.status-indicator {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: #ff5f56;
-}
-
-.status-indicator.status-online {
-  background-color: #27c93f;
-  box-shadow: 0 0 8px #27c93f;
-}
-
-.status-text {
-  font-size: var(--text-xs);
-  color: var(--text-light-color);
-  flex-grow: 1;
-}
-
-/* 导航区域 */
-.sections {
-  flex: 1;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-}
-
-/* 导航项 */
-.navigation-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  background-color: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  cursor: pointer;
-  text-decoration: none;
-  color: var(--text-light-color);
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s ease;
-  position: relative;
-  overflow: hidden;
-}
-
-.navigation-item::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.1), transparent);
-  pointer-events: none;
-  transition: left 0.6s ease;
-}
-
-.navigation-item:hover::before {
-  left: 100%;
-}
-
-.navigation-item:hover {
-  /* border-color: var(--neon-cyan); */
-  background-color: var(--section-background-color);
-  color: var(--text-default-color);
-  transform: translateX(4px);
-}
-
-.navigation-item.active {
-  border-color: var(--neon-cyan);
-  background-color: var(--section-background-color);
-  color: var(--text-default-color);
-  box-shadow: 0 0 12px rgba(0, 255, 255, 0.2);
-}
-
-.navigation-item.active .item-prefix {
-  color: var(--neon-cyan);
-  text-shadow: 0 0 8px var(--neon-cyan);
-}
-
-.navigation-item.active .item-icon {
-  color: var(--neon-cyan);
-  transform: scale(1.1);
-}
-
-.item-icon {
-  font-size: var(--text-lg);
-  color: var(--section-default-color);
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s ease;
-  min-width: 24px;
-  text-align: center;
-}
-
-.item-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  overflow: hidden;
-}
-
-.item-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: var(--text-base);
-  font-weight: 500;
-}
-
-.item-title .zh {
-  font-size: var(--text-base);
-  color: var(--text-default-color);
-}
-
-.item-title .en {
-  color: var(--text-light-color);
-  font-size: var(--text-sm);
-  opacity: 0.7;
-}
-
-.item-description {
-  font-size: var(--text-xs);
-  color: var(--text-light-color);
-  opacity: 0.8;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 主题选择器 */
-.theme-switcher {
-  cursor: default;
-}
-
-.theme-selector {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.theme-swatch {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 12px;
-  font-size: var(--text-xs);
-  color: var(--text-light-color);
-  background-color: var(--section-background-color);
-  cursor: pointer;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
-  border: 1.5px solid transparent;
-}
-
-.theme-swatch:hover {
-  background-color: var(--background-color-3);
-}
-
-.theme-swatch.active {
-  border-color: var(--neon-cyan);
-  color: var(--neon-cyan);
-}
-
-.swatch-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.item-indicator {
-  font-size: var(--text-sm);
-  color: var(--neon-cyan);
-  opacity: 0.7;
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-
-.navigation-item:hover .item-indicator {
-  opacity: 1;
-  transform: translateX(4px);
-}
-
-/* 侧边栏底部 */
-.sidebar-footer {
-  padding: 16px;
-  border-top: 1px solid var(--divider-color);
-  background-color: var(--section-background-color);
-}
-
-.system-info {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: var(--text-base);
-  color: var(--text-light-color);
-}
-
-.info-item {
-  font-size: var(--text-xs);
-  padding: 4px 8px;
-  background-color: var(--section-background-color);
-  border-radius: 4px;
-  border: 1px solid var(--divider-color);
-}
-
-.info-divider {
-  color: var(--neon-cyan);
-  opacity: 0.5;
-}
-
-/* 主内容区域 */
-.container > .content {
-  padding-left: 320px;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  overflow: hidden;
-}
-
-.content-header {
-  padding: 16px 24px;
-  border-bottom: 1px solid var(--divider-color);
-  background-color: var(--background-color-2);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  .header-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 12px;
-
-    .tab {
-      padding: 6px 12px;
-      border-radius: 6px;
-      background-color: var(--section-background-color);
-      color: var(--text-light-color);
-      font-size: var(--text-base);
-      white-space: nowrap;
-      cursor: pointer;
-      transition:
-        background-color 0.2s ease,
-        color 0.2s ease;
-      -webkit-user-select: none;
-      user-select: none;
-      &:hover {
-        color: var(--text-default-color);
-        background-color: var(--divider-color);
-      }
-
-      &.active {
-        background-color: var(--neon-cyan);
-        color: var(--background-color-1);
-        font-weight: 500;
-      }
-    }
-  }
-}
-
-.content .announcements {
-  display: flex;
-  flex-direction: column;
-
-  .announcement {
-    padding: 10px;
-    display: flex;
-    align-items: center;
-    height: auto;
-    color: var(--text-default-color);
-
-    &.warn {
-      background-color: rgba(255, 0, 0, 0.5);
-    }
-
-    &.info {
-      background-color: rgba(0, 255, 255, 0.5);
-    }
-
-    .close {
-      position: relative;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      width: 30px;
-      height: 30px;
-      margin-left: 10px;
-      border-radius: 10px;
-      transition: background-color 0.3s ease;
-
-      &:hover {
-        background-color: #ffffff80;
-      }
-
-      &::before {
-        content: "";
-        position: absolute;
-        height: 50%;
-        width: 3px;
-        border-radius: 1.5px;
-        left: 50%;
-        transform: translate(-50%, 0%) rotate(45deg);
-        background-color: var(--text-default-color);
-      }
-
-      &::after {
-        content: "";
-        position: absolute;
-        height: 50%;
-        width: 3px;
-        border-radius: 1.5px;
-        left: 50%;
-        transform: translate(-50%, 0%) rotate(-45deg);
-        background-color: var(--text-default-color);
-      }
-    }
-  }
-}
-
-.header-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: var(--text-base);
-}
-
-.info-label {
-  color: var(--text-light-color);
-}
-
-.info-value {
-  color: var(--neon-cyan);
-  font-weight: 600;
-}
-
-/* 主要内容区域 */
-.content-main {
-  flex: 1;
-  /* padding: 24px; */
-  overflow-y: none;
-  position: relative;
-}
-
-/* 内容底部 */
-.content-footer {
-  margin: 24px;
-  border-radius: 8px;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-/* 响应式设计 */
-@media (max-width: 1024px) {
-  .container > .content {
-    padding-left: 320px;
-  }
-
-  .sidebar {
-    width: 280px;
-  }
-}
-
+/* ≤860：抽屉 */
 @media (max-width: 860px) {
-  .container {
-    flex-direction: column;
-    overflow: visible;
-  }
-
-  .container > .sidebar {
-    position: relative;
-    width: 100%;
-    height: auto;
-    max-height: none;
-    border-right: none;
-    border-bottom: 1px solid var(--divider-color);
-  }
-
   .sidebar {
-    position: relative;
+    transform: translateX(-100%);
   }
-
-  .content-header {
-    display: none;
+  .app-shell.is-nav-open .sidebar {
+    transform: none;
   }
-
-  .sidebar-logo {
-    display: none;
+  .app-shell.is-collapsed .sidebar {
+    width: 256px;
   }
-
-  .sections {
-    flex-direction: row;
-    overflow-x: auto;
-    padding: 12px;
-    gap: 8px;
-    max-height: none;
-    flex: none;
+  .app-shell.is-collapsed .sb-brand,
+  .app-shell.is-collapsed .space-row .sp-txt,
+  .app-shell.is-collapsed .space-row .sp-chev,
+  .app-shell.is-collapsed .group-label,
+  .app-shell.is-collapsed .nav-item span,
+  .app-shell.is-collapsed .theme-row,
+  .app-shell.is-collapsed .sb-user div {
+    display: revert;
   }
-
-  .sections::-webkit-scrollbar {
-    height: 4px;
+  .app-shell.is-collapsed .nav-item,
+  .app-shell.is-collapsed .sb-user {
+    justify-content: flex-start;
+    padding: 0 8px;
   }
-
-  .sections::-webkit-scrollbar-thumb {
-    background-color: var(--divider-color);
-    border-radius: 4px;
+  .app-shell.is-collapsed .sb-head {
+    justify-content: flex-start;
+    padding: 0 12px 0 16px;
   }
-
-  .navigation-item {
-    min-width: 200px;
-    flex-shrink: 0;
+  .app-shell.is-collapsed .brand-mark {
+    display: grid;
   }
-
-  .item-title .en {
-    display: none;
+  .app-shell.is-collapsed .space-row {
+    justify-content: flex-start;
+    padding: 0 10px;
   }
-
-  .item-description {
-    display: none;
+  .content,
+  .app-shell.is-collapsed .content {
+    margin-left: 0;
   }
-
-  .sidebar-footer {
-    display: none;
+  .hamb {
+    display: inline-flex;
   }
-
-  .container > .content {
-    padding-left: 0;
-    padding-top: 0;
-    min-height: calc(100vh - 100px);
-  }
-
-  .content-footer {
-    margin: 16px;
+  .app-shell.is-nav-open .scrim {
+    opacity: 1;
+    pointer-events: auto;
   }
 }
 
 @media (max-width: 640px) {
-  .navigation-item {
-    min-width: 160px;
-    padding: 10px 12px;
+  .annbar {
+    padding: 0 12px;
   }
+}
 
-  .item-prefix {
+@media (max-width: 480px) {
+  .ann-date {
     display: none;
   }
-
-  .content-footer {
-    margin: 12px;
-  }
-}
-
-/* 滚动条样式 */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background-color: var(--background-color-2);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb {
-  background-color: var(--neon-cyan);
-  border-radius: 3px;
-  opacity: 0.5;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  opacity: 0.8;
-}
-
-/* 选择文本样式 */
-::selection {
-  background-color: rgba(0, 255, 255, 0.3);
-  color: var(--text-default-color);
 }
 </style>

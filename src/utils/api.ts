@@ -265,6 +265,16 @@ export interface SpiderSyncStatusInfo {
   [property: string]: any
 }
 
+/** POST /core/spider/unbind 响应：彻底删除该平台绑定与抓取数据 */
+export interface SpiderUnbindResponse {
+  code: number
+  message: string
+  userId: number
+  platform: string
+  removed: boolean
+  [property: string]: any
+}
+
 export interface SpiderAuditItem {
   platform: platform
   username: string
@@ -798,6 +808,8 @@ export interface CoreContestListData {
   totalCount: number
   acCount: number
   time: string
+  /** 原始开始时间（秒级时间戳），供前端计算「即将开始 / 已结束」与相对时间；time 仍保留人读字符串 */
+  timeRaw?: number
 }
 
 export interface CoreContestRankingRequest {
@@ -820,6 +832,9 @@ export interface CoreContestRankingResponse {
     totalCount: number
     time: string
     endTime: string
+    /** 原始开始 / 结束时间（秒级时间戳），倒计时与相对时间用；time / endTime 仍是人读字符串 */
+    timeRaw?: number
+    endTimeRaw?: number
   }
   data: CoreContestRankingData[]
   total: number
@@ -2198,6 +2213,30 @@ export default class API {
           null,
         )
       },
+      /**
+       * 解绑（彻底删除）某用户某平台的 OJ 账号与该平台抓取数据。
+       * 后端手写路由 POST /v1/core/spider/unbind，权限：本人或教练/管理员。
+       */
+      unbind: async (
+        userId: number,
+        platform: string,
+      ): Promise<stdResponse<SpiderUnbindResponse>> => {
+        return apiCall<SpiderUnbindResponse>(
+          () =>
+            httpClient.post<SpiderUnbindResponse>("/api/core/spider/unbind", {
+              userId,
+              platform,
+            }),
+          (response) => {
+            if (response.status !== 200) return { message: "解绑 OJ 账号失败" }
+            const body = response.data
+            if (Number(body.code) !== 0) return { message: body.message || "解绑 OJ 账号失败" }
+            return { data: body, message: body.message || "已解绑 OJ 账号" }
+          },
+          "解绑 OJ 账号失败",
+          { code: 0, message: "", userId, platform, removed: false },
+        )
+      },
       job: async (jobId: number): Promise<stdResponse<SpiderJobResponse>> => {
         return apiCall<SpiderJobResponse>(
           () =>
@@ -2553,6 +2592,8 @@ export default class API {
           (response) => {
             if (response.data.code !== "0") return { message: "获取比赛列表失败" }
             response.data.data.forEach((item: CoreContestListData) => {
+              // 先保住原始秒级时间戳再格式化：列表状态/相对时间不能靠解析本地化字符串。
+              item.timeRaw = Number(item.time) || 0
               const time = Number(item.time) * 1000
               item.time = new Date(time).toLocaleString()
             })
@@ -2577,6 +2618,9 @@ export default class API {
             }),
           (response) => {
             if (response.data.code !== "0") return { message: "获取比赛排名失败" }
+            // 原始时间戳先落盘（倒计时 / 已结束时长），再把展示字段转成人读字符串。
+            response.data.contest.timeRaw = Number(response.data.contest.time) || 0
+            response.data.contest.endTimeRaw = Number(response.data.contest.endTime || 0) || 0
             const time = Number(response.data.contest.time) * 1000
             response.data.contest.time = time > 0 ? new Date(time).toLocaleString() : ""
             const endTime = Number(response.data.contest.endTime || 0) * 1000
