@@ -77,9 +77,9 @@
               <span class="num hide-640">{{ member.acRate }}</span>
               <span class="num">{{ member.weekAc === null ? "—" : member.weekAc }}</span>
               <span class="num hide-1024">{{ member.lastSubmitText }}</span>
-              <span class="status-cell">
+              <span class="status-cell" :title="member.needAttention ? '0 提交' : undefined">
                 <template v-if="member.needAttention">
-                  <span class="st bad">需关注</span><span class="muted">0 提交</span>
+                  <span class="st bad">需关注</span><span class="muted status-note">0 提交</span>
                 </template>
                 <span v-else class="muted">—</span>
               </span>
@@ -260,17 +260,18 @@ onMounted(() => {
 
 /*
  * ≤640：design-system 的 .mrow 只有 3 列，但本页可见 4 列（成员 / 生涯AC / 本周AC / 状态），
- * 只补第 4 列时状态列会换行压到下一行。这里补成 4 列；状态列用 auto + 统一 min-width 88px
- * （恰好容纳「需关注 + 0 提交」），避免每行独立 grid 按各自内容取宽导致表头与数据行错位。
- * 同时把行间距收到 8px、隐去全表都是「未分组」的组名，保证 390 宽下姓名不被挤没。
+ * 只补第 4 列时状态列会换行压到下一行，因此补成 4 列并收窄数值列。
+ * 列宽按 390 宽核算：成员列约 101px（头像 28 + 姓名约 65，3 字姓名不省略），
+ * 状态下「0 提交」在窄屏改由 title 承载（保留 .st「需关注」20px），避免挤掉姓名；
+ * 行距收 8px、隐去全表都是「未分组」的组名（纯冗余）。
  */
 @media (max-width: 640px) {
   .mrow {
-    grid-template-columns: minmax(0, 1fr) 64px 80px auto;
+    grid-template-columns: minmax(0, 1fr) 56px 64px 72px;
     gap: 8px;
   }
-  .status-cell {
-    min-width: 88px;
+  .status-note {
+    display: none;
   }
   .who .gp {
     display: none;
