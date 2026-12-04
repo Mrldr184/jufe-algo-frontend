@@ -4,9 +4,13 @@ import {
   buildPluginAuthorizeCodeRequest,
   buildPluginAuthorizedMessage,
   buildPluginDeniedMessage,
+  evaluatePluginAuthorizationMessage,
+  evaluatePluginDeniedMessage,
   formatPluginDate,
   formatPluginDateTime,
   isAllowedPluginOpenerOrigin,
+  isPluginAuthorizedPayload,
+  isPluginDeniedPayload,
   isPluginPlatform,
   normalizePluginOrigin,
   normalizePluginAuthorization,
@@ -17,6 +21,7 @@ import {
   pluginAuthorizationStatus,
   pluginAuthorizationStatusLabel,
   PLUGIN_ERROR_CODES,
+  PLUGIN_AUTH_ORIGIN,
   PLUGIN_SCOPE,
   postPluginMessage,
   resolvePluginOpenerOrigins,
@@ -405,5 +410,123 @@ describe("pluginSync opener origin（F6：postMessage targetOrigin 方向修复�
     expect(isAllowedPluginOpenerOrigin("http://www.luogu.com.cn")).toBe(false)
     expect(isAllowedPluginOpenerOrigin("https://47.98.117.254")).toBe(false)
     expect(isAllowedPluginOpenerOrigin("javascript:alert(1)")).toBe(false)
+  })
+})
+
+describe("pluginSync 授权消息接收判定（F7：origin+state 即可接受，source 只作加分）", () => {
+  const expectedState = "state-abcdefghijklmnop"
+  const popup = { name: "popup" }
+  const authorizedEvent = (overrides: Record<string, unknown> = {}) => ({
+    origin: PLUGIN_AUTH_ORIGIN,
+    source: popup,
+    data: { type: "juxfe.sync.authorized", state: expectedState, code: "code-1" },
+    ...overrides,
+  })
+
+  it("①合法消息：origin 正确 + state 匹配 + 载荷合法 → 接受且 source 匹配", () => {
+    const verdict = evaluatePluginAuthorizationMessage({
+      event: authorizedEvent(),
+      expectedState,
+      expectedSource: popup,
+    })
+    expect(verdict).toEqual({ accept: true, sourceMatched: true, reason: "ok" })
+  })
+
+  it("②state 不匹配 → 拒绝", () => {
+    const verdict = evaluatePluginAuthorizationMessage({
+      event: authorizedEvent({
+        data: { type: "juxfe.sync.authorized", state: "another-state-123456", code: "code-1" },
+      }),
+      expectedState,
+      expectedSource: popup,
+    })
+    expect(verdict.accept).toBe(false)
+    expect(verdict.reason).toBe("state_mismatch")
+  })
+
+  it("③类型/载荷不对（denied 或 code 为空）→ 拒绝", () => {
+    for (const data of [
+      { type: "juxfe.sync.denied", state: expectedState, code: "USER_CANCELLED" },
+      { type: "juxfe.sync.authorized", state: expectedState, code: "" },
+      null,
+    ]) {
+      const verdict = evaluatePluginAuthorizationMessage({
+        event: authorizedEvent({ data }),
+        expectedState,
+        expectedSource: popup,
+      })
+      expect(verdict.accept).toBe(false)
+      expect(verdict.reason).toBe("invalid_payload")
+    }
+  })
+
+  it("④origin 不对 → 拒绝（即便是合法载荷）", () => {
+    for (const origin of ["https://evil.example", "https://47.98.117.254.evil.example", ""]) {
+      const verdict = evaluatePluginAuthorizationMessage({
+        event: authorizedEvent({ origin }),
+        expectedState,
+        expectedSource: popup,
+      })
+      expect(verdict.accept).toBe(false)
+      expect(verdict.reason).toBe("origin_mismatch")
+    }
+  })
+
+  it("⑤source 不等于 popup 但其余正确 → 仍接受（Tampermonkey 沙箱场景），sourceMatched=false", () => {
+    const verdict = evaluatePluginAuthorizationMessage({
+      event: authorizedEvent({ source: { name: "other-window" } }),
+      expectedState,
+      expectedSource: popup,
+    })
+    expect(verdict).toEqual({ accept: true, sourceMatched: false, reason: "ok" })
+    // 未传 expectedSource 时视为匹配（不做 source 校验）
+    expect(evaluatePluginAuthorizationMessage({ event: authorizedEvent(), expectedState })).toEqual(
+      { accept: true, sourceMatched: true, reason: "ok" },
+    )
+  })
+
+  it("denied 判定：origin + state 正确即接受，state 不符/来源不对拒绝", () => {
+    const denied = (overrides: Record<string, unknown> = {}) => ({
+      origin: PLUGIN_AUTH_ORIGIN,
+      source: popup,
+      data: { type: "juxfe.sync.denied", state: expectedState, code: "USER_CANCELLED" },
+      ...overrides,
+    })
+    expect(evaluatePluginDeniedMessage({ event: denied(), expectedState })).toEqual({
+      accept: true,
+      reason: "ok",
+    })
+    expect(
+      evaluatePluginDeniedMessage({
+        event: denied({
+          data: { type: "juxfe.sync.denied", state: "other-state-1234567", code: "X" },
+        }),
+        expectedState,
+      }).reason,
+    ).toBe("state_mismatch")
+    expect(
+      evaluatePluginDeniedMessage({
+        event: denied({ origin: "https://evil.example" }),
+        expectedState,
+      }).reason,
+    ).toBe("origin_mismatch")
+    // denied 不再要求 source 等于 popup
+    expect(
+      evaluatePluginDeniedMessage({ event: denied({ source: { name: "other" } }), expectedState })
+        .accept,
+    ).toBe(true)
+  })
+
+  it("载荷判定函数边界", () => {
+    expect(
+      isPluginAuthorizedPayload({ type: "juxfe.sync.authorized", state: "s", code: "c" }),
+    ).toBe(true)
+    expect(isPluginAuthorizedPayload({ type: "juxfe.sync.authorized", state: "", code: "c" })).toBe(
+      false,
+    )
+    expect(isPluginDeniedPayload({ type: "juxfe.sync.denied", state: "s", code: "" })).toBe(true)
+    expect(isPluginDeniedPayload({ type: "juxfe.sync.authorized", state: "s", code: "c" })).toBe(
+      false,
+    )
   })
 })

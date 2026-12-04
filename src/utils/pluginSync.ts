@@ -403,6 +403,92 @@ export const buildPluginDeniedMessage = (state: string, code: string): PluginDen
   code,
 })
 
+/** 脚本运行站点（JUXFE）origin：脚本侧校验授权页消息 `event.origin` 必须等于它（与脚本 JUXFE_AUTH_ORIGIN 一致）。 */
+export const PLUGIN_AUTH_ORIGIN = "https://47.98.117.254"
+
+/** 授权页 → 脚本 的 message 事件最小子集（脚本侧接收判定用，便于单测注入） */
+export interface PluginBridgeMessageEventLike {
+  origin?: unknown
+  source?: unknown
+  data?: unknown
+}
+
+export interface PluginAuthorizationMessageVerdict {
+  accept: boolean
+  /** event.source 是否等于打开弹窗（F7 起只作加分校验：Tampermonkey 沙箱下可能不相等） */
+  sourceMatched: boolean
+  reason: "ok" | "origin_mismatch" | "state_mismatch" | "invalid_payload"
+}
+
+/** 是否为合法的 `juxfe.sync.authorized` 载荷（类型 + state/code 非空） */
+export const isPluginAuthorizedPayload = (value: unknown): value is PluginAuthorizedMessage => {
+  if (!value || typeof value !== "object") return false
+  const message = value as Record<string, unknown>
+  return (
+    message.type === PLUGIN_AUTHORIZED_MESSAGE &&
+    typeof message.state === "string" &&
+    message.state.length > 0 &&
+    typeof message.code === "string" &&
+    message.code.length > 0
+  )
+}
+
+/** 是否为合法的 `juxfe.sync.denied` 载荷 */
+export const isPluginDeniedPayload = (value: unknown): value is PluginDeniedMessage => {
+  if (!value || typeof value !== "object") return false
+  const message = value as Record<string, unknown>
+  return (
+    message.type === PLUGIN_DENIED_MESSAGE &&
+    typeof message.state === "string" &&
+    message.state.length > 0 &&
+    typeof message.code === "string"
+  )
+}
+
+/**
+ * 授权页消息接收判定（F7，`createAuthorizationMessageReceiver` 的参考实现）。
+ * 规则：`event.origin === 本站 origin` + 载荷类型合法 + `state` 匹配 → 接受；
+ * `event.source === popup` 只作加分校验（相等立即接受，不相等仍接受并记录）。
+ * 安全性由 state 随机不可猜 + origin 精确 + 授权码 2 分钟一次性 + PKCE 保证。
+ */
+export const evaluatePluginAuthorizationMessage = (input: {
+  event: PluginBridgeMessageEventLike
+  expectedOrigin?: string
+  expectedState: string
+  expectedSource?: unknown
+}): PluginAuthorizationMessageVerdict => {
+  const event = input.event ?? {}
+  const expectedOrigin = input.expectedOrigin ?? PLUGIN_AUTH_ORIGIN
+  if (event.origin !== expectedOrigin)
+    return { accept: false, sourceMatched: false, reason: "origin_mismatch" }
+  if (!isPluginAuthorizedPayload(event.data)) {
+    return { accept: false, sourceMatched: false, reason: "invalid_payload" }
+  }
+  if (event.data.state !== input.expectedState) {
+    return { accept: false, sourceMatched: false, reason: "state_mismatch" }
+  }
+  const sourceMatched =
+    input.expectedSource === undefined ? true : event.source === input.expectedSource
+  return { accept: true, sourceMatched, reason: "ok" }
+}
+
+/** denied 消息判定（F7：同样只要求 origin 精确 + state 匹配，不硬校验 source） */
+export const evaluatePluginDeniedMessage = (input: {
+  event: PluginBridgeMessageEventLike
+  expectedOrigin?: string
+  expectedState: string
+}): {
+  accept: boolean
+  reason: "ok" | "origin_mismatch" | "state_mismatch" | "invalid_payload"
+} => {
+  const event = input.event ?? {}
+  const expectedOrigin = input.expectedOrigin ?? PLUGIN_AUTH_ORIGIN
+  if (event.origin !== expectedOrigin) return { accept: false, reason: "origin_mismatch" }
+  if (!isPluginDeniedPayload(event.data)) return { accept: false, reason: "invalid_payload" }
+  if (event.data.state !== input.expectedState) return { accept: false, reason: "state_mismatch" }
+  return { accept: true, reason: "ok" }
+}
+
 /** window.opener 的最小接口：只要求 postMessage，便于单测注入假对象 */
 export interface PluginMessageTarget {
   postMessage: (message: unknown, targetOrigin: string) => void
@@ -410,7 +496,8 @@ export interface PluginMessageTarget {
 
 /**
  * 向脚本回传消息。
- * targetOrigin 必须是本站精确 origin（不是洛谷域，也不能用 "*"）；无 opener 时返回 false，
+ * targetOrigin 必须是**接收方**的精确 origin（opener = 洛谷/QOJ 页面，走 PLUGIN_OPENER_ORIGIN_WHITELIST），
+ * 不能用本站 origin、也不能用 "*"（F6 修 P0 的根因，勿回退）；无 opener / 无可用 origin 时返回 false，
  * 由页面显示「请从插件面板打开」的提示，绝不静默。
  */
 export const postPluginMessage = (

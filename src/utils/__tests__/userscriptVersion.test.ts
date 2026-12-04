@@ -122,6 +122,19 @@ describe("userscript 关键契约常量", () => {
     expect(META_JS).toContain("// @connect      www.luogu.com.cn")
   })
 
+  it("授权消息接收放宽（F7）：origin+state 决定，不再硬校验 event.source", () => {
+    expect(USER_JS).toContain("function evaluateAuthorizationMessage(options, event)")
+    expect(USER_JS).toContain("event.origin !== expectedOrigin")
+    expect(USER_JS).toContain("sourceMatched")
+    expect(USER_JS).not.toContain("event.source !== options.expectedSource")
+    expect(USER_JS).not.toContain("event.source !== popup")
+  })
+
+  it("弹窗每次使用唯一 window name（F7：避免复用旧弹窗导致 opener 指向旧页面）", () => {
+    expect(USER_JS).toContain('"juxfe-authorize-" + Math.random()')
+    expect(USER_JS).not.toContain('"juxfe-luogu-authorize"')
+  })
+
   it("授权页 query 带 opener origin（F6：供授权页计算 postMessage targetOrigin）", () => {
     expect(USER_JS).toContain("origin: options.window.location.origin")
   })

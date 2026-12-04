@@ -6,6 +6,13 @@
 - **次版本**（如 `v1.1.2 → v1.2.0`）：加一组完整新功能。
 - **主版本**（如 `v1.x.x → v2.0.0`）：大改架构或接口不向后兼容。
 
+## 未发布（阶段 2：授权消息接收加固 + 脚本 0.1.3）
+
+- 修复授权弹窗复用导致 code 回不到脚本：`window.open` 的固定 window name（`juxfe-luogu-authorize`）会被浏览器复用旧弹窗（opener 可能指向已刷新的旧页面）→ 改为每次唯一名字 `juxfe-authorize-<随机串>`，保证新窗口、opener 正确。
+- 放宽授权消息接收校验（Tampermonkey 沙箱下 `event.source` 可能不等于 popup）：`createAuthorizationMessageReceiver` 改为「`event.origin === 本站` + 类型/字段合法 + `state` 匹配」即接受，`event.source === popup` 降级为加分校验（相等立即接受，不等仍接受并 `console.warn` 记录）；安全性由 state 随机不可猜 + origin 精确 + 授权码 2 分钟一次性 + PKCE 保证。denied 分支同样只要求 origin + state。
+- 新增参考实现与单测：`src/utils/pluginSync.ts` 的 `evaluatePluginAuthorizationMessage` / `evaluatePluginDeniedMessage` / `isPluginAuthorizedPayload` / `isPluginDeniedPayload`（脚本内联等价逻辑），覆盖合法 / state 不匹配 / 类型不对 / origin 不对 / source 不等但其余正确 五类。
+- 油猴脚本 0.1.2 → 0.1.3（三处版本号同步）。
+
 ## 未发布（阶段 2：授权回传 P0 修复 + 脚本 0.1.2）
 
 - 修复授权页 `postMessage` 的 `targetOrigin` 方向错误（P0）：原先把本站 origin 当 targetOrigin，而接收方是洛谷/QOJ 页面里的脚本，浏览器会静默丢弃消息、授权码永远回不到脚本，页面却提示「授权成功」。现改为：脚本 `window.open` 时在 query 带 `origin=<运行页 origin>`；授权页按白名单（`www.luogu.com.cn` / `luogu.com.cn` / `qoj.ac`）校验后作为 targetOrigin，缺失/非法时回退 `document.referrer` 的 origin，再不行逐个候选 origin 发送（不匹配的自然丢弃）。消息类型与 state 回传不变，脚本侧仍校验 `event.origin === 本站` + `event.source === popup` + state。

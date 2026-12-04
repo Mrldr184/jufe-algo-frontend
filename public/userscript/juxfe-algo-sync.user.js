@@ -3,7 +3,7 @@
 // @name:zh-CN   JUXFE Algo 同步插件
 // @name:en      JUXFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.1.2
+// @version      0.1.3
 // @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUXFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
@@ -65,14 +65,27 @@
   }
 
   // ../../packages/shared/src/adapters.ts
+  // 消息判定（F7）：origin 精确 + state 匹配 + 字段合法即接受。
+  // Tampermonkey 沙箱/弹窗复用场景下 event.source 可能不等于 popup，只作加分校验：
+  // 相等时立即接受；不等时仍接受但记录（安全性由 state 随机 + origin 精确 + 授权码 2 分钟一次性 + PKCE 保证）。
+  function evaluateAuthorizationMessage(options, event) {
+    if (!event || typeof event !== "object") return { accept: false, sourceMatched: false, reason: "invalid_event" };
+    const expectedOrigin = options.expectedOrigin ?? JUXFE_AUTH_ORIGIN;
+    if (event.origin !== expectedOrigin) return { accept: false, sourceMatched: false, reason: "origin_mismatch" };
+    if (!isAuthorizationMessage(event.data)) return { accept: false, sourceMatched: false, reason: "invalid_payload" };
+    if (event.data.state !== options.expectedState) return { accept: false, sourceMatched: false, reason: "state_mismatch" };
+    const sourceMatched = options.expectedSource === void 0 ? true : event.source === options.expectedSource;
+    return { accept: true, sourceMatched, reason: "ok" };
+  }
   function createAuthorizationMessageReceiver(options) {
     let handled = false;
-    const expectedOrigin = options.expectedOrigin ?? JUXFE_AUTH_ORIGIN;
     return (event) => {
-      if (handled || event.origin !== expectedOrigin || options.expectedSource !== void 0 && event.source !== options.expectedSource || !isAuthorizationMessage(event.data)) {
-        return false;
+      if (handled) return false;
+      const verdict = evaluateAuthorizationMessage(options, event);
+      if (!verdict.accept) return false;
+      if (!verdict.sourceMatched) {
+        console.warn("JUXFE Algo: 授权消息 event.source 与 popup 不一致，按 origin+state 接受", { origin: event.origin });
       }
-      if (event.data.state !== options.expectedState) return false;
       handled = true;
       options.accept(event.data);
       return true;
@@ -1836,7 +1849,8 @@ button { font: inherit; cursor: pointer; border: 0; }
       });
       const listener = (event) => {
         if (receive(event)) return;
-        if (event.origin !== JUXFE_AUTH_ORIGIN || event.source !== popup) return;
+        // F7：denied 同样只要求 origin 精确 + state 匹配；event.source 不再硬校验。
+        if (event.origin !== JUXFE_AUTH_ORIGIN) return;
         const denied = event.data;
         if (!denied || typeof denied !== "object" || denied.type !== "juxfe.sync.denied" || denied.state !== pending.state) return;
         void clearPendingAuthorization();
@@ -1885,7 +1899,9 @@ button { font: inherit; cursor: pointer; border: 0; }
       removeListener = void 0;
     };
     const openPopup = () => {
-      const popup = options.window.open("about:blank", "juxfe-luogu-authorize", "popup=yes,width=520,height=720");
+      // F7：固定 window name 会复用旧弹窗（opener 可能指向已刷新的旧页面），每次用唯一名字保证新窗口。
+      const popupName = "juxfe-authorize-" + Math.random().toString(36).slice(2, 10);
+      const popup = options.window.open("about:blank", popupName, "popup=yes,width=520,height=720");
       if (!popup) {
         reportError("\u65E0\u6CD5\u6253\u5F00\u6388\u6743\u7A97\u53E3\u3002\u8BF7\u5141\u8BB8\u5F39\u7A97\u540E\u91CD\u65B0\u8FDE\u63A5 JUXFE Algo\u3002");
         return void 0;
@@ -1966,7 +1982,7 @@ button { font: inherit; cursor: pointer; border: 0; }
   }
 
   // src/version.ts
-  var CLIENT_VERSION = "0.1.2";
+  var CLIENT_VERSION = "0.1.3";
 
   // src/main.ts
   function initializeUserscript(runner) {
