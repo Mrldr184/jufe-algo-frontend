@@ -6,3 +6,6 @@ src/sql
 
 # nginx 配置模板不是 JS/Markdown，不参与 prettier 格式化
 deploy/nginx/
+
+# 油猴脚本是上游构建产物（只改常量），不做 prettier 格式化
+public/userscript/

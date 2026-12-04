@@ -3,6 +3,8 @@
 # 登录/注册 5r/m，普通 API 30r/s；超限统一 429。
 limit_req_zone $binary_remote_addr zone=algo_login:10m rate=5r/m;
 limit_req_zone $binary_remote_addr zone=algo_api:10m rate=30r/s;
+# 阶段 2 插件 token 端点：5r/m，防暴力枚举（locations.inc 里精确匹配引用）。
+limit_req_zone $binary_remote_addr zone=algo_plugin_token:10m rate=5r/m;
 limit_req_status 429;
 
 # ACME HTTP-01 验证 + HTTP 跳转到 HTTPS
@@ -38,6 +40,9 @@ server {
 
     root ${APP_ROOT}/frontend/dist;
     index index.html;
+
+    # 阶段 2 插件每页上传 body 可能超过默认 1m，放宽到 4m。
+    client_max_body_size 4m;
 
     include /etc/nginx/snippets/${NGINX_SITE_NAME}-locations.conf;
 }

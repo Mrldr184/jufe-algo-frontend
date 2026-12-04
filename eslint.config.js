@@ -5,7 +5,15 @@ import vue from "eslint-plugin-vue"
 
 export default [
   {
-    ignores: ["dist/**", "node_modules/**", "coverage/**", "*.tsbuildinfo", "src/sql/**"],
+    // public/** 是原样拷贝的静态资源（含 94KB 油猴构建产物），不参与 ESLint。
+    ignores: [
+      "dist/**",
+      "node_modules/**",
+      "coverage/**",
+      "*.tsbuildinfo",
+      "src/sql/**",
+      "public/**",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

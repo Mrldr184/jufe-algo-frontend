@@ -6,6 +6,12 @@
 - **次版本**（如 `v1.1.2 → v1.2.0`）：加一组完整新功能。
 - **主版本**（如 `v1.x.x → v2.0.0`）：大改架构或接口不向后兼容。
 
+## 未发布（阶段 2：油猴脚本 + 静态托管）
+
+- 新增 `public/userscript/juxfe-algo-sync.user.js` / `juxfe-algo-sync.meta.js`（0.1.0，基于 goalgo 已测试构建产物只改常量）：API base 与授权页指向 `https://47.98.117.254`；端点为 `/api/user/plugin/luogu/*` 与 `/api/core/spider/luogu-sync/*`；插件 Header 改 `X-Juxfe-Plugin-Token` / `X-Juxfe-Sync-Session`；风险版本 `2026-12-04-v1`、scope `oj.sync`；消息类型 `juxfe.sync.authorized` / `juxfe.sync.denied`；GM 存储前缀 `goalgo.*` → `juxfe.*` 并在首次运行提示卸载旧 GoAlgo 脚本；删除 `document.cookie` 读取（D14，UID 只从页面解析）；「检查更新」改为读取 `.meta.js` 的 `@version`。
+- Nginx：`/userscript/` 加 `expires -1` 与 `application/javascript js` 类型；新增 `client_max_body_size 4m`；新增 `algo_plugin_token` 限流 zone（5r/m）与 `/api/user/plugin/luogu/token` 精确匹配。
+- ESLint ignores 增加 `public/**`、Prettier 忽略 `public/userscript/`；新增 `userscriptVersion.test.ts` 锁定三处版本一致与关键契约常量（API base / 端点 / Header / 风险版本 / 无 document.cookie 等）。
+
 ## 未发布（浏览器插件授权页 + 设备管理）
 
 - 新增插件授权页 `/plugin/sync/authorize`（由油猴脚本 `window.open` 弹窗打开）：解析并校验 `state` / `code_challenge` / `platform` / `oj_uid` 等 query，展示平台、OJ 账号与风险说明；确认后调 `POST /api/user/plugin/luogu/authorize-code`，再通过 `window.opener.postMessage` 回传 `juxfe.sync.authorized` / `juxfe.sync.denied`（targetOrigin 精确到本站）；query 非法、被弹窗拦截或无 opener 时给中文提示，不静默。

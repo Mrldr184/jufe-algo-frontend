@@ -28,6 +28,18 @@ location = /api/user/auth/register {
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 
+# 阶段 2 插件 token 端点（v5 §6.5）：无 Cookie、PKCE 换 device_token，
+# 单独 5r/m 限流防暴力枚举；精确匹配优先于 /api/user/ 前缀。
+location = /api/user/plugin/luogu/token {
+    limit_req zone=algo_plugin_token burst=5 nodelay;
+    proxy_pass http://${API_UPSTREAM}/v1/user/plugin/luogu/token;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
 location /api/user/ {
     limit_req zone=algo_api burst=60 nodelay;
     proxy_pass http://${API_UPSTREAM}/v1/user/;
@@ -68,6 +80,11 @@ location /api/ {
 # 不能回退到 SPA index.html（油猴会把 200 HTML 当脚本 → 静默失败）。
 location /userscript/ {
     try_files $uri =404;
+    # 脚本更新靠 @version 比对，必须禁止缓存（不用 add_header，避免覆盖 server 级安全头）。
+    expires -1;
+    types {
+        application/javascript js;
+    }
 }
 
 location / {
