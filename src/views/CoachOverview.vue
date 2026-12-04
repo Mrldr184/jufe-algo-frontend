@@ -61,7 +61,7 @@
               <span class="num hide-640">AC 率</span>
               <span class="num">本周 AC</span>
               <span class="num hide-1024">最后提交</span>
-              <span>状态</span>
+              <span class="status-cell">状态</span>
             </div>
             <div v-for="member in sortedMembers" :key="member.userId" class="tbl mrow">
               <span class="who">
@@ -256,5 +256,24 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/*
+ * ≤640：design-system 的 .mrow 只有 3 列，但本页可见 4 列（成员 / 生涯AC / 本周AC / 状态），
+ * 只补第 4 列时状态列会换行压到下一行。这里补成 4 列；状态列用 auto + 统一 min-width 88px
+ * （恰好容纳「需关注 + 0 提交」），避免每行独立 grid 按各自内容取宽导致表头与数据行错位。
+ * 同时把行间距收到 8px、隐去全表都是「未分组」的组名，保证 390 宽下姓名不被挤没。
+ */
+@media (max-width: 640px) {
+  .mrow {
+    grid-template-columns: minmax(0, 1fr) 64px 80px auto;
+    gap: 8px;
+  }
+  .status-cell {
+    min-width: 88px;
+  }
+  .who .gp {
+    display: none;
+  }
 }
 </style>
