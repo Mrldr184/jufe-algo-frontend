@@ -3,35 +3,23 @@
     <div class="strip admin-toolbar">
       <div class="admin-title">
         <b>班级管理</b>
-        <span class="muted">行政班 / 选班班 · 学期 {{ currentTerm || "—" }}</span>
+        <span class="muted">行政班 / 选班班 · 字段：类型 / 名称 / 学院 / 专业</span>
       </div>
       <div class="admin-actions">
-        <AppButton size="sm" @click="openSetTerm">设置当前学期</AppButton>
         <AppButton size="sm" variant="primary" @click="openCreate">新建班级</AppButton>
-        <router-link class="link" to="/dashboard">← 后台首页</router-link>
       </div>
     </div>
 
     <section class="card">
       <div class="card-h">
         <div class="card-t">筛选</div>
-        <div class="card-s">按学期 / 类型查看 active 班级（成员数用于删除保护）</div>
+        <div class="card-s">按类型查看 active 班级</div>
         <div class="r">
           <span class="muted num">共 {{ classes.length }} 个</span>
         </div>
       </div>
       <div class="card-b">
         <div class="filter-row">
-          <label class="fld">
-            <span>学期</span>
-            <input
-              v-model="termInput"
-              class="inp filter-inp"
-              type="text"
-              maxlength="16"
-              placeholder="2026-1"
-            />
-          </label>
           <div class="seg-tabs" role="tablist" aria-label="班级类型">
             <button
               v-for="tab in TYPE_TABS"
@@ -44,7 +32,7 @@
               {{ tab.label }}
             </button>
           </div>
-          <AppButton size="sm" :disabled="loading" @click="loadClasses">应用筛选</AppButton>
+          <AppButton size="sm" :disabled="loading" @click="loadClasses">刷新</AppButton>
         </div>
         <ErrorState v-if="error" title="班级列表加载失败" :message="error" @retry="loadClasses" />
         <LoadingState
@@ -55,7 +43,7 @@
         <EmptyState
           v-else-if="!loading && classes.length === 0"
           icon="inbox"
-          title="该学期还没有班级"
+          title="还没有班级"
           description="可通过名单导入自动建班，或在这里手动新建。"
         >
           <AppButton size="sm" variant="primary" @click="openCreate">新建班级</AppButton>
@@ -65,10 +53,8 @@
             <span>班级</span>
             <span>类型</span>
             <span class="num">人数</span>
-            <span class="hide-1024">学期</span>
             <span class="hide-1024">学院</span>
             <span class="hide-1024">专业</span>
-            <span class="hide-860">年级</span>
             <span class="class-actions-h">操作</span>
           </div>
           <div v-for="item in classes" :key="item.id" class="tbl class-row">
@@ -77,12 +63,10 @@
               <span class="badge other">{{ classTypeLabel(item.type) }}</span>
             </span>
             <span class="num">{{ item.members }}</span>
-            <span class="num hide-1024">{{ item.term }}</span>
             <span class="hide-1024 class-cell" :title="item.college">{{
               item.college || "—"
             }}</span>
             <span class="hide-1024 class-cell" :title="item.major">{{ item.major || "—" }}</span>
-            <span class="hide-860">{{ item.grade || "—" }}</span>
             <span class="class-actions">
               <AppButton size="sm" @click="openEdit(item)">编辑</AppButton>
               <AppButton size="sm" @click="openMerge(item)">合并</AppButton>
@@ -97,7 +81,7 @@
     <AppModal
       :open="formOpen"
       :title="formMode === 'create' ? '新建班级' : '编辑班级'"
-      :subtitle="formMode === 'edit' && editing ? editing.name : '班级类型与学期创建后不可修改'"
+      :subtitle="formMode === 'edit' && editing ? editing.name : '班级类型创建后不可修改'"
       :width="560"
       @close="closeForm"
     >
@@ -109,10 +93,6 @@
               <option value="admin">行政班</option>
               <option value="elective">选班班</option>
             </select>
-          </label>
-          <label v-if="formMode === 'create'" class="fld">
-            <span>学期 <em class="req">*</em></span>
-            <input v-model="form.term" class="inp" type="text" maxlength="16" :disabled="saving" />
           </label>
           <label class="fld form-span">
             <span>班级名称 <em class="req">*</em></span>
@@ -145,30 +125,6 @@
               :disabled="saving"
             />
           </label>
-          <label class="fld">
-            <span>年级</span>
-            <input
-              v-model="form.grade"
-              class="inp"
-              type="text"
-              maxlength="32"
-              :disabled="saving"
-              placeholder="如：2023"
-            />
-          </label>
-          <label class="fld">
-            <span>班主任（教师）</span>
-            <select v-model="form.headTeacherId" class="inp" :disabled="saving">
-              <option value="0">不指定</option>
-              <option
-                v-for="teacher in teachers"
-                :key="teacher.userId"
-                :value="String(teacher.userId)"
-              >
-                {{ teacher.name || teacher.username }}（#{{ teacher.userId }}）
-              </option>
-            </select>
-          </label>
         </div>
         <p v-if="formError" class="admin-error">{{ formError }}</p>
       </div>
@@ -176,29 +132,6 @@
         <AppButton size="sm" :disabled="saving" @click="closeForm">取消</AppButton>
         <AppButton size="sm" variant="primary" :disabled="saving" @click="submitForm">
           {{ saving ? "保存中…" : "保存" }}
-        </AppButton>
-      </template>
-    </AppModal>
-
-    <!-- 设置当前学期 -->
-    <AppModal
-      :open="termOpen"
-      title="设置当前学期"
-      subtitle="写 system_configs(org.current_term)"
-      @close="termOpen = false"
-    >
-      <div class="dlg-form">
-        <label class="fld">
-          <span>学期 <em class="req">*</em>（如 2026-1）</span>
-          <input v-model="newTerm" class="inp" type="text" maxlength="16" :disabled="settingTerm" />
-        </label>
-        <p class="note">当前学期影响名单导入默认学期、班级列表默认筛选与任务建任务班级下拉。</p>
-        <p v-if="termError" class="admin-error">{{ termError }}</p>
-      </div>
-      <template #footer>
-        <AppButton size="sm" :disabled="settingTerm" @click="termOpen = false">取消</AppButton>
-        <AppButton size="sm" variant="primary" :disabled="settingTerm" @click="submitTerm">
-          {{ settingTerm ? "设置中…" : "保存" }}
         </AppButton>
       </template>
     </AppModal>
@@ -219,7 +152,7 @@
           <select v-model="mergeTargetId" class="inp" :disabled="merging">
             <option value="0" disabled>选择目标班级</option>
             <option v-for="item in mergeTargets" :key="item.id" :value="String(item.id)">
-              {{ item.name }}（{{ item.members }} 人 · {{ item.term }}）
+              {{ item.name }}（{{ item.members }} 人 · {{ classTypeLabel(item.type) }}）
             </option>
           </select>
         </label>
@@ -265,18 +198,18 @@
 
 <script setup lang="ts">
 /**
- * 班级管理（spec §4.3 / §11.2；B6 接口）：当前学期切换、行政班/选班班列表、建班/编辑/合并/软删
- * 与设置当前学期。仅管理员（路由 adminGuard + 后端 403）。
+ * 班级管理（spec §4.3 / §11.2；v1 契约）：行政班/选班班列表、建班/编辑/合并/软删。
+ * v1 无学期/年级/班主任字段（classes 表已删除，后端接口同步收口）；仅管理员（路由 adminGuard + 后端 403）。
  */
 import { computed, onMounted, reactive, ref } from "vue"
-import API, { type AdminUserItem, type ClassListItem } from "@/utils/api"
+import API, { type ClassListItem } from "@/utils/api"
 import Toast from "@/utils/toast"
 import AppButton from "@/components/ui/AppButton.vue"
 import AppModal from "@/components/ui/AppModal.vue"
 import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
-import { classTypeLabel, isValidTerm } from "@/utils/admin"
+import { classTypeLabel } from "@/utils/admin"
 
 defineOptions({ name: "DashboardClasses" })
 
@@ -288,12 +221,9 @@ const TYPE_TABS: Array<{ key: TypeFilter; label: string }> = [
 ]
 
 const classes = ref<ClassListItem[]>([])
-const currentTerm = ref("")
-const termInput = ref("")
 const typeFilter = ref<TypeFilter>("")
 const loading = ref(false)
 const error = ref("")
-const teachers = ref<AdminUserItem[]>([])
 
 const formOpen = ref(false)
 const formMode = ref<"create" | "edit">("create")
@@ -302,18 +232,10 @@ const saving = ref(false)
 const formError = ref("")
 const form = reactive({
   type: "admin",
-  term: "",
   name: "",
   college: "",
   major: "",
-  grade: "",
-  headTeacherId: "0",
 })
-
-const termOpen = ref(false)
-const newTerm = ref("")
-const settingTerm = ref(false)
-const termError = ref("")
 
 const mergeOpen = ref(false)
 const mergeSource = ref<ClassListItem | null>(null)
@@ -335,27 +257,15 @@ const loadClasses = async () => {
   loading.value = true
   error.value = ""
   try {
-    const response = await API.user.classes.list({
-      term: termInput.value.trim(),
-      type: typeFilter.value,
-    })
+    const response = await API.user.classes.list({ type: typeFilter.value })
     if (!response.success) {
       error.value = response.message || "获取班级列表失败"
       return
     }
     classes.value = response.data.list
-    if (response.data.term) {
-      currentTerm.value = response.data.term
-      termInput.value = response.data.term
-    }
   } finally {
     loading.value = false
   }
-}
-
-const loadTeachers = async () => {
-  const response = await API.admin.user.list({ roleId: "3", page: 1, pageSize: 100 })
-  if (response.success) teachers.value = response.data.list
 }
 
 const switchType = (next: TypeFilter) => {
@@ -366,12 +276,9 @@ const switchType = (next: TypeFilter) => {
 
 const resetForm = () => {
   form.type = "admin"
-  form.term = currentTerm.value
   form.name = ""
   form.college = ""
   form.major = ""
-  form.grade = ""
-  form.headTeacherId = "0"
   formError.value = ""
 }
 
@@ -387,12 +294,9 @@ const openEdit = (item: ClassListItem) => {
   editing.value = item
   formError.value = ""
   form.type = String(item.type)
-  form.term = item.term
   form.name = item.name
   form.college = item.college
   form.major = item.major
-  form.grade = item.grade
-  form.headTeacherId = "0"
   formOpen.value = true
 }
 
@@ -412,32 +316,22 @@ const submitForm = async () => {
     formError.value = "班级名称不能超过 128 字"
     return
   }
-  if (formMode.value === "create" && !isValidTerm(form.term)) {
-    formError.value = "学期格式应为 2026-1"
-    return
-  }
   saving.value = true
   formError.value = ""
   try {
-    const headTeacherId = Math.max(0, Math.floor(Number(form.headTeacherId) || 0))
     const response =
       formMode.value === "create"
         ? await API.admin.classes.create({
             type: form.type,
-            term: form.term.trim(),
             name,
             college: form.college.trim(),
             major: form.major.trim(),
-            grade: form.grade.trim(),
-            headTeacherId,
           })
         : await API.admin.classes.update({
             classId: editing.value?.id || 0,
             name,
             college: form.college.trim(),
             major: form.major.trim(),
-            grade: form.grade.trim(),
-            headTeacherId,
           })
     if (!response.success) {
       formError.value = response.message || "保存班级失败"
@@ -448,36 +342,6 @@ const submitForm = async () => {
     await loadClasses()
   } finally {
     saving.value = false
-  }
-}
-
-const openSetTerm = () => {
-  newTerm.value = currentTerm.value
-  termError.value = ""
-  termOpen.value = true
-}
-
-const submitTerm = async () => {
-  if (settingTerm.value) return
-  if (!isValidTerm(newTerm.value)) {
-    termError.value = "学期格式应为 2026-1"
-    return
-  }
-  settingTerm.value = true
-  termError.value = ""
-  try {
-    const response = await API.admin.org.setTerm(newTerm.value.trim())
-    if (!response.success) {
-      termError.value = response.message || "设置当前学期失败"
-      return
-    }
-    Toast.success("当前学期已设置为 " + response.data.term)
-    currentTerm.value = response.data.term
-    termInput.value = response.data.term
-    termOpen.value = false
-    await loadClasses()
-  } finally {
-    settingTerm.value = false
   }
 }
 
@@ -533,7 +397,7 @@ const submitDelete = async () => {
 }
 
 onMounted(async () => {
-  await Promise.all([loadClasses(), loadTeachers()])
+  await loadClasses()
 })
 </script>
 
@@ -573,12 +437,6 @@ onMounted(async () => {
   padding: 4px 0 12px;
 }
 
-.filter-inp {
-  width: 120px;
-  height: 32px;
-  font-size: 12px;
-}
-
 .admin-table-scroll {
   overflow-x: auto;
   min-width: 0;
@@ -586,10 +444,10 @@ onMounted(async () => {
 
 .class-row {
   grid-template-columns:
-    minmax(180px, 1.4fr) 88px 56px 72px minmax(120px, 1fr) minmax(120px, 1fr)
-    64px 200px;
+    minmax(180px, 1.4fr) 88px 56px minmax(120px, 1fr) minmax(120px, 1fr)
+    200px;
   height: 44px;
-  min-width: 980px;
+  min-width: 860px;
   padding: 0 4px;
 }
 

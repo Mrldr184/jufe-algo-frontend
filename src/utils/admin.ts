@@ -23,12 +23,6 @@ export const onAdminTodoUpdated = (handler: () => void): (() => void) => {
   return () => window.removeEventListener(ADMIN_TODO_EVENT, handler)
 }
 
-/** 学期格式（与后端 classTermPattern 一致）：2026-1 / 2026-2 */
-export const TERM_PATTERN = /^[0-9]{4}-[0-9]{1,2}$/
-
-/** 校验学期格式 */
-export const isValidTerm = (term: unknown): boolean => TERM_PATTERN.test(String(term || "").trim())
-
 /** 班级类型文案 */
 export const classTypeLabel = (type: unknown): string => {
   switch (String(type || "")) {
@@ -140,7 +134,7 @@ export const formatAdminDateTime = (seconds: unknown): string => {
 export const formatAdminDate = (seconds: unknown): string =>
   formatAdminDateTime(seconds).slice(0, 10)
 
-/* ---------------- 学号双格式（R25：10 位 = 22 + 7 位前 3 位 + 0 + 7 位后 4 位） ---------------- */
+/* ---------------- 学号（v1 单列 student_id：10 位原值 + 7 位派生只读） ---------------- */
 
 const STUDENT_ID_7_PATTERN = /^[0-9]{7}$/
 const STUDENT_ID_10_PATTERN = /^[0-9]{10}$/
@@ -166,26 +160,28 @@ export const studentId7From10 = (ten: unknown): string => {
   return value.slice(2, 5) + value.slice(6)
 }
 
-/** 校验并归一化学号对：返回 7/10 位双写结果；空对表示清空；格式冲突返回 error */
-export const normalizeStudentIdPair = (
-  seven: unknown,
-  ten: unknown,
-): { studentId7: string; studentId10: string; error: string } => {
-  const raw7 = String(seven || "").trim()
-  const raw10 = String(ten || "").trim()
-  if (!raw7 && !raw10) return { studentId7: "", studentId10: "", error: "" }
-  if (raw7 && !STUDENT_ID_7_PATTERN.test(raw7)) {
-    return { studentId7: "", studentId10: "", error: "7 位学号应为 7 位数字" }
+/**
+ * 后台学号输入归一化（v1 单列 student_id）：
+ * - 接受 7 位或 10 位数字（后端 NormalizeStudentNo 同样口径，保存时以 10 位写入单列）；
+ * - 7 位按规则补成 10 位，10 位反推只读的 7 位派生值；
+ * - 空输入表示清空学号。
+ */
+export const normalizeStudentIdInput = (
+  input: unknown,
+): { studentId10: string; studentId7: string; error: string } => {
+  const value = String(input || "").trim()
+  if (!value) return { studentId10: "", studentId7: "", error: "" }
+  if (STUDENT_ID_7_PATTERN.test(value)) {
+    return { studentId10: studentId10From7(value), studentId7: value, error: "" }
   }
-  if (raw10 && !STUDENT_ID_10_PATTERN.test(raw10)) {
-    return { studentId7: "", studentId10: "", error: "10 位学号应为 10 位数字" }
+  if (STUDENT_ID_10_PATTERN.test(value)) {
+    const derived7 = studentId7From10(value)
+    if (!derived7) {
+      return { studentId10: "", studentId7: "", error: "学号不符合 7/10 位映射规则" }
+    }
+    return { studentId10: value, studentId7: derived7, error: "" }
   }
-  const derived10 = raw7 ? studentId10From7(raw7) : raw10
-  const derived7 = raw7 || (raw10 ? studentId7From10(raw10) : "")
-  if (!derived7 || !derived10) {
-    return { studentId7: "", studentId10: "", error: "学号不符合 7/10 位映射规则" }
-  }
-  return { studentId7: derived7, studentId10: derived10, error: "" }
+  return { studentId10: "", studentId7: "", error: "学号应为 7 位或 10 位数字" }
 }
 
 /** 后台待办汇总：文化待审 + 失败导入批次（R15 / B6 口径） */

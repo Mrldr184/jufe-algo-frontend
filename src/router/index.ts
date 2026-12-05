@@ -183,88 +183,92 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "编辑任务", subtitle: "保存 = 归档旧任务 + 新建任务" },
   },
   {
-    // 后台首页：7 张卡片入口（F6）；所有后台页仅管理员（role2），教师/助教访问被拦回首页。
+    // 后台（11 F-5 标准版）：父路由 = 面包屑 + sticky「← 后台首页」外壳，子页 URL 全部保持原样。
+    // adminGuard 只挂父级：children 进入时父级守卫会执行（教师/助教/学生 → 首页）。
     path: "/dashboard",
-    name: "Dashboard",
-    component: () => import("@/views/Dashboard.vue"),
+    component: () => import("@/views/Dashboard/Layout.vue"),
     beforeEnter: adminGuard,
     meta: { title: "后台管理", subtitle: "管理员后台 · 7 项管理入口" },
-  },
-  {
-    path: "/dashboard/roster",
-    name: "DashboardRoster",
-    component: () => import("@/views/Dashboard/Roster.vue"),
-    beforeEnter: adminGuard,
-    meta: { title: "名单导入", subtitle: "上传名单 · 预览差异 · 确认导入" },
-  },
-  {
-    path: "/dashboard/classes",
-    name: "DashboardClasses",
-    component: () => import("@/views/Dashboard/Classes.vue"),
-    beforeEnter: adminGuard,
-    meta: { title: "班级管理", subtitle: "行政班 / 选班班 · 当前学期" },
-  },
-  {
-    path: "/dashboard/users",
-    name: "DashboardUsers",
-    component: () => import("@/views/Dashboard/Users.vue"),
-    beforeEnter: adminGuard,
-    meta: { title: "用户管理", subtitle: "学号 / 班级 / 角色 / 状态 / 重置密码" },
-  },
-  {
-    path: "/dashboard/teams",
-    name: "DashboardTeams",
-    component: () => import("@/views/Dashboard/Teams.vue"),
-    beforeEnter: adminGuard,
-    meta: { title: "团队管理", subtitle: "全站团队 · 强制解散 / 移出成员" },
-  },
-  {
-    path: "/dashboard/culture",
-    name: "DashboardCulture",
-    component: () => import("@/views/Dashboard/Culture.vue"),
-    beforeEnter: adminGuard,
-    meta: { title: "文化审核", subtitle: "学生投稿待审 · 通过 / 驳回" },
-  },
-  {
-    path: "/dashboard/tasks",
-    name: "DashboardTasks",
-    component: () => import("@/views/Dashboard/Tasks.vue"),
-    beforeEnter: adminGuard,
-    meta: { title: "任务管理", subtitle: "全站任务 · 归档" },
-  },
-  {
-    path: "/dashboard/teachers",
-    name: "DashboardTeachers",
-    component: () => import("@/views/Dashboard/Teachers.vue"),
-    beforeEnter: adminGuard,
-    meta: { title: "教师账号", subtitle: "教师列表 · 禁用 / 重置密码" },
-  },
-  {
-    // 旧后台用户页已被 /dashboard/users 取代，保留重定向避免书签 404。
-    path: "/dashboard/user",
-    redirect: "/dashboard/users",
-  },
-  {
-    // 旧版后台工具页保留（数据统计 / 运维设置 / 公告管理），F6 收尾后再整体下线。
-    path: "/dashboard/statistics",
-    name: "Statistics",
-    component: () => import("@/views/Dashboard/Statistics.vue"),
-    beforeEnter: adminGuard,
-    meta: { title: "数据统计（旧版）", subtitle: "后台数据概览" },
-  },
-  {
-    path: "/dashboard/system",
-    name: "System",
-    component: () => import("@/views/Dashboard/System.vue"),
-    beforeEnter: adminGuard,
-    meta: { title: "运维与系统设置（旧版）", subtitle: "服务健康 / 操作日志" },
-  },
-  {
-    path: "/dashboard/bulletin",
-    name: "DashboardBulletin",
-    component: () => import("@/views/Dashboard/Bulletin.vue"),
-    beforeEnter: adminGuard,
-    meta: { title: "公告管理", subtitle: "发布 / 编辑 / 删除公告" },
+    children: [
+      {
+        path: "",
+        name: "Dashboard",
+        component: () => import("@/views/Dashboard/Home.vue"),
+        meta: { title: "后台管理", subtitle: "管理员后台 · 7 项管理入口" },
+      },
+      {
+        path: "roster",
+        name: "DashboardRoster",
+        component: () => import("@/views/Dashboard/Roster.vue"),
+        meta: { title: "名单导入", subtitle: "上传名单 · 历史记录" },
+      },
+      {
+        path: "roster/:batchId(\\d+)",
+        name: "DashboardRosterPreview",
+        component: () => import("@/views/Dashboard/RosterPreview.vue"),
+        meta: { title: "名单预览", subtitle: "差异预览 · 确认导入" },
+      },
+      {
+        path: "classes",
+        name: "DashboardClasses",
+        component: () => import("@/views/Dashboard/Classes.vue"),
+        meta: { title: "班级管理", subtitle: "行政班 / 选班班" },
+      },
+      {
+        path: "users",
+        name: "DashboardUsers",
+        component: () => import("@/views/Dashboard/Users.vue"),
+        meta: { title: "用户管理", subtitle: "学号 / 班级 / 角色 / 状态 / 重置密码" },
+      },
+      {
+        path: "teams",
+        name: "DashboardTeams",
+        component: () => import("@/views/Dashboard/Teams.vue"),
+        meta: { title: "团队管理", subtitle: "全站团队 · 强制解散 / 移出成员" },
+      },
+      {
+        path: "culture",
+        name: "DashboardCulture",
+        component: () => import("@/views/Dashboard/Culture.vue"),
+        meta: { title: "文化审核", subtitle: "学生投稿待审 · 通过 / 驳回" },
+      },
+      {
+        path: "tasks",
+        name: "DashboardTasks",
+        component: () => import("@/views/Dashboard/Tasks.vue"),
+        meta: { title: "任务管理", subtitle: "全站任务 · 归档" },
+      },
+      {
+        path: "teachers",
+        name: "DashboardTeachers",
+        component: () => import("@/views/Dashboard/Teachers.vue"),
+        meta: { title: "教师账号", subtitle: "教师列表 · 禁用 / 重置密码" },
+      },
+      {
+        // 旧后台用户页已被 /dashboard/users 取代，保留重定向避免书签 404。
+        path: "user",
+        redirect: "/dashboard/users",
+      },
+      {
+        // 旧版后台工具页保留（数据统计 / 运维设置 / 公告管理），组件不动、仅套上新壳。
+        path: "statistics",
+        name: "Statistics",
+        component: () => import("@/views/Dashboard/Statistics.vue"),
+        meta: { title: "数据统计（旧版）", subtitle: "后台数据概览" },
+      },
+      {
+        path: "system",
+        name: "System",
+        component: () => import("@/views/Dashboard/System.vue"),
+        meta: { title: "运维与系统设置（旧版）", subtitle: "服务健康 / 操作日志" },
+      },
+      {
+        path: "bulletin",
+        name: "DashboardBulletin",
+        component: () => import("@/views/Dashboard/Bulletin.vue"),
+        meta: { title: "公告管理", subtitle: "发布 / 编辑 / 删除公告" },
+      },
+    ],
   },
   {
     path: "/bulletin",

@@ -7,7 +7,6 @@
       </div>
       <div class="admin-actions">
         <AppButton size="sm" :disabled="loading" @click="loadTasks">刷新</AppButton>
-        <router-link class="link" to="/dashboard">← 后台首页</router-link>
       </div>
     </div>
 

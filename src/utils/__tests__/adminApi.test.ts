@@ -18,32 +18,29 @@ describe("后台接口契约（B1/B6 openapi）", () => {
     mocks.logApiError.mockReset()
   })
 
-  it("user.classes.list：扁平 term/list 解析，term/type 可选", async () => {
+  it("user.classes.list：v1 扁平 list 解析（无学期/年级，只按 type 过滤）", async () => {
     mocks.get.mockResolvedValue(
       ok({
         code: 0,
-        term: "2026-1",
         list: [
           {
             id: 3,
             type: "admin",
             name: "软件 2401",
-            term: "2026-1",
             college: "软件学院",
             major: "软件工程",
-            grade: "2024",
             members: 30,
           },
         ],
       }),
     )
-    const response = await API.user.classes.list({ term: "2026-1", type: "admin" })
+    const response = await API.user.classes.list({ type: "admin" })
     expect(mocks.get).toHaveBeenCalledWith("/api/user/classes", {
-      params: { term: "2026-1", type: "admin" },
+      params: { type: "admin" },
     })
     expect(response.success).toBe(true)
-    expect(response.data.term).toBe("2026-1")
     expect(response.data.list[0]?.members).toBe(30)
+    expect(response.data.list[0]?.name).toBe("软件 2401")
   })
 
   it("team.ofUser：有团队 / 未加入团队两种形态", async () => {
@@ -125,19 +122,14 @@ describe("后台接口契约（B1/B6 openapi）", () => {
     mocks.post.mockResolvedValue(ok({ code: 0, classId: 21, message: "ok" }))
     await API.admin.classes.create({
       type: "admin",
-      term: "2026-1",
       name: " 软件 2401 ",
       college: " 软件学院 ",
-      headTeacherId: 9,
     })
     expect(mocks.post).toHaveBeenCalledWith("/api/user/admin/classes/create", {
       type: "admin",
-      term: "2026-1",
       name: "软件 2401",
       college: "软件学院",
       major: "",
-      grade: "",
-      headTeacherId: 9,
     })
 
     await API.admin.classes.update({ classId: 21, name: "软件 2402" })
@@ -159,59 +151,57 @@ describe("后台接口契约（B1/B6 openapi）", () => {
     expect(merged.data.movedUsers).toBe(12)
   })
 
-  it("admin.org.setTerm：term/oldTerm 解析", async () => {
-    mocks.post.mockResolvedValue(ok({ code: 0, term: "2026-2", oldTerm: "2026-1" }))
-    const response = await API.admin.org.setTerm(" 2026-2 ")
-    expect(mocks.post).toHaveBeenCalledWith("/api/user/admin/org/term", { term: "2026-2" })
-    expect(response.data).toEqual({ term: "2026-2", oldTerm: "2026-1" })
-  })
-
-  it("roster.preview：multipart file/kind/term 与差异解析", async () => {
+  it("roster.preview：multipart file/kind 与 v1 差异解析（无学期/移除字段）", async () => {
     mocks.post.mockResolvedValue(
       ok({
         code: 0,
         batchId: 4,
         kind: "admin",
-        term: "2026-1",
         fileName: "roster.xlsx",
         total: 3,
         added: 1,
         updated: 1,
-        removed: 1,
+        unchanged: 1,
         duplicates: [],
-        addedRows: [{ rowNo: 2, studentId7: "0256853", name: "李明", className: "软件 2401" }],
+        addedRows: [
+          {
+            rowNo: 2,
+            studentId7: "0256853",
+            studentId10: "2202506853",
+            name: "李明",
+            className: "软件 2401",
+          },
+        ],
         updatedRows: [
           {
             rowNo: 3,
             studentId7: "0256854",
+            studentId10: "2202506854",
             name: "张三",
             className: "软件 2402",
             oldClassName: "软件 2401",
           },
         ],
-        removedRows: [{ rowNo: 4, studentId7: "0256855", name: "王五", className: "软件 2401" }],
       }),
     )
     const file = new File([new Uint8Array([1, 2, 3])], "roster.xlsx")
-    const response = await API.admin.roster.preview(file, "admin", "2026-1")
+    const response = await API.admin.roster.preview(file, "admin")
     expect(mocks.post).toHaveBeenCalledTimes(1)
     const [url, body] = mocks.post.mock.calls[0] || []
     expect(url).toBe("/api/user/admin/roster/preview")
     expect(body).toBeInstanceOf(FormData)
     expect(response.data.batchId).toBe(4)
+    expect(response.data.unchanged).toBe(1)
     expect(response.data.addedRows[0]?.name).toBe("李明")
+    expect(response.data.addedRows[0]?.studentId10).toBe("2202506853")
     expect(response.data.updatedRows[0]?.oldClassName).toBe("软件 2401")
-    expect(response.data.removedRows[0]?.rowNo).toBe(4)
   })
 
-  it("roster.commit / batches：提交与分页参数", async () => {
-    mocks.post.mockResolvedValue(ok({ code: 0, added: 1, updated: 2, removed: 0, markLeft: true }))
-    const committed = await API.admin.roster.commit({ batchId: 4, markLeft: true })
-    expect(mocks.post).toHaveBeenCalledWith("/api/user/admin/roster/commit", {
-      batchId: 4,
-      markLeft: true,
-    })
-    expect(committed.data.updated).toBe(2)
+  it("roster.commit / batches：v1 只传 batchId、返回 added/updated/unchanged", async () => {
+    mocks.post.mockResolvedValue(ok({ code: 0, added: 1, updated: 2, unchanged: 3 }))
+    const committed = await API.admin.roster.commit({ batchId: 4 })
+    expect(mocks.post).toHaveBeenCalledWith("/api/user/admin/roster/commit", { batchId: 4 })
+    expect(committed.data).toEqual({ added: 1, updated: 2, unchanged: 3 })
 
     mocks.get.mockResolvedValue(
       ok({
@@ -223,10 +213,11 @@ describe("后台接口契约（B1/B6 openapi）", () => {
           {
             id: 4,
             kind: "admin",
-            term: "2026-1",
             fileName: "roster.xlsx",
             status: "failed",
             totalRows: 3,
+            addedRows: 1,
+            updatedRows: 2,
           },
         ],
       }),
@@ -236,6 +227,63 @@ describe("后台接口契约（B1/B6 openapi）", () => {
       params: { page: 1, pageSize: 10, status: "failed" },
     })
     expect(batches.data.list[0]?.status).toBe("failed")
+    expect(batches.data.list[0]?.kind).toBe("admin")
+  })
+
+  it("roster.batch：批次详情回读（diff 有/无两态）", async () => {
+    mocks.get.mockResolvedValue(
+      ok({
+        code: 0,
+        message: "OK",
+        data: {
+          batch: {
+            id: 4,
+            kind: "elective",
+            fileName: "roster.xlsx",
+            fileSha256: "a".repeat(64),
+            templateVersion: "v1",
+            parserVersion: "v1",
+            status: "previewed",
+            total: 3,
+            added: 1,
+            updated: 1,
+            unchanged: 1,
+            createdAt: 1764990000,
+            committedAt: 0,
+          },
+          diff: {
+            addedRows: [
+              {
+                rowNo: 2,
+                studentId7: "0256853",
+                studentId10: "2202506853",
+                name: "李明",
+                className: "算法 1 班",
+              },
+            ],
+            updatedRows: [],
+          },
+        },
+      }),
+    )
+    const detail = await API.admin.roster.batch(4)
+    expect(mocks.get).toHaveBeenCalledWith("/api/user/admin/roster/batch", {
+      params: { batchId: 4 },
+    })
+    expect(detail.success).toBe(true)
+    expect(detail.data.batch.kind).toBe("elective")
+    expect(detail.data.batch.unchanged).toBe(1)
+    expect(detail.data.diff?.addedRows[0]?.studentId10).toBe("2202506853")
+
+    mocks.get.mockResolvedValue(
+      ok({
+        code: 0,
+        data: { batch: { id: 5, kind: "admin", status: "committed" }, diff: null },
+      }),
+    )
+    const noDiff = await API.admin.roster.batch(5)
+    expect(noDiff.success).toBe(true)
+    expect(noDiff.data.diff).toBeNull()
   })
 
   it("roster.template：Blob 下载并解析 Content-Disposition 文件名", async () => {

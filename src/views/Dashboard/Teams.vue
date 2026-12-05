@@ -8,7 +8,6 @@
       <div class="admin-actions">
         <span class="muted num">共 {{ total }} 支</span>
         <AppButton size="sm" :disabled="loading" @click="loadTeams">刷新</AppButton>
-        <router-link class="link" to="/dashboard">← 后台首页</router-link>
       </div>
     </div>
 

@@ -34,8 +34,7 @@ const {
   emitAdminTodoUpdated,
   formatAdminDate,
   formatAdminDateTime,
-  isValidTerm,
-  normalizeStudentIdPair,
+  normalizeStudentIdInput,
   onAdminTodoUpdated,
   rosterBatchStatusClass,
   rosterBatchStatusLabel,
@@ -73,15 +72,6 @@ describe("后台展示口径与学号规则（F6 / B6）", () => {
     expect(ADMIN_ROLE_OPTIONS.map((item) => item.value)).toEqual(["", "0", "1", "2", "3"])
   })
 
-  it("学期格式与后端 classTermPattern 一致", () => {
-    expect(isValidTerm("2026-1")).toBe(true)
-    expect(isValidTerm("2026-2")).toBe(true)
-    expect(isValidTerm("2026-12")).toBe(true)
-    expect(isValidTerm("2026-")).toBe(false)
-    expect(isValidTerm("26-1")).toBe(false)
-    expect(isValidTerm("2026/1")).toBe(false)
-  })
-
   it("学号 7/10 位映射（R25）", () => {
     expect(studentId10From7("0256853")).toBe("2202506853")
     expect(studentId10From7("0246853")).toBe("2202406853")
@@ -91,21 +81,25 @@ describe("后台展示口径与学号规则（F6 / B6）", () => {
     expect(studentId7From10("bad")).toBe("")
   })
 
-  it("学号对归一化：双写、清空、格式与映射规则错误", () => {
-    expect(normalizeStudentIdPair("0256853", "")).toEqual({
-      studentId7: "0256853",
+  it("v1 单学号输入归一化：7/10 位都归一成 10 位原值，空=清空", () => {
+    expect(normalizeStudentIdInput("0256853")).toEqual({
       studentId10: "2202506853",
+      studentId7: "0256853",
       error: "",
     })
-    expect(normalizeStudentIdPair("", "2202506853")).toEqual({
-      studentId7: "0256853",
+    expect(normalizeStudentIdInput(" 2202506853 ")).toEqual({
       studentId10: "2202506853",
+      studentId7: "0256853",
       error: "",
     })
-    expect(normalizeStudentIdPair("", "")).toEqual({ studentId7: "", studentId10: "", error: "" })
-    expect(normalizeStudentIdPair("123", "").error).toContain("7 位")
-    expect(normalizeStudentIdPair("", "123").error).toContain("10 位")
-    expect(normalizeStudentIdPair("", "2402506853").error).toContain("映射规则")
+    expect(normalizeStudentIdInput("")).toEqual({ studentId10: "", studentId7: "", error: "" })
+    expect(normalizeStudentIdInput(undefined)).toEqual({
+      studentId10: "",
+      studentId7: "",
+      error: "",
+    })
+    expect(normalizeStudentIdInput("123").error).toContain("7 位或 10 位")
+    expect(normalizeStudentIdInput("2402506853").error).toContain("映射规则")
   })
 
   it("时间格式化按北京时间，0 给「—」", () => {

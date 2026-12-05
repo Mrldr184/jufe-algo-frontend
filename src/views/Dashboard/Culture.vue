@@ -7,7 +7,6 @@
       </div>
       <div class="admin-actions">
         <router-link class="link" to="/culture/review">打开完整审核页 →</router-link>
-        <router-link class="link" to="/dashboard">← 后台首页</router-link>
       </div>
     </div>
     <CultureReviewQueue />

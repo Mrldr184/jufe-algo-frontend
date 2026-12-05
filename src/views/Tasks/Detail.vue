@@ -282,9 +282,11 @@
                         <span class="member-name" :title="memberName(member)">{{
                           memberName(member)
                         }}</span>
-                        <span v-if="member.studentId7" class="member-sid num">{{
-                          member.studentId7
-                        }}</span>
+                        <span
+                          v-if="member.studentId10 || member.studentId7"
+                          class="member-sid num"
+                          >{{ member.studentId10 || member.studentId7 }}</span
+                        >
                         <span class="muted num member-progress"
                           >{{ member.doneItems }} / {{ member.totalItems }} 项</span
                         >
@@ -416,9 +418,11 @@
                       <span class="grow snapshot-member-name" :title="snapshotMemberName(member)">{{
                         snapshotMemberName(member)
                       }}</span>
-                      <span v-if="member.studentId7" class="muted num hide-640">{{
-                        member.studentId7
-                      }}</span>
+                      <span
+                        v-if="member.studentId10 || member.studentId7"
+                        class="muted num hide-640"
+                        >{{ member.studentId10 || member.studentId7 }}</span
+                      >
                       <span class="num snapshot-member-count"
                         >{{ member.doneItems }} / {{ member.totalItems }} 项</span
                       >

@@ -85,13 +85,13 @@
         <p v-if="classError" class="picker-error">{{ classError }}</p>
         <p v-else-if="classLoading" class="muted">正在加载班级…</p>
         <p v-else-if="filteredClasses.length === 0" class="muted">
-          {{ classOptions.length === 0 ? "当前学期没有可选班级" : "没有匹配的班级" }}
+          {{ classOptions.length === 0 ? "暂无可选班级" : "没有匹配的班级" }}
         </p>
         <div v-else class="option-list class-list">
           <div v-for="item in filteredClasses" :key="item.id" class="option-row">
             <span class="option-name" :title="item.name">
               {{ item.name }}
-              <span class="option-tag">{{ classTypeLabel(item.type) }} · {{ item.term }}</span>
+              <span class="option-tag">{{ classTypeLabel(item.type) }}</span>
               <span class="muted option-sub">{{ item.members }} 人</span>
             </span>
             <AppButton

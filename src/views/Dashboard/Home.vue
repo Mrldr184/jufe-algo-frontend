@@ -53,8 +53,9 @@
 
 <script setup lang="ts">
 /**
- * 后台首页（spec §11.2 / F6）：7 张卡片入口 + 待办数 = 文化待审数 + 失败导入批次数（B6 口径）。
+ * 后台首页（spec §11.2 / F6 / 11 §5.2）：7 张卡片入口 + 待办数 = 文化待审数 + 失败导入批次数（B6 口径）。
  * 旧版数据统计 / 系统设置 / 公告管理页保留为次级入口，便于过渡。
+ * 壳（面包屑 + sticky 返回入口）在 Dashboard/Layout.vue；本文件由旧 Dashboard.vue 迁移。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import API from "@/utils/api"

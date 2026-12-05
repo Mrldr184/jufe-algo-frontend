@@ -511,7 +511,7 @@ export interface CoreStatisticRankingRequest {
 /**
  * 排行榜行（B5 契约）：
  * - user 行：userId/username/name/avatar/acCount/submitCount/lastSubmitTime/period；
- * - class 行：classId/className(=name)/classType/members/totalAc/avgAc/weekAc（v1 起无 term）；
+ * - class 行：classId/className(=name)/classType/members/totalAc/avgAc/weekAc（v1 起无学期字段）；
  * - team 行：teamId/teamName(=name)/members/totalAc/avgAc/weekAc。
  * groupId/groupName 为旧字段（已在 B5 标注 deprecated，恒 0/空，下一版删除），前端只读新字段。
  */
@@ -625,7 +625,6 @@ export interface CoreStatisticClassTeamsData {
   classId: number
   className: string
   classType: string
-  term: string
   teams: CoreStatisticClassTeamRow[]
 }
 
@@ -855,27 +854,22 @@ export type RosterKind = ClassType
 export type RosterBatchStatus = "previewed" | "committed" | "failed"
 export type AdminUserStatus = "active" | "left" | "graduated" | "disabled"
 
-/** 班级行（GET /api/user/classes；staff 可读） */
+/** 班级行（GET /api/user/classes；staff 可读；v1 无学期/年级/班主任） */
 export interface ClassListItem {
   id: number
   type: ClassType | string
   name: string
-  term: string
   college: string
   major: string
-  grade: string
   /** 当前引用该班的未删除用户数（含离校/毕业，用于删除保护） */
   members: number
 }
 
 export interface ClassListData {
-  /** 实际生效的学期（term 缺省时由后端取当前学期） */
-  term: string
   list: ClassListItem[]
 }
 
 export interface ClassListRequest {
-  term?: string
   type?: ClassType | ""
 }
 
@@ -942,12 +936,9 @@ export interface AdminUserResetPasswordData {
 
 export interface AdminClassCreateRequest {
   type: ClassType | string
-  term: string
   name: string
   college?: string
   major?: string
-  grade?: string
-  headTeacherId?: number
 }
 
 export interface AdminClassUpdateRequest {
@@ -955,8 +946,6 @@ export interface AdminClassUpdateRequest {
   name?: string
   college?: string
   major?: string
-  grade?: string
-  headTeacherId?: number
 }
 
 export interface AdminClassActionData {
@@ -965,63 +954,88 @@ export interface AdminClassActionData {
   movedUsers: number
 }
 
-export interface AdminOrgTermData {
-  term: string
-  oldTerm: string
-}
-
-/** 名单预览差异行（新增 / 变更 / 移除共用） */
+/** 名单预览差异行（新增 / 变更共用；v1 无移除分组） */
 export interface RosterPreviewRow {
   rowNo: number
+  /** 7 位学号：由单列 student_id 的 DB 生成列派生，只读 */
   studentId7: string
+  /** 10 位学号：v1 单列 student_id 原值，只读 */
   studentId10: string
   name: string
+  college?: string
+  major?: string
   className: string
+  /** 变更行附旧值 */
+  oldName?: string
+  oldCollege?: string
+  oldMajor?: string
   oldClassName?: string
 }
 
 export interface RosterPreviewData {
   batchId: number
   kind: RosterKind | string
-  term: string
   fileName: string
   total: number
   added: number
   updated: number
-  removed: number
+  /** 与最近一条 committed 记录完全一致的行数（只给计数） */
+  unchanged: number
   /** 文件内重复学号行号（整批拒绝时后端返回 400） */
   duplicates: number[]
   addedRows: RosterPreviewRow[]
   updatedRows: RosterPreviewRow[]
-  removedRows: RosterPreviewRow[]
 }
 
 export interface RosterCommitRequest {
   batchId: number
-  /** 消失者是否标离校（默认 false，仅置 absent） */
-  markLeft?: boolean
 }
 
 export interface RosterCommitData {
   added: number
   updated: number
-  removed: number
-  markLeft: boolean
+  unchanged: number
 }
 
 export interface RosterBatchItem {
   id: number
   kind: RosterKind | string
-  term: string
   fileName: string
   uploadedBy: number
   totalRows: number
   addedRows: number
   updatedRows: number
-  removedRows: number
   status: RosterBatchStatus | string
   createdAt: number
   committedAt: number
+}
+
+/** 批次详情元信息（GET /user/admin/roster/batch） */
+export interface RosterBatchMeta {
+  id: number
+  kind: RosterKind | string
+  fileName: string
+  fileSha256: string
+  templateVersion: string
+  parserVersion: string
+  status: RosterBatchStatus | string
+  total: number
+  added: number
+  updated: number
+  unchanged: number
+  createdAt: number
+  committedAt: number
+}
+
+export interface RosterBatchDiff {
+  addedRows: RosterPreviewRow[]
+  updatedRows: RosterPreviewRow[]
+}
+
+/** diff=null 表示该批次没有 diff_json（解析失败/早期批次），需重新上传预览 */
+export interface RosterBatchDetailData {
+  batch: RosterBatchMeta
+  diff: RosterBatchDiff | null
 }
 
 export interface RosterBatchListRequest {
@@ -1304,10 +1318,8 @@ const normalizeClassItem = (raw: unknown): ClassListItem => {
     id: Number(record.id) || 0,
     type: String(record.type || "admin"),
     name: String(record.name || ""),
-    term: String(record.term || ""),
     college: String(record.college || ""),
     major: String(record.major || ""),
-    grade: String(record.grade || ""),
     members: Number(record.members) || 0,
   }
 }
@@ -1335,7 +1347,7 @@ const normalizeAdminUserItem = (raw: unknown): AdminUserItem => {
   }
 }
 
-/** 名单预览差异行归一化 */
+/** 名单预览差异行归一化（v1：新增/变更共用；无移除） */
 const normalizeRosterRow = (raw: unknown): RosterPreviewRow => {
   const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
   return {
@@ -1343,43 +1355,64 @@ const normalizeRosterRow = (raw: unknown): RosterPreviewRow => {
     studentId7: String(record.studentId7 || ""),
     studentId10: String(record.studentId10 || ""),
     name: String(record.name || ""),
+    college: String(record.college || ""),
+    major: String(record.major || ""),
     className: String(record.className || ""),
+    oldName: String(record.oldName || ""),
+    oldCollege: String(record.oldCollege || ""),
+    oldMajor: String(record.oldMajor || ""),
     oldClassName: String(record.oldClassName || ""),
   }
 }
 
-/** 名单预览响应归一化（扁平结构） */
+/** 名单预览响应归一化（扁平结构；v1 无学期/移除字段） */
 const normalizeRosterPreview = (body: any): RosterPreviewData => ({
   batchId: Number(body?.batchId) || 0,
   kind: String(body?.kind || ""),
-  term: String(body?.term || ""),
   fileName: String(body?.fileName || ""),
   total: Number(body?.total) || 0,
   added: Number(body?.added) || 0,
   updated: Number(body?.updated) || 0,
-  removed: Number(body?.removed) || 0,
+  unchanged: Number(body?.unchanged) || 0,
   duplicates: Array.isArray(body?.duplicates)
     ? body.duplicates.map((row: unknown) => Number(row) || 0)
     : [],
   addedRows: Array.isArray(body?.addedRows) ? body.addedRows.map(normalizeRosterRow) : [],
   updatedRows: Array.isArray(body?.updatedRows) ? body.updatedRows.map(normalizeRosterRow) : [],
-  removedRows: Array.isArray(body?.removedRows) ? body.removedRows.map(normalizeRosterRow) : [],
 })
 
-/** 名单批次行归一化 */
+/** 名单批次行归一化（v1：无学期/移除计数） */
 const normalizeRosterBatch = (raw: unknown): RosterBatchItem => {
   const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
   return {
     id: Number(record.id) || 0,
     kind: String(record.kind || ""),
-    term: String(record.term || ""),
     fileName: String(record.fileName || ""),
     uploadedBy: Number(record.uploadedBy) || 0,
     totalRows: Number(record.totalRows) || 0,
     addedRows: Number(record.addedRows) || 0,
     updatedRows: Number(record.updatedRows) || 0,
-    removedRows: Number(record.removedRows) || 0,
     status: String(record.status || "previewed"),
+    createdAt: Number(record.createdAt) || 0,
+    committedAt: Number(record.committedAt) || 0,
+  }
+}
+
+/** 批次详情元信息归一化 */
+const normalizeRosterBatchMeta = (raw: unknown): RosterBatchMeta => {
+  const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
+  return {
+    id: Number(record.id) || 0,
+    kind: String(record.kind || ""),
+    fileName: String(record.fileName || ""),
+    fileSha256: String(record.fileSha256 || ""),
+    templateVersion: String(record.templateVersion || ""),
+    parserVersion: String(record.parserVersion || ""),
+    status: String(record.status || "previewed"),
+    total: Number(record.total) || 0,
+    added: Number(record.added) || 0,
+    updated: Number(record.updated) || 0,
+    unchanged: Number(record.unchanged) || 0,
     createdAt: Number(record.createdAt) || 0,
     committedAt: Number(record.committedAt) || 0,
   }
@@ -1686,7 +1719,10 @@ export interface TaskUnfinishedMemberInfo {
   username: string
   name: string
   avatar: string
+  /** 7 位学号（DB 生成列派生，只读；兼容字段） */
   studentId7: string
+  /** 10 位学号（v1 单列 student_id 原值，只读） */
+  studentId10: string
   doneItems: number
   totalItems: number
   missingItems: TaskMissingItemInfo[]
@@ -3162,13 +3198,12 @@ export default class API {
       },
     },
     /**
-     * B6 班级读接口：教师/助教/管理员可读（学生 403），term 缺省当前学期。
-     * 任务建任务对象下拉与后台班级页共用；返回扁平 { code, message, term, list }。
+     * B6 班级读接口（v1）：教师/助教/管理员可读（学生 403），只按 type 过滤、只返回 active。
+     * 任务建任务对象下拉与后台班级页共用；返回扁平 { code, message, list }（无学期维度）。
      */
     classes: {
       list: async (request: ClassListRequest = {}): Promise<stdResponse<ClassListData>> => {
         const params: Record<string, string> = {}
-        if (request.term) params.term = String(request.term).trim()
         if (request.type) params.type = request.type
         return apiCall<ClassListData>(
           () => httpClient.get("/api/user/classes", { params }),
@@ -3176,14 +3211,13 @@ export default class API {
             const body = response.data || {}
             return {
               data: {
-                term: String(body.term || ""),
                 list: Array.isArray(body.list) ? body.list.map(normalizeClassItem) : [],
               },
               message: body.message || "获取班级列表成功",
             }
           },
           "获取班级列表失败",
-          { term: "", list: [] },
+          { list: [] },
         )
       },
     },
@@ -3605,13 +3639,10 @@ export default class API {
       ): Promise<stdResponse<AdminClassActionData>> => {
         const body: Record<string, unknown> = {
           type: String(request?.type || "admin"),
-          term: String(request?.term || "").trim(),
           name: String(request?.name || "").trim(),
           college: String(request?.college || "").trim(),
           major: String(request?.major || "").trim(),
-          grade: String(request?.grade || "").trim(),
         }
-        if (Number(request?.headTeacherId) > 0) body.headTeacherId = Number(request.headTeacherId)
         return apiCall<AdminClassActionData>(
           () => httpClient.post("/api/user/admin/classes/create", body),
           (response) => {
@@ -3635,9 +3666,6 @@ export default class API {
         if (request?.name !== undefined) body.name = String(request.name).trim()
         if (request?.college !== undefined) body.college = String(request.college).trim()
         if (request?.major !== undefined) body.major = String(request.major).trim()
-        if (request?.grade !== undefined) body.grade = String(request.grade).trim()
-        if (request?.headTeacherId !== undefined)
-          body.headTeacherId = Number(request.headTeacherId) || 0
         return apiCall<AdminClassActionData>(
           () => httpClient.post("/api/user/admin/classes/update", body),
           (response) => {
@@ -3690,38 +3718,12 @@ export default class API {
         )
       },
     },
-    /** B6 当前学期设置（仅管理员） */
-    org: {
-      setTerm: async (term: string): Promise<stdResponse<AdminOrgTermData>> => {
-        const value = String(term || "").trim()
-        return apiCall<AdminOrgTermData>(
-          () => httpClient.post("/api/user/admin/org/term", { term: value }),
-          (response) => {
-            const body = response.data || {}
-            return {
-              data: {
-                term: String(body.term || value),
-                oldTerm: String(body.oldTerm || ""),
-              },
-              message: body.message || "当前学期已设置",
-            }
-          },
-          "设置当前学期失败",
-          { term: value, oldTerm: "" },
-        )
-      },
-    },
-    /** B1/B6 名单导入（仅管理员）：模板下载 / 上传预览 / 确认提交 / 批次列表 */
+    /** B1/B6 名单导入（仅管理员，v1：无学期/无移除/无离校标记）：模板 / 上传预览 / 确认 / 记录 / 批次详情 */
     roster: {
-      preview: async (
-        file: File,
-        kind: RosterKind,
-        term: string,
-      ): Promise<stdResponse<RosterPreviewData>> => {
+      preview: async (file: File, kind: RosterKind): Promise<stdResponse<RosterPreviewData>> => {
         const form = new FormData()
         form.append("file", file, file?.name || "roster.xlsx")
         form.append("kind", String(kind || "admin"))
-        form.append("term", String(term || "").trim())
         return apiCall<RosterPreviewData>(
           () => httpClient.post("/api/user/admin/roster/preview", form),
           (response) => {
@@ -3735,12 +3737,9 @@ export default class API {
           normalizeRosterPreview({}),
         )
       },
-      /** 确认导入（markLeft=false 只置 absent，不动用户状态） */
+      /** 确认导入（只传 batchId；后端事务内重算 diff 并覆盖 diff_json） */
       commit: async (request: RosterCommitRequest): Promise<stdResponse<RosterCommitData>> => {
-        const body = {
-          batchId: Number(request?.batchId) || 0,
-          markLeft: Boolean(request?.markLeft),
-        }
+        const body = { batchId: Number(request?.batchId) || 0 }
         return apiCall<RosterCommitData>(
           () => httpClient.post("/api/user/admin/roster/commit", body),
           (response) => {
@@ -3749,14 +3748,45 @@ export default class API {
               data: {
                 added: Number(data.added) || 0,
                 updated: Number(data.updated) || 0,
-                removed: Number(data.removed) || 0,
-                markLeft: Boolean(data.markLeft),
+                unchanged: Number(data.unchanged) || 0,
               },
               message: data.message || "名单导入成功",
             }
           },
           "确认导入失败",
-          { added: 0, updated: 0, removed: 0, markLeft: false },
+          { added: 0, updated: 0, unchanged: 0 },
+        )
+      },
+      /** 批次详情回读（刷新/后退重建预览页；无 diff_json 时 diff=null） */
+      batch: async (batchId: number): Promise<stdResponse<RosterBatchDetailData>> => {
+        const id = Math.floor(Number(batchId) || 0)
+        return apiCall<RosterBatchDetailData>(
+          () =>
+            httpClient.get("/api/user/admin/roster/batch", {
+              params: { batchId: id },
+            }),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            const rawDiff = data.diff
+            const diff =
+              rawDiff && typeof rawDiff === "object"
+                ? {
+                    addedRows: Array.isArray(rawDiff.addedRows)
+                      ? rawDiff.addedRows.map(normalizeRosterRow)
+                      : [],
+                    updatedRows: Array.isArray(rawDiff.updatedRows)
+                      ? rawDiff.updatedRows.map(normalizeRosterRow)
+                      : [],
+                  }
+                : null
+            return {
+              data: { batch: normalizeRosterBatchMeta(data.batch), diff },
+              message: body.message || "获取批次详情成功",
+            }
+          },
+          "获取批次详情失败",
+          { batch: normalizeRosterBatchMeta({}), diff: null },
         )
       },
       /** 导入批次分页（status=previewed/committed/failed） */
@@ -5051,14 +5081,13 @@ export default class API {
                 classId: Number(data.classId) || id,
                 className: String(data.className || ""),
                 classType: String(data.classType || ""),
-                term: String(data.term || ""),
                 teams: Array.isArray(data.teams) ? data.teams : [],
               },
               message: body.message || "获取本班团队成功",
             }
           },
           "获取本班团队失败",
-          { classId: id, className: "", classType: "", term: "", teams: [] },
+          { classId: id, className: "", classType: "", teams: [] },
         )
       },
       platformPeriod: async (

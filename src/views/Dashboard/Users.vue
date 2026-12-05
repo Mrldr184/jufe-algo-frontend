@@ -8,14 +8,13 @@
       <div class="admin-actions">
         <AppButton v-if="canBroadcast" size="sm" @click="openBroadcast">群发消息</AppButton>
         <AppButton size="sm" :disabled="loading" @click="loadUsers">刷新</AppButton>
-        <router-link class="link" to="/dashboard">← 后台首页</router-link>
       </div>
     </div>
 
     <section class="card">
       <div class="card-h">
         <div class="card-t">用户列表</div>
-        <div class="card-s">邮箱仅管理员可见 · 学生不展示学号给他人</div>
+        <div class="card-s">邮箱仅管理员可见</div>
         <div class="r">
           <span class="muted num">共 {{ total }} 人</span>
         </div>
@@ -108,8 +107,8 @@
                 <span class="muted num">@{{ item.username }} · #{{ item.userId }}</span>
               </span>
             </span>
-            <span class="hide-860 num user-sid" :title="item.studentId10">{{
-              item.studentId7 || "—"
+            <span class="hide-860 num user-sid" :title="studentIdTitle(item)">{{
+              item.studentId10 || item.studentId7 || "—"
             }}</span>
             <span>
               <span class="badge other">{{ roleLabel(item.roleId) }}</span>
@@ -163,29 +162,20 @@
     >
       <div class="dlg-form">
         <div class="form-grid">
-          <label class="fld">
-            <span>7 位学号</span>
+          <label class="fld form-span">
+            <span>学号（7 或 10 位，保存后按 10 位写入单列）</span>
             <input
-              v-model="form.studentId7"
-              class="inp num"
-              type="text"
-              maxlength="7"
-              placeholder="如 0256853"
-              :disabled="saving"
-              @input="onStudentId7Input"
-            />
-          </label>
-          <label class="fld">
-            <span>10 位学号</span>
-            <input
-              v-model="form.studentId10"
+              v-model="form.studentIdInput"
               class="inp num"
               type="text"
               maxlength="10"
-              placeholder="如 2202506853"
+              placeholder="如 0256853 或 2202506853"
               :disabled="saving"
-              @input="onStudentId10Input"
+              @input="onStudentIdInput"
             />
+            <span class="muted user-id-derived"
+              >派生 7 位学号（只读）：{{ derivedStudentId7 || "—" }}</span
+            >
           </label>
           <label class="fld">
             <span>行政班</span>
@@ -254,9 +244,9 @@
       <div class="dlg-form">
         <p class="dlg-hint">
           {{ editTarget?.name || editTarget?.username || "该用户" }} 的学号将从
-          <code class="mono">{{ editTarget?.studentId7 || "—" }}</code>
+          <code class="mono">{{ editTarget?.studentId10 || editTarget?.studentId7 || "—" }}</code>
           改为
-          <code class="mono">{{ pendingStudentId7 || "（清空）" }}</code>
+          <code class="mono">{{ pendingStudentId10 || "（清空）" }}</code>
           。
         </p>
         <p class="note">学号与姓名是学生认领账号的凭据，修改后请通知本人。</p>
@@ -366,7 +356,7 @@ import { roleLabel } from "@/utils/role"
 import {
   ADMIN_ROLE_OPTIONS,
   classTypeLabel,
-  normalizeStudentIdPair,
+  normalizeStudentIdInput,
   USER_STATUS_OPTIONS,
   userStatusClass,
   userStatusLabel,
@@ -400,19 +390,31 @@ const editOpen = ref(false)
 const editTarget = ref<AdminUserItem | null>(null)
 const saving = ref(false)
 const editError = ref("")
+/**
+ * v1 学号单列：编辑只给一个输入框（7 或 10 位，保存时后端归一成 10 位写单列），
+ * studentId7 是 DB 生成列派生的只读展示值。
+ */
 const form = reactive({
-  studentId7: "",
-  studentId10: "",
+  studentIdInput: "",
   classId: "0",
   electiveClassId: "0",
   roleId: "0",
   status: "active",
   isTest: false,
 })
+const derivedStudentId7 = computed(() => normalizeStudentIdInput(form.studentIdInput).studentId7)
 const confirmIdOpen = ref(false)
 const pendingStudentId7 = ref("")
 const pendingStudentId10 = ref("")
 const confirmIdError = ref("")
+
+/** 列表学号列：10 位原值优先，缺失用 7 位派生；title 同时给两个值便于核对 */
+const studentIdTitle = (item: AdminUserItem): string => {
+  const parts: string[] = []
+  if (item.studentId10) parts.push("10 位：" + item.studentId10)
+  if (item.studentId7) parts.push("7 位（派生）:" + item.studentId7)
+  return parts.length > 0 ? parts.join(" · ") : "未填写学号"
+}
 
 const resetOpen = ref(false)
 const resetUser = ref<AdminUserItem | null>(null)
@@ -540,8 +542,7 @@ const changePage = (next: number) => {
 const openEdit = (item: AdminUserItem) => {
   editTarget.value = item
   editError.value = ""
-  form.studentId7 = item.studentId7 || ""
-  form.studentId10 = item.studentId10 || ""
+  form.studentIdInput = item.studentId10 || item.studentId7 || ""
   form.classId = String(item.classId || 0)
   form.electiveClassId = String(item.electiveClassId || 0)
   form.roleId = String(item.roleId || 0)
@@ -555,23 +556,14 @@ const closeEdit = () => {
   editOpen.value = false
 }
 
-/** 7 位学号输入 → 自动补 10 位（规则内映射） */
-const onStudentId7Input = () => {
-  const value = form.studentId7.trim()
-  const pair = normalizeStudentIdPair(value, "")
-  if (!pair.error) form.studentId10 = pair.studentId10
+/** 学号输入变化：清掉上一次的格式错误提示（派生 7 位由 computed 实时展示） */
+const onStudentIdInput = () => {
+  if (editError.value) editError.value = ""
 }
 
-/** 10 位学号输入 → 自动补 7 位 */
-const onStudentId10Input = () => {
-  const value = form.studentId10.trim()
-  const pair = normalizeStudentIdPair("", value)
-  if (!pair.error) form.studentId7 = pair.studentId7
-}
-
-const buildPayload = (studentId7: string, studentId10: string): AdminUserUpdateOrgRequest => ({
+/** v1 单列学号：只提交归一后的 10 位原值；空串 = 清空（后端兼容字段只写 student_id） */
+const buildPayload = (studentId10: string): AdminUserUpdateOrgRequest => ({
   userId: editTarget.value?.userId || 0,
-  studentId7,
   studentId10,
   classId: Math.max(0, Number(form.classId) || 0),
   electiveClassId: Math.max(0, Number(form.electiveClassId) || 0),
@@ -582,14 +574,13 @@ const buildPayload = (studentId7: string, studentId10: string): AdminUserUpdateO
 
 const submitEdit = async () => {
   if (!editTarget.value || saving.value) return
-  const pair = normalizeStudentIdPair(form.studentId7, form.studentId10)
+  const pair = normalizeStudentIdInput(form.studentIdInput)
   if (pair.error) {
     editError.value = pair.error
     return
   }
   const target = editTarget.value
-  const idChanged =
-    pair.studentId7 !== (target.studentId7 || "") || pair.studentId10 !== (target.studentId10 || "")
+  const idChanged = pair.studentId10 !== (target.studentId10 || "")
   if (idChanged) {
     pendingStudentId7.value = pair.studentId7
     pendingStudentId10.value = pair.studentId10
@@ -597,26 +588,26 @@ const submitEdit = async () => {
     confirmIdOpen.value = true
     return
   }
-  await save(pair.studentId7, pair.studentId10)
+  await save(pair.studentId10)
 }
 
 const confirmSave = async () => {
   if (saving.value) return
-  const pair = normalizeStudentIdPair(pendingStudentId7.value, pendingStudentId10.value)
+  const pair = normalizeStudentIdInput(pendingStudentId10.value || pendingStudentId7.value)
   if (pair.error) {
     confirmIdError.value = pair.error
     return
   }
-  await save(pair.studentId7, pair.studentId10)
+  await save(pair.studentId10)
 }
 
-const save = async (studentId7: string, studentId10: string) => {
+const save = async (studentId10: string) => {
   if (!editTarget.value || saving.value) return
   saving.value = true
   editError.value = ""
   confirmIdError.value = ""
   try {
-    const response = await API.admin.user.updateOrg(buildPayload(studentId7, studentId10))
+    const response = await API.admin.user.updateOrg(buildPayload(studentId10))
     if (!response.success) {
       const message = response.message || "保存用户信息失败"
       if (confirmIdOpen.value) confirmIdError.value = message
