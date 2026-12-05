@@ -1,4 +1,4 @@
-# JUXFE Algo Frontend — 开发者与 AI 必读
+# JUFE Algo Frontend — 开发者与 AI 必读
 
 > **这是前端仓库对 AI 和协作者的唯一权威说明。** 改代码前先读完这篇；其他文档各司其职，别在别处重复抄一份导致内容漂移。
 >
@@ -6,10 +6,10 @@
 
 ## 一、项目一句话介绍
 
-校队算法训练数据平台（JUXFE Algo / 枫零社）的 Vue 3 前端。负责把后端抓回来的刷题数据变成热力图、统计、排行榜、比赛矩阵、团队看板、站内私信和后台管理界面。前端不直接去抓任何 OJ。
+校队算法训练数据平台（JUFE Algo / 枫零社）的 Vue 3 前端。负责把后端抓回来的刷题数据变成热力图、统计、排行榜、比赛矩阵、团队看板、站内私信和后台管理界面。前端不直接去抓任何 OJ。
 
-- 上游来源：[WUSTACM/WUST-Algo-Frontend](https://github.com/WUSTACM/WUST-Algo-Frontend)（MIT，源自 CWXU-Algo）
-- 配套后端：[Mrldr184/juxfe-algo-backend](https://github.com/Mrldr184/juxfe-algo-backend)
+- 上游来源：[WUSTACM/WUST-Algo-Frontend](https://github.com/WUSTACM/WUST-Algo-Frontend)（MIT）
+- 配套后端：[Mrldr184/jufe-algo-backend](https://github.com/Mrldr184/jufe-algo-backend)
 - 支持的 OJ：CodeForces、NowCoder、LuoGu、AtCoder、QOJ、LeetCode（仅支持力扣中国站 `leetcode.cn`）
 - **阶段 1 能力边界**：力扣走服务端公开免登接口（生涯汇总 + 最近 30 条全状态提交，降级兜底最近 15 条 AC），不提供全历史流水，也不提供「去重提交题 / 去重过滤」精确值。
 - **阶段 2 才生效**：洛谷 / QOJ 的浏览器同步插件尚未上线；阶段 1 前端只提供绑定入口和「洛谷用户名自动转数字 UID」的解析提示，页面文案不能假设插件已可用。
@@ -63,7 +63,7 @@ deploy/            # 前端部署脚本和 Nginx 模板
 
 ### 2. 登录态与 401 统一跳转
 
-- 登录态是后端种下的 HttpOnly Cookie（`juxfe_sid`），前端不碰令牌；登录、退出、检查登录态都走 `API.user.auth.login / logout / me`。
+- 登录态是后端种下的 HttpOnly Cookie（`jufe_sid`），前端不碰令牌；登录、退出、检查登录态都走 `API.user.auth.login / logout / me`。
 - `http.ts` 拦截到 `401` 会自动清空 `useUserStore` 并防抖跳转到 `/login?redirect=<当前页>`（对 `/api/user/auth/me`、登录和注册接口豁免，防止死循环）。
 - `useUserStore().ensureInitialized()` 会并发去重调用 `/api/user/auth/me` 恢复登录态；失败时不缓存失败结果，允许重试。
 
@@ -88,7 +88,7 @@ deploy/            # 前端部署脚本和 Nginx 模板
 - **先看基线**：任何视觉 / 布局改动以 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v11 基线）为唯一权威。规格 demo 是内部文档 `docs/前端ui重构与后端小改/prototype/layout-v11.html`（不在本仓库，**不要写成 Markdown 相对链接**）。
 - **按钮统一**：新代码一律用 `src/components/ui/AppButton.vue`（`variant` = default / primary / danger / ghost；`size` = sm / md / lg / icon），不要在页面里新造 `.xxx-btn` 视觉样式（留类名只许管排版位置）。
 - **颜色只走主题变量**（`theme.css`）：`--bg / --bg-2 / --card / --card-2 / --card-3 / --line / --line-soft / --ink / --ink-2 / --ink-3 / --accent / --primary / --ok / --bad / --warn / --oj-*`；禁止写死新色值。老变量名（`--background-color-*`、`--neon-cyan` 等）只给未重画页面兜底，**新代码禁用**。
-- **三套主题**：白天 / 夜间 / 酱菜红（`<html data-theme="light|dark|jxufe">`）；四档切换（系统 / 白天 / 夜间 / 酱菜红）在侧栏底部，逻辑在 `src/utils/theme.ts`。**改页面必须检查 3 套主题**。
+- **三套主题**：白天 / 夜间 / 酱菜红（`<html data-theme="light|dark|jufe">`）；四档切换（系统 / 白天 / 夜间 / 酱菜红）在侧栏底部，逻辑在 `src/utils/theme.ts`。**改页面必须检查 3 套主题**。
 - **字体继承全局**：正文 `--font`（系统无衬线）、题号 / 代码 `--mono`；禁止局部改成 system-ui、Arial 或微软雅黑。
 - **字重**：正文默认 `500`（`--fw-body`），卡头 / 表头 / 标签 / 选中态用 `600`（`--fw-medium`），标题 / 主数字 / 徽章用 `700`（`--fw-bold`），数字列用 `600` + `tabular-nums`（`--fw-num`）；不要写死 400 的裸字重（2026-12-05 验收反馈：小字太细看不清）。
 - **间距只用 4 / 8 / 12 / 16 / 20 / 24 / 32**；**断点只用 1200 / 1024 / 860 / 640 / 480**；隐列用 `.hide-1200 / .hide-1024 / .hide-860 / .hide-640 / .hide-480`，不要在页面里手写自造断点。

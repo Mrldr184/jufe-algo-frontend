@@ -1,12 +1,14 @@
-# JUXFE Algo Frontend
+# JUFE Algo Frontend
 
-[![Frontend CI](https://github.com/Mrldr184/juxfe-algo-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/Mrldr184/juxfe-algo-frontend/actions/workflows/ci.yml)
+<p align="center"><img src="./public/jufe-logo-banner.png" alt="JUFE Algo" width="240" /></p>
+
+[![Frontend CI](https://github.com/Mrldr184/jufe-algo-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/Mrldr184/jufe-algo-frontend/actions/workflows/ci.yml)
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-> **校队算法训练数据平台（JUXFE Algo / 枫零社）前端**：用 Vue 3 + TypeScript + Vite 写的网页端，提供刷题热力图、6 大 OJ 统计明细、比赛逐题矩阵、成就与周报、团队看板、教练全组状态、站内私信和后台管理面板；内置白天 / 夜间 / 酱菜红三套主题。
+> **校队算法训练数据平台（JUFE Algo / 枫零社）前端**：用 Vue 3 + TypeScript + Vite 写的网页端，提供刷题热力图、6 大 OJ 统计明细、比赛逐题矩阵、成就与周报、团队看板、教练全组状态、站内私信和后台管理面板；内置白天 / 夜间 / 酱菜红三套主题。
 >
-> 后端仓库：[juxfe-algo-backend](https://github.com/Mrldr184/juxfe-algo-backend) ｜ 版本记录：[CHANGELOG.md](./CHANGELOG.md)
+> 后端仓库：[jufe-algo-backend](https://github.com/Mrldr184/jufe-algo-backend) ｜ 版本记录：[CHANGELOG.md](./CHANGELOG.md)
 
 ## 界面预览
 
@@ -20,11 +22,11 @@
 | ---------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
 | ![我的资料](./docs/screenshots/v11-profile-1440.png) | ![比赛详情](./docs/screenshots/v11-contest-detail-1440.png) | ![全组状态](./docs/screenshots/v11-coach-overview-1440.png) |
 
-![酱菜红主题首页](./docs/screenshots/v11-jxufe-1440.png)
+![酱菜红主题首页](./docs/screenshots/v11-jufe-1440.png)
 
 ## 网页里都有哪些功能
 
-- **登录后才能看**：走 HttpOnly Cookie 会话（`juxfe_sid`），打开网页先问后端 `/auth/me` 确认登录态，接口返回 401 自动回登录页；前端不存任何令牌。
+- **登录后才能看**：走 HttpOnly Cookie 会话（`jufe_sid`），打开网页先问后端 `/auth/me` 确认登录态，接口返回 401 自动回登录页；前端不存任何令牌。
 - **首页训练看板**：v11 新壳（顶部公告条 + 左侧分组导航 + 顶栏「去刷题」）；战报条按今日 / 本周 / 本月 / 本年 / 生涯切换 AC / 提交 / AC 率，按北京时间自然日绘制年度热力图，三列展示近期比赛、最近提交（含 WA 等非 AC 结果）与排行榜 / 平台明细。
 - **个人资料与 OJ 绑定**：左侧分组导航 + 右侧内容，OJ 绑定为 6 行列表（色点 / 平台 / 用户名 / AC / 上次同步 / 状态 / 操作），行内换绑与解绑；安全 / 偏好 / 隐私折叠成一张卡。绑定 CodeForces、AtCoder、NowCoder、LuoGu、QOJ、LeetCode（力扣中国站）六个平台，查看同步状态、过题明细、最近提交和抓取审计说明。力扣仅支持中国站、走服务端公开免登接口（生涯汇总 + 最近 30 条全状态提交）；洛谷 / QOJ 的浏览器同步插件在阶段 2 才上线，阶段 1 只提供绑定与洛谷用户名转数字 UID 的解析提示。
 - **数据统计与排行榜**：个人与团队批量排行榜、周期趋势图，所有口径说明一目了然。
@@ -42,7 +44,7 @@ Vue 3（`<script setup lang="ts">` + TypeScript 5.9）· Vite · Pinia · Vue Ro
 ### 环境要求
 
 - Node.js `^20.19.0 || >=22.12.0`
-- 如果要联调真实接口，先在本地把后端 `juxfe-algo` 跑在 `http://127.0.0.1:8000`（见后端仓库 `deploy/QUICKSTART.md`）
+- 如果要联调真实接口，先在本地把后端 `jufe-algo` 跑在 `http://127.0.0.1:8000`（见后端仓库 `deploy/QUICKSTART.md`）
 
 ### 本地开发
 
@@ -115,14 +117,14 @@ bash deploy/scripts/deploy-frontend.sh
 
 ### 上游来源
 
-- 前端改自 [WUSTACM/WUST-Algo-Frontend](https://github.com/WUSTACM/WUST-Algo-Frontend)（源自开源项目 **CWXU-Algo**）。
+- 前端改自 [WUSTACM/WUST-Algo-Frontend](https://github.com/WUSTACM/WUST-Algo-Frontend)（MIT）。
 - 配套后端改自 [WUSTACM/WUST-Algo-tracker](https://github.com/WUSTACM/WUST-Algo-tracker)。
 
 ### 用到的主要开源组件（与 `package.json` 一致）
 
 | 项目 / 组件                                                                                                                                    | 拿来干嘛的                     | 许可证（SPDX）          |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------- |
-| [WUSTACM/WUST-Algo-Frontend](https://github.com/WUSTACM/WUST-Algo-Frontend)（源自 CWXU-Algo）                                                  | 上游基础前端工程               | MIT（见 `LICENSE`）     |
+| [WUSTACM/WUST-Algo-Frontend](https://github.com/WUSTACM/WUST-Algo-Frontend)                                                                    | 上游基础前端工程               | MIT（见 `LICENSE`）     |
 | [vuejs/core](https://github.com/vuejs/core)（Vue 3）                                                                                           | 前端框架                       | `MIT`                   |
 | [vuejs/vue-router](https://github.com/vuejs/vue-router)                                                                                        | 单页路由与权限守卫             | `MIT`                   |
 | [vuejs/pinia](https://github.com/vuejs/pinia)                                                                                                  | 状态管理                       | `MIT`                   |
@@ -140,4 +142,4 @@ bash deploy/scripts/deploy-frontend.sh
 
 ### 特别感谢
 
-- 感谢 WUSTACM 和 CWXU-Algo 开源社区提供的原始前端工程。
+- 感谢 WUSTACM 开源社区提供的原始前端工程。

@@ -3,14 +3,10 @@
     <div class="container">
       <div class="footer-main-content">
         <div class="footer-column">
-          <h4>JUXFE - Algo</h4>
-          <p class="description">JUXFE - Algo，算法训练数据监测平台。</p>
+          <h4>JUFE - Algo</h4>
+          <p class="description">JUFE - Algo，算法训练数据监测平台。</p>
           <div class="social-icons">
-            <a
-              href="https://github.com/Mrldr184/juxfe-algo-frontend"
-              target="_blank"
-              title="GitHub"
-            >
+            <a href="https://github.com/Mrldr184/jufe-algo-frontend" target="_blank" title="GitHub">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 xmlns:xlink="http://www.w3.org/1999/xlink"
@@ -36,7 +32,7 @@
 
         <span style="margin-left: 10px; font-size: var(--text-sm)">
           <a
-            href="https://github.com/Mrldr184/juxfe-algo-backend"
+            href="https://github.com/Mrldr184/jufe-algo-backend"
             target="_blank"
             rel="noopener noreferrer"
             >后端仓库</a
@@ -45,7 +41,7 @@
 
         <span style="margin-left: 10px; font-size: var(--text-sm)">
           <a
-            href="https://github.com/Mrldr184/juxfe-algo-frontend"
+            href="https://github.com/Mrldr184/jufe-algo-frontend"
             target="_blank"
             rel="noopener noreferrer"
             >前端仓库</a
@@ -55,9 +51,9 @@
       <hr class="footer-divider" />
       <div class="footer-bottom">
         <p>
-          &copy; {{ currentYear }} JUXFE.
+          &copy; {{ currentYear }} JUFE.
           <br />
-          本项目基于
+          本项目基于上游开源项目
           <a href="https://github.com/WUSTACM/WUST-Algo-Frontend" target="_blank"
             >WUST-Algo-Frontend</a
           >
@@ -65,7 +61,7 @@
           <a href="https://github.com/WUSTACM/WUST-Algo-tracker" target="_blank"
             >WUST-Algo-tracker</a
           >
-          （MIT License）构建，源自 CWXU-Algo 开源项目，感谢无锡学院算法协会及原作者贡献源码。
+          （MIT License）构建，感谢原作者贡献源码。
         </p>
         <div class="build-info">
           <svg

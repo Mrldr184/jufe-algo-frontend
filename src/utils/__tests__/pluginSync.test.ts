@@ -195,12 +195,12 @@ describe("pluginSync 请求体与回传消息", () => {
 
   it("授权成功 / 取消消息类型与载荷符合脚本契约", () => {
     expect(buildPluginAuthorizedMessage("s1", "code-1")).toEqual({
-      type: "juxfe.sync.authorized",
+      type: "jufe.sync.authorized",
       state: "s1",
       code: "code-1",
     })
     expect(buildPluginDeniedMessage("s1", "USER_CANCELLED")).toEqual({
-      type: "juxfe.sync.denied",
+      type: "jufe.sync.denied",
       state: "s1",
       code: "USER_CANCELLED",
     })
@@ -419,7 +419,7 @@ describe("pluginSync 授权消息接收判定（F7：origin+state 即可接受�
   const authorizedEvent = (overrides: Record<string, unknown> = {}) => ({
     origin: PLUGIN_AUTH_ORIGIN,
     source: popup,
-    data: { type: "juxfe.sync.authorized", state: expectedState, code: "code-1" },
+    data: { type: "jufe.sync.authorized", state: expectedState, code: "code-1" },
     ...overrides,
   })
 
@@ -435,7 +435,7 @@ describe("pluginSync 授权消息接收判定（F7：origin+state 即可接受�
   it("②state 不匹配 → 拒绝", () => {
     const verdict = evaluatePluginAuthorizationMessage({
       event: authorizedEvent({
-        data: { type: "juxfe.sync.authorized", state: "another-state-123456", code: "code-1" },
+        data: { type: "jufe.sync.authorized", state: "another-state-123456", code: "code-1" },
       }),
       expectedState,
       expectedSource: popup,
@@ -446,8 +446,8 @@ describe("pluginSync 授权消息接收判定（F7：origin+state 即可接受�
 
   it("③类型/载荷不对（denied 或 code 为空）→ 拒绝", () => {
     for (const data of [
-      { type: "juxfe.sync.denied", state: expectedState, code: "USER_CANCELLED" },
-      { type: "juxfe.sync.authorized", state: expectedState, code: "" },
+      { type: "jufe.sync.denied", state: expectedState, code: "USER_CANCELLED" },
+      { type: "jufe.sync.authorized", state: expectedState, code: "" },
       null,
     ]) {
       const verdict = evaluatePluginAuthorizationMessage({
@@ -489,7 +489,7 @@ describe("pluginSync 授权消息接收判定（F7：origin+state 即可接受�
     const denied = (overrides: Record<string, unknown> = {}) => ({
       origin: PLUGIN_AUTH_ORIGIN,
       source: popup,
-      data: { type: "juxfe.sync.denied", state: expectedState, code: "USER_CANCELLED" },
+      data: { type: "jufe.sync.denied", state: expectedState, code: "USER_CANCELLED" },
       ...overrides,
     })
     expect(evaluatePluginDeniedMessage({ event: denied(), expectedState })).toEqual({
@@ -499,7 +499,7 @@ describe("pluginSync 授权消息接收判定（F7：origin+state 即可接受�
     expect(
       evaluatePluginDeniedMessage({
         event: denied({
-          data: { type: "juxfe.sync.denied", state: "other-state-1234567", code: "X" },
+          data: { type: "jufe.sync.denied", state: "other-state-1234567", code: "X" },
         }),
         expectedState,
       }).reason,
@@ -518,14 +518,14 @@ describe("pluginSync 授权消息接收判定（F7：origin+state 即可接受�
   })
 
   it("载荷判定函数边界", () => {
-    expect(
-      isPluginAuthorizedPayload({ type: "juxfe.sync.authorized", state: "s", code: "c" }),
-    ).toBe(true)
-    expect(isPluginAuthorizedPayload({ type: "juxfe.sync.authorized", state: "", code: "c" })).toBe(
+    expect(isPluginAuthorizedPayload({ type: "jufe.sync.authorized", state: "s", code: "c" })).toBe(
+      true,
+    )
+    expect(isPluginAuthorizedPayload({ type: "jufe.sync.authorized", state: "", code: "c" })).toBe(
       false,
     )
-    expect(isPluginDeniedPayload({ type: "juxfe.sync.denied", state: "s", code: "" })).toBe(true)
-    expect(isPluginDeniedPayload({ type: "juxfe.sync.authorized", state: "s", code: "c" })).toBe(
+    expect(isPluginDeniedPayload({ type: "jufe.sync.denied", state: "s", code: "" })).toBe(true)
+    expect(isPluginDeniedPayload({ type: "jufe.sync.authorized", state: "s", code: "c" })).toBe(
       false,
     )
   })

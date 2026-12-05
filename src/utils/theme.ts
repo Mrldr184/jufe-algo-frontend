@@ -1,19 +1,19 @@
 /**
  * 主题选择唯一真相源（v11 换皮，2026-12-04）。
  *
- * 三套主题：light（白天）/ dark（夜间）/ jxufe（酱菜红，暖白 + 江财红强调）。
- * 用户可选四档：system（跟随系统）/ light / dark / jxufe；localStorage key 仍是 `theme`。
+ * 三套主题：light（白天）/ dark（夜间）/ jufe（酱菜红，暖白 + 江财红强调）。
+ * 用户可选四档：system（跟随系统）/ light / dark / jufe；localStorage key 仍是 `theme`。
  *
  * 老值兼容（避免老用户浏览器里的旧值把页面变成无样式）：
  * - nordic → dark
  * - github → light
- * - wxu-purple → dark
+ * - 品牌更名前的老主题 key → jufe（仅此处保留旧字母，用于迁移老 localStorage）
  * - sakura（樱花粉，已删）不做主题映射，直接回落 light
  * - 其他未知值 → system
  */
 
-export type ThemeChoice = "system" | "light" | "dark" | "jxufe"
-export type ResolvedTheme = "light" | "dark" | "jxufe"
+export type ThemeChoice = "system" | "light" | "dark" | "jufe"
+export type ResolvedTheme = "light" | "dark" | "jufe"
 
 export const THEME_STORAGE_KEY = "theme"
 
@@ -22,14 +22,14 @@ export const THEME_CHOICES: { key: ThemeChoice; label: string }[] = [
   { key: "system", label: "系统" },
   { key: "light", label: "白天" },
   { key: "dark", label: "夜间" },
-  { key: "jxufe", label: "酱菜红" },
+  { key: "jufe", label: "酱菜红" },
 ]
 
-/** 旧主题名 → 新四档（nordic / github / wxu-purple 三个别名；sakura 单独回落） */
+/** 旧主题名 → 新四档（nordic / github 两个别名 + 品牌更名前的老 key；sakura 单独回落） */
 const LEGACY_THEME_MAP: Record<string, ThemeChoice> = {
   nordic: "dark",
   github: "light",
-  "wxu-purple": "dark",
+  jxufe: "jufe",
 }
 
 const VALID_CHOICES: ReadonlySet<string> = new Set(THEME_CHOICES.map((item) => item.key))

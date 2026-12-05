@@ -1,16 +1,16 @@
 // ==UserScript==
-// @name         JUXFE Algo OJ 同步
-// @name:zh-CN   JUXFE Algo 同步插件
-// @name:en      JUXFE Algo Sync Plugin
+// @name         JUFE Algo OJ 同步
+// @name:zh-CN   JUFE Algo 同步插件
+// @name:en      JUFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.1.4
-// @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUXFE Algo
+// @version      0.1.5
+// @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
 // @match        https://qoj.ac/*
 // @noframes
-// @updateURL    https://47.98.117.254/userscript/juxfe-algo-sync.meta.js
-// @downloadURL  https://47.98.117.254/userscript/juxfe-algo-sync.user.js
+// @updateURL    https://47.98.117.254/userscript/jufe-algo-sync.meta.js
+// @downloadURL  https://47.98.117.254/userscript/jufe-algo-sync.user.js
 // @connect      47.98.117.254
 // @connect      www.luogu.com.cn
 // @connect      qoj.ac
@@ -23,7 +23,7 @@
 (() => {
   // ../../packages/shared/src/constants.ts
   var DEFAULT_API_BASE = "https://47.98.117.254";
-  var JUXFE_AUTH_ORIGIN = "https://47.98.117.254";
+  var JUFE_AUTH_ORIGIN = "https://47.98.117.254";
   var RISK_VERSION = "2026-12-04-v1";
   var LUOGU_SYNC_ENDPOINTS = {
     authorizeCode: "/api/user/plugin/luogu/authorize-code",
@@ -36,21 +36,21 @@
     page: "/api/core/spider/luogu-sync/page"
   };
   var STORAGE_KEYS = {
-    authorization: "juxfe.luogu.authorization",
-    pendingAuthorization: "juxfe.luogu.pending-authorization",
-    startRequestId: "juxfe.luogu.start-request-id",
-    activeSession: "juxfe.luogu.active-session",
-    panelPosition: "juxfe.luogu.panel-position",
-    autoSyncHours: "juxfe.luogu.auto-sync-hours",
-    lastSuccessfulSyncAt: "juxfe.luogu.last-successful-sync-at",
-    qojAuthorization: "juxfe.qoj.authorization",
-    qojPendingAuthorization: "juxfe.qoj.pending-authorization",
-    qojStartRequestId: "juxfe.qoj.start-request-id",
-    qojActiveSession: "juxfe.qoj.active-session",
-    qojLastSuccessfulSyncAt: "juxfe.qoj.last-successful-sync-at",
-    qojPendingSync: "juxfe.qoj.pending-sync",
-    sharedAuthorization: "juxfe.sync.authorization",
-    migrationOldScriptWarned: "juxfe.migration.old-juxfe-warned"
+    authorization: "jufe.luogu.authorization",
+    pendingAuthorization: "jufe.luogu.pending-authorization",
+    startRequestId: "jufe.luogu.start-request-id",
+    activeSession: "jufe.luogu.active-session",
+    panelPosition: "jufe.luogu.panel-position",
+    autoSyncHours: "jufe.luogu.auto-sync-hours",
+    lastSuccessfulSyncAt: "jufe.luogu.last-successful-sync-at",
+    qojAuthorization: "jufe.qoj.authorization",
+    qojPendingAuthorization: "jufe.qoj.pending-authorization",
+    qojStartRequestId: "jufe.qoj.start-request-id",
+    qojActiveSession: "jufe.qoj.active-session",
+    qojLastSuccessfulSyncAt: "jufe.qoj.last-successful-sync-at",
+    qojPendingSync: "jufe.qoj.pending-sync",
+    sharedAuthorization: "jufe.sync.authorization",
+    migrationOldScriptWarned: "jufe.migration.old-jufe-warned"
   };
   function platformStorageKey(platform, kind) {
     if (platform === "QOJ") {
@@ -71,7 +71,7 @@
   // 相等时立即接受；不等时仍接受但记录（安全性由 state 随机 + origin 精确 + 授权码 2 分钟一次性 + PKCE 保证）。
   function evaluateAuthorizationMessage(options, event) {
     if (!event || typeof event !== "object") return { accept: false, sourceMatched: false, reason: "invalid_event" };
-    const expectedOrigin = options.expectedOrigin ?? JUXFE_AUTH_ORIGIN;
+    const expectedOrigin = options.expectedOrigin ?? JUFE_AUTH_ORIGIN;
     if (event.origin !== expectedOrigin) return { accept: false, sourceMatched: false, reason: "origin_mismatch" };
     if (!isAuthorizationMessage(event.data)) return { accept: false, sourceMatched: false, reason: "invalid_payload" };
     if (event.data.state !== options.expectedState) return { accept: false, sourceMatched: false, reason: "state_mismatch" };
@@ -85,7 +85,7 @@
       const verdict = evaluateAuthorizationMessage(options, event);
       if (!verdict.accept) return false;
       if (!verdict.sourceMatched) {
-        console.warn("JUXFE Algo: 授权消息 event.source 与 popup 不一致，按 origin+state 接受", { origin: event.origin });
+        console.warn("JUFE Algo: 授权消息 event.source 与 popup 不一致，按 origin+state 接受", { origin: event.origin });
       }
       handled = true;
       options.accept(event.data);
@@ -95,7 +95,7 @@
   function isAuthorizationMessage(value) {
     if (!value || typeof value !== "object") return false;
     const message = value;
-    return message.type === "juxfe.sync.authorized" && typeof message.state === "string" && message.state.length > 0 && typeof message.code === "string" && message.code.length > 0;
+    return message.type === "jufe.sync.authorized" && typeof message.state === "string" && message.state.length > 0 && typeof message.code === "string" && message.code.length > 0;
   }
 
   // ../../packages/shared/src/crypto/pkce.ts
@@ -456,12 +456,12 @@
     }
     start(deviceToken, body) {
       return this.#send(LUOGU_SYNC_ENDPOINTS.start, "POST", {
-        "X-Juxfe-Plugin-Token": deviceToken
+        "X-Jufe-Plugin-Token": deviceToken
       }, body, parseStartResponse);
     }
     status(sessionToken) {
       return this.#send(LUOGU_SYNC_ENDPOINTS.status, "GET", {
-        "X-Juxfe-Sync-Session": sessionToken
+        "X-Jufe-Sync-Session": sessionToken
       }, void 0, parseStatusResponse);
     }
     exchangeToken(body) {
@@ -496,7 +496,7 @@
     }
     uploadPage(sessionToken, body) {
       return this.#send(LUOGU_SYNC_ENDPOINTS.page, "POST", {
-        "X-Juxfe-Sync-Session": sessionToken
+        "X-Jufe-Sync-Session": sessionToken
       }, body, parsePageResponse);
     }
     async #send(path, method, authorizationHeaders, body, parse, retry = true) {
@@ -1106,14 +1106,14 @@ button { font: inherit; cursor: pointer; border: 0; }
 .capsule-status[data-state="cooldown"] { border-style: dashed; background: transparent; }
 .capsule-status[data-state="recoverable-error"] { border-radius: 2px; background: transparent; transform: rotate(45deg); }
 .capsule-status[data-state="blocking-error"] { border-width: 3px 2px 2px; border-radius: 2px 2px 50% 50%; background: transparent; }
-.capsule-status[data-active="true"] { border-color: rgb(255 255 255 / 38%); border-top-color: white; border-radius: 50%; background: transparent; animation: juxfe-spin 700ms linear infinite; }
-@keyframes juxfe-spin { to { transform: rotate(360deg); } }
+.capsule-status[data-active="true"] { border-color: rgb(255 255 255 / 38%); border-top-color: white; border-radius: 50%; background: transparent; animation: jufe-spin 700ms linear infinite; }
+@keyframes jufe-spin { to { transform: rotate(360deg); } }
 .card { box-sizing: border-box; position: absolute; top: 0; width: min(300px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; padding: 16px; border: 1px solid rgb(148 163 184 / 35%); border-radius: 14px; background: rgb(255 255 255 / 96%); box-shadow: 0 18px 50px rgb(15 23 42 / 22%); backdrop-filter: blur(14px); opacity: 0; transition: opacity 180ms cubic-bezier(.23,1,.32,1), transform 180ms cubic-bezier(.23,1,.32,1); }
-.root[data-side="left"] .card { left: 12px; transform: translate(-6px, var(--juxfe-card-offset-y, 0px)) scale(.96); transform-origin: top left; }
-.root[data-side="right"] .card { right: 12px; transform: translate(6px, var(--juxfe-card-offset-y, 0px)) scale(.96); transform-origin: top right; }
-.root .card.is-visible { opacity: 1; transform: translate(0, var(--juxfe-card-offset-y, 0px)) scale(1); }
-.root[data-side="left"] .card.is-closing { opacity: 0; transform: translate(-6px, var(--juxfe-card-offset-y, 0px)) scale(.96); }
-.root[data-side="right"] .card.is-closing { opacity: 0; transform: translate(6px, var(--juxfe-card-offset-y, 0px)) scale(.96); }
+.root[data-side="left"] .card { left: 12px; transform: translate(-6px, var(--jufe-card-offset-y, 0px)) scale(.96); transform-origin: top left; }
+.root[data-side="right"] .card { right: 12px; transform: translate(6px, var(--jufe-card-offset-y, 0px)) scale(.96); transform-origin: top right; }
+.root .card.is-visible { opacity: 1; transform: translate(0, var(--jufe-card-offset-y, 0px)) scale(1); }
+.root[data-side="left"] .card.is-closing { opacity: 0; transform: translate(-6px, var(--jufe-card-offset-y, 0px)) scale(.96); }
+.root[data-side="right"] .card.is-closing { opacity: 0; transform: translate(6px, var(--jufe-card-offset-y, 0px)) scale(.96); }
 .card[hidden] { display: none; }
 .heading { margin: 0 0 8px; font-weight: 700; }
 .status { min-height: 42px; margin: 0 0 4px; color: #475569; }
@@ -1137,24 +1137,24 @@ button { font: inherit; cursor: pointer; border: 0; }
   var CAPSULE_CSS_HEIGHT = 96;
   var ERROR_COPY = {
     LUOGU_LOGIN_REQUIRED: "\u8BF7\u5148\u767B\u5F55\u6D1B\u8C37",
-    CONNECT_REQUIRED: "\u8BF7\u91CD\u65B0\u8FDE\u63A5 JUXFE Algo",
-    TOKEN_EXPIRED: "\u8FDE\u63A5\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5 JUXFE Algo",
-    RISK_REACCEPT_REQUIRED: "\u8BF7\u5728 JUXFE Algo \u786E\u8BA4\u540C\u6B65\u98CE\u9669\u540E\u91CD\u8BD5",
-    LUOGU_UID_MISMATCH: "\u5F53\u524D\u767B\u5F55\u8D26\u53F7\u4E0E JUXFE Algo \u7ED1\u5B9A\u4E0D\u4E00\u81F4\uFF0C\u540C\u6B65\u65F6\u5C06\u4EE5 JUXFE Algo \u7ED1\u5B9A\u4E3A\u51C6",
+    CONNECT_REQUIRED: "\u8BF7\u91CD\u65B0\u8FDE\u63A5 JUFE Algo",
+    TOKEN_EXPIRED: "\u8FDE\u63A5\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5 JUFE Algo",
+    RISK_REACCEPT_REQUIRED: "\u8BF7\u5728 JUFE Algo \u786E\u8BA4\u540C\u6B65\u98CE\u9669\u540E\u91CD\u8BD5",
+    LUOGU_UID_MISMATCH: "\u5F53\u524D\u767B\u5F55\u8D26\u53F7\u4E0E JUFE Algo \u7ED1\u5B9A\u4E0D\u4E00\u81F4\uFF0C\u540C\u6B65\u65F6\u5C06\u4EE5 JUFE Algo \u7ED1\u5B9A\u4E3A\u51C6",
     LUOGU_UID_ALREADY_BOUND: "\u8BE5\u6D1B\u8C37\u8D26\u53F7\u5DF2\u88AB\u4F7F\u7528\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458",
     SUBMIT_OWNER_CONFLICT: "\u63D0\u4EA4\u5F52\u5C5E\u51B2\u7A81\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458",
     SYNC_COOLDOWN: "\u8BF7\u7A0D\u540E\u518D\u540C\u6B65",
     SYNC_IN_PROGRESS: "\u540C\u6B65\u6B63\u5728\u542F\u52A8\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5",
     SESSION_EXPIRED: "\u540C\u6B65\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u7A0D\u540E\u91CD\u65B0\u5F00\u59CB",
-    LUOGU_LAYOUT_CHANGED: "\u8BF7\u66F4\u65B0 JUXFE Algo \u540C\u6B65\u63D2\u4EF6",
+    LUOGU_LAYOUT_CHANGED: "\u8BF7\u66F4\u65B0 JUFE Algo \u540C\u6B65\u63D2\u4EF6",
     LUOGU_RECORDS_CHANGED: "\u8BB0\u5F55\u6B63\u5728\u53D8\u5316\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5",
     LUOGU_BINDING_INVALID_REMOVED: "\u539F\u6D1B\u8C37\u7ED1\u5B9A\u65E0\u6548\uFF0C\u76F8\u5173\u6570\u636E\u5DF2\u6E05\u7406\uFF0C\u8BF7\u91CD\u65B0\u7ED1\u5B9A",
     LUOGU_PAGE_UNAVAILABLE: "\u6D1B\u8C37\u6682\u65F6\u65E0\u6CD5\u8BBF\u95EE\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5",
     QOJ_LOGIN_REQUIRED: "\u8BF7\u5148\u767B\u5F55 QOJ",
-    QOJ_BINDING_REQUIRED: "\u8BF7\u5148\u5728 JUXFE Algo \u7ED1\u5B9A QOJ \u8D26\u53F7",
+    QOJ_BINDING_REQUIRED: "\u8BF7\u5148\u5728 JUFE Algo \u7ED1\u5B9A QOJ \u8D26\u53F7",
     QOJ_ACCOUNT_MISMATCH: "\u5F53\u524D QOJ \u8D26\u53F7\u4E0E\u540C\u6B65\u8D26\u53F7\u4E0D\u4E00\u81F4",
     QOJ_SERVER_STALE: "\u540C\u6B65\u670D\u52A1\u8FD8\u4E0D\u80FD\u5199\u5165 QOJ \u8BB0\u5F55",
-    QOJ_LAYOUT_CHANGED: "\u8BF7\u66F4\u65B0 JUXFE Algo \u540C\u6B65\u63D2\u4EF6",
+    QOJ_LAYOUT_CHANGED: "\u8BF7\u66F4\u65B0 JUFE Algo \u540C\u6B65\u63D2\u4EF6",
     QOJ_PAGE_UNAVAILABLE: "QOJ \u9875\u9762\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5728\u6D4F\u89C8\u5668\u5B8C\u6210\u9A8C\u8BC1\u540E\u7EE7\u7EED",
     QOJ_RECORDS_CHANGED: "QOJ \u8BB0\u5F55\u6B63\u5728\u53D8\u5316\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5",
     SYNC_RESPONSE_INVALID: "\u540C\u6B65\u670D\u52A1\u8FD4\u56DE\u5F02\u5E38\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5",
@@ -1164,7 +1164,7 @@ button { font: inherit; cursor: pointer; border: 0; }
   };
   function mountFloatingPanel(options) {
     const host = options.document.createElement("div");
-    host.dataset.juxfeLuoguSync = "";
+    host.dataset.jufeLuoguSync = "";
     const shadowRoot = host.attachShadow({ mode: "open" });
     const style = options.document.createElement("style");
     style.textContent = FLOATING_PANEL_STYLES;
@@ -1173,15 +1173,15 @@ button { font: inherit; cursor: pointer; border: 0; }
     host.dataset.side = "right";
     root.dataset.side = "right";
     const capsule = button(options.document, "", "capsule");
-    const capsuleLabel = element(options.document, "span", "capsule-label", "JUXFE Algo \u540C\u6B65");
+    const capsuleLabel = element(options.document, "span", "capsule-label", "JUFE Algo \u540C\u6B65");
     const capsuleStatus = element(options.document, "span", "capsule-status");
     capsuleStatus.setAttribute("aria-hidden", "true");
     capsule.append(capsuleLabel, capsuleStatus);
     capsule.setAttribute("aria-expanded", "false");
     const card = element(options.document, "section", "card");
     card.hidden = true;
-    card.setAttribute("aria-label", "JUXFE Algo \u540C\u6B65\u63D2\u4EF6");
-    const heading = element(options.document, "h2", "heading", "JUXFE Algo \u540C\u6B65\u63D2\u4EF6");
+    card.setAttribute("aria-label", "JUFE Algo \u540C\u6B65\u63D2\u4EF6");
+    const heading = element(options.document, "h2", "heading", "JUFE Algo \u540C\u6B65\u63D2\u4EF6");
     const status = element(options.document, "p", "status");
     status.setAttribute("aria-live", "polite");
     const lastSync = element(options.document, "p", "last-sync");
@@ -1206,7 +1206,7 @@ button { font: inherit; cursor: pointer; border: 0; }
     settingsLabel.append(autoSyncHours);
     settings.append(settingsLabel);
     const actions = element(options.document, "div", "actions");
-    const primary = button(options.document, "\u8FDE\u63A5 JUXFE Algo", "action");
+    const primary = button(options.document, "\u8FDE\u63A5 JUFE Algo", "action");
     primary.dataset.action = "connect";
     const checkUpdate = button(options.document, "\u68C0\u67E5\u66F4\u65B0", "close");
     checkUpdate.dataset.action = "check-update";
@@ -1244,9 +1244,9 @@ button { font: inherit; cursor: pointer; border: 0; }
       const capsuleDimensions = capsuleSize();
       const offsetY = clamp(position.offsetY, 0, Math.max(0, size.height - capsuleDimensions.height));
       host.dataset.side = position.side;
-      host.style.setProperty("--juxfe-offset-y", `${offsetY}px`);
+      host.style.setProperty("--jufe-offset-y", `${offsetY}px`);
       root.dataset.side = position.side;
-      root.style.setProperty("--juxfe-offset-y", `${offsetY}px`);
+      root.style.setProperty("--jufe-offset-y", `${offsetY}px`);
       root.style.transform = restingTransform(position.side, offsetY, size.width, capsuleDimensions.width);
       currentPosition = { side: position.side, offsetY };
       hasExplicitPosition = true;
@@ -1441,7 +1441,7 @@ button { font: inherit; cursor: pointer; border: 0; }
         const capsuleState = capsuleStateDetails(state);
         capsuleStatus.dataset.state = capsuleState.token;
         capsuleStatus.dataset.active = String(capsuleState.active);
-        capsule.setAttribute("aria-label", `JUXFE Algo \u540C\u6B65\uFF0C${capsuleState.label}`);
+        capsule.setAttribute("aria-label", `JUFE Algo \u540C\u6B65\uFF0C${capsuleState.label}`);
         progress.hidden = state.phase !== "starting" && state.phase !== "syncing" && state.phase !== "completed";
         if (determinate) {
           progress.value = Math.min(100, Math.max(0, state.processedPages / state.totalPages * 100));
@@ -1472,7 +1472,7 @@ button { font: inherit; cursor: pointer; border: 0; }
       }
       const needsConnect = state.phase === "disconnected" || state.errorCode === "CONNECT_REQUIRED" || state.errorCode === "TOKEN_EXPIRED" || state.errorCode === "RISK_REACCEPT_REQUIRED" || state.errorCode === "LUOGU_BINDING_INVALID_REMOVED";
       primary.dataset.action = needsConnect ? "connect" : "sync";
-      primary.textContent = needsConnect ? "\u8FDE\u63A5 JUXFE Algo" : "\u540C\u6B65";
+      primary.textContent = needsConnect ? "\u8FDE\u63A5 JUFE Algo" : "\u540C\u6B65";
     };
     update(state);
     return {
@@ -1502,11 +1502,11 @@ button { font: inherit; cursor: pointer; border: 0; }
       }
     };
     function keepCardInViewport() {
-      card.style.removeProperty("--juxfe-card-offset-y");
+      card.style.removeProperty("--jufe-card-offset-y");
       const rect = card.getBoundingClientRect();
       const height = viewport().height;
       const offsetY = clamp(0, 12 - rect.top, height - 12 - rect.bottom);
-      card.style.setProperty("--juxfe-card-offset-y", `${offsetY}px`);
+      card.style.setProperty("--jufe-card-offset-y", `${offsetY}px`);
     }
   }
   function restingTransform(side, offsetY, viewportWidth, width) {
@@ -1546,9 +1546,9 @@ button { font: inherit; cursor: pointer; border: 0; }
     if (state.errorCode && state.phase !== "cooldown") return ERROR_COPY[state.errorCode];
     switch (state.phase) {
       case "disconnected":
-        return state.luoguUid ? `${accountLabel} ${state.luoguUid} \xB7 \u672A\u8FDE\u63A5 JUXFE Algo` : "\u672A\u8FDE\u63A5 JUXFE Algo";
+        return state.luoguUid ? `${accountLabel} ${state.luoguUid} \xB7 \u672A\u8FDE\u63A5 JUFE Algo` : "\u672A\u8FDE\u63A5 JUFE Algo";
       case "ready":
-        return `${accountLabel} ${state.luoguUid ?? "-"} \xB7 \u5DF2\u8FDE\u63A5 JUXFE Algo`;
+        return `${accountLabel} ${state.luoguUid ?? "-"} \xB7 \u5DF2\u8FDE\u63A5 JUFE Algo`;
       case "starting":
         return "\u6B63\u5728\u5F00\u59CB\u540C\u6B65";
       case "syncing":
@@ -1754,7 +1754,7 @@ button { font: inherit; cursor: pointer; border: 0; }
   }
   function fetchQojPageInDocument(document, url, timeoutMs = 2e4) {
     return new Promise((resolve, reject) => {
-      const id = `juxfe-qoj-${Math.random().toString(36).slice(2)}`;
+      const id = `jufe-qoj-${Math.random().toString(36).slice(2)}`;
       const holder = document.createElement("textarea");
       holder.id = id;
       holder.hidden = true;
@@ -1810,8 +1810,8 @@ button { font: inherit; cursor: pointer; border: 0; }
   function createGmTransport(gm) {
     return {
       request: (request) => new Promise((resolve, reject) => {
-        if (new URL(request.url).origin !== JUXFE_AUTH_ORIGIN) {
-          reject(new Error("JUXFE Algo transport only permits the configured origin"));
+        if (new URL(request.url).origin !== JUFE_AUTH_ORIGIN) {
+          reject(new Error("JUFE Algo transport only permits the configured origin"));
           return;
         }
         try {
@@ -1831,8 +1831,8 @@ button { font: inherit; cursor: pointer; border: 0; }
       })
     };
   }
-  var USERSCRIPT_UPDATE_URL = "https://47.98.117.254/userscript/juxfe-algo-sync.meta.js";
-  var USERSCRIPT_DOWNLOAD_URL = "https://47.98.117.254/userscript/juxfe-algo-sync.user.js";
+  var USERSCRIPT_UPDATE_URL = "https://47.98.117.254/userscript/jufe-algo-sync.meta.js";
+  var USERSCRIPT_DOWNLOAD_URL = "https://47.98.117.254/userscript/jufe-algo-sync.user.js";
   function checkUserscriptUpdate(gm, currentVersion, now = Date.now) {
     return new Promise((resolve, reject) => {
       gm.xmlHttpRequest({
@@ -1936,7 +1936,7 @@ button { font: inherit; cursor: pointer; border: 0; }
         } catch (error) {
           // 400 INVALID_STATE：state 非法说明本次连接状态已坏，立即停止并提示重新连接。
           if (error instanceof SyncApiError && error.status === 400) {
-            failAttempt("连接状态已失效，请重新连接 JUXFE Algo。");
+            failAttempt("连接状态已失效，请重新连接 JUFE Algo。");
             return;
           }
           // 其余（网络错误 / 429 CLAIM_RATE_LIMITED / 5xx）：退避后重试，不打断 postMessage 快路径。
@@ -1962,10 +1962,10 @@ button { font: inherit; cursor: pointer; border: 0; }
       const listener = (event) => {
         if (receive(event)) return;
         // F7：denied 同样只要求 origin 精确 + state 匹配；event.source 不再硬校验。
-        if (event.origin !== JUXFE_AUTH_ORIGIN) return;
+        if (event.origin !== JUFE_AUTH_ORIGIN) return;
         const denied = event.data;
-        if (!denied || typeof denied !== "object" || denied.type !== "juxfe.sync.denied" || denied.state !== pending.state) return;
-        failAttempt(denied.code === "USER_CANCELLED" ? "已取消授权" : "授权未完成，请重新连接 JUXFE Algo。");
+        if (!denied || typeof denied !== "object" || denied.type !== "jufe.sync.denied" || denied.state !== pending.state) return;
+        failAttempt(denied.code === "USER_CANCELLED" ? "已取消授权" : "授权未完成，请重新连接 JUFE Algo。");
       };
       options.window.addEventListener("message", listener);
       removeListener = () => options.window.removeEventListener("message", listener);
@@ -1992,14 +1992,14 @@ button { font: inherit; cursor: pointer; border: 0; }
         await options.storage.set(platformStorageKey(pending.platform === "QOJ" ? "LuoGu" : "QOJ", "authorization"), authorization);
       } catch {
         await clearPendingAuthorization();
-        reportError("\u6388\u6743\u672A\u5B8C\u6210\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5 JUXFE Algo\u3002");
+        reportError("\u6388\u6743\u672A\u5B8C\u6210\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5 JUFE Algo\u3002");
         return;
       }
       await clearPendingAuthorization();
       try {
         await options.onAuthorized();
       } catch {
-        reportError("\u5DF2\u8FDE\u63A5 JUXFE Algo\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5\u540C\u6B65\u3002");
+        reportError("\u5DF2\u8FDE\u63A5 JUFE Algo\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5\u540C\u6B65\u3002");
       }
     };
     const reportError = (message) => options.onError?.(message);
@@ -2013,10 +2013,10 @@ button { font: inherit; cursor: pointer; border: 0; }
     };
     const openPopup = () => {
       // F7：固定 window name 会复用旧弹窗（opener 可能指向已刷新的旧页面），每次用唯一名字保证新窗口。
-      const popupName = "juxfe-authorize-" + Math.random().toString(36).slice(2, 10);
+      const popupName = "jufe-authorize-" + Math.random().toString(36).slice(2, 10);
       const popup = options.window.open("about:blank", popupName, "popup=yes,width=520,height=720");
       if (!popup) {
-        reportError("\u65E0\u6CD5\u6253\u5F00\u6388\u6743\u7A97\u53E3\u3002\u8BF7\u5141\u8BB8\u5F39\u7A97\u540E\u91CD\u65B0\u8FDE\u63A5 JUXFE Algo\u3002");
+        reportError("\u65E0\u6CD5\u6253\u5F00\u6388\u6743\u7A97\u53E3\u3002\u8BF7\u5141\u8BB8\u5F39\u7A97\u540E\u91CD\u65B0\u8FDE\u63A5 JUFE Algo\u3002");
         return void 0;
       }
       return popup;
@@ -2052,7 +2052,7 @@ button { font: inherit; cursor: pointer; border: 0; }
         popup.location.href = `${DEFAULT_API_BASE}/plugin/sync/authorize?${query}`;
       } catch {
         popup.close();
-        reportError(options.platform === "QOJ" ? "\u65E0\u6CD5\u8FDE\u63A5 JUXFE Algo\u3002\u8BF7\u786E\u8BA4\u5DF2\u767B\u5F55 QOJ \u540E\u91CD\u65B0\u8FDE\u63A5\u3002" : "\u65E0\u6CD5\u8FDE\u63A5 JUXFE Algo\u3002\u8BF7\u786E\u8BA4\u5DF2\u767B\u5F55\u6D1B\u8C37\u540E\u91CD\u65B0\u8FDE\u63A5\u3002");
+        reportError(options.platform === "QOJ" ? "\u65E0\u6CD5\u8FDE\u63A5 JUFE Algo\u3002\u8BF7\u786E\u8BA4\u5DF2\u767B\u5F55 QOJ \u540E\u91CD\u65B0\u8FDE\u63A5\u3002" : "\u65E0\u6CD5\u8FDE\u63A5 JUFE Algo\u3002\u8BF7\u786E\u8BA4\u5DF2\u767B\u5F55\u6D1B\u8C37\u540E\u91CD\u65B0\u8FDE\u63A5\u3002");
       }
     };
     return {
@@ -2067,7 +2067,7 @@ button { font: inherit; cursor: pointer; border: 0; }
           await continueConnect(popup, await resolveLuoguUid());
         } catch {
           popup.close();
-          reportError(options.platform === "QOJ" ? "\u8BF7\u5148\u767B\u5F55 QOJ \u540E\u91CD\u65B0\u8FDE\u63A5 JUXFE Algo\u3002" : "\u8BF7\u5148\u767B\u5F55\u6D1B\u8C37\u540E\u91CD\u65B0\u8FDE\u63A5 JUXFE Algo\u3002");
+          reportError(options.platform === "QOJ" ? "\u8BF7\u5148\u767B\u5F55 QOJ \u540E\u91CD\u65B0\u8FDE\u63A5 JUFE Algo\u3002" : "\u8BF7\u5148\u767B\u5F55\u6D1B\u8C37\u540E\u91CD\u65B0\u8FDE\u63A5 JUFE Algo\u3002");
         }
       },
       resumePending: async () => {
@@ -2097,7 +2097,7 @@ button { font: inherit; cursor: pointer; border: 0; }
   }
 
   // src/version.ts
-  var CLIENT_VERSION = "0.1.4";
+  var CLIENT_VERSION = "0.1.5";
 
   // src/main.ts
   function initializeUserscript(runner) {
@@ -2122,7 +2122,7 @@ button { font: inherit; cursor: pointer; border: 0; }
       platform,
       onState: (state) => panel.update(state),
       confirmUidMismatch: async (loggedInUid, remoteUid) => window2.confirm(
-        platform === "QOJ" ? `\u5F53\u524D\u767B\u5F55 QOJ \u7528\u6237 ${loggedInUid} \u4E0E\u5DF2\u6388\u6743\u7528\u6237 ${remoteUid} \u4E0D\u4E00\u81F4\uFF0C\u5C06\u4EE5\u5DF2\u6388\u6743\u7528\u6237 ${remoteUid} \u4E3A\u51C6\u3002\u662F\u5426\u7EE7\u7EED\uFF1F` : `\u5F53\u524D\u767B\u5F55\u6D1B\u8C37 UID ${loggedInUid} \u4E0E JUXFE Algo \u7ED1\u5B9A UID ${remoteUid} \u4E0D\u4E00\u81F4\uFF0C\u5C06\u4EE5 JUXFE Algo \u7ED1\u5B9A UID ${remoteUid} \u4E3A\u51C6\u3002\u662F\u5426\u7EE7\u7EED\uFF1F`
+        platform === "QOJ" ? `\u5F53\u524D\u767B\u5F55 QOJ \u7528\u6237 ${loggedInUid} \u4E0E\u5DF2\u6388\u6743\u7528\u6237 ${remoteUid} \u4E0D\u4E00\u81F4\uFF0C\u5C06\u4EE5\u5DF2\u6388\u6743\u7528\u6237 ${remoteUid} \u4E3A\u51C6\u3002\u662F\u5426\u7EE7\u7EED\uFF1F` : `\u5F53\u524D\u767B\u5F55\u6D1B\u8C37 UID ${loggedInUid} \u4E0E JUFE Algo \u7ED1\u5B9A UID ${remoteUid} \u4E0D\u4E00\u81F4\uFF0C\u5C06\u4EE5 JUFE Algo \u7ED1\u5B9A UID ${remoteUid} \u4E3A\u51C6\u3002\u662F\u5426\u7EE7\u7EED\uFF1F`
       )
     });
     const authorization = createGmAuthorization({
@@ -2158,7 +2158,7 @@ button { font: inherit; cursor: pointer; border: 0; }
         void beginSync();
       },
       onCheckUpdate: async () => {
-        const popup = window2.open("about:blank", "juxfe-luogu-update", "popup,width=520,height=720");
+        const popup = window2.open("about:blank", "jufe-luogu-update", "popup,width=520,height=720");
         try {
           const result = await checkUserscriptUpdate(gm, CLIENT_VERSION);
           if (result.kind === "latest") {
@@ -2179,7 +2179,7 @@ button { font: inherit; cursor: pointer; border: 0; }
     panel.update(runner.state);
     try {
       if (!(await adapter.storage.get(STORAGE_KEYS.migrationOldScriptWarned))) {
-        window2.alert("JUXFE Algo 同步插件已启用。\n如果你之前安装过 JUXFE Algo 同步脚本，请先在 Tampermonkey 中删除旧脚本，避免两个脚本重复同步。");
+        window2.alert("JUFE Algo 同步插件已启用。\n如果你之前安装过 JUFE Algo 同步脚本，请先在 Tampermonkey 中删除旧脚本，避免两个脚本重复同步。");
         await adapter.storage.set(STORAGE_KEYS.migrationOldScriptWarned, true);
       }
     } catch {

@@ -1,8 +1,8 @@
 /*
- * JUXFE Algo 主题 token（v11 基线，2026-12-04）
+ * JUFE Algo 主题 token（v11 基线，2026-12-04）
  *
  * 规格来源：docs/前端ui重构与后端小改/prototype/layout-v11.html
- * 三套主题：白天 light / 夜间 dark / 酱菜红 jxufe（暖白 + 江财红强调）。
+ * 三套主题：白天 light / 夜间 dark / 酱菜红 jufe（暖白 + 江财红强调）。
  * 换肤由 <html data-theme> 控制；默认跟随系统，由 src/utils/theme.ts 解析。
  *
  * 「酱菜红」主题 = 暖白纸感 + 江财红强调（v3，2026-12-05 二次验收反馈定稿）：
@@ -117,7 +117,7 @@ html[data-theme="dark"] {
   --shadow: none;
 }
 
-html[data-theme="jxufe"] {
+html[data-theme="jufe"] {
   color-scheme: light;
 
   /* 暖白纸感底色：不是纯白（避免“太白”），更不是黑底（黑 + 红显脏） */

@@ -8,7 +8,7 @@
 
 import { shanghaiDateParts } from "./date"
 
-export const CULTURE_UPDATED_EVENT = "juxfe:culture-updated"
+export const CULTURE_UPDATED_EVENT = "jufe:culture-updated"
 
 /** 置顶上限（spec §9.2：最多 3 篇，后端 service 校验） */
 export const CULTURE_MAX_PINNED = 3

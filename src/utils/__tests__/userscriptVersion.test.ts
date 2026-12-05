@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest"
  * 油猴脚本版本三处一致 + 关键契约常量守护。
  *
  * 脚本是上游构建产物（只改常量），版本号散落在三个地方：
- *   1) public/userscript/juxfe-algo-sync.meta.js 的 @version（Tampermonkey 自动更新的单一版本源）
- *   2) public/userscript/juxfe-algo-sync.user.js 的 @version（安装时的元数据）
+ *   1) public/userscript/jufe-algo-sync.meta.js 的 @version（Tampermonkey 自动更新的单一版本源）
+ *   2) public/userscript/jufe-algo-sync.user.js 的 @version（安装时的元数据）
  *   3) .user.js 内 CLIENT_VERSION（随同步请求上报给服务端）
  * 任何一处漏改都会导致「自动更新不触发」或「服务端版本校验失败」，所以用单测锁死。
  */
@@ -18,8 +18,8 @@ const readScript = (name: string): string =>
     "utf8",
   )
 
-const USER_JS = readScript("juxfe-algo-sync.user.js")
-const META_JS = readScript("juxfe-algo-sync.meta.js")
+const USER_JS = readScript("jufe-algo-sync.user.js")
+const META_JS = readScript("jufe-algo-sync.meta.js")
 
 /** 取 UserScript 元数据块里的 @version */
 const metadataVersion = (source: string): string => {
@@ -54,7 +54,7 @@ describe("userscript 版本一致性", () => {
 describe("userscript 关键契约常量", () => {
   it("API base 与授权页指向线上站点", () => {
     expect(USER_JS).toContain('var DEFAULT_API_BASE = "https://47.98.117.254";')
-    expect(USER_JS).toContain('var JUXFE_AUTH_ORIGIN = "https://47.98.117.254";')
+    expect(USER_JS).toContain('var JUFE_AUTH_ORIGIN = "https://47.98.117.254";')
     expect(USER_JS).toContain("/plugin/sync/authorize?")
   })
 
@@ -74,9 +74,9 @@ describe("userscript 关键契约常量", () => {
     }
   })
 
-  it("插件鉴权 Header 使用 JUXFE 前缀（与后端 B3 一致）", () => {
-    expect(USER_JS).toContain('"X-Juxfe-Plugin-Token"')
-    expect(USER_JS).toContain('"X-Juxfe-Sync-Session"')
+  it("插件鉴权 Header 使用 JUFE 前缀（与后端 B3 一致）", () => {
+    expect(USER_JS).toContain('"X-Jufe-Plugin-Token"')
+    expect(USER_JS).toContain('"X-Jufe-Sync-Session"')
     expect(USER_JS).not.toContain("X-GoAlgo")
   })
 
@@ -87,8 +87,8 @@ describe("userscript 关键契约常量", () => {
   })
 
   it("postMessage 消息类型与授权页一致", () => {
-    expect(USER_JS).toContain('"juxfe.sync.authorized"')
-    expect(USER_JS).toContain('"juxfe.sync.denied"')
+    expect(USER_JS).toContain('"jufe.sync.authorized"')
+    expect(USER_JS).toContain('"jufe.sync.denied"')
   })
 
   it("D14：脚本不读取 document.cookie", () => {
@@ -99,7 +99,7 @@ describe("userscript 关键契约常量", () => {
   it("不再残留旧 GoAlgo 品牌 / 域名 / GM 存储前缀", () => {
     expect(USER_JS.toLowerCase()).not.toContain("goalgo")
     expect(USER_JS).not.toContain("zhiyuansofts")
-    expect(USER_JS).toContain('"juxfe.')
+    expect(USER_JS).toContain('"jufe.')
   })
 
   it("@match / @connect / 更新地址指向新站点", () => {
@@ -112,10 +112,10 @@ describe("userscript 关键契约常量", () => {
       expect(USER_JS).toContain(match)
     }
     expect(META_JS).toContain(
-      "// @updateURL    https://47.98.117.254/userscript/juxfe-algo-sync.meta.js",
+      "// @updateURL    https://47.98.117.254/userscript/jufe-algo-sync.meta.js",
     )
     expect(META_JS).toContain(
-      "// @downloadURL  https://47.98.117.254/userscript/juxfe-algo-sync.user.js",
+      "// @downloadURL  https://47.98.117.254/userscript/jufe-algo-sync.user.js",
     )
     expect(META_JS).toContain("// @connect      47.98.117.254")
     expect(META_JS).toContain("// @connect      qoj.ac")
@@ -131,8 +131,8 @@ describe("userscript 关键契约常量", () => {
   })
 
   it("弹窗每次使用唯一 window name（F7：避免复用旧弹窗导致 opener 指向旧页面）", () => {
-    expect(USER_JS).toContain('"juxfe-authorize-" + Math.random()')
-    expect(USER_JS).not.toContain('"juxfe-luogu-authorize"')
+    expect(USER_JS).toContain('"jufe-authorize-" + Math.random()')
+    expect(USER_JS).not.toContain('"jufe-luogu-authorize"')
   })
 
   it("授权码轮询兜底（F9）：claim-code 端点与轮询参数存在", () => {

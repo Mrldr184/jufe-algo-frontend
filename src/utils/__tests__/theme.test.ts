@@ -13,13 +13,13 @@ describe("theme choice 归一（三套主题 + 旧值兼容）", () => {
     expect(normalizeThemeChoice("system")).toBe("system")
     expect(normalizeThemeChoice("light")).toBe("light")
     expect(normalizeThemeChoice("dark")).toBe("dark")
-    expect(normalizeThemeChoice("jxufe")).toBe("jxufe")
+    expect(normalizeThemeChoice("jufe")).toBe("jufe")
   })
 
-  it("旧主题名只保留 3 个别名", () => {
+  it("旧主题名只保留 2 个别名 + 品牌更名前的老 key", () => {
     expect(normalizeThemeChoice("nordic")).toBe("dark")
     expect(normalizeThemeChoice("github")).toBe("light")
-    expect(normalizeThemeChoice("wxu-purple")).toBe("dark")
+    expect(normalizeThemeChoice("jxufe")).toBe("jufe")
   })
 
   it("sakura 已删，直接回落 light", () => {
@@ -36,8 +36,8 @@ describe("theme choice 归一（三套主题 + 旧值兼容）", () => {
   it("system 跟随系统偏好解析为 light / dark", () => {
     expect(resolveTheme("system", false)).toBe("light")
     expect(resolveTheme("system", true)).toBe("dark")
-    expect(resolveTheme("jxufe", false)).toBe("jxufe")
-    expect(resolveTheme("jxufe", true)).toBe("jxufe")
+    expect(resolveTheme("jufe", false)).toBe("jufe")
+    expect(resolveTheme("jufe", true)).toBe("jufe")
   })
 
   it("读取 / 写入使用 localStorage key theme，storage 抛错时安全兜底", () => {
@@ -49,9 +49,9 @@ describe("theme choice 归一（三套主题 + 旧值兼容）", () => {
       },
     }
     expect(readStoredThemeChoice(storage)).toBe("system")
-    writeStoredThemeChoice("jxufe", storage)
-    expect(store.get(THEME_STORAGE_KEY)).toBe("jxufe")
-    expect(readStoredThemeChoice(storage)).toBe("jxufe")
+    writeStoredThemeChoice("jufe", storage)
+    expect(store.get(THEME_STORAGE_KEY)).toBe("jufe")
+    expect(readStoredThemeChoice(storage)).toBe("jufe")
 
     const broken = {
       getItem: () => {

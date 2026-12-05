@@ -11,7 +11,7 @@ import { SHANGHAI_OFFSET_MS, shanghaiDateParts } from "./date"
 import { isAdminRole, isCoachRole, isTeacherRole } from "./role"
 
 /** 任务数据变更事件：建 / 改（归档+新建）/ 归档 / 人工确认后统一广播 */
-export const TASK_UPDATED_EVENT = "juxfe:task-updated"
+export const TASK_UPDATED_EVENT = "jufe:task-updated"
 
 /** 广播任务数据变更（浏览器环境下安全调用） */
 export const emitTaskUpdated = (): void => {

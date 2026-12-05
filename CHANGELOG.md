@@ -6,6 +6,15 @@
 - **次版本**（如 `v1.1.2 → v1.2.0`）：加一组完整新功能。
 - **主版本**（如 `v1.x.x → v2.0.0`）：大改架构或接口不向后兼容。
 
+## 未发布（品牌更名：JUFE + JUFE 校徽替换）
+
+- 全仓库品牌统一为 **JUFE**（各大小写变体与历史文档一并替换）；保留 `*.jxufe.edu.cn` 真实学校域名与 `WUSTACM/WUST-Algo-*` 上游致谢，不把上游说成 JUFE。
+- 主题技术 key 统一为 `jufe`（`theme.ts` / `index.html` 首屏脚本 / `theme.css` 选择器 / DESIGN_SYSTEM）；旧主题 key 读取时自动映射到 `jufe`（兼容老 localStorage），已移除的旧别名不再识别。
+- 油猴脚本更名为 `public/userscript/jufe-algo-sync.{user,meta}.js`：`@updateURL/@downloadURL`、GM 存储前缀 `jufe.*`、postMessage `jufe.sync.*`、window name 与 `X-Jufe-*` Header 全部同步；版本 0.1.5，授权页品牌文案与消息接收端同步。
+- 校徽替换：`public/favicon.png`（64×64）、`public/apple-touch-icon.png`（180×180）、`public/favicon.ico`（16/32/48）由官方校徽生成；新增 `public/jufe-logo.png`（370×81 横版）、`public/jufe-emblem.png`（182×182 校徽）与 `public/jufe-logo-banner.png`（410×109 红底横版）；删除两张未引用的旧 Logo 文件；侧栏用校徽、登录页用红底横版 logo。
+- 页脚删除旧校名/旧协会表述，改为「本项目基于上游开源项目（MIT License）构建，感谢原作者贡献源码」，保留 WUST-Algo 事实致谢。
+- 文档 / 部署注释 / CI 名称同步更名；README 酱菜红截图重命名为 `v11-jufe-1440.png`。
+
 ## 未发布（v3.0.0 · v11 全量 UI 重构：换皮 + 新壳）
 
 ### 换皮验收反馈（2026-12-05）：酱菜红白底定稿 + 字体加粗
@@ -25,7 +34,7 @@
 - 重写 `App.vue`：公告条 40px 通栏置顶 + 侧栏 256 / 折叠 72 + 顶栏 64px（标题 / 副标题 / 去刷题 / 头像）+ ≤860 抽屉导航；删旧 320px 侧栏、页头与搜索框。
 - `theme.css` 重写为三套主题 token（白天 / 夜间 / 酱菜红，`html[data-theme]`），附老变量别名兼容层；新增 OJ 平台色 `--oj-*`。
 - `design-system.css` 重写为 demo 公共类 + 五断点工具类 + 老按钮兼容层；新增 `AppButton` 适配与四态组件 `EmptyState / LoadingState / ErrorState / NoPermission`。
-- `src/utils/theme.ts` 新增四档主题选择（系统 / 白天 / 夜间 / 酱菜红）与旧主题别名映射（nordic → 夜间、github → 白天、wxu-purple → 夜间；樱花粉已删）。
+- `src/utils/theme.ts` 新增四档主题选择（系统 / 白天 / 夜间 / 酱菜红）与旧主题别名映射（nordic → 夜间、github → 白天；樱花粉已删）。
 
 ### PR2 首页重画（#29，已合并）
 
@@ -130,12 +139,12 @@
 ## 未发布（阶段 2：授权码轮询兜底 + 脚本 0.1.4）
 
 - 授权回传改为「轮询为主 + postMessage 快路径」：新增匿名 `GET /api/user/plugin/luogu/claim-code?state=<43 位 state>`（GM_xmlhttpRequest `anonymous:true`、无 Cookie/无自定义 Header、GET；后端 B8 #31）。脚本打开授权页后立刻轮询：每 **1500ms** 一次，失败退避 **3000ms**，最多 **120 秒 / 60 次**；200 拿到 `code` 立即走既有 `exchangeToken`；404（还没生成/已领取/已过期）继续轮询；**400 INVALID_STATE 立即停止并提示「重新连接」**；429/5xx/网络错误退避重试。`settleAttempt` 保证 postMessage 与轮询只结算一次（同一 state 不重复换 token，成功后停轮询+移除监听）。
-- 取消处理：授权页仍发 `juxfe.sync.denied`（收不到也无妨）；脚本检测 `popup.closed === true` 后**再给 2 次轮询机会**，仍无 code 才停止并提示「已取消或授权未完成」；120 秒超时提示「授权超时，请重试」。
+- 取消处理：授权页仍发 `jufe.sync.denied`（收不到也无妨）；脚本检测 `popup.closed === true` 后**再给 2 次轮询机会**，仍无 code 才停止并提示「已取消或授权未完成」；120 秒超时提示「授权超时，请重试」。
 - 油猴脚本 0.1.3 → 0.1.4（`.user.js @version` / `.meta.js @version` / `CLIENT_VERSION` 三处同步）。
 
 ## 未发布（阶段 2：授权消息接收加固 + 脚本 0.1.3）
 
-- 修复授权弹窗复用导致 code 回不到脚本：`window.open` 的固定 window name（`juxfe-luogu-authorize`）会被浏览器复用旧弹窗（opener 可能指向已刷新的旧页面）→ 改为每次唯一名字 `juxfe-authorize-<随机串>`，保证新窗口、opener 正确。
+- 修复授权弹窗复用导致 code 回不到脚本：`window.open` 的固定 window name（`jufe-luogu-authorize`）会被浏览器复用旧弹窗（opener 可能指向已刷新的旧页面）→ 改为每次唯一名字 `jufe-authorize-<随机串>`，保证新窗口、opener 正确。
 - 放宽授权消息接收校验（Tampermonkey 沙箱下 `event.source` 可能不等于 popup）：`createAuthorizationMessageReceiver` 改为「`event.origin === 本站` + 类型/字段合法 + `state` 匹配」即接受，`event.source === popup` 降级为加分校验（相等立即接受，不等仍接受并 `console.warn` 记录）；安全性由 state 随机不可猜 + origin 精确 + 授权码 2 分钟一次性 + PKCE 保证。denied 分支同样只要求 origin + state。
 - 新增参考实现与单测：`src/utils/pluginSync.ts` 的 `evaluatePluginAuthorizationMessage` / `evaluatePluginDeniedMessage` / `isPluginAuthorizedPayload` / `isPluginDeniedPayload`（脚本内联等价逻辑），覆盖合法 / state 不匹配 / 类型不对 / origin 不对 / source 不等但其余正确 五类。
 - 油猴脚本 0.1.2 → 0.1.3（三处版本号同步）。
@@ -149,13 +158,13 @@
 
 ## 未发布（阶段 2：油猴脚本 + 静态托管）
 
-- 新增 `public/userscript/juxfe-algo-sync.user.js` / `juxfe-algo-sync.meta.js`（0.1.0，基于 goalgo 已测试构建产物只改常量）：API base 与授权页指向 `https://47.98.117.254`；端点为 `/api/user/plugin/luogu/*` 与 `/api/core/spider/luogu-sync/*`；插件 Header 改 `X-Juxfe-Plugin-Token` / `X-Juxfe-Sync-Session`；风险版本 `2026-12-04-v1`、scope `oj.sync`；消息类型 `juxfe.sync.authorized` / `juxfe.sync.denied`；GM 存储前缀 `goalgo.*` → `juxfe.*` 并在首次运行提示卸载旧 GoAlgo 脚本；删除 `document.cookie` 读取（D14，UID 只从页面解析）；「检查更新」改为读取 `.meta.js` 的 `@version`。
+- 新增 `public/userscript/jufe-algo-sync.user.js` / `jufe-algo-sync.meta.js`（0.1.0，基于 goalgo 已测试构建产物只改常量）：API base 与授权页指向 `https://47.98.117.254`；端点为 `/api/user/plugin/luogu/*` 与 `/api/core/spider/luogu-sync/*`；插件 Header 改 `X-Jufe-Plugin-Token` / `X-Jufe-Sync-Session`；风险版本 `2026-12-04-v1`、scope `oj.sync`；消息类型 `jufe.sync.authorized` / `jufe.sync.denied`；GM 存储前缀 `goalgo.*` → `jufe.*` 并在首次运行提示卸载旧 GoAlgo 脚本；删除 `document.cookie` 读取（D14，UID 只从页面解析）；「检查更新」改为读取 `.meta.js` 的 `@version`。
 - Nginx：`/userscript/` 加 `expires -1` 与 `application/javascript js` 类型；新增 `client_max_body_size 4m`；新增 `algo_plugin_token` 限流 zone（5r/m）与 `/api/user/plugin/luogu/token` 精确匹配。
 - ESLint ignores 增加 `public/**`、Prettier 忽略 `public/userscript/`；新增 `userscriptVersion.test.ts` 锁定三处版本一致与关键契约常量（API base / 端点 / Header / 风险版本 / 无 document.cookie 等）。
 
 ## 未发布（浏览器插件授权页 + 设备管理）
 
-- 新增插件授权页 `/plugin/sync/authorize`（由油猴脚本 `window.open` 弹窗打开）：解析并校验 `state` / `code_challenge` / `platform` / `oj_uid` 等 query，展示平台、OJ 账号与风险说明；确认后调 `POST /api/user/plugin/luogu/authorize-code`，再通过 `window.opener.postMessage` 回传 `juxfe.sync.authorized` / `juxfe.sync.denied`（targetOrigin 精确到本站）；query 非法、被弹窗拦截或无 opener 时给中文提示，不静默。
+- 新增插件授权页 `/plugin/sync/authorize`（由油猴脚本 `window.open` 弹窗打开）：解析并校验 `state` / `code_challenge` / `platform` / `oj_uid` 等 query，展示平台、OJ 账号与风险说明；确认后调 `POST /api/user/plugin/luogu/authorize-code`，再通过 `window.opener.postMessage` 回传 `jufe.sync.authorized` / `jufe.sync.denied`（targetOrigin 精确到本站）；query 非法、被弹窗拦截或无 opener 时给中文提示，不静默。
 - `api.ts` 新增 `API.user.plugin`（authorizeCode / listAuthorizations / revoke），兼容后端手写 Kratos 响应与旧式 `{code,data}` 包装。
 - 「修改个人资料」新增「浏览器同步插件」卡片：安装 / 更新脚本入口、三步指引、已授权设备列表（平台 / 账号 / 插件版本 / 授权时间 / 到期 / 最近使用）、撤销（二次确认）与重新授权入口。
 - 个人资料页对未绑定的洛谷 / QOJ 增加「用浏览器插件同步」引导链接（跳到插件卡片并定位）。
@@ -192,7 +201,7 @@
 
 ### 登录与安全
 
-- 彻底去掉浏览器本地存令牌和每个接口手写令牌请求头的做法，改成 **HttpOnly Cookie 会话（`juxfe_sid`）**，所有请求统一经 `httpClient`（`withCredentials: true`）发出，从根源避免 XSS 偷走登录凭证。
+- 彻底去掉浏览器本地存令牌和每个接口手写令牌请求头的做法，改成 **HttpOnly Cookie 会话（`jufe_sid`）**，所有请求统一经 `httpClient`（`withCredentials: true`）发出，从根源避免 XSS 偷走登录凭证。
 - 新增全局登录路由守卫与 `/auth/me` 启动会话恢复，接口返回 401 统一清登录态并跳回登录页；退出登录时一并重置教练标记。
 - 公告页配合后端完成 DOMPurify 二次清洗；注册表单补齐密码至少 8 位校验，清理页面里的旧邀请码提示文字。
 

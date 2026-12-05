@@ -2,11 +2,12 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <title>JUXFE - Algo</title>
+    <title>JUFE - Algo</title>
     <style>
       /* 首屏底色：主题脚本执行前先按 data-theme 铺底，避免白屏闪烁 */
       body {
@@ -18,7 +19,7 @@
       html[data-theme="dark"] body {
         background-color: oklch(20% 0 0);
       }
-      html[data-theme="jxufe"] body {
+      html[data-theme="jufe"] body {
         background-color: #faf6f4;
       }
     </style>
@@ -28,9 +29,10 @@
       ;(function () {
         try {
           var raw = localStorage.getItem("theme")
-          var legacy = { nordic: "dark", github: "light", "wxu-purple": "dark" }
+          // 品牌更名前的老主题 key 映射到新 key；其余未知值按 system 回落。
+          var legacy = { nordic: "dark", github: "light", jxufe: "jufe" }
           var choice
-          if (raw === "system" || raw === "light" || raw === "dark" || raw === "jxufe") {
+          if (raw === "system" || raw === "light" || raw === "dark" || raw === "jufe") {
             choice = raw
           } else if (raw && legacy[raw]) {
             choice = legacy[raw]

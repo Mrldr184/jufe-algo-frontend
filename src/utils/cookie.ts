@@ -17,7 +17,7 @@ export interface CookieAvailability {
 }
 
 /** 测试 Cookie 名；带固定前缀便于清理，避免与业务 Cookie 冲突 */
-export const COOKIE_PROBE_NAME = "__juxfe_cookie_probe__"
+export const COOKIE_PROBE_NAME = "__jufe_cookie_probe__"
 
 /**
  * 根据页面协议、浏览器 Cookie 开关与测试 Cookie 写入结果判定可用性。

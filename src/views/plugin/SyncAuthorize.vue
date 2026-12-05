@@ -2,7 +2,7 @@
   <div class="authorize-page">
     <div class="authorize-card">
       <header class="card-head">
-        <div class="brand">JUXFE Algo</div>
+        <div class="brand">JUFE Algo</div>
         <h1 class="card-title">浏览器同步授权</h1>
         <p class="card-sub" v-if="params">{{ platformLabel }} · 账号 {{ params.ojUid }}</p>
         <p class="card-sub" v-else>洛谷 / QOJ 提交记录同步</p>

@@ -5,16 +5,16 @@
 ## 线上是怎么跑起来的
 
 - 打包出来的静态文件 `dist/` 直接交给 **Nginx** 托管，同时开启 Vue Router history 回退（`try_files ... /index.html`），防止刷新子路由 404。
-- 所有 `/api/*` 请求由 Nginx 转给本机单进程后端 `juxfe-algo`（`127.0.0.1:8000`）并自动拼上 `/v1`：
+- 所有 `/api/*` 请求由 Nginx 转给本机单进程后端 `jufe-algo`（`127.0.0.1:8000`）并自动拼上 `/v1`：
   - `/api/user/*` → `/v1/user/*`
   - `/api/core/*` → `/v1/core/*`
   - `/api/agent/*` → `/v1/agent/*`
 - Nginx 模板里已经配好了登录/注册限流、普通 API 限流和安全响应头；一旦启用 HTTPS，旧的明文兜底站点会自动停用删掉。
-- 登录态走 HttpOnly Cookie（`juxfe_sid`），生产环境必须用 HTTPS。
+- 登录态走 HttpOnly Cookie（`jufe_sid`），生产环境必须用 HTTPS。
 
 ## 部署前确认装了什么
 
-- 后端已经先部署好（PostgreSQL、Redis、`juxfe-algo` 正常跑着）。
+- 后端已经先部署好（PostgreSQL、Redis、`jufe-algo` 正常跑着）。
 - 服务器装有 `nginx`、`gettext-base`（提供 `envsubst`）和 Node.js 22+（打包前端用）。
 
 ## 首次部署前端

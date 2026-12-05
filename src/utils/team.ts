@@ -12,7 +12,7 @@ import { shanghaiDateParts } from "./date"
 export const TEAM_MAX_MEMBERS = 10
 
 /** 团队数据变更事件：创建 / 申请 / 审批 / 移出 / 退出 / 转让 / 解散 / 改名后统一广播 */
-export const TEAM_UPDATED_EVENT = "juxfe:team-updated"
+export const TEAM_UPDATED_EVENT = "jufe:team-updated"
 
 /** 广播团队数据变更（浏览器环境下安全调用） */
 export const emitTeamUpdated = (): void => {

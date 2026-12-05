@@ -21,9 +21,9 @@
       <!-- 侧栏：公告条下方，256 / 折叠 72；≤860 变抽屉 -->
       <aside class="sidebar" aria-label="主导航">
         <div class="sb-head">
-          <span class="brand-mark" aria-hidden="true">J</span>
+          <img class="brand-mark" src="/jufe-emblem.png" alt="" aria-hidden="true" />
           <div class="sb-brand">
-            <div class="brand-txt">JUXFE Algo</div>
+            <div class="brand-txt">JUFE Algo</div>
           </div>
           <AppButton
             size="icon"
@@ -329,7 +329,7 @@ const refreshTaskState = async () => {
 
 /** 登录 / 注册页不渲染壳（demo body.no-shell） */
 const isPublicPage = computed(() => route.meta.public === true)
-const pageTitle = computed(() => String(route.meta.title || "JUXFE Algo"))
+const pageTitle = computed(() => String(route.meta.title || "JUFE Algo"))
 const pageSubtitle = computed(() => String(route.meta.subtitle || ""))
 
 /* ---------------- 公告条 ---------------- */
@@ -546,7 +546,7 @@ const handleRouteChange = () => {
 
 watch(() => route.fullPath, handleRouteChange)
 watch(pageTitle, (title) => {
-  document.title = title + " · JUXFE Algo"
+  document.title = title + " · JUFE Algo"
 })
 
 onMounted(() => {
@@ -672,13 +672,9 @@ onBeforeUnmount(() => {
 .brand-mark {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
-  background: var(--primary);
-  color: var(--primary-ink);
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 14px;
+  border-radius: 7px;
+  background: var(--card);
+  object-fit: contain;
   flex: none;
 }
 .brand-txt {

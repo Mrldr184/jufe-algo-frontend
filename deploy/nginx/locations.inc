@@ -1,4 +1,4 @@
-# 1A 起后端只有一个进程（juxfe-algo，worker 监听 127.0.0.1:8000），
+# 1A 起后端只有一个进程（jufe-algo，worker 监听 127.0.0.1:8000），
 # /api/user/、/api/core/、/api/agent/ 统一反代到同一个 API_UPSTREAM 并拼 /v1。
 # 注意：部署时只替换 API_UPSTREAM 这一个变量，nginx 自身的 $host/$remote_addr 必须原样保留。
 #

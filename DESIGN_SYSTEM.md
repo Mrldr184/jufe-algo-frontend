@@ -1,4 +1,4 @@
-# JUXFE Algo 界面设计规范（Design System · v11 基线）
+# JUFE Algo 界面设计规范（Design System · v11 基线）
 
 > 规格来源：2026-12-04 定稿的 v11 评审 demo（`docs/前端ui重构与后端小改/prototype/layout-v11.html`，内部文档目录，不随本仓库发布）。
 > 本文是本仓库视觉与布局的**唯一权威说明**：与页面注释、旧文档、旧截图冲突时，以本文为准。
@@ -19,13 +19,13 @@
 
 ### 2.1 主题切换机制
 
-- 渲染主题落在 `<html data-theme="light|dark|jxufe">`；切换逻辑在 `src/utils/theme.ts`（唯一真相源），壳里的切换器在侧栏底部。
-- 用户可选四档：`system`（跟随系统） / `light` / `dark` / `jxufe`；偏好存浏览器（key 为 `theme`，由 `theme.ts` 负责读写）。
-- 旧值兼容：`nordic → dark`、`github → light`、`wxu-purple → dark`；旧「樱花粉 sakura」已删除，**不映射**，读到直接回落 `light`；其余未知值回落 `system`。
+- 渲染主题落在 `<html data-theme="light|dark|jufe">`；切换逻辑在 `src/utils/theme.ts`（唯一真相源），壳里的切换器在侧栏底部。
+- 用户可选四档：`system`（跟随系统） / `light` / `dark` / `jufe`；偏好存浏览器（key 为 `theme`，由 `theme.ts` 负责读写）。
+- 旧值兼容：`nordic → dark`、`github → light`、旧品牌主题 key → `jufe`（读取时自动迁移）；旧「樱花粉 sakura」已删除，**不映射**，读到直接回落 `light`；其余未知值（含已移除的旧别名）回落 `system`。
 
 ### 2.2 颜色 token（三套主题）
 
-| token           | 白天 light                                                     | 夜间 dark                           | 酱菜红 jxufe                   | 用途                       |
+| token           | 白天 light                                                     | 夜间 dark                           | 酱菜红 jufe                    | 用途                       |
 | --------------- | -------------------------------------------------------------- | ----------------------------------- | ------------------------------ | -------------------------- |
 | `--bg`          | `oklch(100% 0 0)`                                              | `oklch(20% 0 0)`                    | `#faf6f4`                      | 页面底色（暖白纸张）       |
 | `--bg-2`        | `oklch(98.5% 0 0)`                                             | `oklch(22% 0 0)`                    | `#f5ecea`                      | 侧栏 / 次级底色            |

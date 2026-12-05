@@ -10,10 +10,10 @@
 export const PLUGIN_AUTHORIZE_ROUTE = "/plugin/sync/authorize"
 
 /** 授权成功回传消息类型（脚本按此名字匹配，不可改） */
-export const PLUGIN_AUTHORIZED_MESSAGE = "juxfe.sync.authorized"
+export const PLUGIN_AUTHORIZED_MESSAGE = "jufe.sync.authorized"
 
 /** 取消 / 失败回传消息类型（脚本按此名字匹配，不可改） */
-export const PLUGIN_DENIED_MESSAGE = "juxfe.sync.denied"
+export const PLUGIN_DENIED_MESSAGE = "jufe.sync.denied"
 
 /** 固定同步范围 */
 export const PLUGIN_SCOPE = "oj.sync"
@@ -22,7 +22,7 @@ export const PLUGIN_SCOPE = "oj.sync"
 export const PLUGIN_CLIENT_KIND = "userscript"
 
 /** 用户脚本安装地址（Vite 会把 public/ 原样拷进 dist） */
-export const PLUGIN_USERSCRIPT_URL = "/userscript/juxfe-algo-sync.user.js"
+export const PLUGIN_USERSCRIPT_URL = "/userscript/jufe-algo-sync.user.js"
 
 /** 当前支持的平台（与后端 platform 枚举一致，注意大小写） */
 export const PLUGIN_PLATFORMS = ["LuoGu", "QOJ"] as const
@@ -403,7 +403,7 @@ export const buildPluginDeniedMessage = (state: string, code: string): PluginDen
   code,
 })
 
-/** 脚本运行站点（JUXFE）origin：脚本侧校验授权页消息 `event.origin` 必须等于它（与脚本 JUXFE_AUTH_ORIGIN 一致）。 */
+/** 脚本运行站点（JUFE）origin：脚本侧校验授权页消息 `event.origin` 必须等于它（与脚本 JUFE_AUTH_ORIGIN 一致）。 */
 export const PLUGIN_AUTH_ORIGIN = "https://47.98.117.254"
 
 /** 授权页 → 脚本 的 message 事件最小子集（脚本侧接收判定用，便于单测注入） */
@@ -420,7 +420,7 @@ export interface PluginAuthorizationMessageVerdict {
   reason: "ok" | "origin_mismatch" | "state_mismatch" | "invalid_payload"
 }
 
-/** 是否为合法的 `juxfe.sync.authorized` 载荷（类型 + state/code 非空） */
+/** 是否为合法的 `jufe.sync.authorized` 载荷（类型 + state/code 非空） */
 export const isPluginAuthorizedPayload = (value: unknown): value is PluginAuthorizedMessage => {
   if (!value || typeof value !== "object") return false
   const message = value as Record<string, unknown>
@@ -433,7 +433,7 @@ export const isPluginAuthorizedPayload = (value: unknown): value is PluginAuthor
   )
 }
 
-/** 是否为合法的 `juxfe.sync.denied` 载荷 */
+/** 是否为合法的 `jufe.sync.denied` 载荷 */
 export const isPluginDeniedPayload = (value: unknown): value is PluginDeniedMessage => {
   if (!value || typeof value !== "object") return false
   const message = value as Record<string, unknown>

@@ -8,7 +8,7 @@
 
 import { formatTeamDateTime } from "./team"
 
-export const ADMIN_TODO_EVENT = "juxfe:admin-todo-updated"
+export const ADMIN_TODO_EVENT = "jufe:admin-todo-updated"
 
 /** 广播后台待办变化（浏览器环境下安全调用） */
 export const emitAdminTodoUpdated = (): void => {

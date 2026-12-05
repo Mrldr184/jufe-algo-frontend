@@ -16,7 +16,7 @@ set -a
 source "${deploy_dir}/.env"
 set +a
 
-# 1A 起后端是单进程 juxfe-algo（127.0.0.1:8000），所有 /api/* 都反代到同一个地址。
+# 1A 起后端是单进程 jufe-algo（127.0.0.1:8000），所有 /api/* 都反代到同一个地址。
 # 服务器上的旧 .env 只有 USER_UPSTREAM（8000）与已废弃的 BACKEND_UPSTREAM（18080），
 # 因此只兼容 USER_UPSTREAM；BACKEND_UPSTREAM 一律忽略（gateway 已下线）。
 API_UPSTREAM="${API_UPSTREAM:-${USER_UPSTREAM:-127.0.0.1:8000}}"
