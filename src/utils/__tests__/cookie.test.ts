@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { evaluateCookieAvailability, safeRedirectPath } from "../cookie"
+import {
+  evaluateCookieAvailability,
+  isLocalHostname,
+  safeRedirectPath,
+  shouldRedirectToSecurePage,
+} from "../cookie"
 
 describe("evaluateCookieAvailability", () => {
   it("正常 HTTPS 页面且 Cookie 可写时通过", () => {
@@ -41,6 +46,55 @@ describe("evaluateCookieAvailability", () => {
         testCookieWritable: false,
       }),
     ).toEqual({ ok: false, reason: "blocked" })
+  })
+})
+
+describe("isLocalHostname", () => {
+  it("识别 localhost / 127.0.0.1 / IPv6 回环", () => {
+    expect(isLocalHostname("localhost")).toBe(true)
+    expect(isLocalHostname("LOCALHOST")).toBe(true)
+    expect(isLocalHostname("127.0.0.1")).toBe(true)
+    expect(isLocalHostname("[::1]")).toBe(true)
+    expect(isLocalHostname("::1")).toBe(true)
+  })
+
+  it("公网主机不算本地", () => {
+    expect(isLocalHostname("47.98.117.254")).toBe(false)
+    expect(isLocalHostname("example.com")).toBe(false)
+    expect(isLocalHostname("127.0.0.2")).toBe(false)
+    expect(isLocalHostname("")).toBe(false)
+  })
+})
+
+describe("shouldRedirectToSecurePage", () => {
+  it("开发模式一律不跳（本地 npm run dev 不会被跳到没有证书的 https）", () => {
+    expect(
+      shouldRedirectToSecurePage({ protocol: "http:", hostname: "127.0.0.1", dev: true }),
+    ).toBe(false)
+    expect(
+      shouldRedirectToSecurePage({ protocol: "http:", hostname: "example.com", dev: true }),
+    ).toBe(false)
+  })
+
+  it("本地主机（localhost / 127.0.0.1 / ::1）不跳", () => {
+    for (const hostname of ["localhost", "127.0.0.1", "[::1]"]) {
+      expect(shouldRedirectToSecurePage({ protocol: "http:", hostname, dev: false })).toBe(false)
+    }
+  })
+
+  it("线上已是 HTTPS 不跳", () => {
+    expect(
+      shouldRedirectToSecurePage({ protocol: "https:", hostname: "47.98.117.254", dev: false }),
+    ).toBe(false)
+  })
+
+  it("非本地 HTTP 页面仍整页跳 HTTPS（线上行为不变）", () => {
+    expect(
+      shouldRedirectToSecurePage({ protocol: "http:", hostname: "47.98.117.254", dev: false }),
+    ).toBe(true)
+    expect(
+      shouldRedirectToSecurePage({ protocol: "http:", hostname: "example.com", dev: false }),
+    ).toBe(true)
   })
 })
 

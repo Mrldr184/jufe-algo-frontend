@@ -97,22 +97,27 @@
             >
               <img :src="avatarPreview" alt="头像预览" @error="avatarLoadFailed = true" />
               <input
+                id="profile-avatar-file"
                 ref="avatarInput"
                 class="avatar-file-input"
                 type="file"
+                name="avatarFile"
                 accept="image/*"
+                aria-label="上传头像文件"
                 @change="handleAvatarFileChange"
               />
             </div>
             <div class="avatar-fields">
               <div class="frow frow-edit">
-                <span class="lb">头像链接</span>
+                <label class="lb" for="profile-avatar-url">头像链接</label>
                 <span class="val">
                   <input
+                    id="profile-avatar-url"
+                    v-model.trim="formData.avatar"
                     class="inp"
+                    name="avatar"
                     type="url"
                     placeholder="支持 http(s) 图片链接，留空使用默认头像"
-                    v-model.trim="formData.avatar"
                   />
                 </span>
               </div>
@@ -124,15 +129,29 @@
           </div>
           <div class="edit-rows">
             <div class="frow frow-edit">
-              <span class="lb">昵称</span>
+              <label class="lb" for="profile-name">昵称</label>
               <span class="val">
-                <input class="inp" type="text" placeholder="请输入昵称" v-model="formData.name" />
+                <input
+                  id="profile-name"
+                  v-model="formData.name"
+                  class="inp"
+                  name="name"
+                  type="text"
+                  placeholder="请输入昵称"
+                />
               </span>
             </div>
             <div class="frow frow-edit">
-              <span class="lb">邮箱</span>
+              <label class="lb" for="profile-email">邮箱</label>
               <span class="val">
-                <input class="inp" type="email" placeholder="Email" v-model="formData.email" />
+                <input
+                  id="profile-email"
+                  v-model="formData.email"
+                  class="inp"
+                  name="email"
+                  type="email"
+                  placeholder="Email"
+                />
               </span>
             </div>
           </div>
@@ -232,20 +251,24 @@
                 >
                 <span v-else-if="editingPlatform === row.platform" class="oju">
                   <input
+                    :id="'profile-oj-rebind-' + row.platform"
+                    v-model="rebindInput"
                     class="oj-input"
+                    name="ojUsername"
                     :aria-label="row.label + ' 新用户名'"
                     placeholder="请输入新的用户名"
-                    v-model="rebindInput"
                     @keydown.enter.prevent="submitBind(row)"
                   />
                 </span>
                 <span v-else class="oju">
                   <input
+                    :id="'profile-oj-bind-' + row.platform"
+                    v-model="bindInputs[row.platform]"
                     class="oj-input"
+                    name="ojUsername"
                     :data-oj-input="row.platform"
                     :aria-label="placeholderOf(row.platform)"
                     :placeholder="placeholderOf(row.platform)"
-                    v-model="bindInputs[row.platform]"
                     @keydown.enter.prevent="submitBind(row)"
                   />
                 </span>
@@ -333,52 +356,64 @@
           <div class="fold-b">
             <div class="fold-sub">
               <div class="fold-sub-t">修改密码</div>
-              <div class="frow frow-edit">
-                <span class="lb">旧密码</span>
-                <span class="val">
-                  <input
-                    class="inp"
-                    type="password"
-                    autocomplete="current-password"
-                    placeholder="请输入旧密码"
-                    v-model="passwordForm.oldPassword"
-                  />
-                </span>
-              </div>
-              <div class="frow frow-edit">
-                <span class="lb">新密码</span>
-                <span class="val">
-                  <input
-                    class="inp"
-                    type="password"
-                    autocomplete="new-password"
-                    placeholder="请输入新密码"
-                    v-model="passwordForm.newPassword"
-                  />
-                </span>
-              </div>
-              <div class="frow frow-edit">
-                <span class="lb">确认密码</span>
-                <span class="val">
-                  <input
-                    class="inp"
-                    type="password"
-                    autocomplete="new-password"
-                    placeholder="请再次输入新密码"
-                    v-model="passwordForm.newPasswordConfirm"
-                  />
-                </span>
-              </div>
-              <div class="fold-actions">
-                <AppButton
-                  variant="primary"
-                  size="sm"
-                  :disabled="savingPassword"
-                  @click="handlePasswordConfirm"
-                >
-                  {{ savingPassword ? "修改中…" : "改密码" }}
-                </AppButton>
-              </div>
+              <!-- 三个密码框放进 form（浏览器扩展/密码管理器要求）；Enter 只阻止默认提交，不改原按钮逻辑 -->
+              <form class="password-form" aria-label="修改密码" @submit.prevent>
+                <div class="frow frow-edit">
+                  <label class="lb" for="profile-old-password">旧密码</label>
+                  <span class="val">
+                    <input
+                      id="profile-old-password"
+                      v-model="passwordForm.oldPassword"
+                      class="inp"
+                      name="currentPassword"
+                      type="password"
+                      autocomplete="current-password"
+                      aria-label="旧密码"
+                      placeholder="请输入旧密码"
+                    />
+                  </span>
+                </div>
+                <div class="frow frow-edit">
+                  <label class="lb" for="profile-new-password">新密码</label>
+                  <span class="val">
+                    <input
+                      id="profile-new-password"
+                      v-model="passwordForm.newPassword"
+                      class="inp"
+                      name="newPassword"
+                      type="password"
+                      autocomplete="new-password"
+                      aria-label="新密码"
+                      placeholder="请输入新密码"
+                    />
+                  </span>
+                </div>
+                <div class="frow frow-edit">
+                  <label class="lb" for="profile-new-password-confirm">确认密码</label>
+                  <span class="val">
+                    <input
+                      id="profile-new-password-confirm"
+                      v-model="passwordForm.newPasswordConfirm"
+                      class="inp"
+                      name="newPasswordConfirm"
+                      type="password"
+                      autocomplete="new-password"
+                      aria-label="确认密码"
+                      placeholder="请再次输入新密码"
+                    />
+                  </span>
+                </div>
+                <div class="fold-actions">
+                  <AppButton
+                    variant="primary"
+                    size="sm"
+                    :disabled="savingPassword"
+                    @click="handlePasswordConfirm"
+                  >
+                    {{ savingPassword ? "修改中…" : "改密码" }}
+                  </AppButton>
+                </div>
+              </form>
             </div>
 
             <div v-if="!isTeacher" id="plugin-sync" class="fold-sub">

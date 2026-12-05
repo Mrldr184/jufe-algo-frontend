@@ -69,9 +69,45 @@ export function safeRedirectPath(raw: unknown, fallback = "/"): string {
   return text
 }
 
-/** 把当前 HTTP 页面整页替换到同源 HTTPS（用于极少数未经过 Nginx 跳转的场景）。 */
+/** 本地开发主机名（这类主机没有 HTTPS 证书，不能强制跳 https）。 */
+export function isLocalHostname(hostname: string): boolean {
+  // 去掉 IPv6 的方括号：[::1] -> ::1
+  const host = String(hostname || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+  return host === "localhost" || host === "127.0.0.1" || host === "::1"
+}
+
+/**
+ * 是否应该把当前页面整页替换到同源 HTTPS。
+ * 抽成纯函数便于单测：只有「http 且非本地环境且非开发模式」才跳，
+ * 否则本地 npm run dev 打开 http://127.0.0.1:3000/login 会被跳到没有证书的
+ * https://127.0.0.1:3000 并直接 ERR_SSL_PROTOCOL_ERROR；线上 HTTPS 不受影响。
+ */
+export function shouldRedirectToSecurePage(input: {
+  protocol: string
+  hostname: string
+  dev: boolean
+}): boolean {
+  if (input.dev) return false
+  if (input.protocol !== "http:") return false
+  return !isLocalHostname(input.hostname)
+}
+
+/** 把非本地的 HTTP 页面整页替换到同源 HTTPS（用于极少数未经过 Nginx 跳转的场景）。 */
 export function redirectToSecurePage(): boolean {
-  if (typeof window === "undefined" || window.location.protocol !== "http:") return false
+  if (typeof window === "undefined") return false
+  const dev = Boolean(import.meta.env?.DEV)
+  if (
+    !shouldRedirectToSecurePage({
+      protocol: window.location.protocol,
+      hostname: window.location.hostname,
+      dev,
+    })
+  ) {
+    return false
+  }
   window.location.replace(
     `https://${window.location.host}${window.location.pathname}${window.location.search}`,
   )

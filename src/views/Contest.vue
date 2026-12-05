@@ -33,11 +33,13 @@
             {{ item.label }}
           </button>
         </div>
-        <label class="contest-platform">
-          <span class="lb">平台</span>
+        <div class="contest-platform">
+          <label class="lb" for="contest-platform-filter">平台</label>
           <select
+            id="contest-platform-filter"
             v-model="calPlatform"
             class="inp contest-select"
+            name="platform"
             aria-label="平台筛选"
             @change="applyPlatform"
           >
@@ -46,7 +48,7 @@
               {{ getPlatformLabel(item) }}
             </option>
           </select>
-        </label>
+        </div>
         <AppButton size="sm" class="contest-refresh" :disabled="calLoading" @click="loadCalendar">
           刷新
         </AppButton>
