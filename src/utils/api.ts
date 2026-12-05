@@ -1042,6 +1042,8 @@ export interface RosterBatchListRequest {
   page?: number
   pageSize?: number
   status?: RosterBatchStatus | ""
+  /** 名单类型（admin/elective）；空=全部。与 status 取交集，非法值后端 400（前端只发白名单值） */
+  kind?: RosterKind | ""
 }
 
 export interface RosterBatchListData {
@@ -3797,6 +3799,10 @@ export default class API {
         const pageSize = normalizePageSize(request.pageSize, 10, 50)
         const params: Record<string, string | number> = { page, pageSize }
         if (request.status) params.status = request.status
+        // kind 只发白名单值，空=全部（与 status 取交集；非法值后端 400，前端不允许发出）
+        if (request.kind === "admin" || request.kind === "elective") {
+          params.kind = request.kind
+        }
         return apiCall<RosterBatchListData>(
           () => httpClient.get("/api/user/admin/roster/batches", { params }),
           (response) => {

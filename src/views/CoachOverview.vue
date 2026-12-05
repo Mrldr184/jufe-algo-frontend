@@ -70,11 +70,7 @@
         <div class="card-h">
           <div class="card-t">{{ currentClass ? currentClass.name : "全部成员" }}</div>
           <div class="card-s">
-            {{
-              currentClass
-                ? classTypeLabel(currentClass.classType) + " · " + currentClass.term
-                : "全部班级"
-            }}
+            {{ currentClass ? classTypeLabel(currentClass.classType) : "全部班级" }}
           </div>
           <div class="r">
             <span class="spin" v-if="loading" aria-hidden="true"></span>
@@ -176,7 +172,6 @@ interface ClassOption {
   id: number
   name: string
   classType: string
-  term: string
 }
 
 interface CoachMemberRow {
@@ -294,7 +289,6 @@ const loadClassOptions = async (): Promise<void> => {
         id,
         name: String(item.className || item.name || "班级 " + id),
         classType: String(item.classType || ""),
-        term: String(item.term || ""),
       })
     }
     if (options.length >= total || pageList.length < RANKING_PAGE_SIZE) break

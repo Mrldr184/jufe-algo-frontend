@@ -82,7 +82,7 @@
     <section class="card">
       <div class="card-h">
         <div class="card-t">导入记录</div>
-        <div class="card-s">按状态筛选 · 失败批次计入待办</div>
+        <div class="card-s">按状态 / 类型筛选 · 失败批次计入待办</div>
         <div class="r">
           <span class="muted num">共 {{ total }} 批</span>
         </div>
@@ -97,6 +97,19 @@
               class="t"
               :class="{ on: batchStatus === tab.key }"
               @click="switchBatchStatus(tab.key)"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
+          <span class="batch-kind-lb">类型</span>
+          <div class="seg-tabs" role="tablist" aria-label="名单类型">
+            <button
+              v-for="tab in KIND_TABS"
+              :key="tab.key"
+              type="button"
+              class="t"
+              :class="{ on: batchKind === tab.key }"
+              @click="switchBatchKind(tab.key)"
             >
               {{ tab.label }}
             </button>
@@ -204,12 +217,18 @@ import {
 defineOptions({ name: "DashboardRoster" })
 
 type BatchFilter = RosterBatchStatus | ""
+type BatchKindFilter = RosterKind | ""
 const PAGE_SIZE = 10
 const STATUS_TABS: Array<{ key: BatchFilter; label: string }> = [
   { key: "", label: "全部" },
   { key: "previewed", label: "待确认" },
   { key: "committed", label: "已导入" },
   { key: "failed", label: "失败" },
+]
+const KIND_TABS: Array<{ key: BatchKindFilter; label: string }> = [
+  { key: "", label: "全部" },
+  { key: "admin", label: "行政班" },
+  { key: "elective", label: "选班班" },
 ]
 
 const route = useRoute()
@@ -227,6 +246,7 @@ const batches = ref<RosterBatchItem[]>([])
 const total = ref(0)
 const page = ref(1)
 const batchStatus = ref<BatchFilter>("")
+const batchKind = ref<BatchKindFilter>("")
 const batchLoading = ref(false)
 const batchError = ref("")
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
@@ -301,6 +321,7 @@ const loadBatches = async () => {
   try {
     const response = await API.admin.roster.batches({
       status: batchStatus.value,
+      kind: batchKind.value,
       page: page.value,
       pageSize: PAGE_SIZE,
     })
@@ -319,6 +340,14 @@ const loadBatches = async () => {
 const switchBatchStatus = (next: BatchFilter) => {
   if (batchStatus.value === next) return
   batchStatus.value = next
+  page.value = 1
+  void loadBatches()
+}
+
+/** 类型筛选：与状态页签、分页组合；切换时回到第 1 页并重算 total */
+const switchBatchKind = (next: BatchKindFilter) => {
+  if (batchKind.value === next) return
+  batchKind.value = next
   page.value = 1
   void loadBatches()
 }
@@ -370,6 +399,7 @@ const applyHighlight = async (): Promise<void> => {
 watch(highlightId, (id) => {
   if (!id) return
   batchStatus.value = ""
+  batchKind.value = ""
   page.value = 1
   void (async () => {
     await loadBatches()
@@ -380,6 +410,7 @@ watch(highlightId, (id) => {
 onMounted(async () => {
   if (highlightId.value) {
     batchStatus.value = ""
+    batchKind.value = ""
     page.value = 1
   }
   await loadBatches()
@@ -467,8 +498,14 @@ onBeforeUnmount(() => {
 .batch-tabs {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 4px 0 8px;
+}
+
+.batch-kind-lb {
+  color: var(--ink-3);
+  font-size: 12px;
 }
 
 .batch-row {

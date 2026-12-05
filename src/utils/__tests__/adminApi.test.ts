@@ -230,6 +230,28 @@ describe("后台接口契约（B1/B6 openapi）", () => {
     expect(batches.data.list[0]?.kind).toBe("admin")
   })
 
+  it("roster.batches：kind 只发白名单值（admin/elective），空/非法值不下发", async () => {
+    mocks.get.mockResolvedValue(
+      ok({ code: 0, message: "ok", page: 1, pageSize: 10, total: 0, list: [] }),
+    )
+    await API.admin.roster.batches({ kind: "admin", page: 1, pageSize: 10 })
+    expect(mocks.get).toHaveBeenLastCalledWith("/api/user/admin/roster/batches", {
+      params: { page: 1, pageSize: 10, kind: "admin" },
+    })
+
+    mocks.get.mockClear()
+    await API.admin.roster.batches({ kind: "elective", status: "previewed", page: 2, pageSize: 10 })
+    expect(mocks.get).toHaveBeenLastCalledWith("/api/user/admin/roster/batches", {
+      params: { page: 2, pageSize: 10, status: "previewed", kind: "elective" },
+    })
+
+    mocks.get.mockClear()
+    await API.admin.roster.batches({ kind: "", page: 1, pageSize: 10 })
+    expect(mocks.get).toHaveBeenLastCalledWith("/api/user/admin/roster/batches", {
+      params: { page: 1, pageSize: 10 },
+    })
+  })
+
   it("roster.batch：批次详情回读（diff 有/无两态）", async () => {
     mocks.get.mockResolvedValue(
       ok({

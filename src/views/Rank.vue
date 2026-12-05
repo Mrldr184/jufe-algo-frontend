@@ -143,7 +143,7 @@
             </router-link>
           </template>
 
-          <!-- 班级榜：班级 / 类型 / 人数 / 合计 AC / 人均 AC / 本周 AC（v1：班级无 term） -->
+          <!-- 班级榜：班级 / 类型 / 人数 / 合计 AC / 人均 AC / 本周 AC（v1 无学期） -->
           <template v-else-if="listMode === 'class'">
             <div class="tbl th clrow">
               <span>排名</span>
