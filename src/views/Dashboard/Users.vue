@@ -6,6 +6,7 @@
         <span class="muted">学号 / 班级 / 角色 / 状态 / 测试号 · 重置密码</span>
       </div>
       <div class="admin-actions">
+        <AppButton v-if="canBroadcast" size="sm" @click="openBroadcast">群发消息</AppButton>
         <AppButton size="sm" :disabled="loading" @click="loadUsers">刷新</AppButton>
         <router-link class="link" to="/dashboard">← 后台首页</router-link>
       </div>
@@ -269,6 +270,73 @@
       </template>
     </AppModal>
 
+    <!-- 群发站内消息（管理员；全站群发，两步确认） -->
+    <AppModal
+      :open="broadcastOpen"
+      title="群发消息"
+      subtitle="发送给全站所有启用账号（不含自己）"
+      :width="560"
+      @close="closeBroadcast"
+    >
+      <div class="dlg-form">
+        <label class="fld">
+          <span>消息内容 <em class="req">*</em></span>
+          <textarea
+            v-model="broadcastContent"
+            class="inp broadcast-textarea"
+            rows="6"
+            maxlength="1000"
+            placeholder="写给全站同学的通知内容（纯文本，1–1000 字）"
+            :disabled="broadcasting"
+          ></textarea>
+        </label>
+        <div class="broadcast-meta">
+          <span class="muted num">{{ broadcastContent.length }} / 1000</span>
+        </div>
+        <p class="note">
+          群发会把同一条消息发送给全站所有启用用户（不含自己），发送后无法撤回；请先确认内容无误。
+        </p>
+        <p v-if="broadcastError" class="admin-error">{{ broadcastError }}</p>
+      </div>
+      <template #footer>
+        <AppButton size="sm" :disabled="broadcasting" @click="closeBroadcast">取消</AppButton>
+        <AppButton
+          size="sm"
+          variant="primary"
+          :disabled="broadcasting || !broadcastContent.trim()"
+          @click="openBroadcastConfirm"
+        >
+          下一步：确认发送
+        </AppButton>
+      </template>
+    </AppModal>
+
+    <AppModal
+      :open="broadcastConfirmOpen"
+      title="确认群发消息？"
+      subtitle="这是全站群发，发送后不可撤回"
+      @close="broadcastConfirmOpen = false"
+    >
+      <div class="dlg-form">
+        <div class="broadcast-warning">
+          <b>将发送给全站所有启用用户（不含自己），且无法撤回。</b>
+        </div>
+        <div class="broadcast-preview" :title="broadcastContent.trim()">
+          {{ broadcastContent.trim() }}
+        </div>
+        <p class="note">确认后将立即向全站所有启用账号发送这条站内消息。</p>
+        <p v-if="broadcastError" class="admin-error">{{ broadcastError }}</p>
+      </div>
+      <template #footer>
+        <AppButton size="sm" :disabled="broadcasting" @click="backToBroadcastCompose">
+          返回修改
+        </AppButton>
+        <AppButton size="sm" variant="danger" :disabled="broadcasting" @click="submitBroadcast">
+          {{ broadcasting ? "发送中…" : "确认群发" }}
+        </AppButton>
+      </template>
+    </AppModal>
+
     <ResetPasswordDialog :open="resetOpen" :user="resetUser" @close="resetOpen = false" />
   </div>
 </template>
@@ -293,6 +361,7 @@ import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
 import ResetPasswordDialog from "@/components/admin/ResetPasswordDialog.vue"
+import { useUserStore } from "@/stores/user"
 import { roleLabel } from "@/utils/role"
 import {
   ADMIN_ROLE_OPTIONS,
@@ -347,6 +416,71 @@ const confirmIdError = ref("")
 
 const resetOpen = ref(false)
 const resetUser = ref<AdminUserItem | null>(null)
+
+/* 群发消息（全站，管理员；后端只收 content，无标题字段） */
+const userStore = useUserStore()
+const canBroadcast = computed(() => userStore.isAdmin)
+const broadcastOpen = ref(false)
+const broadcastConfirmOpen = ref(false)
+const broadcastContent = ref("")
+const broadcasting = ref(false)
+const broadcastError = ref("")
+
+const openBroadcast = () => {
+  broadcastContent.value = ""
+  broadcastError.value = ""
+  broadcastConfirmOpen.value = false
+  broadcastOpen.value = true
+}
+
+const closeBroadcast = () => {
+  if (broadcasting.value) return
+  broadcastOpen.value = false
+  broadcastConfirmOpen.value = false
+}
+
+const backToBroadcastCompose = () => {
+  if (broadcasting.value) return
+  broadcastConfirmOpen.value = false
+  broadcastOpen.value = true
+}
+
+const openBroadcastConfirm = () => {
+  const content = broadcastContent.value.trim()
+  if (!content) {
+    broadcastError.value = "消息内容不能为空"
+    return
+  }
+  if (content.length > 1000) {
+    broadcastError.value = "消息不能超过 1000 字"
+    return
+  }
+  broadcastError.value = ""
+  broadcastOpen.value = false
+  broadcastConfirmOpen.value = true
+}
+
+const submitBroadcast = async () => {
+  const content = broadcastContent.value.trim()
+  if (!content || broadcasting.value) return
+  broadcasting.value = true
+  broadcastError.value = ""
+  try {
+    const response = await API.user.message.broadcast(content)
+    if (!response.success) {
+      broadcastError.value = response.message || "群发消息失败"
+      return
+    }
+    const count = Number(response.data?.count) || 0
+    Toast.success("群发成功，已发送给 " + count + " 人")
+    broadcastOpen.value = false
+    broadcastConfirmOpen.value = false
+    broadcastContent.value = ""
+    await loadUsers()
+  } finally {
+    broadcasting.value = false
+  }
+}
 
 const loadUsers = async () => {
   loading.value = true
@@ -663,6 +797,43 @@ onMounted(async () => {
 .dlg-hint {
   margin: 0;
   line-height: 1.7;
+}
+
+.broadcast-textarea {
+  resize: vertical;
+  min-height: 128px;
+  height: auto;
+  padding: 8px 10px;
+  line-height: 1.7;
+  font-family: var(--font);
+}
+
+.broadcast-meta {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+
+.broadcast-warning {
+  padding: 8px 10px;
+  border-radius: var(--r-ctl);
+  border: 1px dashed var(--bad);
+  color: var(--bad);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.broadcast-preview {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-soft);
+  background: var(--card-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+  color: var(--ink);
 }
 
 @media (max-width: 640px) {

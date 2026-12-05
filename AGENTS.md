@@ -160,17 +160,17 @@ git ls-remote --heads origin   # 应该只剩 refs/heads/main
 
 后台入口 `/dashboard`（**仅管理员**，`adminGuard`；教师/助教访问被拦回首页）。后台首页 7 张卡片 + 待办数 = 文化待审（`/core/culture/badge`）+ 失败导入批次数（`/user/admin/roster/batches?status=failed`），侧栏「后台管理」红点同口径（`utils/admin.ts` 的 `ADMIN_TODO_EVENT`）。
 
-| 页面     | 路由                  | 主要接口                                                                                                         |
-| -------- | --------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 名单导入 | `/dashboard/roster`   | `API.admin.roster.{template,preview,commit,batches}`（multipart + Blob 模板下载）                                |
-| 班级管理 | `/dashboard/classes`  | `API.user.classes.list`（staff 可读）、`API.admin.classes.{create,update,remove,merge}`、`API.admin.org.setTerm` |
-| 用户管理 | `/dashboard/users`    | `API.admin.user.{list,updateOrg,resetPassword}`（改学号二次确认、临时密码弹窗）                                  |
-| 团队管理 | `/dashboard/teams`    | `API.admin.team.{list,disband,memberRemove}` + `API.user.team.detail` 取成员                                     |
-| 文化审核 | `/dashboard/culture`  | 复用 `components/culture/CultureReviewQueue.vue`（与 `/culture/review` 同逻辑）                                  |
-| 任务管理 | `/dashboard/tasks`    | `API.admin.task.list` + `API.core.task.archive`（管理员归档）                                                    |
-| 教师账号 | `/dashboard/teachers` | `API.admin.user.list({roleId:"3"})` + 禁用/启用/重置密码                                                         |
+| 页面     | 路由                  | 主要接口                                                                                                                   |
+| -------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 名单导入 | `/dashboard/roster`   | `API.admin.roster.{template,preview,commit,batches}`（multipart + Blob 模板下载）                                          |
+| 班级管理 | `/dashboard/classes`  | `API.user.classes.list`（staff 可读）、`API.admin.classes.{create,update,remove,merge}`、`API.admin.org.setTerm`           |
+| 用户管理 | `/dashboard/users`    | `API.admin.user.{list,updateOrg,resetPassword}`（改学号二次确认、临时密码弹窗）+ 页头群发消息 `API.user.message.broadcast` |
+| 团队管理 | `/dashboard/teams`    | `API.admin.team.{list,disband,memberRemove}` + `API.user.team.detail` 取成员                                               |
+| 文化审核 | `/dashboard/culture`  | 复用 `components/culture/CultureReviewQueue.vue`（与 `/culture/review` 同逻辑）                                            |
+| 任务管理 | `/dashboard/tasks`    | `API.admin.task.list` + `API.core.task.archive`（管理员归档）                                                              |
+| 教师账号 | `/dashboard/teachers` | `API.admin.user.list({roleId:"3"})` + 禁用/启用/重置密码                                                                   |
 
-- **旧版后台页保留**：`/dashboard/statistics`、`/dashboard/system`、`/dashboard/bulletin`（旧版 BaseLayout 模板，过渡用）；旧 `/dashboard/user` 重定向到 `/dashboard/users`，`Dashboard/User.vue` 已删除。
+- **旧版后台页保留**：`/dashboard/statistics`、`/dashboard/system`、`/dashboard/bulletin`（旧版 BaseLayout 模板，过渡用）；旧 `/dashboard/user` 重定向到 `/dashboard/users`，`Dashboard/User.vue` 已删除；其中「群发消息」能力已迁到用户管理页头（管理员）。
 - **跨页集成**：`/profile?id=` 他人团队改用 `GET /user/team/of-user`（只读队名，不展示成员/学号）；建任务「班级」从手填 ID 改为 `GET /user/classes` 下拉多选（B6）；排行榜用户行展示班级/团队列、班级详情「任务完成情况」用 `GET /core/task/target-summary`（B7）。
 - **测试**：`utils/__tests__/admin.test.ts`（文案/学期/学号双格式/待办汇总/事件）、`adminApi.test.ts`（后台接口契约）、`statistics.test.ts`（榜单组织字段）。
 - **权限**：所有后台写操作由后端二次校验（403 中文提示）；前端仅按角色隐藏入口，不把隐藏当权限。
