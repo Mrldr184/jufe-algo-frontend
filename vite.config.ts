@@ -36,48 +36,6 @@ export default defineConfig(() => {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
       },
     },
-    build: {
-      rollupOptions: {
-        output: {
-          manualChunks(id) {
-            if (id.includes("node_modules")) {
-              if (id.includes("/vue-echarts/")) {
-                return "echarts-vue"
-              }
-              if (id.includes("/zrender/")) {
-                return "echarts-zrender"
-              }
-              if (id.includes("/echarts/charts/")) {
-                return "echarts-charts"
-              }
-              if (id.includes("/echarts/components/")) {
-                return "echarts-components"
-              }
-              if (id.includes("/echarts/renderers/")) {
-                return "echarts-renderers"
-              }
-              if (
-                id.includes("/echarts/core") ||
-                id.includes("/echarts/lib/") ||
-                id.includes("/echarts/")
-              ) {
-                return "echarts-core"
-              }
-              if (id.includes("/@fortawesome/")) {
-                return "vendor-icons"
-              }
-              if (id.includes("/vue/") || id.includes("/vue-router/") || id.includes("/pinia/")) {
-                return "vendor-vue"
-              }
-              return "vendor"
-            }
-            if (id.includes("/src/utils/v11Features")) {
-              return "feature-v11"
-            }
-          },
-        },
-      },
-    },
     server: {
       // 指定端口 3000
       port: 3000,

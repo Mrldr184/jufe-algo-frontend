@@ -1,16 +1,49 @@
 <template>
   <div class="settings">
     <nav class="subnav" aria-label="我的资料分组">
-      <a :class="{ on: activeSection === 'account' }" @click.prevent="goSection('account')"
-        >账号信息</a
+      <RouterLink
+        :class="{ on: activeSection === 'account' }"
+        :aria-current="activeSection === 'account' ? 'page' : undefined"
+        :to="{ hash: '#sec-account' }"
+        @click="goSection('account')"
+        >账号信息</RouterLink
       >
-      <a :class="{ on: activeSection === 'org' }" @click.prevent="goSection('org')">学籍与班级</a>
-      <a v-if="!isTeacher" :class="{ on: activeSection === 'oj' }" @click.prevent="goSection('oj')"
-        >OJ 账号绑定</a
+      <RouterLink
+        :class="{ on: activeSection === 'org' }"
+        :aria-current="activeSection === 'org' ? 'page' : undefined"
+        :to="{ hash: '#sec-org' }"
+        @click="goSection('org')"
+        >学籍与班级</RouterLink
       >
-      <a :class="{ on: activeSection === 'safe' }" @click.prevent="goSection('safe')">安全</a>
-      <a :class="{ on: activeSection === 'pref' }" @click.prevent="goSection('pref')">偏好</a>
-      <a :class="{ on: activeSection === 'priv' }" @click.prevent="goSection('priv')">隐私</a>
+      <RouterLink
+        v-if="!isTeacher"
+        :class="{ on: activeSection === 'oj' }"
+        :aria-current="activeSection === 'oj' ? 'page' : undefined"
+        :to="{ hash: '#sec-oj' }"
+        @click="goSection('oj')"
+        >OJ 账号绑定</RouterLink
+      >
+      <RouterLink
+        :class="{ on: activeSection === 'safe' }"
+        :aria-current="activeSection === 'safe' ? 'page' : undefined"
+        :to="{ hash: '#sec-safe' }"
+        @click="goSection('safe')"
+        >安全</RouterLink
+      >
+      <RouterLink
+        :class="{ on: activeSection === 'pref' }"
+        :aria-current="activeSection === 'pref' ? 'page' : undefined"
+        :to="{ hash: '#sec-pref' }"
+        @click="goSection('pref')"
+        >偏好</RouterLink
+      >
+      <RouterLink
+        :class="{ on: activeSection === 'priv' }"
+        :aria-current="activeSection === 'priv' ? 'page' : undefined"
+        :to="{ hash: '#sec-priv' }"
+        @click="goSection('priv')"
+        >隐私</RouterLink
+      >
     </nav>
 
     <div class="stack">
@@ -1142,26 +1175,175 @@ const handleEmailToggle = async () => {
   }
 }
 
-// ---------------- 子导航 / 深链 ----------------
-const goSection = (key: SectionKey) => {
-  activeSection.value = key
-  if (key === "safe" || key === "pref" || key === "priv") {
-    openSections.value[key] = true
-    if (key === "safe" && !pluginLoaded.value) void loadPluginAuthorizations()
+// ---------------- 子导航 / 深链 / scrollspy（F-4 A 方案） ----------------
+type FoldKey = "safe" | "pref" | "priv"
+
+const SECTION_ORDER: SectionKey[] = ["account", "org", "oj", "safe", "pref", "priv"]
+const isFoldKey = (key: SectionKey): key is FoldKey =>
+  key === "safe" || key === "pref" || key === "priv"
+
+const prefersReducedMotion = (): boolean =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+/** 与 design-system.css 的 #sec-* scroll-margin-top、router/index.ts 的 hash 偏移同式 */
+const stickyOffset = (): number => {
+  const ann = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue("--ann"),
+  )
+  return 64 + (Number.isFinite(ann) ? ann : 0) + 12
+}
+
+/** 程序化滚动（点击导航 / 深链）期间暂停 scrollspy，避免高亮抖动 */
+const isProgrammaticScroll = ref(false)
+let programmaticScrollTimer = 0
+/** 点击 / 深链指定的分区：用户手动滚动前保持高亮（短页面滚不到目标时尤其重要） */
+let pinnedSection: SectionKey | null = null
+const finishProgrammaticScroll = (): void => {
+  isProgrammaticScroll.value = false
+  // 平滑滚动结束后补一次高亮重算（没有点击/深链指定的分区时才跟随滚动位置）
+  if (!pinnedSection) recomputeActiveSectionByScroll()
+}
+
+const markProgrammaticScroll = (): void => {
+  isProgrammaticScroll.value = true
+  window.clearTimeout(programmaticScrollTimer)
+  programmaticScrollTimer = window.setTimeout(finishProgrammaticScroll, 1200)
+}
+
+/** 折叠区互斥：打开一个就收起另外两个；导航到非折叠分区时全部收起 */
+const openSection = (key: SectionKey): void => {
+  if (!isFoldKey(key)) {
+    if (openSections.value.safe || openSections.value.pref || openSections.value.priv) {
+      openSections.value = { safe: false, pref: false, priv: false }
+    }
+    return
   }
-  void nextTick(() => {
-    document
-      .getElementById(SECTION_IDS[key])
-      ?.scrollIntoView({ behavior: "smooth", block: "start" })
+  openSections.value = {
+    safe: key === "safe",
+    pref: key === "pref",
+    priv: key === "priv",
+  }
+  if (key === "safe" && !pluginLoaded.value) void loadPluginAuthorizations()
+}
+
+const scrollToSection = (key: SectionKey): void => {
+  const element = document.getElementById(SECTION_IDS[key])
+  if (!element) return
+  markProgrammaticScroll()
+  element.scrollIntoView({
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+    block: "start",
   })
 }
 
-const toggleSection = (key: "safe" | "pref" | "priv") => {
-  openSections.value[key] = !openSections.value[key]
-  if (openSections.value[key] && key === "safe" && !pluginLoaded.value) {
-    void loadPluginAuthorizations()
-  }
+/**
+ * 左栏点击：补语义与折叠展开；滚动交给 router 的 scrollBehavior（hash 导航），
+ * 避免两套滚动互相抢状态。
+ */
+const goSection = (key: SectionKey): void => {
+  pinnedSection = key
+  activeSection.value = key
+  markProgrammaticScroll()
+  openSection(key)
 }
+
+const toggleSection = (key: FoldKey): void => {
+  if (!openSections.value[key]) {
+    openSection(key)
+    return
+  }
+  openSections.value = { safe: false, pref: false, priv: false }
+}
+
+/* ---------------- scrollspy：IntersectionObserver + 页底兜底 ---------------- */
+let sectionObserver: IntersectionObserver | null = null
+let scrollSpyFrame = 0
+
+const sectionElements = (): Array<{ key: SectionKey; element: HTMLElement }> => {
+  const entries: Array<{ key: SectionKey; element: HTMLElement }> = []
+  for (const key of SECTION_ORDER) {
+    if (key === "oj" && isTeacher.value) continue
+    const element = document.getElementById(SECTION_IDS[key])
+    if (element) entries.push({ key, element })
+  }
+  return entries
+}
+
+/** 取最后一个已越过顶栏偏移的分区；滚到页底时取最后一节（手动滚动后生效） */
+const recomputeActiveSectionByScroll = (): void => {
+  if (isProgrammaticScroll.value || pinnedSection) return
+  const entries = sectionElements()
+  const first = entries[0]
+  if (!first) return
+  let current = first.key
+  const offset = stickyOffset() - 4
+  for (const entry of entries) {
+    if (entry.element.getBoundingClientRect().top <= offset) current = entry.key
+  }
+  const doc = document.documentElement
+  const last = entries[entries.length - 1]
+  if (last && window.innerHeight + window.scrollY >= doc.scrollHeight - 2) {
+    current = last.key
+  }
+  activeSection.value = current
+}
+
+/**
+ * IntersectionObserver 只负责「分区跨入/跨出观察带」时触发重算；具体选谁由
+ * recomputeActiveSectionByScroll 按顶栏偏移判定（同一时刻多段跨入观察带时更稳）。
+ */
+const handleSectionIntersections = (): void => {
+  recomputeActiveSectionByScroll()
+}
+
+const onScrollForSpy = (): void => {
+  if (isProgrammaticScroll.value) {
+    // 程序化平滑滚动期间：顺延「滚动结束」判定，不解除点击/深链的高亮固定
+    window.clearTimeout(programmaticScrollTimer)
+    programmaticScrollTimer = window.setTimeout(finishProgrammaticScroll, 180)
+    return
+  }
+  // 用户手动滚动 → 解除点击/深链的高亮固定，恢复跟随
+  pinnedSection = null
+  if (scrollSpyFrame) return
+  scrollSpyFrame = window.requestAnimationFrame(() => {
+    scrollSpyFrame = 0
+    recomputeActiveSectionByScroll()
+  })
+}
+
+const teardownScrollSpy = (): void => {
+  if (scrollSpyFrame) {
+    window.cancelAnimationFrame(scrollSpyFrame)
+    scrollSpyFrame = 0
+  }
+  sectionObserver?.disconnect()
+  sectionObserver = null
+  window.removeEventListener("scroll", onScrollForSpy)
+}
+
+const setupScrollSpy = (): void => {
+  teardownScrollSpy()
+  const entries = sectionElements()
+  if (entries.length === 0) return
+  sectionObserver = new IntersectionObserver(handleSectionIntersections, {
+    root: null,
+    rootMargin: "-80px 0px -65% 0px",
+    threshold: 0,
+  })
+  for (const entry of entries) sectionObserver.observe(entry.element)
+  window.addEventListener("scroll", onScrollForSpy, { passive: true })
+  recomputeActiveSectionByScroll()
+}
+
+// OJ 分区是 LoadingState → 正式卡片的 v-if 切换，数据到位后重新挂观察
+watch(
+  () => [ojLoaded.value, isTeacher.value] as const,
+  async () => {
+    await nextTick()
+    setupScrollSpy()
+  },
+)
 
 const normalizeOjQuery = (value: unknown): platform | null => {
   const text = String(value || "").trim()
@@ -1169,32 +1351,74 @@ const normalizeOjQuery = (value: unknown): platform | null => {
   return PLATFORM_ORDER.find((item) => item.toLowerCase() === text.toLowerCase()) ?? null
 }
 
-/** 兼容 Profile.vue 的 /changeProfile?oj=<platform> 与 #plugin-sync 深链 */
-const handleDeepLink = async () => {
-  // 教师没有 OJ 绑定 / 插件授权入口，深链直接忽略。
-  if (isTeacher.value) return
-  const hash = String(route.hash || "").replace(/^#/, "")
-  const ojQuery = normalizeOjQuery(route.query.oj)
+/** 历史 #plugin-sync 视为「安全」分区（插件授权设备在安全折叠区内） */
+const sectionFromHash = (hash: string): SectionKey | null => {
+  const cleaned = String(hash || "").replace(/^#/, "")
+  if (!cleaned) return null
+  if (cleaned === "plugin-sync") return "safe"
+  const found = (Object.keys(SECTION_IDS) as SectionKey[]).find(
+    (key) => SECTION_IDS[key] === cleaned,
+  )
+  return found ?? null
+}
+
+const isPluginSyncHash = (): boolean => String(route.hash || "").replace(/^#/, "") === "plugin-sync"
+
+/** 兼容 Profile.vue 的 /changeProfile?oj=<platform> 与历史 #plugin-sync，并支持 #sec-* 可寻址 */
+const handleDeepLink = async (): Promise<void> => {
+  const hashKey = sectionFromHash(route.hash)
+  const ojQuery = isTeacher.value ? null : normalizeOjQuery(route.query.oj)
   if (ojQuery) {
+    pinnedSection = "oj"
     activeSection.value = "oj"
     const row = ojRows.value.find((item) => item.platform === ojQuery)
     if (row && !row.bound) {
       await nextTick()
       document.querySelector<HTMLInputElement>('[data-oj-input="' + ojQuery + '"]')?.focus()
     }
-    if (hash !== "plugin-sync") {
-      await nextTick()
-      document.getElementById("sec-oj")?.scrollIntoView({ behavior: "smooth", block: "start" })
-    }
   }
-  if (hash === "plugin-sync") {
-    openSections.value.safe = true
+  if (isPluginSyncHash() && !isTeacher.value) {
+    pinnedSection = "safe"
     activeSection.value = "safe"
+    openSection("safe")
     if (!pluginLoaded.value) await loadPluginAuthorizations()
     await nextTick()
-    document.getElementById("sec-safe")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    scrollToSection("safe")
+    return
+  }
+  if (hashKey && !(hashKey === "oj" && isTeacher.value)) {
+    pinnedSection = hashKey
+    activeSection.value = hashKey
+    openSection(hashKey)
+    await nextTick()
+    scrollToSection(hashKey)
+    return
+  }
+  if (ojQuery) {
+    await nextTick()
+    scrollToSection("oj")
   }
 }
+
+// 浏览器前进 / 后退、点击左栏（RouterLink）都会改 hash：#sec-* 的滚动由 router
+// scrollBehavior 完成，这里只同步高亮 + 展开折叠；#plugin-sync 目标在折叠区内
+// （元素不可见，scrollBehavior 会跳过），需要展开后自己定位。
+watch(
+  () => route.hash,
+  async (hash) => {
+    const key = sectionFromHash(hash)
+    if (!key || (key === "oj" && isTeacher.value)) return
+    pinnedSection = key
+    activeSection.value = key
+    markProgrammaticScroll()
+    openSection(key)
+    if (isPluginSyncHash() && !isTeacher.value) {
+      if (!pluginLoaded.value) await loadPluginAuthorizations()
+      await nextTick()
+      scrollToSection("safe")
+    }
+  },
+)
 
 onMounted(async () => {
   await userStore.ensureInitialized()
@@ -1205,7 +1429,13 @@ onMounted(async () => {
     await Promise.all([loadOjData(), loadPluginAuthorizations()])
   }
   await loadTeamInfo()
+  setupScrollSpy()
   await handleDeepLink()
+})
+
+onBeforeUnmount(() => {
+  window.clearTimeout(programmaticScrollTimer)
+  teardownScrollSpy()
 })
 </script>
 

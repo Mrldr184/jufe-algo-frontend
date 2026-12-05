@@ -318,12 +318,41 @@ const routes: RouteRecordRaw[] = [
   },
 ]
 
+/** 顶栏 64px + 公告条 --ann + 12px 留白；与 design-system.css 的 #sec-* scroll-margin-top 同式 */
+const stickyScrollOffset = (): number => {
+  const ann = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue("--ann"),
+  )
+  return 64 + (Number.isFinite(ann) ? ann : 0) + 12
+}
+
+/**
+ * F-4/A：hash 滚动位置。目标元素不存在（懒加载页还没渲染）或在折叠区里不可见
+ * （如 #plugin-sync）时返回 null，交给页面挂载/展开后自行定位。
+ */
+const hashScrollPosition = (
+  hash: string,
+): { el: string; top: number; behavior: "smooth" | "auto" } | null => {
+  const id = hash.replace(/^#/, "")
+  if (!id) return null
+  const target = document.getElementById(id)
+  if (!target || target.getClientRects().length === 0) return null
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  return {
+    el: "#" + id,
+    top: stickyScrollOffset(),
+    behavior: reducedMotion ? "auto" : "smooth",
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
   // PR7：配合 KeepAlive 缓存页 —— 浏览器后退恢复滚动位置，其余跳转回到顶部。
-  scrollBehavior(_to, _from, savedPosition) {
+  // F-4/A：认 hash（#sec-* / #plugin-sync），带 sticky 顶栏偏移 + 平滑滚动。
+  scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition
+    if (to.hash) return hashScrollPosition(to.hash) ?? { top: 0 }
     return { top: 0 }
   },
 })

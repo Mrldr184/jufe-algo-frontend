@@ -944,6 +944,23 @@ select {
   gap: 20px;
   align-items: start;
 }
+/* F-4/A：资料页锚点定位补偿 64px sticky 顶栏（有公告时再加 --ann） */
+#sec-account,
+#sec-org,
+#sec-oj,
+#sec-safe,
+#sec-pref,
+#sec-priv {
+  scroll-margin-top: calc(64px + var(--ann, 0px) + 12px);
+}
+/* F-4/A：桌面端左栏跟随滚动；≤1024 变横向 tabs，不 sticky */
+@media (min-width: 1025px) {
+  .settings .subnav {
+    position: sticky;
+    top: calc(64px + var(--ann, 0px) + 12px);
+    align-self: start;
+  }
+}
 .subnav {
   display: flex;
   flex-direction: column;

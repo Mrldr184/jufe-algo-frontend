@@ -83,7 +83,7 @@
         <div class="card-s hide-640">{{ listSubtitle }}</div>
         <div class="r">
           <span v-if="listLoading" class="spin" aria-hidden="true"></span>
-          <span class="muted num">{{ windowLabel }} · 共 {{ sortedRows.length }} 条</span>
+          <span class="muted num">{{ windowLabel }} · 共 {{ listTotal }} 条</span>
         </div>
       </div>
       <div class="card-b">
@@ -95,7 +95,7 @@
           @retry="reload"
         />
         <EmptyState
-          v-else-if="sortedRows.length === 0"
+          v-else-if="listRows.length === 0"
           :icon="listMode === 'user' ? 'trophy' : 'inbox'"
           :title="listEmptyTitle"
           :description="listEmptyDescription"
@@ -143,13 +143,12 @@
             </router-link>
           </template>
 
-          <!-- 班级榜：班级 / 类型 / 学期 / 人数 / 合计 AC / 人均 AC / 本周 AC -->
+          <!-- 班级榜：班级 / 类型 / 人数 / 合计 AC / 人均 AC / 本周 AC（v1：班级无 term） -->
           <template v-else-if="listMode === 'class'">
             <div class="tbl th clrow">
               <span>排名</span>
               <span>班级</span>
               <span class="hide-640">类型</span>
-              <span class="hide-1024">学期</span>
               <span class="num">人数</span>
               <span class="num hide-1024">合计 AC</span>
               <span class="num">人均 AC</span>
@@ -173,7 +172,6 @@
                   classTypeLabel(row.classType)
                 }}</span>
               </span>
-              <span class="muted num hide-1024">{{ row.term || "—" }}</span>
               <span class="num">{{ row.members }}</span>
               <span class="num hide-1024">{{ row.totalAc }}</span>
               <span class="num">{{ row.avgAc }}</span>
@@ -251,7 +249,7 @@
             <span class="badge" :class="classTypeBadgeClass(classSummary.classType)">{{
               classTypeLabel(classSummary.classType)
             }}</span>
-            <div class="card-s">{{ classSummary.term || "学期未设置" }}</div>
+            <div class="card-s">班级统计与成员训练概览</div>
             <div class="r">
               <router-link class="link rank-back" :to="classListLink">← 全站班级</router-link>
             </div>
@@ -702,14 +700,12 @@ import {
   classTypeLabel,
   formatRankDateTime,
   parseRankQuery,
-  RANK_FETCH_PAGE_SIZE,
-  RANK_MAX_FETCH_PAGES,
   RANK_PAGE_SIZE,
   RANK_RANGE_OPTIONS,
   rankActiveChartSummary,
+  rankPageStartRank,
   rankQueryFor,
   rankTotalPages,
-  sliceRankPage,
   type RankRange,
 } from "@/utils/rank"
 import { formatTaskDateTime } from "@/utils/task"
@@ -725,7 +721,6 @@ interface ClassOption {
   id: number
   name: string
   classType: string
-  term: string
 }
 
 interface TeamOption {
@@ -807,10 +802,10 @@ const changePage = (next: number): void => {
 }
 
 /* ------------------------------------------------------------------ */
-/* 榜单列表（全站用户/班级/团队）：拉全量后前端按时间窗排序 + 分页        */
+/* 榜单列表（全站用户/班级/团队）：服务端分页，每次只请求当前页            */
 /* ------------------------------------------------------------------ */
-const rawCache = new Map<ListMode, RankRow[]>()
 const listRows = ref<RankRow[]>([])
+const listTotal = ref(0)
 const listLoading = ref(false)
 const listError = ref("")
 let listRequestToken = 0
@@ -835,82 +830,66 @@ const listEmptyDescription = computed(() => {
   if (listMode.value === "team") return "新建团队后，成员会按团队汇总排名。"
   return "等同学们提交后，这里会出现全站排行。"
 })
-const sortedRows = computed<RankRow[]>(() =>
-  isListView.value ? sortRankRows(listRows.value, rankWindow.value) : [],
-)
 const pageUserRows = computed<RankUserRow[]>(() =>
-  listMode.value === "user"
-    ? sliceRankPage(sortedRows.value as RankUserRow[], state.value.page, RANK_PAGE_SIZE)
-    : [],
+  listMode.value === "user" ? (listRows.value as RankUserRow[]) : [],
 )
 const pageClassRows = computed<RankClassRow[]>(() =>
-  listMode.value === "class"
-    ? sliceRankPage(sortedRows.value as RankClassRow[], state.value.page, RANK_PAGE_SIZE)
-    : [],
+  listMode.value === "class" ? (listRows.value as RankClassRow[]) : [],
 )
 const pageTeamRows = computed<RankTeamRow[]>(() =>
-  listMode.value === "team"
-    ? sliceRankPage(sortedRows.value as RankTeamRow[], state.value.page, RANK_PAGE_SIZE)
-    : [],
+  listMode.value === "team" ? (listRows.value as RankTeamRow[]) : [],
 )
-const listTotalPages = computed(() => rankTotalPages(sortedRows.value.length, RANK_PAGE_SIZE))
+const listTotalPages = computed(() => rankTotalPages(listTotal.value, RANK_PAGE_SIZE))
+const listPageStartRank = computed(() => rankPageStartRank(state.value.page, RANK_PAGE_SIZE))
 
 const mapItems = (mode: ListMode, items: CoreStatisticRankingItem[]): RankRow[] => {
-  if (mode === "class") return mapClassRankRows(items)
-  if (mode === "team") return mapTeamRankRows(items)
-  return mapUserRankRows(items)
+  const startRank = listPageStartRank.value
+  if (mode === "class") return mapClassRankRows(items, startRank)
+  if (mode === "team") return mapTeamRankRows(items, startRank)
+  return mapUserRankRows(items, startRank)
 }
 
-const fetchRankingPages = async (
+/** 服务端分页：每次只请求当前页；本周窗由后端 sort=week 排序（C2），前端不再本地重排 */
+const fetchRankingPage = async (
   mode: ListMode,
+  page: number,
   scope: { classId?: number; teamId?: number } = {},
 ): Promise<{ rows: CoreStatisticRankingItem[]; total: number; error: string }> => {
-  const first = await API.core.statistic.ranking({ mode, ...scope, page: 1, pageSize: 1 })
-  if (!first.success) return { rows: [], total: 0, error: first.message || "获取排行榜失败" }
-  const total = Math.max(0, Number(first.data?.data?.total) || 0)
-  if (total === 0) return { rows: [], total: 0, error: "" }
-  const pages = Math.min(Math.ceil(total / RANK_FETCH_PAGE_SIZE), RANK_MAX_FETCH_PAGES)
-  const rows: CoreStatisticRankingItem[] = []
-  for (let page = 1; page <= pages; page += 1) {
-    const response = await API.core.statistic.ranking({
-      mode,
-      ...scope,
-      page,
-      pageSize: RANK_FETCH_PAGE_SIZE,
-    })
-    if (!response.success) {
-      return { rows: [], total, error: response.message || "获取排行榜失败" }
-    }
-    const pageRowsData = response.data?.data?.list || []
-    if (pageRowsData.length === 0) break
-    rows.push(...pageRowsData)
-    if (rows.length >= total || pageRowsData.length < RANK_FETCH_PAGE_SIZE) break
+  const response = await API.core.statistic.ranking({
+    mode,
+    ...scope,
+    page,
+    pageSize: RANK_PAGE_SIZE,
+    sort: rankWindow.value === "week" ? "week" : "life",
+  })
+  if (!response.success) {
+    return { rows: [], total: 0, error: response.message || "获取排行榜失败" }
   }
-  return { rows, total, error: "" }
+  const data = response.data?.data
+  return {
+    rows: data?.list || [],
+    total: Math.max(0, Number(data?.total) || 0),
+    error: "",
+  }
 }
 
-const ensureList = async (force = false): Promise<void> => {
+const ensureList = async (): Promise<void> => {
   const mode = listMode.value
   if (!mode) return
-  if (!force && rawCache.has(mode)) {
-    listRows.value = rawCache.get(mode) || []
-    listError.value = ""
-    return
-  }
   const token = ++listRequestToken
   listLoading.value = true
   listError.value = ""
   try {
-    const result = await fetchRankingPages(mode)
+    const result = await fetchRankingPage(mode, state.value.page)
     if (token !== listRequestToken) return
     if (result.error) {
       listRows.value = []
+      listTotal.value = 0
       listError.value = result.error
       return
     }
-    const rows = mapItems(mode, result.rows)
-    rawCache.set(mode, rows)
-    listRows.value = rows
+    listRows.value = mapItems(mode, result.rows)
+    listTotal.value = result.total
   } finally {
     if (token === listRequestToken) listLoading.value = false
   }
@@ -926,17 +905,53 @@ const teamOptions = ref<TeamOption[]>([])
 const teamOptionsLoading = ref(false)
 const teamOptionsLoaded = ref(false)
 
+/** 下拉数据量上限：首页 50 条 + 余页并行、封顶 5 页（250 条），只在进入 detail 视图时触发 */
+const RANK_OPTIONS_PAGE_SIZE = 50
+const RANK_OPTIONS_MAX_PAGES = 5
+
+/** 指定班级 / 指定团队下拉：服务端分页抓取（不再串行拉满 40 页） */
+const fetchRankingOptions = async (
+  mode: "class" | "team",
+): Promise<{ rows: CoreStatisticRankingItem[]; error: string }> => {
+  const first = await API.core.statistic.ranking({
+    mode,
+    page: 1,
+    pageSize: RANK_OPTIONS_PAGE_SIZE,
+  })
+  if (!first.success) {
+    return { rows: [], error: first.message || "获取排行榜失败" }
+  }
+  const firstData = first.data?.data
+  const rows: CoreStatisticRankingItem[] = [...(firstData?.list || [])]
+  const total = Math.max(0, Number(firstData?.total) || 0)
+  const pages = Math.min(Math.ceil(total / RANK_OPTIONS_PAGE_SIZE), RANK_OPTIONS_MAX_PAGES)
+  if (pages > 1) {
+    const responses = await Promise.all(
+      Array.from({ length: pages - 1 }, (_, index) =>
+        API.core.statistic.ranking({
+          mode,
+          page: index + 2,
+          pageSize: RANK_OPTIONS_PAGE_SIZE,
+        }),
+      ),
+    )
+    for (const response of responses) {
+      if (response.success) rows.push(...(response.data?.data?.list || []))
+    }
+  }
+  return { rows, error: "" }
+}
+
 const ensureClassOptions = async (force = false): Promise<ClassOption[]> => {
   if (classOptionsLoaded.value && !force) return classOptions.value
   classOptionsLoading.value = true
   try {
-    const result = await fetchRankingPages("class")
+    const result = await fetchRankingOptions("class")
     if (!result.error) {
       classOptions.value = mapClassRankRows(result.rows).map((row) => ({
         id: row.id,
         name: row.name,
         classType: row.classType,
-        term: row.term,
       }))
       classOptionsLoaded.value = true
     }
@@ -950,7 +965,7 @@ const ensureTeamOptions = async (force = false): Promise<TeamOption[]> => {
   if (teamOptionsLoaded.value && !force) return teamOptions.value
   teamOptionsLoading.value = true
   try {
-    const result = await fetchRankingPages("team")
+    const result = await fetchRankingOptions("team")
     if (!result.error) {
       teamOptions.value = mapTeamRankRows(result.rows).map((row) => ({
         id: row.id,
@@ -1032,7 +1047,6 @@ const emptyClassSummary = {
   classId: 0,
   className: "",
   classType: "",
-  term: "",
   members: 0,
   totalAc: 0,
   avgAc: 0,
@@ -1187,9 +1201,16 @@ const ensureTeamDetail = async (): Promise<void> => {
   teamDetailLoading.value = true
   teamDetailError.value = ""
   try {
-    const [teamResponse, memberResult] = await Promise.all([
+    // 队内榜最大 10 人：单请求 pageSize=50 即可拿全，无需翻页；sort 与全局榜单一致（C2）
+    const [teamResponse, memberResponse] = await Promise.all([
       API.core.statistic.ranking({ mode: "team", teamId, page: 1, pageSize: 1 }),
-      fetchRankingPages("user", { teamId }),
+      API.core.statistic.ranking({
+        mode: "user",
+        teamId,
+        page: 1,
+        pageSize: 50,
+        sort: rankWindow.value === "week" ? "week" : "life",
+      }),
     ])
     if (token !== teamRequestToken) return
     const teamRow =
@@ -1197,11 +1218,11 @@ const ensureTeamDetail = async (): Promise<void> => {
         ? mapTeamRankRows(teamResponse.data.data.list)[0]
         : null
     teamSummary.value = teamRow ?? null
-    if (memberResult.error) {
+    if (!memberResponse.success) {
       teamUserRows.value = []
-      teamDetailError.value = memberResult.error
+      teamDetailError.value = memberResponse.message || "获取队内榜失败"
     } else {
-      teamUserRows.value = mapUserRankRows(memberResult.rows)
+      teamUserRows.value = mapUserRankRows(memberResponse.data?.data?.list || [])
     }
   } finally {
     if (token === teamRequestToken) teamDetailLoading.value = false
@@ -1262,8 +1283,7 @@ const anyLoading = computed(
 
 const reload = (): void => {
   if (isListView.value) {
-    rawCache.delete(listMode.value as ListMode)
-    void ensureList(true)
+    void ensureList()
     return
   }
   if (range.value === "class-detail") {
@@ -1273,16 +1293,30 @@ const reload = (): void => {
   if (range.value === "team-detail") void ensureTeamDetail()
 }
 
-const ensureForRoute = (): void => {
+/**
+ * 当前视图的取数 key：同一 key 只加载一次，避免「切范围 + 重置页码」同时改多个
+ * query 时重复发请求（验收要求切页 / 切模式只发 1 个请求）。
+ * 班级详情的成员数据已含全量成员，切时间窗不需要重拉。
+ */
+const loadKey = computed(() => {
+  if (isListView.value) {
+    return "list:" + String(listMode.value) + ":" + state.value.page + ":" + rankWindow.value
+  }
+  if (range.value === "class-detail") return "class-detail:" + targetId.value
+  if (range.value === "team-detail") {
+    return "team-detail:" + targetId.value + ":" + rankWindow.value
+  }
+  return ""
+})
+
+const loadForRoute = (): void => {
   if (isListView.value) {
     void ensureList()
     return
   }
-  if (range.value === "class-detail") {
-    if (targetId.value > 0) {
-      void ensureClassDetail()
-      void ensureClassOptions()
-    }
+  if (range.value === "class-detail" && targetId.value > 0) {
+    void ensureClassDetail()
+    void ensureClassOptions()
     return
   }
   if (range.value === "team-detail" && targetId.value > 0) {
@@ -1300,14 +1334,8 @@ watch(
   },
 )
 
-// query 变化（范围 / 目标 / 窗口 / 页）时按需加载；窗口切换只触发重排，不重复请求
-watch(
-  () => [range.value, targetId.value] as const,
-  () => {
-    ensureForRoute()
-  },
-  { immediate: true },
-)
+// 视图 key（范围 / 目标 / 页 / 时间窗 / mode）变化时按需加载一次
+watch(loadKey, () => loadForRoute(), { immediate: true })
 
 // 当前页超出总页数时（分享链接陈旧 / 数据缩水）收敛到最后一页
 watch(
@@ -1402,7 +1430,7 @@ useActivationRefresh(() => {
 }
 
 .clrow {
-  grid-template-columns: 48px minmax(0, 1fr) 64px 88px 64px 88px 80px 80px;
+  grid-template-columns: 48px minmax(0, 1fr) 64px 64px 88px 80px 80px;
   height: 44px;
 }
 

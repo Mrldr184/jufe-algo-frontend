@@ -1025,20 +1025,26 @@ onBeforeUnmount(() => {
   max-width: none;
 }
 
-/* 过渡 */
-.fade-enter-active,
+/*
+ * 过渡：去掉 180ms 淡出 + 180ms 淡入的串行等待。
+ * 实测「并行淡入」会让新旧两页同时留在文档流里（页面高度 1044 → 1716 → 900，可见跳动），
+ * 故保留 out-in：旧页 0ms 立即移除，新页只做 120ms 纯 opacity 淡入（总等待 120ms，无布局跳动）。
+ */
+.fade-enter-active {
+  transition: opacity 0.12s ease;
+}
 .fade-leave-active {
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
+  transition: none;
 }
-.fade-enter-from {
-  opacity: 0;
-  transform: translateY(6px);
-}
+.fade-enter-from,
 .fade-leave-to {
   opacity: 0;
-  transform: translateY(-6px);
+}
+/* 系统「减少动态效果」时不做过渡 */
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active {
+    transition: none;
+  }
 }
 
 /* ≤860：抽屉 */

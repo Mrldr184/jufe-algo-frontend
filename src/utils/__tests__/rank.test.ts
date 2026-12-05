@@ -9,9 +9,9 @@ import {
   RANK_PAGE_SIZE,
   RANK_RANGE_OPTIONS,
   rankActiveChartSummary,
+  rankPageStartRank,
   rankQueryFor,
   rankTotalPages,
-  sliceRankPage,
 } from "../rank"
 
 describe("排行榜 URL / 范围（spec §10.1 / §10.4）", () => {
@@ -89,8 +89,8 @@ describe("排行榜 URL / 范围（spec §10.1 / §10.4）", () => {
   })
 })
 
-describe("分页（客户端分页，pageSize=20）", () => {
-  it("总页数至少 1 页", () => {
+describe("服务端分页（pageSize=20）", () => {
+  it("总页数至少 1 页（total 来自接口响应）", () => {
     expect(RANK_PAGE_SIZE).toBe(20)
     expect(rankTotalPages(0)).toBe(1)
     expect(rankTotalPages(20)).toBe(1)
@@ -98,13 +98,12 @@ describe("分页（客户端分页，pageSize=20）", () => {
     expect(rankTotalPages("41")).toBe(3)
   })
 
-  it("sliceRankPage 越界自动收敛", () => {
-    const rows = Array.from({ length: 45 }, (_, index) => index)
-    expect(sliceRankPage(rows, 1)).toHaveLength(20)
-    expect(sliceRankPage(rows, 3)).toHaveLength(5)
-    expect(sliceRankPage(rows, 99)[0]).toBe(40)
-    expect(sliceRankPage(rows, 0)[0]).toBe(0)
-    expect(sliceRankPage([], 2)).toEqual([])
+  it("当前页第一行的全局排名（1 起）", () => {
+    expect(rankPageStartRank(1)).toBe(1)
+    expect(rankPageStartRank(2)).toBe(21)
+    expect(rankPageStartRank(3, 50)).toBe(101)
+    expect(rankPageStartRank(0)).toBe(1)
+    expect(rankPageStartRank(2, 0)).toBe(21)
   })
 })
 

@@ -118,14 +118,13 @@ export interface RankUserRow {
   lastSubmitTime: number
 }
 
-/** 班级榜行：班级 / 类型 / 学期 / 人数 / 合计 AC / 人均 AC / 本周 AC */
+/** 班级榜行：班级 / 类型 / 人数 / 合计 AC / 人均 AC / 本周 AC */
 export interface RankClassRow {
   kind: "class"
   rank: number
   id: number
   name: string
   classType: string
-  term: string
   members: number
   totalAc: number
   avgAc: number
@@ -187,7 +186,6 @@ export const mapClassRankRows = (
       id: classId,
       name: item.className || item.name || `班级 ${classId}`,
       classType: String(item.classType || ""),
-      term: String(item.term || ""),
       members: toNumber(item.members),
       totalAc: toNumber(item.totalAc ?? item.acCount),
       avgAc: toNumber(item.avgAc),

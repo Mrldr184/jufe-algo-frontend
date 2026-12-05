@@ -4,7 +4,7 @@
  * 约束：
  * - 分享链接统一 /rank?scope=<user|class|team>&id=<id>&window=<career|week>&page=<n>；
  *   scope=class 且 id>0 即班级详情（6 块），scope=team 且 id>0 即队内榜；学生可看所有班级。
- * - 时间窗：career=生涯 / week=本周；分页在客户端完成（后端 60s 缓存 + 内存分页，pageSize≤50）。
+ * - 时间窗：career=生涯 / week=本周；后端按 sort=life|week 排序并分页，前端只渲染当前页（C2）。
  * - 活跃人数曲线用内联 SVG（不引第三方图表库），坐标计算收敛在这里并配单测。
  */
 import type { CoreStatisticDailyPoint } from "@/utils/api"
@@ -15,12 +15,8 @@ import {
   heatmapLongestStreak,
 } from "@/components/home/heatmapYear"
 
-/** 列表每页条数（前端分页；后端 pageSize 上限 50 用于拉全量） */
+/** 榜单列表每页条数（服务端分页；后端 pageSize 上限 50） */
 export const RANK_PAGE_SIZE = 20
-/** 拉全量榜单时单次请求条数（后端 pageSize 上限 50，超过会被静默截断） */
-export const RANK_FETCH_PAGE_SIZE = 50
-/** 拉全量榜单的翻页保护上限：40 × 50 = 2000 行，防止后端异常时死循环 */
-export const RANK_MAX_FETCH_PAGES = 40
 
 /** 范围下拉的五种视图（前三个是榜单，后两个带目标 id 的详情视图） */
 export type RankRange = "user" | "class" | "team" | "class-detail" | "team-detail"
@@ -124,16 +120,11 @@ export const rankTotalPages = (total: number, pageSize = RANK_PAGE_SIZE): number
   return Math.max(1, Math.ceil(totalValue / size))
 }
 
-/** 客户端分页：page 从 1 开始，越界自动收敛到有效范围 */
-export const sliceRankPage = <T>(
-  rows: readonly T[],
-  page: number,
-  pageSize = RANK_PAGE_SIZE,
-): T[] => {
+/** 服务端分页：当前页第一行的全局排名（从 1 开始） */
+export const rankPageStartRank = (page: number, pageSize = RANK_PAGE_SIZE): number => {
   const size = Math.max(1, Math.floor(Number(pageSize) || RANK_PAGE_SIZE))
-  const totalPages = Math.max(1, Math.ceil(rows.length / size))
-  const current = Math.min(Math.max(1, Math.floor(Number(page) || 1)), totalPages)
-  return rows.slice((current - 1) * size, current * size)
+  const current = Math.max(1, Math.floor(Number(page) || 1))
+  return (current - 1) * size + 1
 }
 
 /** 热力图 + 活跃曲线用的年度数据整形（班级详情 6 块之「热力图」） */

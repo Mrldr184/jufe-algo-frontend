@@ -503,13 +503,15 @@ export interface CoreStatisticRankingRequest {
   teamId?: number
   page?: number
   pageSize?: number
+  /** 排序时间窗：life=生涯（缺省） / week=本周；由后端 C2 排序（前端不再本地重排全局榜） */
+  sort?: "life" | "week"
   [property: string]: any
 }
 
 /**
  * 排行榜行（B5 契约）：
  * - user 行：userId/username/name/avatar/acCount/submitCount/lastSubmitTime/period；
- * - class 行：classId/className(=name)/classType/term/members/totalAc/avgAc/weekAc；
+ * - class 行：classId/className(=name)/classType/members/totalAc/avgAc/weekAc（v1 起无 term）；
  * - team 行：teamId/teamName(=name)/members/totalAc/avgAc/weekAc。
  * groupId/groupName 为旧字段（已在 B5 标注 deprecated，恒 0/空，下一版删除），前端只读新字段。
  */
@@ -529,7 +531,6 @@ export interface CoreStatisticRankingItem {
   electiveClassId?: number
   electiveClassName?: string
   classType?: "admin" | "elective" | string
-  term?: string
   teamId?: number
   teamName?: string
   totalAc?: number
@@ -565,7 +566,6 @@ export interface CoreStatisticClassDetailSummary {
   className: string
   /** admin=行政班 / elective=选班班 */
   classType: string
-  term: string
   members: number
   totalAc: number
   /** 人均生涯 AC（向下取整） */
@@ -4951,6 +4951,8 @@ export default class API {
         const page = Math.max(1, Math.floor(Number(request.page) || 1))
         const pageSize = normalizePageSize(request.pageSize, 50, 50)
         const params: Record<string, string | number> = { mode, page, pageSize }
+        // C2：sort=week 由后端按本周 AC 排序；缺省 life（生涯）不传参保持旧接口兼容
+        if (request.sort === "week") params.sort = "week"
         const classId = Math.floor(Number(request.classId) || 0)
         const teamId = Math.floor(Number(request.teamId) || 0)
         if (classId > 0) params.classId = classId
@@ -5003,7 +5005,6 @@ export default class API {
                   classId: Number(summary.classId) || id,
                   className: String(summary.className || ""),
                   classType: String(summary.classType || ""),
-                  term: String(summary.term || ""),
                   members: Number(summary.members) || 0,
                   totalAc: Number(summary.totalAc) || 0,
                   avgAc: Number(summary.avgAc) || 0,
@@ -5022,7 +5023,6 @@ export default class API {
               classId: id,
               className: "",
               classType: "",
-              term: "",
               members: 0,
               totalAc: 0,
               avgAc: 0,

@@ -231,14 +231,13 @@ describe("F5 五维榜单行映射（spec §10.2）", () => {
     expect(JSON.stringify(rows[0])).not.toContain("student")
   })
 
-  it("mapClassRankRows 优先读 classId/className/classType/term/totalAc/avgAc/weekAc", () => {
+  it("mapClassRankRows 优先读 classId/className/classType/totalAc/avgAc/weekAc", () => {
     const rows = mapClassRankRows([
       {
         id: 5,
         classId: 5,
         className: "软件工程231班",
         classType: "admin",
-        term: "2026-1",
         name: "软件工程231班",
         members: 40,
         totalAc: 800,
@@ -253,7 +252,6 @@ describe("F5 五维榜单行映射（spec §10.2）", () => {
       id: 5,
       name: "软件工程231班",
       classType: "admin",
-      term: "2026-1",
       members: 40,
       totalAc: 800,
       avgAc: 20,
