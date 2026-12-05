@@ -44,45 +44,71 @@
     />
 
     <div class="grid3">
-      <!-- 左列 300：近期比赛（v11 原结构，F3 不再移入平台明细） -->
+      <!-- 左列 300：近期比赛（F3：优先赛程接口；失败才降级为「我参加的比赛」历史） -->
       <div class="col">
-        <LoadingState v-if="contestsLoading" title="近期比赛" />
+        <LoadingState v-if="contestsLoading" :title="contestCardTitle" />
         <div v-else class="card">
           <div class="card-h">
-            <div class="card-t">近期比赛</div>
+            <div class="card-t">{{ contestCardTitle }}</div>
             <div class="r"><router-link class="link" to="/contest">全部 →</router-link></div>
           </div>
           <div class="card-b">
+            <p v-if="contestsFallbackNote" class="note contest-fallback-note">
+              {{ contestsFallbackNote }}
+            </p>
             <ErrorState
               v-if="contestsError"
-              title="近期比赛加载失败"
+              :title="contestCardTitle + '加载失败'"
               :message="contestsError"
               @retry="loadContests"
             />
             <EmptyState
               v-else-if="contestRows.length === 0"
-              title="暂无比赛记录"
-              description="比赛数据同步后会显示在这里。"
+              :title="contestEmpty.title"
+              :description="contestEmpty.description"
               icon="trophy"
             >
               <AppButton size="sm" @click="goContest">去比赛页</AppButton>
             </EmptyState>
             <div v-else class="rows">
-              <router-link
-                v-for="contest in contestRows"
-                :key="contest.id"
-                class="row tall"
-                :to="'/contest/' + contest.id"
-              >
-                <i class="pdot" :data-platform="contest.platform"></i>
-                <span class="grow">
-                  <span class="r1" :title="contest.name">{{ contest.name }}</span>
-                  <span class="r2">
-                    <span class="num">{{ contest.platformLabel }} · {{ contest.timeText }}</span>
-                    <span class="badge" :class="contest.badgeClass">{{ contest.statusText }}</span>
+              <template v-for="contest in contestRows" :key="contest.key">
+                <router-link
+                  v-if="contest.to"
+                  class="row tall"
+                  :to="contest.to"
+                  :title="contest.name"
+                >
+                  <i class="pdot" :data-platform="contest.platform"></i>
+                  <span class="grow">
+                    <span class="r1" :title="contest.name">{{ contest.name }}</span>
+                    <span class="r2">
+                      <span class="num">{{ contest.platformLabel }} · {{ contest.timeText }}</span>
+                      <span class="badge" :class="contest.badgeClass">{{
+                        contest.statusText
+                      }}</span>
+                    </span>
                   </span>
-                </span>
-              </router-link>
+                </router-link>
+                <a
+                  v-else
+                  class="row tall"
+                  :href="contest.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="contest.name"
+                >
+                  <i class="pdot" :data-platform="contest.platform"></i>
+                  <span class="grow">
+                    <span class="r1" :title="contest.name">{{ contest.name }}</span>
+                    <span class="r2">
+                      <span class="num">{{ contest.platformLabel }} · {{ contest.timeText }}</span>
+                      <span class="badge" :class="contest.badgeClass">{{
+                        contest.statusText
+                      }}</span>
+                    </span>
+                  </span>
+                </a>
+              </template>
             </div>
           </div>
         </div>
@@ -224,6 +250,7 @@ import API, {
   type CoreStatisticPeriodItem,
   type CoreStatisticPlatformPeriodItem,
   type CoreStatisticRankingItem,
+  type CoreContestCalendarItem,
   type CoreSubmitLogGetByIdData,
 } from "@/utils/api"
 import { shanghaiDateParts } from "@/utils/date"
@@ -397,48 +424,114 @@ const recentLogRows = computed(() =>
   }),
 )
 
-/* ---------------- 近期比赛 ---------------- */
-const CONTEST_FETCH_LIMIT = 12
+/* ---------------- 近期比赛（F3：赛程优先，失败降级「我参加的比赛」历史） ---------------- */
 const CONTEST_SHOW_LIMIT = 4
 
-const contests = ref<CoreContestListData[]>([])
+/**
+ * 近期比赛数据源：
+ * - calendar = 新赛程接口（contest_calendar）的 upcoming 前 N 条，行内跳平台外链；
+ * - fallback = calendar 失败时降级到旧 contest.list 的「我参加的比赛」历史，行内跳站内详情。
+ * 两者文案/链接必须区分，回退数据不冒充「赛程」（11 F-3 / 00 裁决）。
+ */
+type ContestSource = "calendar" | "fallback" | ""
+
+const calendarContests = ref<CoreContestCalendarItem[]>([])
+const fallbackContests = ref<CoreContestListData[]>([])
 const contestsLoading = ref(true)
 const contestsError = ref("")
+const contestSource = ref<ContestSource>("")
 const nowSeconds = ref(Math.floor(Date.now() / 1000))
 
 interface ContestRow {
-  id: number
+  key: string
   name: string
   platform: string
   platformLabel: string
-  timeRaw: number
-  upcoming: boolean
   timeText: string
   statusText: string
   badgeClass: string
+  /** 站内详情（降级历史行） */
+  to?: string
+  /** 平台外链（赛程行） */
+  url?: string
 }
 
-/** 即将开始正序在前、已结束倒序在后；相对时间：今天/明天/后天/3 天后 + HH:mm，其余 MM-DD HH:mm */
+const contestCardTitle = computed(() => {
+  if (contestSource.value === "fallback") return "我参加的比赛"
+  return "近期赛程"
+})
+
+const contestsFallbackNote = computed(() =>
+  contestSource.value === "fallback"
+    ? "赛程接口暂不可用，以下仅显示我参加过的比赛历史，不是赛程。"
+    : "",
+)
+
+const contestEmpty = computed<{ title: string; description: string }>(() => {
+  if (contestSource.value === "fallback") {
+    return {
+      title: "还没有参加过比赛",
+      description: "绑定 OJ 账号并同步后，参加过的比赛会显示在这里。",
+    }
+  }
+  return {
+    title: "暂无即将开始的比赛",
+    description: "赛程同步后，即将开始的比赛会显示在这里。",
+  }
+})
+
+const phaseStatusMeta = (phase: string): { text: string; badge: string } => {
+  switch (String(phase || "")) {
+    case "ongoing":
+      return { text: "进行中", badge: "ac" }
+    case "upcoming":
+      return { text: "即将开始", badge: "ac" }
+    case "finished":
+      return { text: "已结束", badge: "other" }
+    default:
+      return { text: "待定", badge: "other" }
+  }
+}
+
+const safeContestUrl = (url: string): string => {
+  const value = String(url || "").trim()
+  return /^https?:\/\//i.test(value) ? value : ""
+}
+
+/** 赛程行：服务端已按 startAt ASC 排序，只取前 N 条，不再前端重排 */
 const contestRows = computed<ContestRow[]>(() => {
   const now = new Date(nowSeconds.value * 1000)
-  const rows = contests.value.map((contest) => {
+  if (contestSource.value === "calendar") {
+    return calendarContests.value.slice(0, CONTEST_SHOW_LIMIT).map((item) => {
+      const meta = phaseStatusMeta(item.phase)
+      const url = safeContestUrl(item.url)
+      return {
+        key: "cal-" + String(item.id),
+        name: String(item.title || "").trim() || "未知比赛",
+        platform: String(item.platform || ""),
+        platformLabel: platformLabel(item.platform),
+        timeText: formatContestRelativeTime(Number(item.startAt) || 0, now),
+        statusText: meta.text,
+        badgeClass: meta.badge,
+        ...(url ? { url } : { to: "/contest" }),
+      }
+    })
+  }
+  // 降级：只展示「我参加的」历史（服务端 time DESC），不再冒充赛程
+  return fallbackContests.value.slice(0, CONTEST_SHOW_LIMIT).map((contest) => {
     const timeRaw = Number(contest.timeRaw) || 0
     const upcoming = timeRaw > nowSeconds.value
     return {
-      id: Number(contest.id),
+      key: "fallback-" + String(contest.id),
       name: String(contest.contestName || "").trim() || "未知比赛",
       platform: String(contest.platform || ""),
       platformLabel: platformLabel(contest.platform),
-      timeRaw,
-      upcoming,
       timeText: formatContestRelativeTime(timeRaw, now),
       statusText: timeRaw ? (upcoming ? "即将开始" : "已结束") : "待定",
       badgeClass: upcoming ? "ac" : "other",
+      to: "/contest/" + String(contest.id),
     }
   })
-  const upcomingRows = rows.filter((row) => row.upcoming).sort((a, b) => a.timeRaw - b.timeRaw)
-  const endedRows = rows.filter((row) => !row.upcoming).sort((a, b) => b.timeRaw - a.timeRaw)
-  return [...upcomingRows, ...endedRows].slice(0, CONTEST_SHOW_LIMIT)
 })
 
 /* ---------------- 排行榜 ---------------- */
@@ -506,24 +599,42 @@ const loadSubmitLogs = async () => {
   }
 }
 
+/**
+ * 近期比赛加载：优先赛程接口（唯一「即将开始」来源）；失败才降级到「我参加的比赛」历史。
+ * 降级原因写在此处：calendar 是 contest_calendar 新表（C3），未同步/接口不可用时不能拿
+ * 旧 contest.list（contests 参赛记录）冒充赛程，只能明确标注为我参加过的历史。
+ */
 const loadContests = async () => {
   contestsLoading.value = true
   contestsError.value = ""
+  contestSource.value = ""
   try {
-    const response = await API.core.contest.list({
-      limit: CONTEST_FETCH_LIMIT,
-      offset: 0,
-      userId: -1,
+    const calendarResponse = await API.core.contest.calendar({
+      phase: "upcoming",
+      limit: CONTEST_SHOW_LIMIT,
     })
-    if (!response.success) {
-      contests.value = []
-      contestsError.value = response.message || "近期比赛加载失败"
+    if (calendarResponse.success) {
+      calendarContests.value = calendarResponse.data.data.items
+      fallbackContests.value = []
+      contestSource.value = "calendar"
       return
     }
-    contests.value = (response.data?.data || []).map((item) => ({
+    const fallbackResponse = await API.core.contest.list({
+      limit: CONTEST_SHOW_LIMIT,
+      offset: 0,
+      userId: currentUserId.value > 0 ? currentUserId.value : -1,
+    })
+    if (!fallbackResponse.success) {
+      calendarContests.value = []
+      fallbackContests.value = []
+      contestsError.value = fallbackResponse.message || "近期比赛加载失败"
+      return
+    }
+    fallbackContests.value = (fallbackResponse.data?.data || []).map((item) => ({
       ...item,
       timeRaw: Number(item.timeRaw) || 0,
     }))
+    contestSource.value = "fallback"
   } finally {
     contestsLoading.value = false
   }

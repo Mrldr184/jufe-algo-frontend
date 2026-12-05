@@ -4,7 +4,7 @@
       <router-link class="link" to="/contest">← 比赛列表</router-link>
     </div>
 
-    <LoadingState v-if="loading" title="比赛详情" subtitle="正在加载站内榜与参赛记录" />
+    <LoadingState v-if="loading && !contest" title="比赛详情" subtitle="正在加载站内榜与参赛记录" />
 
     <template v-else-if="errorMessage">
       <div class="grid2">
@@ -61,6 +61,10 @@
           <div class="card-h">
             <div class="card-t">站内榜</div>
             <div class="card-s">本站用户在本场的 AC / 提交</div>
+            <div class="r">
+              <span v-if="loading" class="spin" aria-hidden="true"></span>
+              <span class="muted num">共 {{ rankingTotal }} 人</span>
+            </div>
           </div>
           <div class="card-b">
             <template v-if="rankingRows.length > 0">
@@ -89,6 +93,23 @@
               <p v-if="isLeetCode" class="note">
                 力扣周赛公开接口仅提供官方排名，不公开单场过题明细，「AC / 提交」显示「—」。
               </p>
+              <div v-if="rankingTotalPages > 1" class="pager">
+                <AppButton
+                  size="sm"
+                  :disabled="loading || rankingPage <= 1"
+                  @click="changeRankPage(rankingPage - 1)"
+                >
+                  上一页
+                </AppButton>
+                <span class="muted num">第 {{ rankingPage }} / {{ rankingTotalPages }} 页</span>
+                <AppButton
+                  size="sm"
+                  :disabled="loading || rankingPage >= rankingTotalPages"
+                  @click="changeRankPage(rankingPage + 1)"
+                >
+                  下一页
+                </AppButton>
+              </div>
             </template>
             <EmptyState
               v-else
@@ -153,7 +174,6 @@ import type {
 import { useUserStore } from "@/stores/user"
 import { getPlatformLabel } from "@/utils/platform"
 import { DAY_MS, shanghaiDateParts } from "@/utils/date"
-import { MAX_PAGE_FETCH, isLastPage, mergePageItems } from "@/utils/pagination"
 import AppButton from "@/components/ui/AppButton.vue"
 import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
@@ -177,9 +197,8 @@ interface MyContestRecord {
   titleText: string
 }
 
-/** 分页拉取大小 / 最多页数（40 页 = 2000 名参赛者，防止后端异常时死循环） */
-const PAGE_SIZE = 50
-const FETCH_MAX_PAGES = Math.min(MAX_PAGE_FETCH, 40)
+/** 站内榜服务端分页：每页 20 行，翻页 1 个请求（不再串行拉全量） */
+const PAGE_SIZE = 20
 
 const route = useRoute()
 const userStore = useUserStore()
@@ -187,6 +206,8 @@ const userStore = useUserStore()
 const contest = ref<ContestInfo | null>(null)
 const rankingRows = ref<CoreContestRankingData[]>([])
 const problems = ref<CoreContestProblemColumn[]>([])
+const rankingTotal = ref(0)
+const rankingPage = ref(1)
 const loading = ref(true)
 const errorMessage = ref("")
 const nowSec = ref(Math.floor(Date.now() / 1000))
@@ -197,6 +218,7 @@ let nowTimer: ReturnType<typeof setInterval> | null = null
 const currentUserId = computed(() => Number(userStore.userId) || 0)
 const platformLabel = computed(() => getPlatformLabel(contest.value?.platform))
 const isLeetCode = computed(() => contest.value?.platform === "LeetCode")
+const rankingTotalPages = computed(() => Math.max(1, Math.ceil(rankingTotal.value / PAGE_SIZE)))
 
 const isEnded = computed(() => {
   const start = Number(contest.value?.timeRaw || 0)
@@ -383,54 +405,56 @@ const openContest = (): void => {
   if (url) window.open(url, "_blank", "noopener,noreferrer")
 }
 
-const loadRanking = async (): Promise<void> => {
+/**
+ * 站内榜（服务端分页）：只请求当前页，1 次请求/页；problems/contest 元信息随每页响应返回。
+ * 旧实现「循环拉最多 40 页、2000 名参赛者全进 DOM」已删除。
+ */
+const loadRanking = async (targetPage = rankingPage.value): Promise<void> => {
   const sequence = ++requestSequence
   loading.value = true
   errorMessage.value = ""
-  const pages: CoreContestRankingData[][] = []
-  let total = 0
-  let received = 0
-  let firstProblems: CoreContestProblemColumn[] = []
-  let firstContest: ContestInfo | null = null
-  for (let page = 0; page < FETCH_MAX_PAGES; page += 1) {
+  try {
     const response = await API.core.contest.ranking({
       contestId: String(route.params.id || ""),
       limit: PAGE_SIZE,
-      offset: page * PAGE_SIZE,
+      offset: (Math.max(1, targetPage) - 1) * PAGE_SIZE,
     })
+    if (sequence !== requestSequence) return
     if (!response.success) {
-      if (sequence !== requestSequence) return
-      loading.value = false
       errorMessage.value = response.message || "获取比赛排名失败"
       return
     }
-    if (page === 0) {
-      total = Number(response.data.total) || 0
-      firstProblems = response.data.problems || []
-      firstContest = {
-        contestName: response.data.contest.contestName || "",
-        platform: response.data.contest.platform || "",
-        contestUrl: response.data.contest.contestUrl || "",
-        timeRaw: Number(response.data.contest.timeRaw || 0),
-        endTimeRaw: Number(response.data.contest.endTimeRaw || 0),
-      }
+    rankingRows.value = response.data.data || []
+    rankingTotal.value = Math.max(0, Number(response.data.total) || 0)
+    problems.value = response.data.problems || []
+    contest.value = {
+      contestName: response.data.contest.contestName || "",
+      platform: response.data.contest.platform || "",
+      contestUrl: response.data.contest.contestUrl || "",
+      timeRaw: Number(response.data.contest.timeRaw || 0),
+      endTimeRaw: Number(response.data.contest.endTimeRaw || 0),
     }
-    const pageRows = response.data.data || []
-    if (pageRows.length === 0) break
-    pages.push(pageRows)
-    received += pageRows.length
-    if (isLastPage(pageRows.length, PAGE_SIZE)) break
-    if (total > 0 && received >= total) break
+    rankingPage.value = Math.max(1, targetPage)
+    const totalPages = Math.max(1, Math.ceil(rankingTotal.value / PAGE_SIZE))
+    if (rankingPage.value > totalPages) {
+      rankingPage.value = totalPages
+      await loadRanking(rankingPage.value)
+    }
+  } finally {
+    if (sequence === requestSequence) loading.value = false
   }
-  if (sequence !== requestSequence) return
-  rankingRows.value = mergePageItems(pages, (row) => row.userId)
-  problems.value = firstProblems
-  contest.value = firstContest
-  loading.value = false
+}
+
+/** 站内榜翻页：1 个请求/页；loading 中禁用连点 */
+const changeRankPage = (next: number): void => {
+  if (loading.value) return
+  const target = Math.min(Math.max(1, next), rankingTotalPages.value)
+  if (target === rankingPage.value) return
+  void loadRanking(target)
 }
 
 const reload = (): void => {
-  void loadRanking()
+  void loadRanking(rankingPage.value)
 }
 
 watch(
@@ -439,7 +463,9 @@ watch(
     contest.value = null
     rankingRows.value = []
     problems.value = []
-    void loadRanking()
+    rankingTotal.value = 0
+    rankingPage.value = 1
+    void loadRanking(1)
   },
   { immediate: true },
 )
@@ -456,6 +482,14 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 12px;
+}
+
 /* 长比赛名在标题区换行，不撑出卡片 */
 .cd-name {
   overflow-wrap: anywhere;

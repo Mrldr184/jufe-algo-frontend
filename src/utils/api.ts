@@ -2139,6 +2139,56 @@ export interface CoreContestProblemResult {
   upsolved: boolean
 }
 
+/* ------------------------------------------------------------------------- */
+/* 平台赛历（C3 / 10 §2.6）：GET /core/contest/calendar；时间一律 unix 秒。      */
+/* phase 由服务端按 now 计算并返回，前端不自行推算；lastSyncedAt 无数据为 0。   */
+/* ------------------------------------------------------------------------- */
+
+/** 赛程时间窗 / 状态（phase=all 或缺省表示全部） */
+export type ContestCalendarPhase = "upcoming" | "ongoing" | "finished" | "all"
+
+export interface CoreContestCalendarRequest {
+  /** 只要 endAt >= from（unix 秒）；0/缺省由后端取 now-7d */
+  from?: number
+  /** 只要 startAt <= to（unix 秒）；0/缺省由后端取 now+30d */
+  to?: number
+  /** 平台 CSV（如 CodeForces,AtCoder）；空=全部 */
+  platform?: string
+  phase?: ContestCalendarPhase | ""
+  limit?: number
+  offset?: number
+}
+
+/** 赛程行：字段与 10 §2.6 / contest_calendar v1 契约一致 */
+export interface CoreContestCalendarItem {
+  id: number
+  platform: platform | string
+  platformContestId: string
+  title: string
+  url: string
+  startAt: number
+  durationSeconds: number
+  endAt: number
+  ruleType: string
+  kind: string
+  phase: ContestCalendarPhase | string
+  source: string
+}
+
+export interface CoreContestCalendarData {
+  items: CoreContestCalendarItem[]
+  total: number
+  /** 本次筛选平台集合的 MAX(last_seen_at)（unix 秒）；无数据为 0 */
+  lastSyncedAt: number
+}
+
+export interface CoreContestCalendarResponse {
+  code: number | string
+  message: string
+  data: CoreContestCalendarData
+  [property: string]: any
+}
+
 // Bulletin types
 export interface BulletinInfo {
   id: number
@@ -5236,6 +5286,63 @@ export default class API {
       },
     },
     contest: {
+      /**
+       * 平台赛程（C3 / 10 §2.6）：只读 contest_calendar，与「我参加的」contests 分表分接口。
+       * phase 由服务端按当前时间计算；items 时间字段保持 unix 秒，由页面用现有上海时区工具展示。
+       */
+      calendar: async (
+        request: CoreContestCalendarRequest = {},
+      ): Promise<stdResponse<CoreContestCalendarResponse>> => {
+        const limit = normalizePageSize(request.limit, 20, 200)
+        const offset = Math.max(0, Math.floor(Number(request.offset) || 0))
+        const params: Record<string, string | number> = { limit, offset }
+        const from = Math.floor(Number(request.from) || 0)
+        const to = Math.floor(Number(request.to) || 0)
+        if (from > 0) params.from = from
+        if (to > 0) params.to = to
+        const platform = String(request.platform || "").trim()
+        if (platform) params.platform = platform
+        const phase = String(request.phase || "").trim()
+        if (phase && phase !== "all") params.phase = phase
+        return apiCall<CoreContestCalendarResponse>(
+          () =>
+            httpClient.get<CoreContestCalendarResponse>("/api/core/contest/calendar", { params }),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            const items: CoreContestCalendarItem[] = Array.isArray(data.items)
+              ? data.items.map((item: any) => ({
+                  id: Number(item?.id) || 0,
+                  platform: String(item?.platform || ""),
+                  platformContestId: String(item?.platformContestId || ""),
+                  title: String(item?.title || ""),
+                  url: String(item?.url || ""),
+                  startAt: Number(item?.startAt) || 0,
+                  durationSeconds: Number(item?.durationSeconds) || 0,
+                  endAt: Number(item?.endAt) || 0,
+                  ruleType: String(item?.ruleType || ""),
+                  kind: String(item?.kind || "other"),
+                  phase: String(item?.phase || "all"),
+                  source: String(item?.source || ""),
+                }))
+              : []
+            return {
+              data: {
+                code: Number(body.code) || 0,
+                message: String(body.message || ""),
+                data: {
+                  items,
+                  total: Math.max(0, Number(data.total) || 0),
+                  lastSyncedAt: Math.max(0, Number(data.lastSyncedAt) || 0),
+                },
+              },
+              message: body.message || "获取赛程成功",
+            }
+          },
+          "获取赛程失败",
+          { code: 0, message: "", data: { items: [], total: 0, lastSyncedAt: 0 } },
+        )
+      },
       list: async (
         request: CoreContestListRequest,
       ): Promise<stdResponse<CoreContestListResponse>> => {
