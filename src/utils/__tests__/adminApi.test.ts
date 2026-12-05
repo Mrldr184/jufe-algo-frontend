@@ -18,7 +18,7 @@ describe("后台接口契约（B1/B6 openapi）", () => {
     mocks.logApiError.mockReset()
   })
 
-  it("user.classes.list：v1 扁平 list 解析（无学期/年级，只按 type 过滤）", async () => {
+  it("user.classes.list：v1 扁平 list 解析（只按 type 过滤）", async () => {
     mocks.get.mockResolvedValue(
       ok({
         code: 0,
@@ -151,7 +151,7 @@ describe("后台接口契约（B1/B6 openapi）", () => {
     expect(merged.data.movedUsers).toBe(12)
   })
 
-  it("roster.preview：multipart file/kind 与 v1 差异解析（无学期/移除字段）", async () => {
+  it("roster.preview：multipart file/kind 与 v1 差异解析（精简字段）", async () => {
     mocks.post.mockResolvedValue(
       ok({
         code: 0,

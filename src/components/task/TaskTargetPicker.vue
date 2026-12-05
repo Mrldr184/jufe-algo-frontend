@@ -68,7 +68,7 @@
       </template>
       <template v-else>
         <p class="note">
-          按当前学期班级列表多选（行政班 / 选班班）；没有可选班级请先在后台建班或导入名单。
+          按当前班级列表多选（行政班 / 选班班）；没有可选班级请先在后台建班或导入名单。
         </p>
         <div class="class-filter-row">
           <input

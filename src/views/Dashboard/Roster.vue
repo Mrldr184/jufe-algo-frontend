@@ -195,7 +195,7 @@
 <script setup lang="ts">
 /**
  * 名单导入 · 列表页（11 F-5 / 5.4）：
- * - 上传卡（kind + 文件 + 模板下载，v1 无学期）→ 成功后直接进入 /dashboard/roster/:batchId 预览页；
+ * - 上传卡（kind + 文件 + 模板下载）→ 成功后直接进入 /dashboard/roster/:batchId 预览页；
  * - 导入记录列表：状态页签 + 分页；previewed 可进预览页确认，committed 可进预览页只读回看；
  * - ?highlight=<batchId>：确认导入返回后重置「全部 / 第 1 页」并滚动高亮 3 秒，随后清掉 query。
  * 预览/确认/离开拦截都在 RosterPreview.vue，本页不再持有预览状态。

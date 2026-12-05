@@ -511,7 +511,7 @@ export interface CoreStatisticRankingRequest {
 /**
  * 排行榜行（B5 契约）：
  * - user 行：userId/username/name/avatar/acCount/submitCount/lastSubmitTime/period；
- * - class 行：classId/className(=name)/classType/members/totalAc/avgAc/weekAc（v1 起无学期字段）；
+ * - class 行：classId/className(=name)/classType/members/totalAc/avgAc/weekAc（v1 起已移除该维度字段）；
  * - team 行：teamId/teamName(=name)/members/totalAc/avgAc/weekAc。
  * groupId/groupName 为旧字段（已在 B5 标注 deprecated，恒 0/空，下一版删除），前端只读新字段。
  */
@@ -854,7 +854,7 @@ export type RosterKind = ClassType
 export type RosterBatchStatus = "previewed" | "committed" | "failed"
 export type AdminUserStatus = "active" | "left" | "graduated" | "disabled"
 
-/** 班级行（GET /api/user/classes；staff 可读；v1 无学期/年级/班主任） */
+/** 班级行（GET /api/user/classes；staff 可读；v1 已精简为 类型/名称/学院/专业） */
 export interface ClassListItem {
   id: number
   type: ClassType | string
@@ -1367,7 +1367,7 @@ const normalizeRosterRow = (raw: unknown): RosterPreviewRow => {
   }
 }
 
-/** 名单预览响应归一化（扁平结构；v1 无学期/移除字段） */
+/** 名单预览响应归一化（扁平结构；v1 已精简字段） */
 const normalizeRosterPreview = (body: any): RosterPreviewData => ({
   batchId: Number(body?.batchId) || 0,
   kind: String(body?.kind || ""),
@@ -1383,7 +1383,7 @@ const normalizeRosterPreview = (body: any): RosterPreviewData => ({
   updatedRows: Array.isArray(body?.updatedRows) ? body.updatedRows.map(normalizeRosterRow) : [],
 })
 
-/** 名单批次行归一化（v1：无学期/移除计数） */
+/** 名单批次行归一化（v1：仅保留有效计数） */
 const normalizeRosterBatch = (raw: unknown): RosterBatchItem => {
   const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
   return {
@@ -3201,7 +3201,7 @@ export default class API {
     },
     /**
      * B6 班级读接口（v1）：教师/助教/管理员可读（学生 403），只按 type 过滤、只返回 active。
-     * 任务建任务对象下拉与后台班级页共用；返回扁平 { code, message, list }（无学期维度）。
+     * 任务建任务对象下拉与后台班级页共用；返回扁平 { code, message, list }（无该维度）。
      */
     classes: {
       list: async (request: ClassListRequest = {}): Promise<stdResponse<ClassListData>> => {
@@ -3720,7 +3720,7 @@ export default class API {
         )
       },
     },
-    /** B1/B6 名单导入（仅管理员，v1：无学期/无移除/无离校标记）：模板 / 上传预览 / 确认 / 记录 / 批次详情 */
+    /** B1/B6 名单导入（仅管理员，v1 精简字段）：模板 / 上传预览 / 确认 / 记录 / 批次详情 */
     roster: {
       preview: async (file: File, kind: RosterKind): Promise<stdResponse<RosterPreviewData>> => {
         const form = new FormData()

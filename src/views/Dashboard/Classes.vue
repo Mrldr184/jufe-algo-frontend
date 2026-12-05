@@ -199,7 +199,7 @@
 <script setup lang="ts">
 /**
  * 班级管理（spec §4.3 / §11.2；v1 契约）：行政班/选班班列表、建班/编辑/合并/软删。
- * v1 无学期/年级/班主任字段（classes 表已删除，后端接口同步收口）；仅管理员（路由 adminGuard + 后端 403）。
+ * v1 已精简为 类型/名称/学院/专业（旧维度字段已删除，后端接口同步收口）；仅管理员（路由 adminGuard + 后端 403）。
  */
 import { computed, onMounted, reactive, ref } from "vue"
 import API, { type ClassListItem } from "@/utils/api"

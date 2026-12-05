@@ -81,7 +81,7 @@ const cards = computed(() => [
     to: "/dashboard/classes",
     title: "班级管理",
     icon: "fa-solid fa-school",
-    description: "行政班 / 选班班、当前学期、建班改名合并删除",
+    description: "行政班 / 选班班、建班改名合并删除",
     badge: 0,
   },
   {
