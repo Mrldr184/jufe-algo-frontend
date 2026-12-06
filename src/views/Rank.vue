@@ -246,7 +246,7 @@
             <div class="card-t" :title="classSummary.className">
               {{ classSummary.className || "班级详情" }}
             </div>
-            <span class="badge" :class="classTypeBadgeClass(classSummary.classType)">{{
+            <span class="badge hide-640" :class="classTypeBadgeClass(classSummary.classType)">{{
               classTypeLabel(classSummary.classType)
             }}</span>
             <div class="card-s hide-640">班级统计与成员训练概览</div>
@@ -1708,6 +1708,11 @@ useActivationRefresh(() => {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* P2-11：390 宽下卡头「导出班级包 + 返回」不压缩、不换行，标题用省略 */
+  .class-summary .card-h .r {
+    flex: none;
   }
 
   .class-summary .card-s {

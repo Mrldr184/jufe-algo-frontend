@@ -121,8 +121,8 @@ describe("文件名兜底（03 §3.1 / §3.2）", () => {
     const day = new Date(Date.UTC(2026, 0, 2, 16, 30)) // 北京时间 2026-01-03 00:30
     expect(fallbackFilename("self", "csv", day)).toBe("做题记录-20260103.csv")
     expect(fallbackFilename("user", "txt", day)).toBe("做题记录-20260103.txt")
-    expect(fallbackFilename("class", "csv", day)).toBe("班级导出-20260103.zip")
-    expect(fallbackFilename("team", "txt", day)).toBe("队伍导出-20260103.zip")
+    expect(fallbackFilename("class", "csv", day)).toBe("历史做题记录-20260103.zip")
+    expect(fallbackFilename("team", "txt", day)).toBe("历史做题记录-20260103.zip")
   })
 })
 

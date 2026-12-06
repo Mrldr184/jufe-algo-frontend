@@ -1458,6 +1458,12 @@ const filenameFromDisposition = (disposition: unknown, fallback: string): string
   return fallback
 }
 
+/**
+ * 导出文件传输（CSV/TXT/ZIP）单独放宽超时：大包下载避免被全局 15s 超时打断（P2-11）。
+ * 创建/状态/列表仍是小 JSON 请求，继续用 httpClient 默认 15s。
+ */
+const EXPORT_TRANSFER_TIMEOUT_MS = 60000
+
 /** 导出接口错误：HTTP 状态码（网络错误/超时为 0），供弹窗与下载中心分流 */
 const exportErrorStatus = (error: any): number => Number(error?.response?.status) || 0
 
@@ -4721,6 +4727,7 @@ export default class API {
           const response = await httpClient.get("/api/core/export/records", {
             params,
             responseType: "blob",
+            timeout: EXPORT_TRANSFER_TIMEOUT_MS,
           })
           const filename = filenameFromDisposition(
             response.headers?.["content-disposition"],
@@ -4792,7 +4799,9 @@ export default class API {
         } catch (error: any) {
           logApiError(error)
           const status = exportErrorStatus(error)
-          const message = await exportErrorMessage(error, "创建导出任务失败")
+          // 503 + 业务码 50000：EXPORT_ENABLED=false 或消费者不可用，用后端文案兜底
+          const fallback = status === 503 ? "导出功能暂不可用，请稍后再试" : "创建导出任务失败"
+          const message = await exportErrorMessage(error, fallback)
           return {
             message,
             success: false,
@@ -4862,6 +4871,7 @@ export default class API {
           const response = await httpClient.get("/api/core/export/job/file", {
             params: { id },
             responseType: "blob",
+            timeout: EXPORT_TRANSFER_TIMEOUT_MS,
           })
           const filename = filenameFromDisposition(
             response.headers?.["content-disposition"],
@@ -4875,11 +4885,13 @@ export default class API {
           }
         } catch (error: any) {
           logApiError(error)
-          const message = await exportErrorMessage(error, "下载导出文件失败")
+          const status = exportErrorStatus(error)
+          const fallback = status === 503 ? "导出功能暂不可用，请稍后再试" : "下载导出文件失败"
+          const message = await exportErrorMessage(error, fallback)
           return {
             message,
             success: false,
-            data: { filename: "", httpStatus: exportErrorStatus(error) },
+            data: { filename: "", httpStatus: status },
           }
         }
       },

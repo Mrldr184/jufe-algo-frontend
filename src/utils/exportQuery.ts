@@ -187,8 +187,9 @@ export const validateExportQuery = (
 const pad2 = (value: number): string => (value < 10 ? "0" + value : String(value))
 
 /**
- * 兜底文件名：后端一定会给 Content-Disposition（学号-姓名.csv / 班级名-…zip），
+ * 兜底文件名：后端一定会给 Content-Disposition（学号-姓名.csv / 班级名-历史做题记录-YYYYMMDD.zip），
  * 这里只在前端拿不到响应头时用，日期按北京时间（03 §3.1/§3.2）。
+ * 班级/队伍拿不到名称时统一回落「历史做题记录-YYYYMMDD.zip」（P2-9，与 03 §3.2 对齐）。
  */
 export const fallbackFilename = (
   scope: ExportScope,
@@ -197,8 +198,7 @@ export const fallbackFilename = (
 ): string => {
   const parts = shanghaiDateParts(now)
   const stamp = String(parts.year) + pad2(parts.month) + pad2(parts.day)
-  if (scope === "class") return "班级导出-" + stamp + ".zip"
-  if (scope === "team") return "队伍导出-" + stamp + ".zip"
+  if (scope === "class" || scope === "team") return "历史做题记录-" + stamp + ".zip"
   const ext = format === "txt" ? "txt" : "csv"
   return "做题记录-" + stamp + "." + ext
 }

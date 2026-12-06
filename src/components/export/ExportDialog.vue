@@ -122,7 +122,7 @@
           去我的导出
         </AppButton>
         <span v-else-if="warning.kind === 'rate-limited'" class="exp-warn-wait num">
-          {{ retryLeft }}s
+          {{ retryWaitLeftLabel }}
         </span>
       </div>
     </div>
@@ -213,7 +213,8 @@ const STATUS_FALLBACK: Record<number, string> = {
   413: "本次导出超过单次上限（20 万行 / 300 人），请缩小时间范围或分平台导出",
   429: "导出过于频繁，请稍后再试",
   500: "导出失败，请稍后重试",
-  503: "导出服务暂不可用，请稍后重试",
+  // 与后端 exportUnavailable() 文案对齐（503 + 业务码 50000）
+  503: "导出功能暂不可用，请稍后再试",
 }
 
 const router = useRouter()
@@ -245,6 +246,16 @@ const scopeLabel = computed(() => {
 })
 
 const submitLabel = computed(() => (requesting.value ? "导出中…" : "开始导出"))
+
+/** 429 等待时长文案：≥2 分钟按分钟取整，避免异步限流（Retry-After=3600）显示成「3600 秒」 */
+const formatRetryWait = (seconds: number): string => {
+  const value = Math.max(1, Math.floor(Number(seconds) || 0))
+  if (value >= 120) return Math.ceil(value / 60) + " 分钟"
+  return value + " 秒"
+}
+
+/** 警示条上的剩余等待时间（随倒计时刷新） */
+const retryWaitLeftLabel = computed(() => formatRetryWait(retryLeft.value))
 
 const stopCountdown = () => {
   if (countdownTimer) {
@@ -339,7 +350,7 @@ const showFailure = (status: number, message: string, retryAfterSec = 0) => {
     startCountdown(seconds)
     warning.value = {
       kind: "rate-limited",
-      message: (message || fallback) + "（" + seconds + " 秒后自动解除）",
+      message: (message || fallback) + "（" + formatRetryWait(seconds) + "后可重试）",
     }
     return
   }
@@ -369,7 +380,7 @@ const submit = async () => {
   if (retryLeft.value > 0) {
     warning.value = {
       kind: "rate-limited",
-      message: "导出过于频繁，请 " + retryLeft.value + " 秒后再试",
+      message: "导出过于频繁，请 " + retryWaitLeftLabel.value + "后再试",
     }
     return
   }
@@ -389,6 +400,10 @@ const submit = async () => {
         Toast.success("已提交生成，请到「我的导出」查看（24 小时内可下载）")
         emit("submitted", { mode: "async", jobId: response.data.jobId })
         emit("close")
+        // P2-7：Toast 没有 action，关闭后直接跳「我的导出」作为可执行动作（已在目标页则不重复跳）
+        if (router.currentRoute.value.name !== "MyExports") {
+          void router.push("/my-exports").catch(() => {})
+        }
         return
       }
       showFailure(response.data.httpStatus, response.message, response.data.retryAfterSec)

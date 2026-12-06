@@ -123,6 +123,7 @@
       :target-id="dialog.targetId"
       :target-name="dialog.targetName"
       @close="dialog.open = false"
+      @submitted="loadJobs(false)"
     />
   </div>
 </template>
@@ -390,7 +391,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
 
 .exp-actions-h {
