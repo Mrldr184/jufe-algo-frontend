@@ -29,8 +29,6 @@ export interface TaskTargetDraft {
   targetType: string
   targetId: number
   targetName?: string
-  /** 前端补充的展示信息（班级没有列表接口时手动输入的名称 / 成员数） */
-  members?: number
 }
 
 let itemSequence = 0

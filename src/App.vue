@@ -450,8 +450,6 @@ const navGroups = computed<NavGroup[]>(() => {
         { label: "主页", to: "/", icon: "fa-solid fa-house", exact: true },
         { label: "训练", to: "/training", icon: "fa-solid fa-chart-line" },
         { label: "比赛", to: "/contest", icon: "fa-solid fa-flag" },
-        { label: "题目", to: "/problem", icon: "fa-solid fa-list" },
-        { label: "收藏", to: "/star", icon: "fa-solid fa-star" },
       ],
     },
     {

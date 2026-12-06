@@ -1646,11 +1646,6 @@ useActivationRefresh(() => {
   gap: 8px;
 }
 
-.task-progress-text {
-  flex: none;
-  color: var(--ink-2);
-}
-
 .ct-row {
   gap: 12px;
 }

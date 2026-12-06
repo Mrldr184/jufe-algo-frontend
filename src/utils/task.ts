@@ -11,7 +11,7 @@ import { SHANGHAI_OFFSET_MS, shanghaiDateParts } from "./date"
 import { isAdminRole, isCoachRole, isTeacherRole } from "./role"
 
 /** 任务数据变更事件：建 / 改（归档+新建）/ 归档 / 人工确认后统一广播 */
-export const TASK_UPDATED_EVENT = "jufe:task-updated"
+const TASK_UPDATED_EVENT = "jufe:task-updated"
 
 /** 广播任务数据变更（浏览器环境下安全调用） */
 export const emitTaskUpdated = (): void => {
@@ -28,8 +28,6 @@ export const onTaskUpdated = (handler: () => void): (() => void) => {
 
 export type TaskItemType = "problem" | "count" | "manual"
 export type TaskTargetType = "class" | "team" | "user"
-export type TaskStatus = "active" | "archived"
-export type TaskItemSource = "auto" | "manual" | "none"
 
 /** 任务项类型文案（三类 item，spec §8.2） */
 export const TASK_ITEM_TYPE_LABELS: Record<TaskItemType, string> = {
@@ -61,7 +59,7 @@ export const formatTaskSyncTime = (seconds: unknown): string => {
 }
 
 /** 秒级时间戳 → 北京时间 YYYY-MM-DD；0 / 非法值返回「—」 */
-export const formatTaskDate = (seconds: unknown): string => {
+const formatTaskDate = (seconds: unknown): string => {
   const value = Number(seconds)
   if (!Number.isFinite(value) || value <= 0) return "—"
   const parts = shanghaiDateParts(new Date(value * 1000))
@@ -188,7 +186,7 @@ export const formatTaskTargetLabel = (target: {
 }
 
 /** 是否是管理角色（教师/助教/管理员）：可看统计、导出、手动确认、建手动项（spec §3.2） */
-export const canViewTaskStatsRole = (roleId: unknown): boolean =>
+const canViewTaskStatsRole = (roleId: unknown): boolean =>
   isAdminRole(roleId) || isCoachRole(roleId) || isTeacherRole(roleId)
 
 /** 是否可建手动项 / 手动确认（教师/助教/管理员，spec §8.3） */

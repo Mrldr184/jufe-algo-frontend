@@ -146,7 +146,7 @@ describe("比赛接口契约（F-3 / 10 §2.6）", () => {
     )
     const response = await API.core.contest.ranking({ contestId: "3", limit: 20, offset: 20 })
     expect(mocks.get).toHaveBeenCalledWith("/api/core/contest/ranking", {
-      params: { contest_id: "3", limit: 20, offset: 20, groupId: undefined },
+      params: { contest_id: "3", limit: 20, offset: 20 },
     })
     expect(response.success).toBe(true)
     expect(response.data.total).toBe(47)

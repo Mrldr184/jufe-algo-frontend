@@ -79,7 +79,6 @@ describe("API.core.task 契约（openapi Task）", () => {
             done: false,
             items: [{ itemId: 11, done: false, source: "none" }],
           },
-          isCreator: true,
           canManage: true,
           canManualCheck: true,
           dataSyncedAt: 100,
@@ -145,8 +144,8 @@ describe("API.core.task 契约（openapi Task）", () => {
     expect(response.data.taskId).toBe(21)
   })
 
-  it("update：带 taskId；响应含 archivedTaskId / 新 taskId", async () => {
-    mocks.post.mockResolvedValue(ok({ code: 0, data: { archivedTaskId: 7, taskId: 8 } }))
+  it("update：带 taskId；响应含新 taskId", async () => {
+    mocks.post.mockResolvedValue(ok({ code: 0, data: { taskId: 8 } }))
     const response = await API.core.task.update({
       taskId: 7,
       title: "新标题",
@@ -160,7 +159,6 @@ describe("API.core.task 契约（openapi Task）", () => {
       "/api/core/task/update",
       expect.objectContaining({ taskId: 7, title: "新标题" }),
     )
-    expect(response.data.archivedTaskId).toBe(7)
     expect(response.data.taskId).toBe(8)
   })
 
@@ -252,7 +250,6 @@ describe("API.core.task 契约（openapi Task）", () => {
           task: { id: 7, title: "归档任务", status: "archived" },
           archivedAt: 1767225600,
           snapshot: {
-            version: 1,
             archivedAt: 1767225600,
             task: { id: 7, title: "归档任务" },
             items: [{ id: 1, itemType: "manual", title: "作业" }],

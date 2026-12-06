@@ -635,10 +635,6 @@ onMounted(() => {
 }
 
 @media (max-width: 640px) {
-  .manual-name {
-    max-width: none;
-  }
-
   .chip-name {
     max-width: 120px;
   }

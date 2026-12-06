@@ -850,7 +850,6 @@ import Link from "@/utils/link"
 import { getPlatformLabel } from "@/utils/platform"
 import { isPluginPlatform } from "@/utils/pluginSync"
 import { formatSyncTimestamp } from "@/utils/syncTime"
-import Bot from "@/utils/bot"
 import {
   buildTrainingPortrait,
   buildTrainingStatuses,
@@ -868,11 +867,14 @@ import {
 
 const AsyncLineChart = defineAsyncComponent(() => import("@/components/AsyncLineChart.vue"))
 
-Bot.tip.addOjTip()
-
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+
+// 未绑定 OJ 时提示（原 ALGO-BOT 提示的最简替代；不登录/已绑定不打扰）
+if (userStore.isLogin && userStore.info?.spiders.length === 0) {
+  Toast.info("绑定 OJ 平台后才可以查看您的数据哦")
+}
 
 const currentData = ref(0)
 
@@ -885,7 +887,6 @@ const isTeacher = computed(() => userStore.isTeacher)
 const user = ref<User>({
   avatar: "",
   email: "",
-  groupId: "",
   name: "",
   spiders: [],
   links: {

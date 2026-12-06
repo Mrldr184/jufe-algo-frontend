@@ -38,7 +38,6 @@
       </div>
       <div class="card-b">
         <div class="admin-legacy">
-          <router-link class="link" to="/dashboard/statistics">数据统计（旧版）</router-link>
           <router-link class="link" to="/dashboard/system">运维与系统设置（旧版）</router-link>
           <router-link class="link" to="/dashboard/bulletin">公告管理（旧版）</router-link>
         </div>
@@ -54,7 +53,7 @@
 <script setup lang="ts">
 /**
  * 后台首页（spec §11.2 / F6 / 11 §5.2）：7 张卡片入口 + 待办数 = 文化待审数 + 失败导入批次数（B6 口径）。
- * 旧版数据统计 / 系统设置 / 公告管理页保留为次级入口，便于过渡。
+ * 旧版系统设置 / 公告管理页保留为次级入口，便于过渡。
  * 壳（面包屑 + sticky 返回入口）在 Dashboard/Layout.vue；本文件由旧 Dashboard.vue 迁移。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"

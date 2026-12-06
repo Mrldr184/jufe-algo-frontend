@@ -517,7 +517,7 @@
             @click="toggleSection('pref')"
           >
             <span class="card-t">偏好</span>
-            <span class="card-s">主题与通知</span>
+            <span class="card-s">主题</span>
             <font-awesome-icon
               icon="fa-solid fa-chevron-down"
               class="ico chev"
@@ -525,27 +525,6 @@
             />
           </button>
           <div class="fold-b">
-            <div class="setting-row">
-              <div class="setting-main">
-                <span class="setting-t">邮件通知</span>
-                <span class="muted">同步完成、系统通知等消息会发送到你的邮箱</span>
-              </div>
-              <span
-                class="switch"
-                :class="{ on: emailEnabled }"
-                role="switch"
-                :aria-checked="emailEnabled"
-                :aria-disabled="changingEmail"
-                :aria-label="emailEnabled ? '关闭邮件通知' : '开启邮件通知'"
-                tabindex="0"
-                @click="handleEmailToggle"
-                @keydown.enter.prevent="handleEmailToggle"
-                @keydown.space.prevent="handleEmailToggle"
-              >
-                <span class="switch-knob"></span>
-              </span>
-              <span class="muted switch-state">{{ emailEnabled ? "已开启" : "已关闭" }}</span>
-            </div>
             <div class="setting-row">
               <div class="setting-main">
                 <span class="setting-t">主题</span>
@@ -1188,28 +1167,6 @@ const handlePasswordConfirm = async () => {
   }
 }
 
-// ---------------- 偏好：邮件通知 ----------------
-const emailEnabled = ref(false)
-const changingEmail = ref(false)
-
-const handleEmailToggle = async () => {
-  const current = me.value
-  if (!current) {
-    Toast.error("登录状态已失效，请重新登录")
-    return
-  }
-  if (changingEmail.value) return
-  const nextValue = !emailEnabled.value
-  changingEmail.value = true
-  try {
-    const response = await API.user.profile.setEmailEnabled(current.userId, nextValue)
-    Toast.stdResponse(response)
-    if (response.success) emailEnabled.value = nextValue
-  } finally {
-    changingEmail.value = false
-  }
-}
-
 // ---------------- 子导航 / 深链 / scrollspy（F-4 A 方案） ----------------
 type FoldKey = "safe" | "pref" | "priv"
 
@@ -1458,7 +1415,6 @@ watch(
 onMounted(async () => {
   await userStore.ensureInitialized()
   applyUserToForm()
-  emailEnabled.value = me.value?.emailEnabled ?? false
   // 教师账号无 OJ：不请求绑定 / 插件授权接口，页面也不渲染绑定入口（spec §3.2）。
   if (!isTeacher.value) {
     await Promise.all([loadOjData(), loadPluginAuthorizations()])
@@ -1708,50 +1664,6 @@ onBeforeUnmount(() => {
 .setting-t {
   font-size: 13px;
   font-weight: 600;
-}
-
-.switch {
-  position: relative;
-  display: inline-block;
-  flex: none;
-  width: 44px;
-  height: 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: var(--card-2);
-  cursor: pointer;
-  transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease;
-}
-
-.switch.on {
-  border-color: var(--ok);
-  background: var(--ok);
-}
-
-.switch:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.switch-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--card);
-  transition: transform 0.16s ease;
-}
-
-.switch.on .switch-knob {
-  transform: translateX(20px);
-}
-
-.switch-state {
-  flex: none;
 }
 
 .oja {

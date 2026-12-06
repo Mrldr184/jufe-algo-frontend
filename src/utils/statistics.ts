@@ -21,7 +21,6 @@ export interface RankingTableRow {
   members: number
   status?: TrainingStatusBadge
   scoreMembers?: number
-  groupId?: number
 }
 
 const toNumber = (value: unknown): number => {
@@ -55,7 +54,6 @@ export const mapUserRankingRows = (
       submitTotal: toNumber(item.submitCount),
       lastSubmit,
       members: 1,
-      groupId: toNumber(item.groupId),
       status: buildTrainingStatuses({
         period: item.period ?? null,
         lastSubmit,
@@ -66,8 +64,7 @@ export const mapUserRankingRows = (
 }
 
 /**
- * 团队排名行映射（兼容旧「数据统计」后台页）：B5 起行字段为 teamId/teamName/totalAc/weekAc，
- * 这里优先读新字段，旧 groupId/groupName 仅作历史兜底。
+ * 团队排名行映射（兼容旧「数据统计」后台页）：B5 起行字段为 teamId/teamName/totalAc/weekAc。
  * @param startRank 当前页首行的全局排名（(page-1)*pageSize+1）
  */
 export const mapTeamRankingRows = (
@@ -78,9 +75,9 @@ export const mapTeamRankingRows = (
     const members = toNumber(item.members)
     return {
       rank: startRank + index,
-      id: toNumber(item.teamId ?? item.id ?? item.groupId),
+      id: toNumber(item.teamId ?? item.id),
       avatar: item.avatar || "",
-      name: item.teamName || item.groupName || item.name || `团队 ${item.teamId ?? item.id}`,
+      name: item.teamName || item.name || `团队 ${item.teamId ?? item.id}`,
       subText: item.describe || "",
       acTotal: toNumber(item.totalAc ?? item.acCount),
       submitTotal: toNumber(item.submitCount),

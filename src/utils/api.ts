@@ -60,7 +60,7 @@ export function normalizeApiError(error: any, fallback: string): string {
 
 /**
  * 教师注册（POST /api/user/auth/register，二期起只认教师邀请码）。
- * 学生认领走 claimRegister；这里不再收邮箱 / groupId（后端也不再使用）。
+ * 学生认领走 claimRegister；这里不再收邮箱（后端也不再使用）。
  */
 export interface UserAuthRegisterRequest {
   inviteCode: string
@@ -116,10 +116,7 @@ export interface UserAuthMeData {
   name: string
   email: string
   avatar: string
-  /** @deprecated 二期起后端不再返回组 ID（groups 模型已下线），团队信息由后续团队接口提供 */
-  groupId?: number
   roleId: number
-  emailEnabled: boolean
   /** 7 位学号（教师 / 管理员可为空） */
   studentId7: string
   /** 10 位学号（教师 / 管理员可为空） */
@@ -180,7 +177,6 @@ export interface UserProfileListResponse {
 
 export interface List {
   avatar: string
-  groupId: number
   lastSubmit: string
   name: string
   roleId?: number
@@ -513,7 +509,6 @@ export interface CoreStatisticRankingRequest {
  * - user 行：userId/username/name/avatar/acCount/submitCount/lastSubmitTime/period；
  * - class 行：classId/className(=name)/classType/members/totalAc/avgAc/weekAc（v1 起已移除该维度字段）；
  * - team 行：teamId/teamName(=name)/members/totalAc/avgAc/weekAc。
- * groupId/groupName 为旧字段（已在 B5 标注 deprecated，恒 0/空，下一版删除），前端只读新字段。
  */
 export interface CoreStatisticRankingItem {
   id: number
@@ -521,10 +516,6 @@ export interface CoreStatisticRankingItem {
   username?: string
   name: string
   avatar: string
-  /** @deprecated 旧分组已下线，恒为 0；请读 classId / teamId */
-  groupId?: number
-  /** @deprecated 旧分组名恒为空；请读 className / teamName */
-  groupName?: string
   describe?: string
   classId?: number
   className?: string
@@ -1578,7 +1569,6 @@ export interface TaskInfo {
   startAt: number
   dueAt: number
   status: TaskStatus | string
-  archivedBy: number
   archivedAt: number
   createdAt: number
   updatedAt: number
@@ -1617,7 +1607,6 @@ export interface TaskDetailData {
   items: TaskItemInfo[]
   targets: TaskTargetInfo[]
   myProgress: TaskProgressInfo | null
-  isCreator: boolean
   canManage: boolean
   canManualCheck: boolean
   dataSyncedAt: number
@@ -1661,8 +1650,6 @@ export interface TaskUpdateRequest extends TaskCreateRequest {
 }
 
 export interface TaskUpdateResult {
-  /** 被归档的旧任务 */
-  archivedTaskId: number
   /** 新建的任务 */
   taskId: number
 }
@@ -1742,12 +1729,6 @@ export interface TaskTargetStatInfo {
 
 /** 任务统计（管理角色）：完成率 / 未完成名单 / 分项 / 按对象对比 */
 export interface TaskStatsData {
-  taskId: number
-  title: string
-  status: TaskStatus | string
-  startAt: number
-  dueAt: number
-  expired: boolean
   totalMembers: number
   completedMembers: number
   completionRate: number
@@ -1761,9 +1742,7 @@ export interface TaskStatsData {
 export interface TaskTargetSummaryRow {
   taskId: number
   title: string
-  startAt: number
   dueAt: number
-  status: TaskStatus | string
   itemCount: number
   /** 该对象当前成员数（仅 status=active，实时解析） */
   totalMembers: number
@@ -1816,9 +1795,6 @@ export interface TaskArchiveSnapshotMember {
   name: string
   studentId7: string
   studentId10: string
-  classId: number
-  electiveClassId: number
-  targetRefs: string[]
   done: boolean
   doneItems: number
   totalItems: number
@@ -1849,17 +1825,16 @@ export interface TaskArchiveSnapshotSummary {
 
 /**
  * 归档快照（GET /api/core/task/archive/detail）。
- * 管理角色：全量（members/byTarget）；普通成员：裁剪视图（只含自己的 member，不含 members/byTarget）。
+ * 管理角色：全量（members）；普通成员：裁剪视图（只含自己的 member）。
+ * targets 仍保留：归档回退视图（detail 403 时）用它展示布置对象。
  */
 export interface TaskArchiveSnapshotData {
-  version: number
   archivedAt: number
   task: TaskArchiveSnapshotTask
   items: TaskArchiveSnapshotItem[]
   targets: TaskTargetInfo[]
   summary: TaskArchiveSnapshotSummary
   members?: TaskArchiveSnapshotMember[]
-  byTarget?: TaskTargetStatInfo[]
   member?: TaskArchiveSnapshotMember | null
 }
 
@@ -2029,18 +2004,6 @@ export interface UserProfileGetByNameList {
   [property: string]: any
 }
 
-export interface AgentSummaryRecentResponse {
-  code: number
-  msg: string
-  resp: string
-  [property: string]: any
-}
-
-export interface AgentSummaryRecentData {
-  msg: string[]
-  updateTime: string
-}
-
 export interface CoreContestListRequest {
   limit: number
   offset: number
@@ -2080,7 +2043,6 @@ export interface CoreContestRankingRequest {
   contestId: string
   limit: number
   offset: number
-  groupId?: number
 }
 
 export interface CoreContestRankingResponse {
@@ -2112,7 +2074,6 @@ export interface CoreContestRankingData {
   username: string
   name: string
   avatar: string
-  groupId: number
   score: number
   acCount: number
   totalCount: number
@@ -2240,7 +2201,6 @@ const emptyTaskInfo = (): TaskInfo => ({
   startAt: 0,
   dueAt: 0,
   status: "active",
-  archivedBy: 0,
   archivedAt: 0,
   createdAt: 0,
   updatedAt: 0,
@@ -2255,12 +2215,6 @@ const emptyTaskListData = (page = 1, pageSize = 10): TaskListData => ({
 })
 
 const emptyTaskStatsData = (): TaskStatsData => ({
-  taskId: 0,
-  title: "",
-  status: "active",
-  startAt: 0,
-  dueAt: 0,
-  expired: false,
   totalMembers: 0,
   completedMembers: 0,
   completionRate: 0,
@@ -2279,7 +2233,6 @@ const emptyTaskTargetSummary = (): TaskTargetSummaryData => ({
 })
 
 const emptyTaskArchiveSnapshot = (): TaskArchiveSnapshotData => ({
-  version: 1,
   archivedAt: 0,
   task: {
     id: 0,
@@ -2297,7 +2250,6 @@ const emptyTaskArchiveSnapshot = (): TaskArchiveSnapshotData => ({
   targets: [],
   summary: { totalMembers: 0, completedMembers: 0, completionRate: 0, items: [] },
   members: [],
-  byTarget: [],
   member: null,
 })
 
@@ -2335,12 +2287,6 @@ const normalizeTaskStatsData = (raw: unknown): TaskStatsData => {
   const record = (raw && typeof raw === "object" ? raw : {}) as any
   return {
     ...emptyTaskStatsData(),
-    taskId: Number(record.taskId) || 0,
-    title: String(record.title || ""),
-    status: String(record.status || "active"),
-    startAt: Number(record.startAt) || 0,
-    dueAt: Number(record.dueAt) || 0,
-    expired: Boolean(record.expired),
     totalMembers: Number(record.totalMembers) || 0,
     completedMembers: Number(record.completedMembers) || 0,
     completionRate: Number(record.completionRate) || 0,
@@ -2722,7 +2668,6 @@ export default class API {
           {
             avatar: "",
             email: "",
-            groupId: "",
             name: "",
             spiders: [],
             links: {
@@ -2929,17 +2874,6 @@ export default class API {
           },
           "获取用户列表失败",
           { total: 0, totalPage: 0, currentPage: page, list: [] },
-        )
-      },
-      setEmailEnabled: async (userId: number, enabled: boolean): Promise<stdResponse> => {
-        return apiCall(
-          () => httpClient.post("/api/user/profile/set-email-enabled", { userId, enabled }),
-          (response) => {
-            if (response.status !== 200) return { message: "设置邮箱通知失败" }
-            return { message: response.data.message || "设置邮箱通知成功" }
-          },
-          "设置邮箱通知失败",
-          null,
         )
       },
     },
@@ -4298,7 +4232,6 @@ export default class API {
                 items: Array.isArray(data.items) ? data.items : [],
                 targets: normalizeTaskTargetInfos(data.targets),
                 myProgress: normalizeTaskProgress(data.myProgress),
-                isCreator: Boolean(data.isCreator),
                 canManage: Boolean(data.canManage),
                 canManualCheck: Boolean(data.canManualCheck),
                 dataSyncedAt: Number(data.dataSyncedAt) || 0,
@@ -4312,7 +4245,6 @@ export default class API {
             items: [],
             targets: [],
             myProgress: null,
-            isCreator: false,
             canManage: false,
             canManualCheck: false,
             dataSyncedAt: 0,
@@ -4349,14 +4281,13 @@ export default class API {
             const data = body.data || {}
             return {
               data: {
-                archivedTaskId: Number(data.archivedTaskId) || 0,
                 taskId: Number(data.taskId) || 0,
               },
               message: body.message || "任务已修改（旧任务已归档）",
             }
           },
           "修改任务失败",
-          { archivedTaskId: 0, taskId: 0 },
+          { taskId: 0 },
         )
       },
       /** 归档任务（写 task_snapshots 快照；幂等；只能归档不物理删除） */
@@ -4458,9 +4389,7 @@ export default class API {
                   ? data.list.map((item: any) => ({
                       taskId: Number(item?.taskId) || 0,
                       title: String(item?.title || ""),
-                      startAt: Number(item?.startAt) || 0,
                       dueAt: Number(item?.dueAt) || 0,
-                      status: String(item?.status || "active"),
                       itemCount: Number(item?.itemCount) || 0,
                       totalMembers: Number(item?.totalMembers) || 0,
                       doneMembers: Number(item?.doneMembers) || 0,
@@ -4558,7 +4487,6 @@ export default class API {
                     items: Array.isArray(snapshot.summary?.items) ? snapshot.summary.items : [],
                   },
                   members: Array.isArray(snapshot.members) ? snapshot.members : [],
-                  byTarget: Array.isArray(snapshot.byTarget) ? snapshot.byTarget : [],
                   member: snapshot.member || null,
                 },
               },
@@ -5375,7 +5303,6 @@ export default class API {
                 contest_id: request.contestId,
                 limit: request.limit,
                 offset: request.offset,
-                groupId: request.groupId,
               },
             }),
           (response) => {
@@ -5392,7 +5319,6 @@ export default class API {
             response.data.data = (response.data.data || []).map((item: CoreContestRankingData) => ({
               ...item,
               username: item.username || "",
-              groupId: Number(item.groupId || 0),
               penalty: Number(item.penalty || 0),
               problemResults: item.problemResults || [],
             }))
@@ -5547,32 +5473,6 @@ export default class API {
           },
           "删除公告失败",
           null,
-        )
-      },
-    },
-  }
-
-  static agent = {
-    summary: {
-      recent: async (userId: number): Promise<stdResponse<AgentSummaryRecentData>> => {
-        return apiCall<AgentSummaryRecentData>(
-          () =>
-            httpClient.get<AgentSummaryRecentResponse>("/api/agent/summary/recent", {
-              params: { userId },
-            }),
-          (response) => {
-            if (response.status !== 200) return { message: "获取AI总结失败" }
-            if (response.data.code === 1) {
-              return {
-                data: { msg: [response.data.msg], updateTime: "" },
-                message: "AI总结生成中",
-              }
-            }
-            const data = JSON.parse(response.data.resp) as AgentSummaryRecentData
-            return { data, message: "获取AI总结成功" }
-          },
-          "获取AI总结失败",
-          { msg: [], updateTime: "" },
         )
       },
     },

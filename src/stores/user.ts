@@ -9,8 +9,6 @@ import { isAdminRole, isCoachRole, isTeacherRole } from "@/utils/role"
 const toUserProfile = (payload: UserAuthMeData): User => ({
   avatar: payload.avatar || "",
   email: payload.email || "",
-  emailEnabled: payload.emailEnabled,
-  groupId: String(payload.groupId ?? ""),
   name: payload.name || "",
   roleId: Number(payload.roleId) || 0,
   spiders: [],

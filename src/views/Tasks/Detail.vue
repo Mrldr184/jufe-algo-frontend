@@ -128,7 +128,7 @@
                         item.manualDesc
                       }}</span>
                       <span v-else-if="item.itemType === 'problem'" class="item-desc">
-                        {{ item.platform }} · {{ item.problemKey }}
+                        {{ getPlatformLabel(item.platform) }} · {{ item.problemKey }}
                       </span>
                       <span v-else-if="item.itemType === 'count'" class="item-desc">
                         任务窗口内 AC 去重题数 ≥ {{ item.targetCount }}
@@ -643,6 +643,7 @@ import API, {
   type TaskArchiveDetailData,
   type TaskArchiveSnapshotMember,
   type TaskDetailData,
+  type TaskItemInfo,
   type TaskItemProgressInfo,
   type TaskMissingItemInfo,
   type TaskStatsData,
@@ -656,6 +657,7 @@ import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
 import NoPermission from "@/components/states/NoPermission.vue"
+import { getPlatformLabel } from "@/utils/platform"
 import { roleLabel } from "@/utils/role"
 import {
   canUseManualTaskItems,
@@ -720,32 +722,64 @@ const manualTarget = ref<{
   item: TaskMissingItemInfo
 } | null>(null)
 
-const task = computed(() => detail.value?.task || null)
-const taskTitle = computed(() => String(task.value?.title || "任务详情"))
-const taskStatus = computed(() => String(task.value?.status || "active"))
-const taskStartAt = computed(() =>
-  Number(task.value?.startAt || snapshotData.value?.task.startAt || 0),
+/**
+ * 归档回退视图（detail 403，例如成员转班/离校后）：live detail 为空，
+ * 任务主体退回到 archive/detail 的 envelope task（完整 TaskInfo）与快照里冻结的 task，
+ * 布置对象退回 snapshot.targets；避免标题显示「任务详情」、状态显示「进行中」、对象显示「未设置」。
+ */
+const task = computed(() => detail.value?.task || snapshotData.value?.task || null)
+const snapshotTask = computed(() => snapshotData.value?.snapshot?.task || null)
+const taskTitle = computed(() =>
+  String(task.value?.title || snapshotTask.value?.title || "任务详情"),
 )
-const taskDueAt = computed(() => Number(task.value?.dueAt || snapshotData.value?.task.dueAt || 0))
+const taskStatus = computed(() =>
+  String(task.value?.status || (archivedView.value ? "archived" : "active")),
+)
+const taskStartAt = computed(() => Number(task.value?.startAt || snapshotTask.value?.startAt || 0))
+const taskDueAt = computed(() => Number(task.value?.dueAt || snapshotTask.value?.dueAt || 0))
 const taskArchivedAt = computed(
   () =>
     Number(task.value?.archivedAt || 0) ||
+    Number(snapshotTask.value?.archivedAt || 0) ||
     Number(snapshotData.value?.archivedAt || 0) ||
     Number(snapshotData.value?.snapshot.archivedAt || 0),
 )
 const taskExpired = computed(
   () => taskStatus.value === "active" && taskDueAt.value > 0 && taskDueAt.value * 1000 < Date.now(),
 )
-const taskDescription = computed(() => String(task.value?.description || "").trim())
-const creatorText = computed(
-  () =>
-    String(task.value?.creatorName || "").trim() ||
-    (Number(task.value?.creatorId) > 0 ? "用户 #" + task.value?.creatorId : "—"),
+const taskDescription = computed(() =>
+  String(task.value?.description || snapshotTask.value?.description || "").trim(),
 )
-const taskCreatorRole = computed(() => Number(task.value?.creatorRole) || 0)
+const creatorText = computed(() => {
+  const creatorId = Number(task.value?.creatorId || snapshotTask.value?.creatorId || 0)
+  return (
+    String(task.value?.creatorName || "").trim() ||
+    String(snapshotTask.value?.creatorName || "").trim() ||
+    (creatorId > 0 ? "用户 #" + creatorId : "—")
+  )
+})
+const taskCreatorRole = computed(
+  () => Number(task.value?.creatorRole ?? snapshotTask.value?.creatorRole) || 0,
+)
 
-const items = computed(() => detail.value?.items || [])
-const targets = computed(() => detail.value?.targets || [])
+const items = computed<TaskItemInfo[]>(() => {
+  const live = detail.value?.items
+  if (Array.isArray(live) && live.length > 0) return live
+  // 归档回退视图（live detail 403）：任务项清单改读快照冻结的 items。
+  const snapshotItems = snapshotData.value?.snapshot?.items
+  if (archivedView.value && Array.isArray(snapshotItems) && snapshotItems.length > 0) {
+    return snapshotItems.map((item) => ({ ...item, sort: 0 }))
+  }
+  return []
+})
+const targets = computed(() => {
+  // 归档视图优先展示冻结的布置对象；后端后续若裁剪 snapshot.targets 则回退 detail.targets。
+  const snapshotTargets = snapshotData.value?.snapshot?.targets
+  if (archivedView.value && Array.isArray(snapshotTargets) && snapshotTargets.length > 0) {
+    return snapshotTargets
+  }
+  return detail.value?.targets || []
+})
 const myProgress = computed(() => detail.value?.myProgress || null)
 const canViewStats = computed(() => isStaff.value && canUseManualTaskItems(userStore.roleId))
 const canManualCheck = computed(
@@ -1002,7 +1036,7 @@ const submitManualCheck = async () => {
     manualOpen.value = false
     manualTarget.value = null
     emitTaskUpdated()
-    await Promise.all([loadStats(), loadBadgeSilently()])
+    await loadStats()
   } finally {
     manualSaving.value = false
     checkingKey.value = ""
@@ -1030,11 +1064,6 @@ const undoManualCheck = async (record: ManualRecord) => {
   } finally {
     undoingKey.value = ""
   }
-}
-
-/** 人工确认后静默刷新红点（若自己是成员）；失败不影响主流程 */
-const loadBadgeSilently = async () => {
-  await API.core.task.badge()
 }
 
 const goList = () => {

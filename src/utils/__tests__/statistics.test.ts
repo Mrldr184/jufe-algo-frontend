@@ -22,7 +22,6 @@ const userItem = (overrides: Partial<CoreStatisticRankingItem> = {}): CoreStatis
   username: "alice",
   name: "Alice",
   avatar: "a.png",
-  groupId: 3,
   classId: 5,
   className: "软件工程231班",
   electiveClassId: 6,
@@ -76,7 +75,6 @@ describe("mapUserRankingRows", () => {
       submitTotal: 30,
       lastSubmit: "1700000000",
       members: 1,
-      groupId: 3,
     })
     expect(rows[0].status).toBeTruthy()
   })
@@ -100,10 +98,8 @@ describe("mapTeamRankingRows", () => {
         {
           id: 3,
           name: "Team A",
-          groupName: "Team A",
           avatar: "t.png",
           describe: "desc",
-          groupId: 3,
           acCount: 20,
           submitCount: 50,
           lastSubmitTime: 1700000001,

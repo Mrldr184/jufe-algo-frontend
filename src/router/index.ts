@@ -249,13 +249,7 @@ const routes: RouteRecordRaw[] = [
         path: "user",
         redirect: "/dashboard/users",
       },
-      {
-        // 旧版后台工具页保留（数据统计 / 运维设置 / 公告管理），组件不动、仅套上新壳。
-        path: "statistics",
-        name: "Statistics",
-        component: () => import("@/views/Dashboard/Statistics.vue"),
-        meta: { title: "数据统计（旧版）", subtitle: "后台数据概览" },
-      },
+      // 旧版后台工具页保留（运维设置 / 公告管理），组件不动、仅套上新壳。
       {
         path: "system",
         name: "System",
@@ -287,24 +281,6 @@ const routes: RouteRecordRaw[] = [
     name: "Contest Details",
     component: () => import("@/views/Contest/Details.vue"),
     meta: { title: "比赛", subtitle: "比赛详情与站内榜" },
-  },
-  {
-    path: "/star",
-    name: "Star",
-    component: () => import("@/views/Star.vue"),
-    meta: { title: "收藏", subtitle: "我的收藏" },
-  },
-  {
-    path: "/problem",
-    name: "Problem",
-    component: () => import("@/views/Problem.vue"),
-    meta: { title: "题目", subtitle: "题库" },
-  },
-  {
-    path: "/problem/upload",
-    name: "Problem Upload",
-    component: () => import("@/views/Problem/Upload.vue"),
-    meta: { title: "上传题目", subtitle: "题目管理" },
   },
   {
     // 浏览器插件授权页：由油猴脚本 window.open 打开，复用全局登录守卫（?redirect 回跳）。

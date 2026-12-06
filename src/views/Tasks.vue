@@ -216,7 +216,6 @@ import {
   taskStatusClass,
   taskStatusLabel,
   TASK_PAGE_SIZE,
-  TASK_TARGET_TYPE_LABELS,
 } from "@/utils/task"
 
 defineOptions({ name: "Tasks" })
@@ -429,14 +428,6 @@ const dueText = (task: TaskListItemInfo): string => {
   if (task.status === "archived") return "已归档"
   if (task.expired) return "已过期"
   return "截止 " + formatTaskShortDateTime(task.dueAt)
-}
-
-/** 列表行里 target 类型文案（保留给后续扩展：任务类型提示） */
-const targetTypeLabels = (task: TaskListItemInfo): string[] => {
-  const types = Array.from(new Set((task.targets || []).map((target) => String(target.targetType))))
-  return types.map(
-    (type) => TASK_TARGET_TYPE_LABELS[type as keyof typeof TASK_TARGET_TYPE_LABELS] || "对象",
-  )
 }
 
 onMounted(async () => {

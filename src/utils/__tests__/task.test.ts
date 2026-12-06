@@ -28,13 +28,10 @@ class FakeCustomEvent {
 vi.stubGlobal("CustomEvent", FakeCustomEvent)
 
 const {
-  TASK_UPDATED_EVENT,
   canUseManualTaskItems,
-  canViewTaskStatsRole,
   defaultTaskDueInput,
   defaultTaskStartInput,
   emitTaskUpdated,
-  formatTaskDate,
   formatTaskDateTime,
   formatTaskSyncTime,
   formatTaskTargetLabel,
@@ -89,10 +86,8 @@ describe("任务展示口径（spec §8）", () => {
 
   it("时间格式化按北京时间展示，0 / 非法值给「—」", () => {
     const seconds = Date.UTC(2026, 0, 2, 0, 30) / 1000 // 北京时间 2026-01-02 08:30
-    expect(formatTaskDate(seconds)).toBe("2026-01-02")
     expect(formatTaskDateTime(seconds)).toBe("2026-01-02 08:30")
     expect(formatTaskSyncTime(seconds)).toBe("2026-01-02 08:30")
-    expect(formatTaskDate(0)).toBe("—")
     expect(formatTaskDateTime("bad")).toBe("—")
     expect(formatTaskSyncTime(undefined)).toBe("—")
   })
@@ -112,11 +107,9 @@ describe("任务展示口径（spec §8）", () => {
     expect(shanghaiInputToSeconds(due) - shanghaiInputToSeconds(start)).toBe(7 * 24 * 60 * 60)
   })
 
-  it("角色能力：教师/助教/管理员可看统计、可建手动项；学生不可", () => {
-    expect(canViewTaskStatsRole(2)).toBe(true)
-    expect(canViewTaskStatsRole(1)).toBe(true)
-    expect(canViewTaskStatsRole(3)).toBe(true)
-    expect(canViewTaskStatsRole(0)).toBe(false)
+  it("角色能力：教师/助教/管理员可建手动项；学生不可", () => {
+    expect(canUseManualTaskItems(2)).toBe(true)
+    expect(canUseManualTaskItems(1)).toBe(true)
     expect(canUseManualTaskItems(3)).toBe(true)
     expect(canUseManualTaskItems(0)).toBe(false)
   })
@@ -126,7 +119,7 @@ describe("任务展示口径（spec §8）", () => {
     const handler = vi.fn()
     const stop = onTaskUpdated(handler)
     emitTaskUpdated()
-    expect(dispatched).toContain(TASK_UPDATED_EVENT)
+    expect(dispatched).toHaveLength(1)
     expect(handler).toHaveBeenCalledTimes(1)
     stop()
     emitTaskUpdated()

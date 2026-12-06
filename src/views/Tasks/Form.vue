@@ -15,7 +15,7 @@
         <ErrorState
           :title="isEdit ? '任务加载失败' : '页面异常'"
           :message="loadError"
-          @retry="isEdit ? loadTask : reloadPage"
+          @retry="loadTask"
         />
       </div>
     </div>
@@ -248,10 +248,6 @@ const onStartChange = () => {
   if (start > 0 && due <= start) dueInput.value = defaultTaskDueInput(startInput.value)
 }
 
-const reloadPage = () => {
-  void loadTask()
-}
-
 /** 编辑模式回填表单（仅进行中任务可修改；归档任务走详情页快照） */
 const loadTask = async () => {
   if (!isEdit.value) return
@@ -276,7 +272,6 @@ const loadTask = async () => {
       targetType: String(target.targetType),
       targetId: Number(target.targetId) || 0,
       targetName: String(target.targetName || ""),
-      members: Number(target.members) || 0,
     }))
     items.value = taskItemsToDrafts(data.items)
     if (items.value.length === 0) items.value = [createTaskItemDraft("problem")]
@@ -314,10 +309,6 @@ const validate = (): boolean => {
   const itemError = validateTaskItemDrafts(items.value, allowManual.value)
   if (itemError) {
     formError.value = itemError
-    return false
-  }
-  if (isEdit.value && taskId.value <= 0) {
-    formError.value = "任务 ID 无效"
     return false
   }
   return true

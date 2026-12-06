@@ -27,9 +27,7 @@ const meResponse = (roleId = 0) => ({
     name: "Alice",
     email: "alice@example.com",
     avatar: "",
-    groupId: 2,
     roleId,
-    emailEnabled: true,
   },
 })
 
