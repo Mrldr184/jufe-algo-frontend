@@ -1,5 +1,12 @@
 <template>
   <div class="items-editor">
+    <div class="items-toolbar">
+      <AppButton size="sm" variant="ghost" :disabled="disabled" @click="pasteOpen = true">
+        粘贴题目链接
+      </AppButton>
+      <span class="muted items-toolbar-hint">从 OJ 题目页复制链接，一次最多解析 20 条</span>
+    </div>
+
     <div v-if="modelValue.length === 0" class="items-empty">
       <p class="muted">还没有任务项，至少添加一个。</p>
       <div class="add-row">
@@ -96,6 +103,7 @@
             maxlength="1024"
             placeholder="https://…"
             @input="updateItem(index, { problemUrl: ($event.target as HTMLInputElement).value })"
+            @paste="onPasteProblemUrl(index, $event)"
           />
         </label>
       </div>
@@ -158,6 +166,14 @@
       </AppButton>
       <span class="muted num">共 {{ modelValue.length }} / 50 项</span>
     </div>
+
+    <TaskItemPasteModal
+      :open="pasteOpen"
+      :existing-items="problemItems"
+      :disabled="disabled"
+      @close="pasteOpen = false"
+      @add="handlePasteAdd"
+    />
   </div>
 </template>
 
@@ -169,10 +185,14 @@
  * - 手动项只在 allowManual（教师/助教/管理员）时出现；
  * - 受控组件：所有修改通过 update:modelValue 回传新的数组，不在组件内改 props。
  */
+import { computed, ref } from "vue"
 import AppButton from "@/components/ui/AppButton.vue"
+import TaskItemPasteModal from "@/components/task/TaskItemPasteModal.vue"
 import { getPlatformLabel } from "@/utils/platform"
+import { parseLocalProblemLink, type PasteRow } from "@/utils/problemPaste"
 import { TASK_PROBLEM_PLATFORMS } from "@/utils/task"
 import { createTaskItemDraft, type TaskItemDraft, type TaskItemDraftType } from "@/utils/taskDraft"
+import Toast from "@/utils/toast"
 
 const props = withDefaults(
   defineProps<{
@@ -233,6 +253,63 @@ const changeType = (index: number, event: Event) => {
   if (nextType === "manual" && !props.allowManual) return
   updateItem(index, { itemType: nextType as TaskItemDraftType })
 }
+
+/* ---------------- 粘贴题目链接（Phase 2） ---------------- */
+const pasteOpen = ref(false)
+
+/** 任务里已有题目：用于弹窗内标记重复（不可重复添加） */
+const problemItems = computed(() =>
+  props.modelValue
+    .filter((item) => item.itemType === "problem")
+    .map((item) => ({
+      itemType: item.itemType,
+      platform: item.platform,
+      problemKey: item.problemKey,
+    })),
+)
+
+/** 弹窗勾选结果 → 指定题草稿（受 50 项上限约束，超出部分丢弃并提示） */
+const handlePasteAdd = (rows: PasteRow[]) => {
+  if (props.disabled || rows.length === 0) return
+  const remaining = Math.max(0, 50 - props.modelValue.length)
+  if (remaining === 0) {
+    Toast.warn("任务项已达 50 项上限")
+    pasteOpen.value = false
+    return
+  }
+  const accepted = rows.slice(0, remaining)
+  const drafts = accepted.map((row) => {
+    const draft = createTaskItemDraft("problem")
+    draft.platform = row.platform
+    draft.problemKey = row.problemKey
+    draft.problemName = row.problemName
+    draft.problemUrl = row.problemUrl
+    return draft
+  })
+  update(props.modelValue.concat(drafts))
+  if (accepted.length < rows.length) {
+    Toast.warn(`已添加 ${accepted.length} 项，其余超出 50 项上限`)
+  } else {
+    Toast.success(`已添加 ${accepted.length} 个题目`)
+  }
+  pasteOpen.value = false
+}
+
+/** 题目链接输入框 paste：能本地粗判出单条 OJ 题目页时回填平台/题号/链接；失败静默放行 */
+const onPasteProblemUrl = (index: number, event: ClipboardEvent) => {
+  if (props.disabled) return
+  const text = String(event.clipboardData?.getData("text") || "").trim()
+  if (!text) return
+  const parsed = parseLocalProblemLink(text)
+  if (!parsed) return
+  event.preventDefault()
+  updateItem(index, {
+    platform: parsed.platform,
+    problemKey: parsed.problemKey,
+    problemUrl: parsed.problemUrl,
+  })
+  Toast.success(`已从链接识别：${getPlatformLabel(parsed.platform)} ${parsed.problemKey}`)
+}
 </script>
 
 <style scoped>
@@ -241,6 +318,17 @@ const changeType = (index: number, event: Event) => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.items-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.items-toolbar-hint {
+  font-size: 11px;
 }
 
 .items-empty {

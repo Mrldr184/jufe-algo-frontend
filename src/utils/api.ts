@@ -1853,6 +1853,43 @@ export interface TaskAdminListRequest {
 
 export type TaskAdminListData = TaskListData
 
+/* ------------------------------------------------------------------------- */
+/* 题目链接解析（Phase 2 / POST /api/core/problem/resolve）：把 OJ 题目链接    */
+/* 批量归一成平台 / 题号 / 题名；失败行用 errorCode/errorMessage 返回，不抛错。 */
+/* ------------------------------------------------------------------------- */
+
+/** 批量解析请求：lines ≤20（前端 splitLines 已截断，这里再兜一层） */
+export interface CoreProblemResolveRequest {
+  lines: string[]
+}
+
+/** 单条解析结果：ok=false 时看 errorCode/errorMessage */
+export interface CoreProblemResolveItem {
+  raw: string
+  ok: boolean
+  platform: string
+  problemKey: string
+  problemName: string
+  problemUrl: string
+  /** 题目元数据是否已确认（false 时题名/链接可能为空） */
+  known: boolean
+  /** 当前用户是否已 AC 过这道题 */
+  mySolved: boolean
+  solvers: number
+  /** 解析来源（如 url / manual / metadata） */
+  source: string
+  errorCode: string
+  errorMessage: string
+}
+
+export interface CoreProblemResolveData {
+  items: CoreProblemResolveItem[]
+  /** 成功解析条数 */
+  resolved: number
+  /** 失败条数 */
+  failed: number
+}
+
 export interface MessageUser {
   userId: number
   username: string
@@ -2337,6 +2374,25 @@ const normalizeTaskWritePayload = (request: any): TaskCreateRequest => {
     dueAt: Math.floor(Number(request?.dueAt) || 0),
     targets,
     items,
+  }
+}
+
+/** 题目链接解析结果归一化：缺字段给安全默认值，失败行保留 errorCode/errorMessage */
+const normalizeResolvedProblemItem = (raw: unknown): CoreProblemResolveItem => {
+  const item = (raw && typeof raw === "object" ? raw : {}) as any
+  return {
+    raw: String(item.raw || ""),
+    ok: Boolean(item.ok),
+    platform: String(item.platform || ""),
+    problemKey: String(item.problemKey || ""),
+    problemName: String(item.problemName || ""),
+    problemUrl: String(item.problemUrl || ""),
+    known: Boolean(item.known),
+    mySolved: Boolean(item.mySolved),
+    solvers: Math.max(0, Number(item.solvers) || 0),
+    source: String(item.source || ""),
+    errorCode: String(item.errorCode || ""),
+    errorMessage: String(item.errorMessage || ""),
   }
 }
 
@@ -4499,6 +4555,42 @@ export default class API {
             archivedAt: 0,
             snapshot: emptyTaskArchiveSnapshot(),
           },
+        )
+      },
+    },
+    /**
+     * 题目链接解析（Phase 2 / POST /api/core/problem/resolve）：
+     * 把粘贴的 OJ 题目链接批量归一成平台 / 题号 / 题名（≤20 行）。
+     * 单条失败不整批失败，失败行看 item.errorCode / errorMessage。
+     */
+    problem: {
+      resolve: async (
+        request: CoreProblemResolveRequest,
+      ): Promise<stdResponse<CoreProblemResolveData>> => {
+        const lines = Array.isArray(request?.lines)
+          ? request.lines
+              .map((line) => String(line || "").trim())
+              .filter(Boolean)
+              .slice(0, 20)
+          : []
+        return apiCall<CoreProblemResolveData>(
+          () => httpClient.post("/api/core/problem/resolve", { lines }),
+          (response) => {
+            const body = response.data || {}
+            const data = body.data || {}
+            return {
+              data: {
+                items: Array.isArray(data.items)
+                  ? data.items.map(normalizeResolvedProblemItem)
+                  : [],
+                resolved: Math.max(0, Number(data.resolved) || 0),
+                failed: Math.max(0, Number(data.failed) || 0),
+              },
+              message: body.message || "解析题目链接成功",
+            }
+          },
+          "解析题目链接失败",
+          { items: [], resolved: 0, failed: 0 },
         )
       },
     },

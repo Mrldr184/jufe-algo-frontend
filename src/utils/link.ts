@@ -119,4 +119,44 @@ export default class Link {
         return ""
     }
   }
+
+  /**
+   * 题面 URL 拼接（只处理题号形态能确定的平台；没把握一律返回空串，调用方不显示链接）。
+   * - CodeForces：1679-B / 1679B / 1679/B → /problemset/problem/1679/B
+   * - LuoGu：P1001 → /problem/P1001
+   * - QOJ：1 → /problem/1
+   * - NowCoder：21301 → /acm/problem/21301
+   * - AtCoder：abc372_c → /contests/abc372/tasks/abc372_c
+   * - LeetCode / 未知平台：""（力扣无完整流水，不生成伪题面链接）
+   */
+  static buildProblemUrl = (platform: string, problemKey: string): string => {
+    const name = String(platform || "").trim()
+    const key = String(problemKey || "").trim()
+    if (!key) return ""
+    switch (name) {
+      case "CodeForces": {
+        const matched = key.match(/^(\d+)[-/]?([A-Za-z]\d*)$/)
+        const contestId = matched?.[1] || ""
+        const problemIndex = matched?.[2] || ""
+        if (!contestId || !problemIndex) return ""
+        return `https://codeforces.com/problemset/problem/${contestId}/${problemIndex.toUpperCase()}`
+      }
+      case "LuoGu":
+        return /^[A-Za-z]{0,4}\d+[A-Za-z0-9_]*$/.test(key)
+          ? `https://www.luogu.com.cn/problem/${encodeURIComponent(key)}`
+          : ""
+      case "QOJ":
+        return /^\d+$/.test(key) ? `https://qoj.ac/problem/${key}` : ""
+      case "NowCoder":
+        return /^\d+$/.test(key) ? `https://ac.nowcoder.com/acm/problem/${key}` : ""
+      case "AtCoder": {
+        const matched = key.match(/^([A-Za-z0-9]+)_[A-Za-z0-9_]+$/)
+        const contestId = matched?.[1] || ""
+        if (!contestId) return ""
+        return `https://atcoder.jp/contests/${contestId}/tasks/${key}`
+      }
+      default:
+        return ""
+    }
+  }
 }

@@ -111,4 +111,42 @@ describe("Link", () => {
       expect(Link.getSubmitLink("Unknown" as platform, "", "1")).toBe("")
     })
   })
+
+  describe("buildProblemUrl（题面 URL 拼接）", () => {
+    it("CodeForces：1679-B / 1679B / 1679/B 都归一成 problemset 题面", () => {
+      expect(Link.buildProblemUrl("CodeForces", "1679-B")).toBe(
+        "https://codeforces.com/problemset/problem/1679/B",
+      )
+      expect(Link.buildProblemUrl("CodeForces", "1679B")).toBe(
+        "https://codeforces.com/problemset/problem/1679/B",
+      )
+      expect(Link.buildProblemUrl("CodeForces", " 1679/b ")).toBe(
+        "https://codeforces.com/problemset/problem/1679/B",
+      )
+      expect(Link.buildProblemUrl("CodeForces", "1679")).toBe("")
+      expect(Link.buildProblemUrl("CodeForces", "abc")).toBe("")
+    })
+
+    it("洛谷 / QOJ / 牛客 / AtCoder 标准题面", () => {
+      expect(Link.buildProblemUrl("LuoGu", "P1001")).toBe("https://www.luogu.com.cn/problem/P1001")
+      expect(Link.buildProblemUrl("LuoGu", "CF1A")).toBe("https://www.luogu.com.cn/problem/CF1A")
+      expect(Link.buildProblemUrl("LuoGu", "not a key")).toBe("")
+      expect(Link.buildProblemUrl("QOJ", "1")).toBe("https://qoj.ac/problem/1")
+      expect(Link.buildProblemUrl("QOJ", "P1")).toBe("")
+      expect(Link.buildProblemUrl("NowCoder", "21301")).toBe(
+        "https://ac.nowcoder.com/acm/problem/21301",
+      )
+      expect(Link.buildProblemUrl("NowCoder", "abc")).toBe("")
+      expect(Link.buildProblemUrl("AtCoder", "abc372_c")).toBe(
+        "https://atcoder.jp/contests/abc372/tasks/abc372_c",
+      )
+      expect(Link.buildProblemUrl("AtCoder", "abc372")).toBe("")
+    })
+
+    it("力扣 / 未知平台 / 空题号返回空串（不生成伪题面链接）", () => {
+      expect(Link.buildProblemUrl("LeetCode", "two-sum")).toBe("")
+      expect(Link.buildProblemUrl("Unknown" as platform, "P1001")).toBe("")
+      expect(Link.buildProblemUrl("LuoGu", "  ")).toBe("")
+    })
+  })
 })

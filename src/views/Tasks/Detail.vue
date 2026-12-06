@@ -153,9 +153,9 @@
                     >
                   </span>
                   <a
-                    v-if="item.problemUrl"
+                    v-if="itemProblemUrl(item)"
                     class="link item-link hide-640"
-                    :href="item.problemUrl"
+                    :href="itemProblemUrl(item)"
                     target="_blank"
                     rel="noopener noreferrer"
                     >题目 ↗</a
@@ -657,6 +657,7 @@ import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
 import NoPermission from "@/components/states/NoPermission.vue"
+import Link from "@/utils/link"
 import { getPlatformLabel } from "@/utils/platform"
 import { roleLabel } from "@/utils/role"
 import {
@@ -844,6 +845,16 @@ const targetTypeLabel = (type: unknown): string =>
   TASK_TARGET_TYPE_LABELS[String(type || "") as keyof typeof TASK_TARGET_TYPE_LABELS] || "对象"
 const itemTypeTitle = (item: { manualTitle?: string; title?: string }): string =>
   String(item.title || item.manualTitle || "任务项")
+/** 题面链接：优先后端给的 problemUrl；为空时按平台+题号拼标准题面 URL（没把握返回空串不显示） */
+const itemProblemUrl = (item: {
+  platform?: string
+  problemKey?: string
+  problemUrl?: string
+}): string => {
+  const url = String(item.problemUrl || "").trim()
+  if (url) return url
+  return Link.buildProblemUrl(String(item.platform || ""), String(item.problemKey || ""))
+}
 const targetKey = (target: { targetType: string; targetId: number }): string =>
   String(target.targetType) + ":" + String(target.targetId)
 const memberName = (member: TaskUnfinishedMemberInfo): string =>
