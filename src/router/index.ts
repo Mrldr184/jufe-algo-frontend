@@ -105,6 +105,13 @@ const routes: RouteRecordRaw[] = [
     meta: { title: "团队详情", subtitle: "成员 · 统计 · 公告" },
   },
   {
+    // 我的导出：历史做题记录导出任务下载中心（异步 ZIP，24h 内可重复下载）。
+    path: "/my-exports",
+    name: "MyExports",
+    component: () => import("@/views/MyExports.vue"),
+    meta: { title: "我的导出", subtitle: "导出任务 · 24 小时内可下载" },
+  },
+  {
     // 全组状态：教师 / 助教 / 管理员的落地页，学生侧导航不显示入口。
     path: "/coach/overview",
     name: "CoachOverview",

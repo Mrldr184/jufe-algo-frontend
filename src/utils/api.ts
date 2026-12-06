@@ -16,6 +16,17 @@ import {
   type PluginAuthorizeCodeResult,
 } from "./pluginSync"
 import { normalizePageSize } from "./pagination"
+import {
+  buildExportParams,
+  EXPORT_PLATFORMS,
+  fallbackFilename,
+  normalizeExportPlatforms,
+  toEpochSeconds,
+  type ExportFormat,
+  type ExportJobStatus,
+  type ExportQuery,
+  type ExportScope,
+} from "./exportQuery"
 import type { User as UserProfileGetByIdResponse, platform } from "./type"
 
 const recordLocalPasswordChangeSuccess = (userId: number) => {
@@ -1426,6 +1437,75 @@ const messageFromBlobError = async (error: any, fallback: string): Promise<strin
   return normalizeApiError(error, fallback)
 }
 
+/** 导出/下载响应头里的文件名：优先 RFC 5987 filename*，回落 filename，最后用兜底名 */
+const filenameFromDisposition = (disposition: unknown, fallback: string): string => {
+  const raw = String(disposition || "")
+  const encoded = raw.match(/filename\*\s*=\s*(?:UTF-8'')?"?([^";]+)"?/i)
+  if (encoded?.[1]) {
+    const value = encoded[1].trim().replace(/^"|"$/g, "")
+    try {
+      const decoded = decodeURIComponent(value)
+      if (decoded) return decoded
+    } catch {
+      // 非法百分号编码时回退到普通 filename 或兜底名
+    }
+  }
+  const plain = raw.match(/filename\s*=\s*"?([^";]+)"?/i)
+  if (plain?.[1]) {
+    const value = plain[1].trim()
+    if (value) return value
+  }
+  return fallback
+}
+
+/** 导出接口错误：HTTP 状态码（网络错误/超时为 0），供弹窗与下载中心分流 */
+const exportErrorStatus = (error: any): number => Number(error?.response?.status) || 0
+
+/** 429 的 Retry-After 秒数（缺省 0，由前端按 60s 兜底） */
+const exportRetryAfter = (error: any): number => {
+  const raw = error?.response?.headers?.["retry-after"]
+  const seconds = Number(raw)
+  return Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0
+}
+
+/** 导出错误文案：Blob / JSON 错误体都交给 messageFromBlobError；断网单独说人话 */
+const exportErrorMessage = async (error: any, fallback: string): Promise<string> => {
+  if (exportErrorStatus(error) === 0) return "网络异常，请检查网络后重试"
+  return messageFromBlobError(error, fallback)
+}
+
+/** 手写接口响应体兼容 {data:{...}} 信封与裸 JSON（03 §6.3） */
+const exportPayload = (body: any): any => {
+  if (body && typeof body === "object" && !Array.isArray(body)) {
+    if (body.data && typeof body.data === "object" && !Array.isArray(body.data)) return body.data
+    return body
+  }
+  return {}
+}
+
+/** 归一化导出任务字段：时间字段兼容 unix 秒 / RFC3339（03 §6.3） */
+const normalizeExportJob = (raw: unknown): ExportJobInfo => {
+  const record = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>
+  const scope = String(record.scope || record.targetType || "class") as ExportScope
+  return {
+    jobId: String(record.jobId || record.id || ""),
+    scope,
+    targetType: String(record.targetType || record.scope || ""),
+    targetId: Math.max(0, Number(record.targetId) || 0),
+    targetName: String(record.targetName || ""),
+    format: String(record.format || "csv") === "txt" ? "txt" : "csv",
+    status: String(record.status || "queued") as ExportJobStatus,
+    rows: Math.max(0, Number(record.rows) || 0),
+    students: Math.max(0, Number(record.students) || 0),
+    bytes: Math.max(0, Number(record.bytes) || 0),
+    createdAt: toEpochSeconds(record.createdAt),
+    finishedAt: toEpochSeconds(record.finishedAt),
+    expiresAt: toEpochSeconds(record.expiresAt),
+    errorCode: String(record.errorCode || ""),
+    errorMessage: String(record.errorMessage || ""),
+  }
+}
+
 /** 投稿 / 发布请求体归一化：trim 文本、过滤空标签、数字归零 */
 const normalizeCultureCreatePayload = (request: CultureCreateRequest): Record<string, unknown> => ({
   category: String(request?.category || "").trim(),
@@ -1852,6 +1932,71 @@ export interface TaskAdminListRequest {
 }
 
 export type TaskAdminListData = TaskListData
+
+/* ------------------------------------------------------------------------- */
+/* 历史做题记录导出（03 §6 / 05 §2）：单人同步 CSV/TXT + 班级/队伍异步 ZIP。   */
+/* 类型以 utils/exportQuery.ts 为唯一真相源，这里只做转出与接口结果包装。      */
+/* ------------------------------------------------------------------------- */
+
+/** 导出范围/格式/平台/时间快捷/查询条件（纯函数层定义，api 与组件共用） */
+export type {
+  ExportFormat,
+  ExportJobStatus,
+  ExportPlatform,
+  ExportQuery,
+  ExportScope,
+  ExportTimeRange,
+} from "./exportQuery"
+
+/** 异步导出任务（24h TTL，仅发起人可见；状态 queued/running/success/failed） */
+export interface ExportJobInfo {
+  jobId: string
+  scope: ExportScope
+  targetType: string
+  targetId: number
+  targetName: string
+  format: ExportFormat
+  status: ExportJobStatus
+  /** 完成后填充；排队/生成中为 0 */
+  rows: number
+  students: number
+  bytes: number
+  createdAt: number
+  finishedAt: number
+  expiresAt: number
+  errorCode: string
+  errorMessage: string
+}
+
+export interface ExportJobListData {
+  list: ExportJobInfo[]
+  total: number
+}
+
+/** 同步导出结果：filename 来自 Content-Disposition，rows 来自 X-Jufe-Export-Rows */
+export interface ExportRecordsData {
+  filename: string
+  rows: number
+  students: number
+  /** 失败时保留 HTTP 状态码（网络错误为 0），供弹窗区分 413/429/403/断网 */
+  httpStatus: number
+  /** 429 的 Retry-After 秒数（0 = 未知，前端按 60s 兜底） */
+  retryAfterSec: number
+}
+
+/** 创建异步任务结果；失败时 httpStatus 供弹窗区分 409/413/429/503 */
+export interface ExportCreateJobData {
+  jobId: string
+  status: string
+  httpStatus: number
+  retryAfterSec: number
+}
+
+/** 下载结果；httpStatus 供「我的导出」把 404 置为已过期 */
+export interface ExportDownloadData {
+  filename: string
+  httpStatus: number
+}
 
 /* ------------------------------------------------------------------------- */
 /* 题目链接解析（Phase 2 / POST /api/core/problem/resolve）：把 OJ 题目链接    */
@@ -4556,6 +4701,187 @@ export default class API {
             snapshot: emptyTaskArchiveSnapshot(),
           },
         )
+      },
+    },
+    /**
+     * 历史做题记录导出（03 §6 / 05 §2）：
+     * - 单人（self/user）同步下载：records() 直接触发浏览器下载，不进「我的导出」；
+     * - 班级/队伍异步：createJob() → 轮询 job()/jobs() → downloadJob() 取 ZIP。
+     * 错误一律返回 success=false + 中文 message，并把 httpStatus 带给调用方分流。
+     */
+    exportRecords: {
+      /**
+       * 单人同步导出 GET /core/export/records（03 §6.2）。
+       * 成功即触发浏览器下载（后端已写 UTF-8 BOM），返回文件名与行数（X-Jufe-Export-Rows）。
+       */
+      records: async (query: ExportQuery): Promise<stdResponse<ExportRecordsData>> => {
+        const params = buildExportParams(query)
+        const fallbackName = fallbackFilename(query.scope, query.format, new Date())
+        try {
+          const response = await httpClient.get("/api/core/export/records", {
+            params,
+            responseType: "blob",
+          })
+          const filename = filenameFromDisposition(
+            response.headers?.["content-disposition"],
+            fallbackName,
+          )
+          const rows = Math.max(0, Number(response.headers?.["x-jufe-export-rows"]) || 0)
+          const students = Math.max(0, Number(response.headers?.["x-jufe-export-students"]) || 0)
+          triggerBrowserDownload(response.data as Blob, filename)
+          return {
+            message: "",
+            success: true,
+            data: { filename, rows, students, httpStatus: 200, retryAfterSec: 0 },
+          }
+        } catch (error: any) {
+          logApiError(error)
+          const status = exportErrorStatus(error)
+          const message = await exportErrorMessage(error, "导出失败，请稍后重试")
+          return {
+            message,
+            success: false,
+            data: {
+              filename: "",
+              rows: 0,
+              students: 0,
+              httpStatus: status,
+              retryAfterSec: exportRetryAfter(error),
+            },
+          }
+        }
+      },
+      /** 创建班级/队伍异步导出任务 POST /core/export/job（202 + jobId，03 §6.3） */
+      createJob: async (query: ExportQuery): Promise<stdResponse<ExportCreateJobData>> => {
+        const body: Record<string, unknown> = {
+          scope: query.scope,
+          targetId: Math.floor(Number(query.targetId) || 0),
+          format: query.format === "txt" ? "txt" : "csv",
+          onlyAc: Boolean(query.onlyAc),
+        }
+        const from = Math.max(0, Math.floor(Number(query.from) || 0))
+        const to = Math.max(0, Math.floor(Number(query.to) || 0))
+        if (from > 0) body.from = from
+        if (to > 0) body.to = to
+        const platforms = normalizeExportPlatforms(query.platforms)
+        // 空 = 全部平台；全选 6 平台也不传，避免与后端默认值重复（03 §6.3）
+        if (platforms.length > 0 && platforms.length < EXPORT_PLATFORMS.length) {
+          body.platforms = platforms
+        }
+        try {
+          const response = await httpClient.post("/api/core/export/job", body)
+          const payload = exportPayload(response.data)
+          const jobId = String(payload.jobId || "")
+          if (!jobId) {
+            return {
+              message: "创建导出任务失败",
+              success: false,
+              data: { jobId: "", status: "", httpStatus: response.status || 0, retryAfterSec: 0 },
+            }
+          }
+          return {
+            message: "",
+            success: true,
+            data: {
+              jobId,
+              status: String(payload.status || "queued"),
+              httpStatus: response.status || 202,
+              retryAfterSec: 0,
+            },
+          }
+        } catch (error: any) {
+          logApiError(error)
+          const status = exportErrorStatus(error)
+          const message = await exportErrorMessage(error, "创建导出任务失败")
+          return {
+            message,
+            success: false,
+            data: {
+              jobId: "",
+              status: "",
+              httpStatus: status,
+              retryAfterSec: exportRetryAfter(error),
+            },
+          }
+        }
+      },
+      /** 任务状态 GET /core/export/job?id=（仅发起人；列表轮询兜底用） */
+      job: async (id: string): Promise<stdResponse<ExportJobInfo>> => {
+        return apiCall<ExportJobInfo>(
+          () => httpClient.get("/api/core/export/job", { params: { id } }),
+          (response) => {
+            const payload = exportPayload(response.data)
+            const raw = payload.job && typeof payload.job === "object" ? payload.job : payload
+            return { data: normalizeExportJob(raw), message: "" }
+          },
+          "获取导出任务失败",
+          normalizeExportJob(null),
+        )
+      },
+      /** 我的导出列表 GET /core/export/jobs?limit=（24h 内，仅发起人；03 §6.3） */
+      jobs: async (limit: number = 20): Promise<stdResponse<ExportJobListData>> => {
+        const safeLimit = Math.min(50, Math.max(1, Math.floor(Number(limit) || 20)))
+        return apiCall<ExportJobListData>(
+          () => httpClient.get("/api/core/export/jobs", { params: { limit: safeLimit } }),
+          (response) => {
+            const body = response.data || {}
+            const payload = exportPayload(body)
+            // 列表响应体兼容 {jobs:[…]} / {list:[…]} / 裸数组 / {data:[…]}（03 §6.3）
+            const rawList = Array.isArray(body)
+              ? body
+              : Array.isArray(body.data)
+                ? body.data
+                : Array.isArray(payload.jobs)
+                  ? payload.jobs
+                  : Array.isArray(payload.list)
+                    ? payload.list
+                    : Array.isArray(payload)
+                      ? payload
+                      : []
+            return {
+              data: {
+                list: rawList.map(normalizeExportJob),
+                total: Math.max(0, Number(payload.total) || rawList.length),
+              },
+              message: "",
+            }
+          },
+          "获取导出记录失败",
+          { list: [], total: 0 },
+        )
+      },
+      /**
+       * 下载异步 ZIP GET /core/export/job/file?id=（仅发起人，24h 内；03 §6.3）。
+       * 失败保留 httpStatus，「我的导出」据此把 404 置为已过期。
+       */
+      downloadJob: async (
+        id: string,
+        fallbackName: string = "导出文件.zip",
+      ): Promise<stdResponse<ExportDownloadData>> => {
+        try {
+          const response = await httpClient.get("/api/core/export/job/file", {
+            params: { id },
+            responseType: "blob",
+          })
+          const filename = filenameFromDisposition(
+            response.headers?.["content-disposition"],
+            fallbackName,
+          )
+          triggerBrowserDownload(response.data as Blob, filename)
+          return {
+            message: "",
+            success: true,
+            data: { filename, httpStatus: 200 },
+          }
+        } catch (error: any) {
+          logApiError(error)
+          const message = await exportErrorMessage(error, "下载导出文件失败")
+          return {
+            message,
+            success: false,
+            data: { filename: "", httpStatus: exportErrorStatus(error) },
+          }
+        }
       },
     },
     /**

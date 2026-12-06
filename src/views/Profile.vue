@@ -91,6 +91,9 @@
           <div class="actions">
             <template v-if="currentUserId === Number(user.userId)">
               <AppButton block size="sm" @click="showUpdateConfirm">更新OJ数据</AppButton>
+              <AppButton v-if="!isTeacher" block size="sm" @click="exportDialogOpen = true"
+                >导出我的记录</AppButton
+              >
               <AppButton block size="sm" @click="router.push('/changeProfile')"
                 >编辑个人资料</AppButton
               >
@@ -592,6 +595,9 @@
           >
             <template v-if="currentUserId === Number(user.userId)">
               <AppButton block size="sm" @click="showUpdateConfirm">更新OJ数据</AppButton>
+              <AppButton v-if="!isTeacher" block size="sm" @click="exportDialogOpen = true"
+                >导出我的记录</AppButton
+              >
               <AppButton block size="sm" @click="router.push('/changeProfile')"
                 >编辑个人资料</AppButton
               >
@@ -812,12 +818,15 @@
         </div>
       </section>
     </div>
+    <!-- 导出我的记录（学生/助教/管理员；教师无 OJ，入口不显示） -->
+    <ExportDialog :open="exportDialogOpen" scope="self" @close="exportDialogOpen = false" />
   </BaseLayout>
 </template>
 
 <script setup lang="ts">
 import BaseLayout from "@/components/BaseLayout.vue"
 import AppButton from "@/components/ui/AppButton.vue"
+import ExportDialog from "@/components/export/ExportDialog.vue"
 import {
   computed,
   defineAsyncComponent,
@@ -914,6 +923,8 @@ const updateConfirmMessage = computed(() => {
   return "确定要更新 OJ 数据吗？Codeforces 官方 API 限流严格，近期已抓取的 CF 数据会自动跳过，请不要频繁刷新 CF。"
 })
 const loadingProfile = ref(true)
+/** 「导出我的记录」弹窗（E1；教师无 OJ 不显示入口） */
+const exportDialogOpen = ref(false)
 const loadingStats = ref(true)
 const loadingHeatmap = ref(true)
 const loadingActivities = ref(true)

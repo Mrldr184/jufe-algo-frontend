@@ -129,6 +129,7 @@
               <span v-else class="muted">—</span>
             </span>
             <span class="user-actions">
+              <AppButton size="sm" @click="openExport(item)">导出</AppButton>
               <AppButton size="sm" @click="openEdit(item)">编辑</AppButton>
               <AppButton size="sm" variant="danger" @click="openReset(item)">重置密码</AppButton>
             </span>
@@ -328,6 +329,15 @@
     </AppModal>
 
     <ResetPasswordDialog :open="resetOpen" :user="resetUser" @close="resetOpen = false" />
+
+    <!-- 导出该生（E4；管理员，同步 CSV/TXT，03 §9.2） -->
+    <ExportDialog
+      :open="exportDialogOpen"
+      scope="user"
+      :target-id="exportTarget?.userId || 0"
+      :target-name="exportTargetName"
+      @close="exportDialogOpen = false"
+    />
   </div>
 </template>
 
@@ -351,6 +361,7 @@ import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
 import ResetPasswordDialog from "@/components/admin/ResetPasswordDialog.vue"
+import ExportDialog from "@/components/export/ExportDialog.vue"
 import { useUserStore } from "@/stores/user"
 import { roleLabel } from "@/utils/role"
 import {
@@ -418,6 +429,22 @@ const studentIdTitle = (item: AdminUserItem): string => {
 
 const resetOpen = ref(false)
 const resetUser = ref<AdminUserItem | null>(null)
+
+/* 导出该生（E4；管理员）：行内入口 → 同步 CSV/TXT 弹窗 */
+const exportDialogOpen = ref(false)
+const exportTarget = ref<AdminUserItem | null>(null)
+const exportTargetName = computed(() => {
+  const item = exportTarget.value
+  if (!item) return ""
+  const name = String(item.name || item.username || "").trim() || "用户 #" + item.userId
+  const studentId = String(item.studentId10 || item.studentId7 || "").trim()
+  return studentId ? name + "（" + studentId + "）" : name
+})
+
+const openExport = (item: AdminUserItem) => {
+  exportTarget.value = item
+  exportDialogOpen.value = true
+}
 
 /* 群发消息（全站，管理员；后端只收 content，无标题字段） */
 const userStore = useUserStore()
@@ -691,9 +718,9 @@ onMounted(async () => {
 .user-row {
   grid-template-columns:
     minmax(220px, 1.3fr) 92px 72px minmax(120px, 1fr) minmax(120px, 1fr)
-    72px 72px 170px;
+    72px 72px 236px;
   height: 48px;
-  min-width: 1040px;
+  min-width: 1104px;
   padding: 0 4px;
 }
 

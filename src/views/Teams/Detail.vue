@@ -92,9 +92,12 @@
         <section class="card">
           <div class="card-h">
             <div class="card-t">成员</div>
-            <div class="card-s">组长在前 · 按加入时间排序</div>
+            <div class="card-s hide-640">组长在前 · 按加入时间排序</div>
             <div class="r">
               <span class="muted num">{{ members.length }} 人</span>
+              <AppButton v-if="isStaff" size="sm" @click="exportDialogOpen = true"
+                >导出队伍包</AppButton
+              >
             </div>
           </div>
           <div class="card-b">
@@ -448,6 +451,15 @@
         </AppButton>
       </template>
     </AppModal>
+
+    <!-- 导出队伍包（staff；异步 ZIP，03 §9.2 E3） -->
+    <ExportDialog
+      :open="exportDialogOpen"
+      scope="team"
+      :target-id="teamId"
+      :target-name="teamExportTargetName"
+      @close="exportDialogOpen = false"
+    />
   </div>
 </template>
 
@@ -475,6 +487,7 @@ import AppModal from "@/components/ui/AppModal.vue"
 import EmptyState from "@/components/states/EmptyState.vue"
 import ErrorState from "@/components/states/ErrorState.vue"
 import LoadingState from "@/components/states/LoadingState.vue"
+import ExportDialog from "@/components/export/ExportDialog.vue"
 import {
   emitTeamUpdated,
   formatTeamDate,
@@ -526,6 +539,13 @@ const team = computed(
     },
 )
 const members = computed(() => detail.value?.members ?? [])
+
+/** 弹窗范围展示文案：队名（人数），请求只发 teamId */
+const teamExportTargetName = computed(() => {
+  const name = String(team.value.name || "").trim() || "当前队伍"
+  const count = members.value.length
+  return count > 0 ? name + "（" + count + " 人）" : name
+})
 const stats = computed(
   () => detail.value?.stats ?? { weekAc: 0, avgAc: 0, activeMembers: 0, totalAc: 0, members: 0 },
 )
@@ -536,6 +556,9 @@ const pendingApplications = computed(() => detail.value?.pendingApplications ?? 
 const currentUserId = computed(() => Number(userStore.userId) || 0)
 const isAdmin = computed(() => userStore.isAdmin)
 const isTeacher = computed(() => userStore.isTeacher)
+const isStaff = computed(() => userStore.isAdmin || userStore.isCoach || userStore.isTeacher)
+/** 导出队伍包弹窗（E3；staff 可见，异步 ZIP） */
+const exportDialogOpen = ref(false)
 const isLeader = computed(() => myStatus.value === "leader")
 const isMember = computed(() => myStatus.value === "member" || isLeader.value)
 const canViewPending = computed(() => isLeader.value || isAdmin.value)

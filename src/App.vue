@@ -471,6 +471,7 @@ const navGroups = computed<NavGroup[]>(() => {
         { label: "数据统计", to: "/statistics", icon: "fa-solid fa-magnifying-glass-chart" },
         { label: "动态", to: "/allActivities", icon: "fa-solid fa-newspaper" },
         { label: "消息", to: "/bulletin", icon: "fa-solid fa-envelope" },
+        { label: "我的导出", to: "/my-exports", icon: "fa-solid fa-file-export" },
       ],
     },
     {

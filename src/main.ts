@@ -49,6 +49,7 @@ import {
   faThumbsUp,
   faEye,
   faFileImport,
+  faFileExport,
   faSchool,
   faChalkboardUser,
 } from "@fortawesome/free-solid-svg-icons"
@@ -101,6 +102,7 @@ library.add(
   faThumbsUp,
   faEye,
   faFileImport,
+  faFileExport,
   faSchool,
   faChalkboardUser,
 )
