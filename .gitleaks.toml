@@ -1,0 +1,13 @@
+# gitleaks 配置（W6）：只做测试夹具豁免，不降低对真实凭据的扫描强度。
+#
+# 背景：e2e/visual/mocks.ts 是 Playwright 的 API mock，返回给页面的
+# temporary_password / token 全是**写死的假数据**（不连接任何后端、不落库、
+# 不参与认证）。gitleaks 的 generic-api-key 规则按关键字 + 熵命中
+# `temporary_password: "Temp-Passw0rd-2026"` 这一行，属误报。
+#
+# 只允许这一个 mock 文件 + 这一个字面量，禁止把整个仓库/其他目录加入白名单。
+[allowlist]
+  description = "W6 视觉回归 mock 的假口令（测试夹具，非真实凭据）"
+  paths = ['''e2e/visual/mocks\.ts''']
+  regexTarget = "match"
+  regexes = ['''Temp-Passw0rd-2026''']
