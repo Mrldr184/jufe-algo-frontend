@@ -207,6 +207,13 @@ a {
   transition: all 0.3s ease;
 }
 
+/* WCAG 1.4.1：页脚正文里的链接与周围文字混排，必须靠下划线而非仅颜色区分。 */
+.footer-column a,
+.footer-bottom a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 a:hover {
   color: var(--text-default-color);
   text-decoration: underline;

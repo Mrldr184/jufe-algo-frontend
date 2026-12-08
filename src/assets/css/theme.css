@@ -221,6 +221,12 @@ a {
   text-decoration: none;
 }
 
+/* WCAG 1.4.1：正文段落里与文字混排的链接不能只靠颜色区分，必须有下划线。 */
+p a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 button,
 input,
 textarea,
