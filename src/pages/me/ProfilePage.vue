@@ -129,9 +129,9 @@ const onLogout = async (): Promise<void> => {
 }
 
 onMounted(async () => {
-  await load()
-  // 统计块独立加载：资料接口失败（例如强制改密态 403）不影响它自己的错误态
-  void loadStatistics()
+  // 资料与统计互不依赖：并行拉取（统计块仍独立出错误态，资料接口失败
+  // 例如强制改密态 403 也不影响它），避免串行等待多一个来回。
+  await Promise.all([load(), loadStatistics()])
 })
 </script>
 

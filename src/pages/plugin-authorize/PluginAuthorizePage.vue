@@ -77,7 +77,7 @@
  * 直接在地址栏访问拿到的 claim_code 插件领不到。这里给阻断说明 +
  * 显式「仍要继续」出口（部分浏览器/嵌入式环境拿不到 window.opener）。
  */
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import {
   PluginAuthorizationList,
   PluginAuthorizePanel,
@@ -138,7 +138,9 @@ const confirmRevoke = async (): Promise<void> => {
   toast.success("已撤销该授权")
 }
 
-// 被阻断时不请求私有接口（避免无意义的 401/403 噪音），确认继续后再加载
+// 被阻断时不请求私有接口（避免无意义的 401/403 噪音），确认继续后再加载。
+// immediate 已在 setup 阶段按当前 blocked 值加载一次；不要在 onMounted 里再调一次
+// （那会变成同一页面两次 GET /api/plugin-authorizations）。
 watch(
   () => blocked.value,
   (isBlocked) => {
@@ -146,10 +148,6 @@ watch(
   },
   { immediate: true },
 )
-
-onMounted(() => {
-  if (!blocked.value) void loadAuthorizations()
-})
 </script>
 
 <style scoped>
