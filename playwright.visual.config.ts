@@ -55,7 +55,7 @@ export default defineConfig({
 
   webServer: {
     // 只起前端；/api 不会真的出网（page.route 在浏览器层拦截）。
-    command: "npx vite --port " + PORT + " --strictPort",
+    command: "npx vite --port " + PORT + " --strictPort --host 127.0.0.1",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
