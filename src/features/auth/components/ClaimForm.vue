@@ -65,7 +65,7 @@
 
     <p class="hint">
       已有账号？<RouterLink to="/login">去登录</RouterLink> · 教师请用<RouterLink
-        to="/register/teacher"
+        to="/register?tab=teacher"
         >邀请码注册</RouterLink
       >
     </p>

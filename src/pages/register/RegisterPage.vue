@@ -12,7 +12,7 @@
             size="sm"
             role="tab"
             :aria-selected="mode === 'claim'"
-            @click="mode = 'claim'"
+            @click="selectMode('claim')"
             >学生认领</AppButton
           >
           <AppButton
@@ -20,7 +20,7 @@
             size="sm"
             role="tab"
             :aria-selected="mode === 'teacher'"
-            @click="mode = 'teacher'"
+            @click="selectMode('teacher')"
             >教师邀请码</AppButton
           >
         </div>
@@ -36,12 +36,36 @@
 /**
  * 注册页（W2-16）：学生认领 / 教师邀请码 两个 Tab。
  * 逻辑都在各自表单组件（features/auth）里，页面只做编排。
+ *
+ * Tab 以 ?tab= 为单一真相源（W6-01）：`?tab=teacher` 深链直接打开教师表单，
+ * 其余（含无参）回落学生认领；切换时用 replace 同步 URL，避免历史堆叠。
  */
-import { ref } from "vue"
+import { ref, watch } from "vue"
+import { useRoute, useRouter } from "vue-router"
 import { ClaimForm, TeacherRegisterForm } from "@/features/auth"
 import AppButton from "@/shared/ui/AppButton.vue"
 
-const mode = ref<"claim" | "teacher">("claim")
+type RegisterTab = "claim" | "teacher"
+
+const route = useRoute()
+const router = useRouter()
+
+const tabFromQuery = (tab: unknown): RegisterTab => (tab === "teacher" ? "teacher" : "claim")
+const mode = ref<RegisterTab>(tabFromQuery(route.query.tab))
+
+// 同一路由仅 query 变化时组件不会重建（如点击认领页里的深链），必须跟随 query 同步。
+watch(
+  () => route.query.tab,
+  (tab) => {
+    mode.value = tabFromQuery(tab)
+  },
+)
+
+const selectMode = (next: RegisterTab): void => {
+  if (mode.value === next) return
+  mode.value = next
+  void router.replace({ query: { ...route.query, tab: next } })
+}
 </script>
 
 <style scoped>

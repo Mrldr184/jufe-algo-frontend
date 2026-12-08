@@ -86,4 +86,20 @@ describe("学生认领表单（W2-16）", () => {
     expect(wrapper.text()).toContain("密码至少 10 位")
     expect(wrapper.text()).toContain("两次输入的密码不一致")
   })
+
+  it("教师入口指向 /register?tab=teacher（不再指向不存在的 /register/teacher）", () => {
+    const wrapper = mount(ClaimForm, {
+      global: {
+        stubs: {
+          RouterLink: {
+            props: ["to"],
+            template: '<a :data-to="to"><slot /></a>',
+          },
+        },
+      },
+    })
+    const targets = wrapper.findAll("a[data-to]").map((link) => link.attributes("data-to"))
+    expect(targets).toContain("/register?tab=teacher")
+    expect(targets).not.toContain("/register/teacher")
+  })
 })
