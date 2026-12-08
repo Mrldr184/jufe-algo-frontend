@@ -1,0 +1,1413 @@
+/**
+ * W6-02/03/05 的确定性 API fixture（Playwright page.route）。
+ *
+ * 为什么拦截 /api/** 而不是起后端：视觉回归/可访问性回归要的是「页面结构与样式」，
+ * 不能依赖数据库、seed 与真实会话；这里把页面需要的 GET 全部用固定数据喂饱，
+ * 浏览器侧完全离线、可重复。写操作只在人工点击时发生，这里也给合理响应（200/201/204），
+ * 保证未来把用例扩成交互回归时不会突然 404。
+ *
+ * 约定：
+ * - 路径统一用 pathname 正则匹配（不用 glob，避免误伤 /src/... 源码模块）；
+ * - 未覆盖的 /api/** 返回 200 空 Page 并 console.warn，避免页面因 404 崩溃；
+ * - 数据一律固定日期/固定文案，配合 openVisualRoute() 的固定时钟，截图可重复；
+ * - 路由清单 VISUAL_ROUTES 放在本文件，visual.spec 与 a11y.spec 共用一份，避免漂移。
+ */
+import { expect, type Locator, type Page } from "@playwright/test"
+import { THEME_STORAGE_KEY } from "../../src/shared/utils/theme"
+
+/* ------------------------------------------------------------------ *
+ * 主题 / 路由清单
+ * ------------------------------------------------------------------ */
+
+export const VISUAL_THEMES = ["light", "dark", "jufe"] as const
+export type VisualTheme = (typeof VISUAL_THEMES)[number]
+
+export type SessionKind = "anonymous" | "student" | "teacher" | "admin"
+
+/** 固定“现在”（上海 2026-12-09 10:00），让热力图/赛历/相对时间稳定 */
+export const FIXED_NOW_ISO = "2026-12-09T02:00:00Z"
+
+const FIXED_TODAY = "2026-12-09"
+
+/** 固定 ID（页面路由参数与 fixture 共用；必须在 VISUAL_ROUTES 之前定义） */
+export const MOCK_IDS = {
+  student: "0192f0c4-0000-7000-8000-000000000001",
+  admin: "0192f0c4-0000-7000-8000-000000000002",
+  teacher: "0192f0c4-0000-7000-8000-000000000003",
+  classId: "0192f0c4-0000-7000-8000-000000000101",
+  contestId: "0192f0c4-0000-7000-8000-000000000201",
+} as const
+
+export interface VisualRoute {
+  /** 用例名 + 截图文件名（短、唯一） */
+  name: string
+  path: string
+  session: SessionKind
+  /** 视觉回归关注点（报告里可读） */
+  note: string
+  /** 页面骨架 landmark：打开后必须可见（数据未到也应可见的页头/刷新按钮） */
+  landmark: (page: Page) => Locator
+}
+
+const byTestId = (id: string) => (page: Page) => page.getByTestId(id)
+const byHeading = (name: string) => (page: Page) => page.getByRole("heading", { name })
+
+/** 现有全部路由（W6-02 清单；新增页面只需在此追加一行） */
+export const VISUAL_ROUTES: VisualRoute[] = [
+  {
+    name: "home",
+    path: "/",
+    session: "student",
+    note: "统计战报 / 365 天热力图 / 平台维度表",
+    landmark: byTestId("stats-summary"),
+  },
+  {
+    name: "rank",
+    path: "/rank",
+    session: "student",
+    note: "排行榜 12 行 + 游标分页 + 长姓名省略",
+    landmark: byTestId("rank-refresh"),
+  },
+  {
+    name: "class-detail",
+    path: "/classes/" + MOCK_IDS.classId,
+    session: "student",
+    note: "班级成员榜 / 热力图 / 团队表（长班级名）",
+    landmark: byTestId("class-refresh"),
+  },
+  {
+    name: "contests",
+    path: "/contests",
+    session: "student",
+    note: "比赛列表（12 行、长比赛名、官方名次 nullable）",
+    landmark: byTestId("contest-refresh"),
+  },
+  {
+    name: "contest-detail",
+    path: "/contests/" + MOCK_IDS.contestId,
+    session: "student",
+    note: "站内榜矩阵（10 题 × 12 人）+ 官方名次不可得提示",
+    landmark: byTestId("matrix-refresh"),
+  },
+  {
+    name: "contest-calendar",
+    path: "/contest-calendar",
+    session: "student",
+    note: "赛历表（20 行、长标题、时长列）",
+    landmark: byTestId("calendar-refresh"),
+  },
+  {
+    name: "profile",
+    path: "/me/profile",
+    session: "student",
+    note: "账号/学籍卡 + 改密表单（email 仅管理员可见）",
+    landmark: (page) => page.getByText("账号信息", { exact: true }),
+  },
+  {
+    name: "me-oj",
+    path: "/me/oj",
+    session: "student",
+    note: "6 平台绑定行 + 插件授权表",
+    landmark: byTestId("oj-refresh"),
+  },
+  {
+    name: "admin-users",
+    path: "/admin/users",
+    session: "admin",
+    note: "后台用户表（12 行、角色/状态/行政班）",
+    landmark: byHeading("用户管理"),
+  },
+  {
+    name: "admin-teachers",
+    path: "/admin/teachers",
+    session: "admin",
+    note: "教师账号表（role=TEACHER 过滤）",
+    landmark: byHeading("教师账号"),
+  },
+  {
+    name: "admin-roster",
+    path: "/admin/roster",
+    session: "admin",
+    note: "名单上传卡 + 批次表",
+    landmark: byHeading("名单导入"),
+  },
+  {
+    name: "admin-classes",
+    path: "/admin/classes",
+    session: "admin",
+    note: "班级管理表 + 新建/合并按钮",
+    landmark: byTestId("create-class"),
+  },
+  {
+    name: "admin-sync-jobs",
+    path: "/admin/sync-jobs",
+    session: "admin",
+    note: "同步作业表（12 行、失败原因长文本）",
+    landmark: byTestId("jobs-refresh"),
+  },
+  {
+    name: "forbidden",
+    path: "/403",
+    session: "student",
+    note: "403 五态页（两个出口按钮）",
+    landmark: (page) => page.locator(".no-permission"),
+  },
+  {
+    name: "login",
+    path: "/login",
+    session: "anonymous",
+    note: "登录卡（未登录唯一可达的公开页）",
+    landmark: (page) => page.getByRole("button", { name: "登录" }),
+  },
+  {
+    name: "register",
+    path: "/register",
+    session: "anonymous",
+    note: "注册双 Tab（学生认领表单）",
+    landmark: (page) => page.getByRole("tab", { name: "学生认领" }),
+  },
+  {
+    name: "plugin-authorize",
+    path: "/plugin/authorize",
+    session: "student",
+    note: "插件授权页（非弹窗上下文的阻断卡）",
+    landmark: byHeading("插件授权"),
+  },
+]
+
+/* ------------------------------------------------------------------ *
+ * 固定 ID / 日期
+ * ------------------------------------------------------------------ */
+
+const ACCOUNT_ID = "0192f0c4-0000-7000-8000-000000000301"
+
+const TS = {
+  lastSubmit: "2026-12-08T13:45:00Z",
+  lastSync: "2026-12-09T01:20:00Z",
+  generatedAt: "2026-12-09T01:30:00Z",
+  expiresAt: "2026-12-09T02:30:00Z",
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+const addDays = (date: string, delta: number): string => {
+  const [year, month, day] = date.split("-").map(Number)
+  return new Date(Date.UTC(year, month - 1, day) + delta * DAY_MS).toISOString().slice(0, 10)
+}
+
+const isDate = (value: string | null): value is string =>
+  Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value))
+
+/** 闭区间日期列表（最多 400 天，防坏参数把 fixture 撑爆） */
+const dateRange = (from: string, to: string): string[] => {
+  const dates: string[] = []
+  let cursor = from
+  while (cursor <= to && dates.length < 400) {
+    dates.push(cursor)
+    cursor = addDays(cursor, 1)
+  }
+  return dates
+}
+
+const at = (date: string, time: string): string => date + "T" + time + "Z"
+
+/* ------------------------------------------------------------------ *
+ * 通用响应
+ * ------------------------------------------------------------------ */
+
+interface PageEnvelope {
+  items: unknown[]
+  self: string
+  first: string
+  prev: string | null
+  next: string | null
+  last: string
+}
+
+const pageOf = (items: unknown[], path: string): PageEnvelope => ({
+  items,
+  self: path,
+  first: path,
+  prev: null,
+  next: null,
+  last: path,
+})
+
+const emptyPage = (path: string): PageEnvelope => pageOf([], path)
+
+const problemOf = (status: number, code: string, detail: string) => ({
+  type: "about:blank",
+  title: status === 401 ? "UNAUTHENTICATED" : "请求失败",
+  status,
+  code,
+  detail,
+  trace_id: "mock-visual-trace",
+})
+
+/* ------------------------------------------------------------------ *
+ * 用户 / 会话
+ * ------------------------------------------------------------------ */
+
+interface MockUser {
+  id: string
+  username: string
+  name: string
+  role: "STUDENT" | "ASSISTANT" | "ADMIN" | "TEACHER"
+  status: "ACTIVE" | "LEFT" | "GRADUATED" | "DISABLED"
+  student_id?: string | null
+  email?: string | null
+  avatar_url?: string
+  admin_class_id?: string | null
+  admin_class_name?: string | null
+  elective_class_id?: string | null
+  elective_class_name?: string | null
+  created_at?: string
+}
+
+const SESSION_USER: Record<Exclude<SessionKind, "anonymous">, MockUser> = {
+  student: {
+    id: MOCK_IDS.student,
+    username: "s2024001",
+    name: "林晓",
+    role: "STUDENT",
+    status: "ACTIVE",
+    student_id: "2024001234",
+    avatar_url: "",
+    admin_class_id: MOCK_IDS.classId,
+    admin_class_name: "计算机科学与技术 2401 班（算法方向·示范班）",
+    elective_class_id: null,
+    elective_class_name: "算法竞赛选班（2026 秋季）",
+    created_at: "2026-09-01T00:00:00Z",
+  },
+  teacher: {
+    id: MOCK_IDS.teacher,
+    username: "t_wanghy",
+    name: "王海燕",
+    role: "TEACHER",
+    status: "ACTIVE",
+    student_id: null,
+    avatar_url: "",
+    created_at: "2026-06-01T00:00:00Z",
+  },
+  admin: {
+    id: MOCK_IDS.admin,
+    username: "jufe_admin",
+    name: "系统管理员",
+    role: "ADMIN",
+    status: "ACTIVE",
+    student_id: null,
+    avatar_url: "",
+    created_at: "2026-01-01T00:00:00Z",
+  },
+}
+
+const USERS: MockUser[] = [
+  SESSION_USER.student,
+  SESSION_USER.admin,
+  SESSION_USER.teacher,
+  {
+    id: "0192f0c4-0000-7000-8000-000000000004",
+    username: "t_limz",
+    name: "李明哲",
+    role: "TEACHER",
+    status: "ACTIVE",
+    student_id: null,
+    created_at: "2026-06-02T00:00:00Z",
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000005",
+    username: "t_zhaozh",
+    name: "赵子涵",
+    role: "TEACHER",
+    status: "ACTIVE",
+    student_id: null,
+    created_at: "2026-06-03T00:00:00Z",
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000006",
+    username: "t_chensy",
+    name: "陈思远",
+    role: "TEACHER",
+    status: "ACTIVE",
+    student_id: null,
+    created_at: "2026-06-04T00:00:00Z",
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000007",
+    username: "t_zhouyt",
+    name: "周雨桐",
+    role: "TEACHER",
+    status: "DISABLED",
+    student_id: null,
+    created_at: "2026-06-05T00:00:00Z",
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000008",
+    username: "t_sunhr",
+    name: "孙浩然",
+    role: "TEACHER",
+    status: "ACTIVE",
+    student_id: null,
+    created_at: "2026-06-06T00:00:00Z",
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000009",
+    username: "a_qiandd",
+    name: "钱多多",
+    role: "ASSISTANT",
+    status: "ACTIVE",
+    student_id: "2023000789",
+    admin_class_name: "软件工程 2302 班",
+    created_at: "2026-09-01T00:00:00Z",
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000010",
+    username: "s2024002",
+    name: "阿卜杜热合曼·买买提艾力",
+    role: "STUDENT",
+    status: "ACTIVE",
+    student_id: "2024002001",
+    admin_class_name: "计算机科学与技术 2402 班（卓越工程师）",
+    created_at: "2026-09-01T00:00:00Z",
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000011",
+    username: "s2024003",
+    name: "欧阳娜娜",
+    role: "STUDENT",
+    status: "ACTIVE",
+    student_id: "2024003002",
+    admin_class_name: "信息安全 2401 班",
+    created_at: "2026-09-01T00:00:00Z",
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000012",
+    username: "s2024004",
+    name: "司马长风",
+    role: "STUDENT",
+    status: "GRADUATED",
+    student_id: "2021000456",
+    admin_class_name: "计算机科学与技术 2101 班",
+    created_at: "2024-09-01T00:00:00Z",
+  },
+]
+
+const userFor = (kind: Exclude<SessionKind, "anonymous">): MockUser => SESSION_USER[kind]
+
+const sessionBody = (kind: Exclude<SessionKind, "anonymous">) => {
+  const user = userFor(kind)
+  return {
+    user: {
+      id: user.id,
+      username: user.username,
+      name: user.name,
+      role: user.role,
+      student_id: user.student_id ?? null,
+      avatar_url: user.avatar_url ?? "",
+    },
+    csrf_token: "mock-visual-csrf-token",
+    must_change_password: false,
+  }
+}
+
+const userDetail = (id: string, session: SessionKind): MockUser | undefined => {
+  const found = USERS.find((item) => item.id === id)
+  if (!found) return undefined
+  return { ...found, email: session === "admin" ? "admin@jxufe.edu.cn" : null }
+}
+
+/* ------------------------------------------------------------------ *
+ * 统计 / 热力图 / 平台 / 班级
+ * ------------------------------------------------------------------ */
+
+const availability = {
+  submit_history_available: true,
+  ac_detail_available: false,
+  excluded_platforms: ["LEETCODE"],
+}
+
+const statistics = (userId: string) => ({
+  user_id: userId,
+  period: "CAREER",
+  career_ac: 1287,
+  period_ac: 1287,
+  period_submits: 2048,
+  solved_problems: 642,
+  active_days: 118,
+  last_submit_at: TS.lastSubmit,
+  availability,
+})
+
+const heatmapDayCounts = (index: number) => ({
+  submits: [0, 2, 1, 4, 3, 0, 5, 2, 7, 1, 0, 3][index % 12],
+  ac: index % 9 === 0 ? null : [0, 1, 0, 2, 1, 0, 3, 1, 4, 0, 0, 2][index % 12],
+})
+
+const buildHeatmap = (from: string, to: string, mode: string) => {
+  const days = dateRange(from, to).map((date, index) => ({ date, ...heatmapDayCounts(index) }))
+  const submits = days.reduce((sum, day) => sum + day.submits, 0)
+  const ac = days.reduce((sum, day) => sum + (day.ac ?? 0), 0)
+  return { from, to, mode, days, totals: { submits, ac }, availability }
+}
+
+const platforms = {
+  items: [
+    {
+      platform: "CODEFORCES",
+      bound: true,
+      total_ac: 812,
+      total_submits: 1520,
+      ac_submits: 812,
+      submit_history_available: true,
+      daily_ac_available: true,
+      updated_at: TS.lastSync,
+    },
+    {
+      platform: "ATCODER",
+      bound: true,
+      total_ac: 231,
+      total_submits: 410,
+      ac_submits: 231,
+      submit_history_available: true,
+      daily_ac_available: true,
+      updated_at: TS.lastSync,
+    },
+    {
+      platform: "NOWCODER",
+      bound: true,
+      total_ac: 128,
+      total_submits: 301,
+      ac_submits: 128,
+      submit_history_available: true,
+      daily_ac_available: true,
+      updated_at: TS.lastSync,
+    },
+    {
+      platform: "LUOGU",
+      bound: true,
+      total_ac: 96,
+      total_submits: null,
+      ac_submits: null,
+      submit_history_available: false,
+      daily_ac_available: true,
+      updated_at: TS.lastSync,
+    },
+    {
+      platform: "LEETCODE",
+      bound: false,
+      total_ac: 87,
+      total_submits: null,
+      ac_submits: null,
+      submit_history_available: false,
+      daily_ac_available: false,
+      updated_at: null,
+    },
+    {
+      platform: "QOJ",
+      bound: false,
+      total_ac: null,
+      total_submits: null,
+      ac_submits: null,
+      submit_history_available: true,
+      daily_ac_available: true,
+      updated_at: null,
+    },
+  ],
+}
+
+interface MockClass {
+  id: string
+  type: "ADMIN" | "ELECTIVE"
+  name: string
+  college: string
+  major: string
+  status: "ACTIVE" | "ARCHIVED"
+  member_count: number
+  created_at: string
+  updated_at: string
+}
+
+const CLASSES: MockClass[] = [
+  {
+    id: MOCK_IDS.classId,
+    type: "ADMIN",
+    name: "计算机科学与技术 2401 班（算法方向·示范班）",
+    college: "信息管理学院",
+    major: "计算机科学与技术",
+    status: "ACTIVE",
+    member_count: 12,
+    created_at: "2026-09-01T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000102",
+    type: "ADMIN",
+    name: "软件工程 2402 班（卓越工程师方向）",
+    college: "信息管理学院",
+    major: "软件工程",
+    status: "ACTIVE",
+    member_count: 41,
+    created_at: "2026-09-01T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000103",
+    type: "ADMIN",
+    name: "信息安全 2401 班",
+    college: "信息管理学院",
+    major: "信息安全",
+    status: "ACTIVE",
+    member_count: 38,
+    created_at: "2026-09-01T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000104",
+    type: "ELECTIVE",
+    name: "算法竞赛选班（2026 秋季）",
+    college: "信息管理学院",
+    major: "不限",
+    status: "ACTIVE",
+    member_count: 27,
+    created_at: "2026-09-10T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000105",
+    type: "ELECTIVE",
+    name: "数据结构与算法实验班（周末班·2026 秋）",
+    college: "信息管理学院",
+    major: "计算机类",
+    status: "ACTIVE",
+    member_count: 19,
+    created_at: "2026-09-12T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000106",
+    type: "ADMIN",
+    name: "计算机科学与技术 2301 班",
+    college: "信息管理学院",
+    major: "计算机科学与技术",
+    status: "ARCHIVED",
+    member_count: 44,
+    created_at: "2025-09-01T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000107",
+    type: "ADMIN",
+    name: "数据科学与大数据技术 2401 班",
+    college: "信息管理学院",
+    major: "数据科学与大数据技术",
+    status: "ACTIVE",
+    member_count: 36,
+    created_at: "2026-09-01T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000108",
+    type: "ADMIN",
+    name: "人工智能 2401 班",
+    college: "信息管理学院",
+    major: "人工智能",
+    status: "ACTIVE",
+    member_count: 33,
+    created_at: "2026-09-01T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000109",
+    type: "ELECTIVE",
+    name: "ACM 集训队预备班（2026 冬训）",
+    college: "信息管理学院",
+    major: "不限",
+    status: "ACTIVE",
+    member_count: 12,
+    created_at: "2026-11-20T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000110",
+    type: "ELECTIVE",
+    name: "程序设计基础（Python）选班",
+    college: "信息管理学院",
+    major: "全校通识",
+    status: "ACTIVE",
+    member_count: 58,
+    created_at: "2026-09-15T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000111",
+    type: "ADMIN",
+    name: "网络工程 2401 班",
+    college: "信息管理学院",
+    major: "网络工程",
+    status: "ACTIVE",
+    member_count: 40,
+    created_at: "2026-09-01T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+  {
+    id: "0192f0c4-0000-7000-8000-000000000112",
+    type: "ADMIN",
+    name: "数字媒体技术 2401 班",
+    college: "信息管理学院",
+    major: "数字媒体技术",
+    status: "ACTIVE",
+    member_count: 35,
+    created_at: "2026-09-01T00:00:00Z",
+    updated_at: TS.lastSync,
+  },
+]
+
+const classBrief = (id: string): MockClass => CLASSES.find((item) => item.id === id) ?? CLASSES[0]
+
+const MEMBER_NAMES = [
+  "陈嘉豪",
+  "刘雨欣",
+  "王志强",
+  "张梦琪",
+  "李昊然",
+  "阿卜杜热合曼·买买提艾力",
+  "赵一鸣",
+  "孙佳怡",
+  "周子轩",
+  "吴诗涵",
+  "郑凯文",
+  "林晓",
+]
+
+const classMembers = MEMBER_NAMES.map((name, index) => ({
+  user_id: "0192f0c4-0000-7100-8000-0000000000" + String(10 + index),
+  username: "s2024" + String(100 + index),
+  name,
+  role: index === 11 ? "ASSISTANT" : "STUDENT",
+  total_ac: 1287 - index * 97,
+  week_ac: index % 4 === 0 ? null : 132 - index * 9,
+  rank: index + 1,
+  last_submit_at: index % 5 === 0 ? null : TS.lastSubmit,
+}))
+
+const dailySeries = (endDate: string, days: number) =>
+  dateRange(addDays(endDate, -(days - 1)), endDate).map((date, index) => ({
+    date,
+    ac: [0, 1, 3, 0, 2, 5, 4, 1, 0, 6, 2, 3][index % 12],
+    active_users: [0, 1, 2, 0, 1, 3, 2, 1, 0, 4, 2, 2][index % 12],
+  }))
+
+const classStatistics = (id: string) => {
+  const klass = classBrief(id)
+  return {
+    class_id: klass.id,
+    class_name: klass.name,
+    member_count: 12,
+    total_ac: 5230,
+    avg_ac: 435.83,
+    week_ac: 412,
+    active_members: 9,
+    members: classMembers,
+    daily_series: dailySeries(FIXED_TODAY, 365),
+    teams: [
+      {
+        team_id: "0192f0c4-0000-7200-8000-000000000001",
+        team_name: "AC 自动机",
+        members: 3,
+        total_ac: 2103,
+        week_ac: 187,
+        avg_ac: 701,
+      },
+      {
+        team_id: "0192f0c4-0000-7200-8000-000000000002",
+        team_name: "红黑树护卫队（2026 冬季集训）",
+        members: 3,
+        total_ac: 1802,
+        week_ac: 154,
+        avg_ac: 600.67,
+      },
+      {
+        team_id: "0192f0c4-0000-7200-8000-000000000003",
+        team_name: "NaN 队",
+        members: 2,
+        total_ac: 1344,
+        week_ac: 98,
+        avg_ac: 672,
+      },
+      {
+        team_id: "0192f0c4-0000-7200-8000-000000000004",
+        team_name: "动态规划一日游",
+        members: 2,
+        total_ac: 987,
+        week_ac: 63,
+        avg_ac: 493.5,
+      },
+    ],
+    availability,
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 排行榜 / 比赛 / 赛历
+ * ------------------------------------------------------------------ */
+
+const RANK_NAMES = [
+  "陈嘉豪",
+  "刘雨欣",
+  "王志强",
+  "张梦琪",
+  "李昊然",
+  "阿卜杜热合曼·买买提艾力",
+  "赵一鸣",
+  "孙佳怡",
+  "周子轩",
+  "吴诗涵",
+  "郑凯文",
+  "林晓",
+]
+
+const RANK_CLASSES = [
+  "计算机科学与技术 2401 班（算法方向·示范班）",
+  "软件工程 2402 班（卓越工程师方向）",
+  "信息安全 2401 班",
+  "数据科学与大数据技术 2401 班",
+  "人工智能 2401 班",
+  null,
+  "计算机科学与技术 2301 班",
+  "网络工程 2401 班",
+  "数字媒体技术 2401 班",
+  null,
+  "ACM 集训队预备班（2026 冬训）",
+  "计算机科学与技术 2401 班（算法方向·示范班）",
+]
+
+const RANK_TEAMS = ["AC 自动机", "红黑树护卫队（2026 冬季集训）", "NaN 队", null, "动态规划一日游"]
+
+const rankingRows = RANK_NAMES.map((name, index) => ({
+  rank: index + 1,
+  user_id: "0192f0c4-0000-7300-8000-0000000000" + String(10 + index),
+  username: "s2024" + String(100 + index),
+  name,
+  role: "STUDENT",
+  class_id: index % 6 === 0 ? MOCK_IDS.classId : null,
+  class_name: RANK_CLASSES[index],
+  team_id: index % 3 === 0 ? "0192f0c4-0000-7200-8000-000000000001" : null,
+  team_name: RANK_TEAMS[index % RANK_TEAMS.length],
+  score: 1287 - index * 97,
+  week_score: index % 4 === 0 ? null : 132 - index * 9,
+  last_submit_at: index % 5 === 0 ? null : TS.lastSubmit,
+}))
+
+const CONTEST_NAMES = [
+  "Codeforces Round 1001 (Div. 2) · 2026 冬季热身赛（江财专场）",
+  "AtCoder Beginner Contest 412",
+  "牛客练习赛 148 · 校内选拔同步场",
+  "Codeforces Round 1002 (Div. 1 + Div. 2)",
+  "力扣周赛第 428 场（中国站）",
+  "QOJ 2026 冬季公开赛 Round 1",
+  "Codeforces Educational Round 191",
+  "AtCoder Regular Contest 201",
+  "牛客小白月赛 92",
+  "2026 江西省大学生程序设计竞赛 · 校内预选",
+  "Codeforces Round 1003 (Div. 3)",
+  "QOJ 2026 冬季公开赛 Round 2",
+]
+
+const contestPlatforms = ["CODEFORCES", "ATCODER", "NOWCODER", "LEETCODE", "QOJ"]
+
+const contests = CONTEST_NAMES.map((name, index) => {
+  const phase = index % 3 === 0 ? "FINISHED" : index % 3 === 1 ? "RUNNING" : "UPCOMING"
+  return {
+    id:
+      index === 0 ? MOCK_IDS.contestId : "0192f0c4-0000-7400-8000-0000000000" + String(10 + index),
+    platform: contestPlatforms[index % contestPlatforms.length],
+    external_contest_id: "ext-" + String(2001 + index),
+    name,
+    url: "https://example.com/contest/" + String(2001 + index),
+    start_at: at(addDays(FIXED_TODAY, index - 6), "12:05:00"),
+    end_at: index % 4 === 0 ? null : at(addDays(FIXED_TODAY, index - 6), "14:05:00"),
+    phase,
+    total_count: 6 + (index % 4),
+    rank: index % 3 === 0 ? null : index + 1,
+    ac_count: index % 5 === 0 ? null : 2 + (index % 4),
+    official_rank_available: index % 3 !== 0,
+  }
+})
+
+const contestMatrix = (id: string) => ({
+  contest_id: id,
+  platform: "CODEFORCES",
+  problems: [
+    "A. 数组与双指针（入门）",
+    "B. 前缀和与差分",
+    "C. 树状数组上二分",
+    "D. 动态规划优化（单调队列）",
+    "E. 图论建模与最短路",
+    "F. 可持久化线段树",
+    "G. 字符串哈希与回文自动机",
+    "H. 计算几何：半平面交",
+    "I. 网络流与最小割",
+    "J. 生成函数与多项式求逆",
+  ].map((problemName, index) => ({
+    problem_key: "CF1001" + String.fromCharCode(65 + index),
+    problem_name: problemName,
+    ac_count: 12 - index,
+  })),
+  rows: rankingRows.map((row, index) => ({
+    user_id: row.user_id,
+    username: row.username,
+    name: row.name,
+    class_name: row.class_name,
+    ac_count: 10 - index,
+    rank: index + 1,
+    official_rank: null,
+  })),
+  official_rank_available: false,
+  generated_at: TS.generatedAt,
+})
+
+const calendarEntries = Array.from({ length: 20 }, (_, index) => ({
+  id: "0192f0c4-0000-7500-8000-0000000000" + String(10 + index),
+  platform: contestPlatforms[index % contestPlatforms.length],
+  external_contest_id: "cal-" + String(3001 + index),
+  title:
+    index % 3 === 0
+      ? "2026 年江西省大学生程序设计竞赛 · 网络预选赛（江西财经大学赛点）"
+      : CONTEST_NAMES[index % CONTEST_NAMES.length] + " · 第 " + String(index + 1) + " 场",
+  url: "https://example.com/calendar/" + String(3001 + index),
+  start_at: at(addDays(FIXED_TODAY, index - 5), "11:00:00"),
+  end_at: at(addDays(FIXED_TODAY, index - 5), "13:00:00"),
+  duration_seconds: 7200,
+  phase: index < 5 ? "FINISHED" : index < 7 ? "RUNNING" : "UPCOMING",
+  rule_type: index % 2 === 0 ? "CF" : "ICPC",
+  kind: index % 4 === 0 ? "RATED" : "UNRATED",
+  last_seen_at: TS.lastSync,
+}))
+
+/* ------------------------------------------------------------------ *
+ * OJ / 插件授权 / 同步作业
+ * ------------------------------------------------------------------ */
+
+const ojAccounts = {
+  items: [
+    {
+      id: ACCOUNT_ID,
+      platform: "CODEFORCES",
+      username: "jufe_linxiao",
+      binding_version: 2,
+      bound_at: "2026-09-02T00:00:00Z",
+      mode: "SERVER",
+      status: "SUCCEEDED",
+      pending_full_sync: false,
+      last_success_at: TS.lastSync,
+      last_fetched_count: 379,
+      consecutive_failure: 0,
+    },
+    {
+      id: "0192f0c4-0000-7000-8000-000000000302",
+      platform: "ATCODER",
+      username: "jufe_lx",
+      binding_version: 1,
+      bound_at: "2026-09-03T00:00:00Z",
+      mode: "SERVER",
+      status: "IDLE",
+      pending_full_sync: false,
+      last_success_at: "2026-12-08T22:10:00Z",
+      last_fetched_count: 118,
+      consecutive_failure: 0,
+    },
+    {
+      id: "0192f0c4-0000-7000-8000-000000000303",
+      platform: "NOWCODER",
+      username: "jufe_lx_nc",
+      binding_version: 1,
+      bound_at: "2026-09-04T00:00:00Z",
+      mode: "SERVER",
+      status: "FAILED",
+      pending_full_sync: false,
+      last_success_at: "2026-12-07T18:00:00Z",
+      last_fetched_count: null,
+      consecutive_failure: 2,
+    },
+    {
+      id: "0192f0c4-0000-7000-8000-000000000304",
+      platform: "LUOGU",
+      username: "linxiao_lg",
+      binding_version: 1,
+      bound_at: "2026-09-05T00:00:00Z",
+      mode: "PLUGIN",
+      status: "QUEUED",
+      pending_full_sync: true,
+      last_success_at: null,
+      last_fetched_count: null,
+      consecutive_failure: 0,
+    },
+  ],
+}
+
+const pluginAuthorizations = {
+  items: [
+    {
+      id: "0192f0c4-0000-7600-8000-000000000001",
+      platform: "LUOGU",
+      status: "ACTIVE",
+      scope: "sync:submit sync:profile",
+      created_at: "2026-11-01T00:00:00Z",
+      expires_at: "2027-03-01T00:00:00Z",
+      last_used_at: TS.lastSync,
+      revoked_at: null,
+      client_kind: "userscript",
+      client_version: "0.1.5",
+      risk_version: "2026-12-04",
+    },
+    {
+      id: "0192f0c4-0000-7600-8000-000000000002",
+      platform: "QOJ",
+      status: "PENDING",
+      scope: "sync:submit",
+      created_at: TS.lastSync,
+      expires_at: "2026-12-09T02:10:00Z",
+      last_used_at: null,
+      revoked_at: null,
+      client_kind: "userscript",
+      client_version: "0.1.5",
+      risk_version: "2026-12-04",
+    },
+    {
+      id: "0192f0c4-0000-7600-8000-000000000003",
+      platform: "LUOGU",
+      status: "REVOKED",
+      scope: "sync:submit",
+      created_at: "2026-10-01T00:00:00Z",
+      expires_at: null,
+      last_used_at: "2026-10-02T00:00:00Z",
+      revoked_at: "2026-10-03T00:00:00Z",
+      client_kind: "userscript",
+      client_version: "0.1.4",
+      risk_version: "2026-09-01",
+    },
+  ],
+}
+
+const syncState = {
+  account_id: ACCOUNT_ID,
+  platform: "CODEFORCES",
+  mode: "SERVER",
+  status: "RUNNING",
+  checkpoint: "page=7",
+  pending_full_sync: false,
+  last_started_at: TS.lastSync,
+  last_finished_at: null,
+  last_success_at: TS.lastSubmit,
+  last_error: null,
+  last_fetched_count: 379,
+  consecutive_failure: 0,
+  updated_at: TS.lastSync,
+}
+
+const SYNC_JOB_STATUSES = ["SUCCEEDED", "RUNNING", "QUEUED", "FAILED", "EXPIRED"]
+
+const syncJobs = Array.from({ length: 12 }, (_, index) => {
+  const status = SYNC_JOB_STATUSES[index % SYNC_JOB_STATUSES.length]
+  const platform = index % 5 === 4 ? null : contestPlatforms[index % 5]
+  const day = addDays(FIXED_TODAY, -index)
+  const created = at(day, String(9 + (index % 8)).padStart(2, "0") + ":05:00")
+  const started = status === "QUEUED" ? null : at(day, "09:06:00")
+  const finished =
+    status === "SUCCEEDED" || status === "FAILED" || status === "EXPIRED"
+      ? at(day, "09:09:30")
+      : null
+  return {
+    id: "0192f0c4-0000-7700-8000-0000000000" + String(10 + index),
+    user_id: MOCK_IDS.student,
+    platform,
+    kind: ["CRON", "MANUAL", "BIND", "REBUILD"][index % 4],
+    status,
+    error_code:
+      status === "FAILED" ? "UPSTREAM_RATE_LIMITED" : status === "EXPIRED" ? "JOB_EXPIRED" : null,
+    error_message:
+      status === "FAILED"
+        ? "上游返回 429（限流）：Codeforces 请求被拒绝，已按 180s 退避重试 3 次仍失败，请稍后再试。"
+        : status === "EXPIRED"
+          ? "作业 2 小时未推进，已置为过期；可重新触发一次全量重建。"
+          : null,
+    created_at: created,
+    started_at: started,
+    finished_at: finished,
+  }
+})
+
+/* ------------------------------------------------------------------ *
+ * 名单批次
+ * ------------------------------------------------------------------ */
+
+const rosterDiff = {
+  total: 3,
+  added: 2,
+  updated: 1,
+  unchanged: 0,
+  changes: [
+    {
+      change: "ADDED",
+      row: {
+        RowNo: 1,
+        StudentID: "2024001234",
+        Name: "欧阳娜娜",
+        College: "信息管理学院",
+        Major: "计算机科学与技术（算法方向）",
+        ClassName: "计算机科学与技术 2401 班（算法方向·示范班）",
+      },
+    },
+    {
+      change: "ADDED",
+      row: {
+        RowNo: 2,
+        StudentID: "2024001235",
+        Name: "阿卜杜热合曼·买买提艾力",
+        College: "信息管理学院",
+        Major: "软件工程（卓越工程师方向）",
+        ClassName: "软件工程 2402 班（卓越工程师方向）",
+      },
+    },
+    {
+      change: "UPDATED",
+      row: {
+        RowNo: 3,
+        StudentID: "2023000789",
+        Name: "钱多多",
+        College: "信息管理学院",
+        Major: "信息安全",
+        ClassName: "信息安全 2401 班",
+      },
+    },
+  ],
+}
+
+const rosterStatuses = ["PREVIEWED", "COMMITTED", "FAILED"]
+
+const rosterImports = Array.from({ length: 12 }, (_, index) => {
+  const status = rosterStatuses[index % rosterStatuses.length]
+  return {
+    id: "0192f0c4-0000-7800-8000-0000000000" + String(10 + index),
+    kind: index % 2 === 0 ? "ADMIN" : "ELECTIVE",
+    file_name:
+      "2026-2027-1-" +
+      (index % 2 === 0 ? "行政班" : "选班班") +
+      "名单-信息管理学院-计算机科学与技术（中外合作办学）-最终版-v" +
+      String(index + 1) +
+      ".xlsx",
+    file_size_bytes: 18432 + index * 512,
+    file_sha256: "0123456789abcdef".repeat(4),
+    status,
+    total_rows: 120 + index * 7,
+    added_rows: 12 + index,
+    updated_rows: index % 5,
+    unchanged_rows: 100 - index,
+    diff: index === 0 ? rosterDiff : null,
+    uploaded_by: MOCK_IDS.admin,
+    created_at: at(addDays(FIXED_TODAY, -index - 1), "08:30:00"),
+    committed_at: status === "COMMITTED" ? at(addDays(FIXED_TODAY, -index - 1), "09:10:00") : null,
+  }
+})
+
+/* ------------------------------------------------------------------ *
+ * 响应分发
+ * ------------------------------------------------------------------ */
+
+const matches = (path: string, pattern: RegExp): RegExpMatchArray | null => path.match(pattern)
+
+const usersForQuery = (url: URL): MockUser[] => {
+  const role = url.searchParams.get("role")
+  const status = url.searchParams.get("status")
+  const keyword = (url.searchParams.get("keyword") ?? "").trim().toLowerCase()
+  return USERS.filter((user) => {
+    if (role && user.role !== role) return false
+    if (status && user.status !== status) return false
+    if (keyword && !(user.username + user.name).toLowerCase().includes(keyword)) return false
+    return true
+  })
+}
+
+const unknownFallback = (method: string, path: string): PageEnvelope => {
+  console.warn("[visual-mocks] 未覆盖的 " + method + " " + path + "，已返回空 Page 兜底")
+  return emptyPage(path)
+}
+
+/**
+ * 给一个页面装上确定性 API fixture。
+ *
+ * 用法：await installApiMocks(page, "student")（必须在 page.goto 之前调用）。
+ */
+export async function installApiMocks(page: Page, session: SessionKind): Promise<void> {
+  await page.route(
+    (url) => url.pathname.startsWith("/api/"),
+    async (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      const rawPath = url.pathname.replace(/\/+$/, "")
+      const path = rawPath || "/"
+      const method = request.method().toUpperCase()
+
+      const send = async (
+        status: number,
+        body: unknown,
+        contentType = "application/json; charset=utf-8",
+      ): Promise<void> => {
+        await route.fulfill({
+          status,
+          headers: { "content-type": contentType, "x-request-id": "mock-visual-trace" },
+          body: JSON.stringify(body),
+        })
+      }
+
+      const sendJson = (status: number, body: unknown) => send(status, body)
+
+      const sendNoContent = async (): Promise<void> => {
+        await route.fulfill({
+          status: 204,
+          headers: { "x-request-id": "mock-visual-trace" },
+        })
+      }
+
+      const sendProblem = (status: number, code: string, detail: string) =>
+        send(status, problemOf(status, code, detail), "application/problem+json; charset=utf-8")
+
+      /* ---- 会话（登录态的唯一真相源） ---- */
+      if (path === "/api/auth/session") {
+        if (method === "DELETE") return sendNoContent()
+        if (method === "POST") {
+          return sendJson(201, sessionBody(session === "anonymous" ? "student" : session))
+        }
+        if (session === "anonymous") {
+          return sendProblem(401, "UNAUTHENTICATED", "请先登录")
+        }
+        return sendJson(200, sessionBody(session))
+      }
+
+      if (method !== "GET") {
+        if (path === "/api/auth/password" && method === "PATCH") return sendNoContent()
+
+        const userPatch = matches(path, /^\/api\/users\/([^/]+)$/)
+        if (userPatch && method === "PATCH") {
+          const detail = userDetail(userPatch[1], session) ?? USERS[0]
+          return sendJson(200, detail)
+        }
+
+        const passwordReset = matches(path, /^\/api\/users\/([^/]+)\/password-resets$/)
+        if (passwordReset && method === "POST") {
+          return sendJson(200, { temporary_password: "Temp-Passw0rd-2026" })
+        }
+
+        if (path === "/api/classes" && method === "POST") {
+          return sendJson(201, CLASSES[0])
+        }
+        if (matches(path, /^\/api\/classes\/[^/]+$/) && method === "PATCH") {
+          return sendJson(200, CLASSES[0])
+        }
+        if (matches(path, /^\/api\/classes\/[^/]+$/) && method === "DELETE") {
+          return sendNoContent()
+        }
+        if (path === "/api/class-merges" && method === "POST") {
+          return sendJson(200, {
+            source_class: CLASSES[1],
+            target_class: CLASSES[0],
+            moved_members: 12,
+          })
+        }
+
+        if (path === "/api/roster-imports" && method === "POST") {
+          return sendJson(201, rosterImports[0])
+        }
+        if (matches(path, /^\/api\/roster-imports\/[^/]+$/) && method === "PATCH") {
+          return sendJson(200, { ...rosterImports[0], status: "COMMITTED" })
+        }
+
+        if (path === "/api/oj-accounts" && method === "POST") {
+          return sendJson(201, ojAccounts.items[0])
+        }
+        if (matches(path, /^\/api\/oj-accounts\/[^/]+$/) && method === "PATCH") {
+          return sendJson(200, ojAccounts.items[0])
+        }
+        if (matches(path, /^\/api\/oj-accounts\/[^/]+$/) && method === "DELETE") {
+          return sendNoContent()
+        }
+
+        if (path === "/api/plugin-authorizations" && method === "POST") {
+          return sendJson(201, {
+            id: "0192f0c4-0000-7600-8000-000000000009",
+            platform: "LUOGU",
+            authorization_url: "https://example.com/plugin/authorize?code=claim-demo",
+            claim_code: "CLAIM-DEMO-0001",
+            claim_code_expires_at: "2026-12-09T02:10:00Z",
+          })
+        }
+        if (matches(path, /^\/api\/plugin-authorizations\/[^/]+$/) && method === "DELETE") {
+          return sendNoContent()
+        }
+
+        if (path === "/api/sync-jobs" && method === "POST") {
+          await route.fulfill({
+            status: 202,
+            headers: {
+              "content-type": "application/json; charset=utf-8",
+              "retry-after": "5",
+              "x-request-id": "mock-visual-trace",
+            },
+            body: JSON.stringify(syncJobs[1]),
+          })
+          return
+        }
+
+        return sendJson(200, unknownFallback(method, path))
+      }
+
+      /* ---- GET ---- */
+
+      if (path === "/api/users") {
+        return sendJson(200, pageOf(usersForQuery(url), path))
+      }
+
+      const userStatistics = matches(path, /^\/api\/users\/([^/]+)\/statistics$/)
+      if (userStatistics) {
+        return sendJson(200, statistics(userStatistics[1]))
+      }
+
+      const heatmap = matches(path, /^\/api\/users\/([^/]+)\/statistics\/heatmap$/)
+      if (heatmap) {
+        const fromParam = url.searchParams.get("from")
+        const toParam = url.searchParams.get("to")
+        const from = isDate(fromParam) ? fromParam : addDays(FIXED_TODAY, -364)
+        const to = isDate(toParam) ? toParam : FIXED_TODAY
+        return sendJson(200, buildHeatmap(from, to, url.searchParams.get("mode") ?? "SUBMIT"))
+      }
+
+      if (matches(path, /^\/api\/users\/[^/]+\/statistics\/platforms$/)) {
+        return sendJson(200, platforms)
+      }
+
+      const userDetailMatch = matches(path, /^\/api\/users\/([^/]+)$/)
+      if (userDetailMatch) {
+        const detail = userDetail(userDetailMatch[1], session)
+        if (!detail) return sendProblem(404, "NOT_FOUND", "用户不存在")
+        return sendJson(200, detail)
+      }
+
+      if (path === "/api/classes") {
+        return sendJson(200, pageOf(CLASSES, path))
+      }
+
+      const classStats = matches(path, /^\/api\/classes\/([^/]+)\/statistics$/)
+      if (classStats) {
+        return sendJson(200, classStatistics(classStats[1]))
+      }
+
+      if (matches(path, /^\/api\/classes\/[^/]+\/members$/)) {
+        return sendJson(200, pageOf(USERS, path))
+      }
+
+      const classDetail = matches(path, /^\/api\/classes\/([^/]+)$/)
+      if (classDetail) {
+        return sendJson(200, classBrief(classDetail[1]))
+      }
+
+      if (path === "/api/rankings") {
+        const scope = url.searchParams.get("scope") ?? "GLOBAL"
+        const period = url.searchParams.get("period") ?? "CAREER"
+        return sendJson(200, {
+          ...pageOf(rankingRows, path),
+          scope,
+          period,
+          generated_at: TS.generatedAt,
+          expires_at: TS.expiresAt,
+        })
+      }
+
+      if (path === "/api/contests") {
+        return sendJson(200, pageOf(contests, path))
+      }
+
+      const matrix = matches(path, /^\/api\/contests\/([^/]+)\/matrix$/)
+      if (matrix) {
+        return sendJson(200, contestMatrix(matrix[1]))
+      }
+
+      if (path === "/api/contest-calendar") {
+        return sendJson(200, pageOf(calendarEntries, path))
+      }
+
+      if (path === "/api/oj-accounts") {
+        return sendJson(200, ojAccounts)
+      }
+
+      if (matches(path, /^\/api\/oj-accounts\/[^/]+\/sync-state$/)) {
+        return sendJson(200, syncState)
+      }
+
+      if (path === "/api/plugin-authorizations") {
+        return sendJson(200, pluginAuthorizations)
+      }
+
+      if (path === "/api/sync-jobs") {
+        return sendJson(200, pageOf(syncJobs, path))
+      }
+
+      const syncJob = matches(path, /^\/api\/sync-jobs\/([^/]+)$/)
+      if (syncJob) {
+        const found = syncJobs.find((job) => job.id === syncJob[1]) ?? syncJobs[0]
+        return sendJson(200, found)
+      }
+
+      if (path === "/api/roster-imports") {
+        return sendJson(200, pageOf(rosterImports, path))
+      }
+
+      const rosterImport = matches(path, /^\/api\/roster-imports\/([^/]+)$/)
+      if (rosterImport) {
+        const found =
+          rosterImports.find((batch) => batch.id === rosterImport[1]) ?? rosterImports[0]
+        return sendJson(200, found)
+      }
+
+      return sendJson(200, unknownFallback(method, path))
+    },
+  )
+}
+
+/* ------------------------------------------------------------------ *
+ * 页面打开与稳定等待（visual.spec / a11y.spec 共用）
+ * ------------------------------------------------------------------ */
+
+/**
+ * 打开指定路由：固定时钟 → 写入主题 localStorage → 装 fixture → 导航 → 等稳定。
+ *
+ * 固定时钟让热力图/赛历/相对日期不随运行日漂移；主题 key 直接复用
+ * src/shared/utils/theme.ts 的 THEME_STORAGE_KEY（避免测试自己写一份键名）。
+ */
+export async function openVisualRoute(
+  page: Page,
+  route: VisualRoute,
+  theme: VisualTheme,
+): Promise<void> {
+  await page.clock.setFixedTime(new Date(FIXED_NOW_ISO))
+  await page.addInitScript(
+    (arg: { key: string; value: string }) => {
+      window.localStorage.setItem(arg.key, arg.value)
+    },
+    { key: THEME_STORAGE_KEY, value: theme },
+  )
+  await installApiMocks(page, route.session)
+  await page.goto(route.path)
+  await page.waitForLoadState("networkidle")
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme)
+  await expect(route.landmark(page)).toBeVisible()
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+  // 等两帧，确保数据响应触发的渲染已经落到 DOM
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      }),
+  )
+}

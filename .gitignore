@@ -56,3 +56,4 @@ __screenshots__/
 
 # Playwright run artifacts
 test-results/
+playwright-report/

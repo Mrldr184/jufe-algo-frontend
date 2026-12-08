@@ -1,0 +1,79 @@
+# 视觉回归 + 可访问性回归（W6-02/03/05/07）
+#
+# 与 ci.yml 分开：CI 只跑 lint/format/test/build；浏览器任务单独一个 workflow，
+# 避免拖慢主门禁，也便于按需重跑。不要改 ci.yml 接入这里。
+#
+# 触发：main / refactor/greenfield 的 push 与 PR。
+# 内容：chromium 下跑 playwright.visual.config.ts（2 viewport × 3 主题 × 路由清单），
+#      含 axe 可访问性扫描（serious/critical 阈值）与截图基线。
+#
+# 约定（与 ci.yml 一致）：action 精确 tag；禁止 continue-on-error / || true。
+
+name: Visual Regression
+
+on:
+  push:
+    branches: [main, refactor/greenfield]
+  pull_request:
+    branches: [main, refactor/greenfield]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    name: visual
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 版本唯一来源 .nvmrc（22.23.5），与 Frontend CI 保持一致。
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run visual + a11y regression
+        run: npx playwright test -c playwright.visual.config.ts
+
+      # 截图（含首次生成的基线）单独上传：基线需要在本地/CI 产物里取回后提交进仓。
+      - name: Upload screenshots (baselines)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-visual-snapshots
+          path: e2e/visual/**/*-snapshots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload axe reports and test attachments
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-visual-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-visual-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
