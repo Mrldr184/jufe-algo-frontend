@@ -3,7 +3,13 @@
     <ErrorState :title="errorTitle" :message="error" @retry="emit('retry')" />
   </div>
   <div v-else class="card heat-card">
-    <div ref="scrollEl" class="heat-scroll">
+    <div
+      ref="scrollEl"
+      class="heat-scroll"
+      tabindex="0"
+      role="region"
+      aria-label="热力图，可横向滚动"
+    >
       <div class="heat-main">
         <div class="months" aria-hidden="true">
           <span v-for="month in 12" :key="month">{{ month }}月</span>

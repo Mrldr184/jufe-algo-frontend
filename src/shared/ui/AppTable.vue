@@ -1,5 +1,5 @@
 <template>
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="数据表格，可横向滚动">
     <table class="table">
       <thead>
         <tr>
