@@ -1,5 +1,7 @@
 # JUFE Algo Frontend — 开发者与 AI 必读
 
+> ⚠️ **2026-12-07 greenfield 全量重构中（预发布，无旧数据兼容/无回滚）**：新前端将按 feature 模块 + 生成客户端重写（见后端仓 docs/架构重构/00/03/08）；本文件描述旧 v1 实现，仅作业务知识/设计系统参考。
+
 > **这是前端仓库对 AI 和协作者的唯一权威说明。** 改代码前先读完这篇；其他文档各司其职，别在别处重复抄一份导致内容漂移。
 >
 > **状态（2026-12-04 起，换皮验收前）**：本轮换皮中：视觉规范以 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v11 基线）为准，「不改外观」红线**暂停**；负责人验收通过后恢复该红线，基线改为新规范。恢复条件见 §六 末尾 TODO。
@@ -16,7 +18,7 @@
 
 ## 二、技术栈
 
-Vue 3（`<script setup lang="ts">`）· TypeScript 5.9 · Vite · Pinia · Vue Router · Axios · ECharts + vue-echarts · DOMPurify · 纯 CSS 变量（没有 Tailwind、没有预处理器、没有第三方 UI 组件库）· Node `^20.19.0 || >=22.12.0`
+Vue 3（`<script setup lang="ts">`）· TypeScript 5.9 · Vite · Pinia · Vue Router · Axios · ECharts + vue-echarts · DOMPurify · 纯 CSS 变量（没有 Tailwind、没有预处理器、没有第三方 UI 组件库）· Node **22.12+**（`engines: >=22.12 <23`，`.nvmrc` = 22.23.5，`packageManager: npm@10.9.9`）；本机可用 `.tmp/w0-smoke/node22`（v22.23.5）
 
 ## 三、平时常用的命令
 

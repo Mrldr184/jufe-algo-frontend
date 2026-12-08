@@ -43,7 +43,7 @@ Vue 3（`<script setup lang="ts">` + TypeScript 5.9）· Vite · Pinia · Vue Ro
 
 ### 环境要求
 
-- Node.js `^20.19.0 || >=22.12.0`
+- Node.js **22.12+**（`engines` = `>=22.12 <23`；仓库已带 `.nvmrc` = 22.23.5；npm 用 `packageManager` 指定的 10.9.9）；本机可用 `.tmp/w0-smoke/node22`（v22.23.5）
 - 如果要联调真实接口，先在本地把后端 `jufe-algo` 跑在 `http://127.0.0.1:8000`（见后端仓库 `deploy/QUICKSTART.md`）
 
 ### 本地开发

@@ -6,6 +6,8 @@
 !.env.production
 !.prettierrc.json
 !.prettierignore
+!.nvmrc
+!.npmrc
 !deploy/.env.example
 
 deploy/.env

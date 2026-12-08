@@ -15,7 +15,7 @@
 ## 部署前确认装了什么
 
 - 后端已经先部署好（PostgreSQL、Redis、`jufe-algo` 正常跑着）。
-- 服务器装有 `nginx`、`gettext-base`（提供 `envsubst`）和 Node.js 22+（打包前端用）。
+- 服务器装有 `nginx`、`gettext-base`（提供 `envsubst`）和 Node.js **22.12+**（打包前端用；与仓库 `engines: >=22.12 <23` / `.nvmrc` = 22.23.5 一致，**不要用系统默认的 24**）。
 
 ## 首次部署前端
 

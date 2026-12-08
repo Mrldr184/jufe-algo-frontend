@@ -1,50 +1,87 @@
+# Frontend CI — PR 档（W0-16 三档骨架之一）
+#
+# 依据：docs/架构重构/04 §9（PR-frontend：lint/type-check/vitest/build）、00 §7.3、附录 H §8。
+# 范围（W0-16 只做既有质量门禁，不含生成物 diff）：
+#   secrets  : gitleaks 密钥扫描（全历史；统一成 gitleaks-action@v2，替换旧的 docker://...:latest）
+#   frontend : npm ci → lint → format:check → test → build
+#   docs     : shellcheck + 文档防回潮门禁
+#
+# 后续接入（不在本任务）：npm run gen:api && git diff --exit-code（生成物 diff）→ W0-17。
+#
+# 约定：
+#   - action 一律精确 tag，禁止写 latest（工具链版本.md §6）。
+#   - 禁止 continue-on-error / || true（04 §9：门禁失败不得合并）。
+#   - job 名（secrets/frontend/docs）作为 required checks，定死后不要改。
+#
+# 前置依赖：本 workflow 的 frontend job 需先完成任务 task-19（lint 6 错 + prettier 3 文件 +
+#   lockfile 换回官方 registry）。task-19 未完成前该 job 预期为红，属已知且已排程。
+
 name: Frontend CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
-    branches: [main, master]
+    branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  build:
+  secrets:
+    name: secrets
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # gitleaks 在 pull_request 事件下会调用 GET /repos/{owner}/{repo}/pulls/{n}/commits，
+      # 缺该权限返回 403 "Resource not accessible by integration"。
+      pull-requests: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # gitleaks 扫提交历史需要完整历史（否则浅克隆下 git log 范围不完整）。
+          # 全历史扫描：旧的 docker:// 写法只扫工作区，与「扫提交历史」的意图不符。
           fetch-depth: 0
 
+      # 公开仓使用 gitleaks-action 无需 GITLEAKS_LICENSE（Lead 2026-12-08 实测两仓 isPrivate=false）。
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 版本唯一来源 .nvmrc（22.23.5）；packageManager 固定 npm@10.9.9。
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
-      - name: Secret scan
-        uses: docker://zricethezav/gitleaks:latest
-        with:
-          args: detect --source /github/workspace --redact --verbose
+      - name: Assert Node version
+        run: |
+          node -v
+          case "$(node -v)" in
+            v22.*) echo "OK: Node 22.x" ;;
+            *) echo "ERROR: 期望 Node v22.x（.nvmrc），实际 $(node -v)" >&2; exit 1 ;;
+          esac
 
       - name: Install dependencies
-        run: npm ci --include=dev
+        run: npm ci
 
-      - name: Production dependency audit
-        run: npm audit --omit=dev --audit-level=high
-
-      - name: Install shellcheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
-
-      - name: Lint shell scripts
-        run: shellcheck -x -P deploy/scripts deploy/scripts/*.sh
-
-      # 文档防回潮门禁（docs/07 第六节）：README 与 deploy/*.md 禁词/代码块语言/相对链接校验。
-      - name: Documentation guardrails
-        run: bash .github/scripts/check-docs.sh
-
-      - name: Run lint
+      - name: Lint
         run: npm run lint
 
       - name: Check formatting
@@ -56,9 +93,62 @@ jobs:
       - name: Build
         run: npm run build
 
+      # ── 以下为 W0-17 生成物门禁 ──────────────────────────────────────────
+      # 前端类型是**生成物**（openapi-typescript 从后端 OpenAPI 生成），提交进仓。
+      # 门禁目的：改了后端契约却忘了重新生成前端类型时，这里必须红。
+      # 为什么跨仓 checkout：生成的唯一输入是后端 api/openapi/root.yaml，frontend 仓没有它；
+      # 两仓同属一个 owner 且为公开仓，actions/checkout 直接取默认分支即可（无需 PAT）。
+      # 注意：该 step 依赖后端 main 已包含 api/openapi（W0-02 之后），早于该时点会红——
+      # 属预期的时序依赖，不是本 step 的缺陷。
+      - name: Checkout backend OpenAPI contract
+        uses: actions/checkout@v4
+        with:
+          repository: Mrldr184/jufe-algo-backend
+          path: .contract
+          fetch-depth: 1
+
+      # Redocly 版本与后端 CI 一致（工具链版本.md 钉定 2.87.0，禁 latest）。
+      - name: Bundle backend contract
+        run: npx --yes @redocly/cli@2.87.0 bundle .contract/api/openapi/root.yaml -o .contract/root.bundle.yaml
+
+      - name: Regenerate API types from contract
+        env:
+          OPENAPI_BUNDLE: .contract/root.bundle.yaml
+        run: npm run gen:api
+
+      # 生成物必须与仓内一致；用 git status（不是裸 git diff）以便同时看见未跟踪文件（I-64）。
+      - name: Check generated API types are committed
+        run: |
+          set -euo pipefail
+          changed=$(git status --porcelain -- src/api/gen)
+          if [ -n "$changed" ]; then
+            echo '生成的前端类型与契约不一致（改了 spec 却没提交 npm run gen:api 的产物）：'
+            echo "$changed"
+            exit 1
+          fi
+          echo 'generated API types: clean and committed'
+
       - name: Upload frontend artifact
         uses: actions/upload-artifact@v4
         with:
           name: jufe-algo-frontend-dist
           path: dist
           if-no-files-found: error
+
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: Lint shell scripts
+        run: shellcheck -x -P deploy/scripts deploy/scripts/*.sh
+
+      # 文档防回潮门禁：README / AGENTS / DEPLOYMENT 的禁词、代码块语言、相对链接校验。
+      - name: Documentation guardrails
+        run: bash .github/scripts/check-docs.sh

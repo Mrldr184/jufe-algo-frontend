@@ -1,0 +1,96 @@
+# Frontend CI — Release 档（W0-16 三档骨架之三）
+#
+# 依据：docs/架构重构/04 §9（Release）、00 §7.3。
+# W0-16 只实装 verify（同 PR 门禁）+ package（dist 产物）；
+# 部署动作**不在 CI**（红线：不连生产），发布仍由后端仓 deploy/scripts/deploy-release.sh 人工执行。
+
+name: Frontend Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Assert Node version
+        run: |
+          node -v
+          case "$(node -v)" in
+            v22.*) echo "OK: Node 22.x" ;;
+            *) echo "ERROR: 期望 Node v22.x（.nvmrc），实际 $(node -v)" >&2; exit 1 ;;
+          esac
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Run unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: verify
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # 版本来源：tag 推送（refs/tags/vX.Y.Z）-> X.Y.Z；workflow_dispatch 等在分支上 -> 短 commit sha。
+      - name: Archive dist
+        run: |
+          set -euo pipefail
+          version="${GITHUB_SHA:0:12}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          echo "release version: ${version}"
+          tar -czf "jufe-algo-frontend-${version}.tar.gz" -C dist .
+          sha256sum "jufe-algo-frontend-${version}.tar.gz" > SHA256SUMS
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jufe-algo-frontend-release
+          path: |
+            jufe-algo-frontend-*.tar.gz
+            SHA256SUMS
+          if-no-files-found: error

@@ -1,0 +1,10 @@
+{
+  "name": "@jufe-algo/userscript",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "浏览器油猴脚本（洛谷/QOJ 同步）构建骨架；源码缺失，W3d-08 以 public/userscript bundle 为 oracle 重写",
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

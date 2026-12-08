@@ -1,0 +1,57 @@
+# Frontend CI — Nightly 档（W0-16 三档骨架之二）
+#
+# 依据：docs/架构重构/04 §9（Nightly：依赖扫描）、00 §7.3。
+# W0-16 只实装依赖审计（npm audit）；Playwright e2e 与生成类型 diff 的接入点以 TODO 标注，
+# 不建空 job、不用 continue-on-error（避免假绿）。
+#
+# 后续接入（不在本任务）：
+#   e2e    : Playwright 关键流程（04 §6，W1-F* 页面重建后）
+#   genapi : npm run gen:api && git diff --exit-code（生成类型 diff）→ W0-17
+
+name: Frontend Nightly
+
+on:
+  schedule:
+    # 02:30 Asia/Shanghai（UTC 18:30 = 次日 02:30 CST），错开后端 nightly。
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  vuln:
+    name: vuln
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Assert Node version
+        run: |
+          node -v
+          case "$(node -v)" in
+            v22.*) echo "OK: Node 22.x" ;;
+            *) echo "ERROR: 期望 Node v22.x（.nvmrc），实际 $(node -v)" >&2; exit 1 ;;
+          esac
+
+      - name: Install dependencies
+        run: npm ci
+
+      # 只查生产依赖的高危漏洞（04 §8 安全测试项）。
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+  # TODO(Playwright): e2e job — 关键流程（登录/首页/统计/任务/导出），04 §6；待前端页面重建（W1-F*）后接入。
+  # TODO(W0-17): gen-api diff job — npm run gen:api && git diff --exit-code（package.json 需先补 gen:api 脚本）。
