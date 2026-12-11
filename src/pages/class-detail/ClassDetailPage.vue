@@ -19,7 +19,7 @@
           <div class="card-h">
             <div class="card-t">成员榜</div>
             <div class="card-s">
-              按累计 AC 排序；人数 {{ nullableCountText(stats?.member_count) }}
+              按累计已解决排序；人数 {{ nullableCountText(stats?.member_count) }}
             </div>
           </div>
           <div class="card-b">
@@ -192,8 +192,8 @@ const memberColumns = computed<TableColumn[]>(() => {
     { key: "rank", title: "班内排名", align: "right" },
     { key: "name", title: "姓名" },
     { key: "role", title: "角色" },
-    { key: "total", title: "累计 AC", align: "right" },
-    { key: "week", title: "本周 AC", align: "right" },
+    { key: "total", title: "累计已解决", align: "right" },
+    { key: "week", title: "本周已解决", align: "right" },
     { key: "last", title: "最近提交" },
   ]
   if (canMessage.value) {
@@ -215,8 +215,8 @@ const openMessage = (row: Record<string, unknown>): void => {
 const teamColumns: TableColumn[] = [
   { key: "name", title: "团队" },
   { key: "members", title: "人数", align: "right" },
-  { key: "total", title: "累计 AC", align: "right" },
-  { key: "week", title: "本周 AC", align: "right" },
+  { key: "total", title: "累计已解决", align: "right" },
+  { key: "week", title: "本周已解决", align: "right" },
 ]
 
 const memberRows = computed(

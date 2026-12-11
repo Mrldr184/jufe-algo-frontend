@@ -18,6 +18,7 @@ export {
   rankPeriodText,
   RANK_SCOPES,
   RANK_PERIODS,
+  RANK_SCORE_TITLE,
   RANK_SCOPE_OPTION_TEXT,
   isInvalidCursorProblem,
   type RankScopeOption,

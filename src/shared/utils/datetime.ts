@@ -100,19 +100,3 @@ export const formatCount = (value: unknown): string => {
   if (!Number.isFinite(num) || num <= 0) return "0"
   return num.toLocaleString("zh-CN")
 }
-
-/** 百分比展示（首页战报条按 demo 保留 1 位小数）；分母 0 / 非法 → "—" */
-export const formatRateOneDecimal = (part: unknown, total: unknown): string => {
-  const numerator = Number(part)
-  const denominator = Number(total)
-  if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) return "—"
-  return `${((numerator / denominator) * 100).toFixed(1)}%`
-}
-
-/** 比率展示（后端算好的 ratio，0.4444 → "44.4%"）；null / 非法 → "—" */
-export const formatRatioPercent = (rate: unknown): string => {
-  if (rate === null || rate === undefined) return "—"
-  const num = Number(rate)
-  if (!Number.isFinite(num)) return "—"
-  return `${(num * 100).toFixed(1)}%`
-}

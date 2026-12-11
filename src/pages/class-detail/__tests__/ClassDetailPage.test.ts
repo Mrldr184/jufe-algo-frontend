@@ -109,7 +109,7 @@ describe("班级详情（W3e-04）", () => {
     wrapper.unmount()
   })
 
-  it("null 语义：力扣被排除时给出「仅生涯汇总」说明", async () => {
+  it("null 语义：力扣被排除时给出「今日/本周不含」说明", async () => {
     server.use(
       http.get("/api/classes/:id/statistics", () => HttpResponse.json(CLASS_STATS)),
       http.get("/api/classes/:id", () => HttpResponse.json(ADMIN_CLASS)),
@@ -117,7 +117,8 @@ describe("班级详情（W3e-04）", () => {
     const wrapper = mountPage()
     // 等统计真正落地（卡头标题是静态的，不能用它判断加载完成）
     await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
-    expect(wrapper.text()).toContain("仅生涯汇总")
+    expect(wrapper.text()).toContain("没有提交流水")
+    expect(wrapper.text()).toContain("今日/本周的统计与每日明细不含这些平台")
     expect(wrapper.text()).toContain("力扣")
     await settle()
     wrapper.unmount()

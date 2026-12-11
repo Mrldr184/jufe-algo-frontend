@@ -38,7 +38,7 @@ describe("团队统计卡五态（W4-11）", () => {
     wrapper.unmount()
   })
 
-  it("数据态：成员/累计 AC/本周 AC/人均 AC/本周活跃", () => {
+  it("数据态：成员/累计已解决/本周已解决/人均已解决/本周活跃", () => {
     const wrapper = mountCard({ loading: false, error: "", statistics: TEAM_STATISTICS })
     expect(wrapper.text()).toContain("1,234")
     expect(wrapper.text()).toContain("56")

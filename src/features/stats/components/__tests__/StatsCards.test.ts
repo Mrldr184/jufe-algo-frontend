@@ -9,28 +9,34 @@ import StatsHeatmapCard from "../StatsHeatmapCard.vue"
 import { HEATMAP, PLATFORM_STATS, USER_STATISTICS } from "@/test/msw/handlers"
 
 describe("统计战报卡（W6-06）", () => {
-  it("CAREER：生涯 AC/提交来自接口，并明确说明力扣仅生涯汇总", () => {
+  it("CAREER：三数直出（已解决题数 / AC 次数 / 提交次数），并说明力扣缺席的范围", () => {
     const wrapper = mount(StatsSummaryCard, { props: { statistics: USER_STATISTICS as never } })
-    expect(wrapper.find("[data-testid='stat-career-ac']").text()).toBe("420")
-    expect(wrapper.find("[data-testid='stat-period-submits']").text()).toBe("900")
-    expect(wrapper.find("[data-testid='availability-note']").text()).toContain("力扣仅生涯汇总")
+    expect(wrapper.find("[data-testid='stat-solved']").text()).toBe("420")
+    expect(wrapper.find("[data-testid='stat-ac-submits']").text()).toBe("520")
+    expect(wrapper.find("[data-testid='stat-submits']").text()).toBe("900")
+    // CAREER 三数已含力扣，不再单列「生涯 AC」
+    expect(wrapper.text()).not.toContain("生涯 AC")
+    expect(wrapper.find("[data-testid='availability-note']").text()).toContain("力扣")
+    expect(wrapper.find("[data-testid='availability-note']").text()).toContain("没有提交流水")
     wrapper.unmount()
   })
 
-  it("非生涯周期显示周期 AC；数据缺失给「—」而不是 0", () => {
+  it("非生涯周期把周期名加到三数标签上；数据缺失给「—」而不是 0", () => {
     const wrapper = mount(StatsSummaryCard, {
       props: {
         statistics: {
           ...USER_STATISTICS,
           period: "WEEK",
-          period_ac: null,
-          period_submits: null,
+          solved_problems: null,
+          ac_submits: null,
+          submits: null,
         } as never,
       },
     })
-    expect(wrapper.text()).toContain("本周 AC")
-    expect(wrapper.findAll("[data-testid='stat-period-ac']")[0]!.text()).toBe("—")
-    expect(wrapper.find("[data-testid='stat-period-submits']").text()).toBe("—")
+    expect(wrapper.text()).toContain("本周已解决题数")
+    expect(wrapper.find("[data-testid='stat-solved']").text()).toBe("—")
+    expect(wrapper.find("[data-testid='stat-ac-submits']").text()).toBe("—")
+    expect(wrapper.find("[data-testid='stat-submits']").text()).toBe("—")
     wrapper.unmount()
   })
 
@@ -54,33 +60,25 @@ describe("统计战报卡（W6-06）", () => {
 })
 
 describe("平台维度卡（W6-06）", () => {
-  it("四列（平台/绑定/AC/提交）：力扣提交「仅汇总」，AC 仍有值；绝不出现 0 兜底", () => {
+  it("五列（平台/绑定/已解决/提交/AC 次数）：力扣三数与其它平台同权显示，绝不出现 0 兜底", () => {
     const wrapper = mount(PlatformStatsCard, {
       props: { platforms: PLATFORM_STATS as never },
     })
-    expect(wrapper.findAll('[data-testid="data-header"]')).toHaveLength(4)
+    expect(wrapper.findAll('[data-testid="data-header"]')).toHaveLength(5)
     const rows = wrapper.findAll('[data-testid="data-row"]')
     const lc = rows.find((row) => row.text().includes("力扣"))
     expect(lc).toBeTruthy()
     const cells = lc!.findAll('[data-testid="data-cell"]').map((cell) => cell.text())
-    expect(cells).toContain("120")
-    expect(cells.filter((text) => text === "仅汇总")).toHaveLength(1)
+    // 力扣三数来自平台快照：正常显示数字（不再「仅汇总」）
+    expect(cells).toEqual(["力扣", "已绑定", "120", "160", "140"])
+    expect(cells).not.toContain("仅汇总")
     expect(cells).not.toContain("0")
     wrapper.unmount()
   })
 
-  it("未绑定平台显示「—」，不用 0 或「仅汇总」冒充", () => {
-    const unbound = {
-      ...PLATFORM_STATS.items[1],
-      bound: false,
-      total_ac: null,
-      total_submits: null,
-      submit_history_available: false,
-      daily_ac_available: false,
-      updated_at: null,
-    }
+  it("未绑定平台三数为 null → 「—」，不用 0 或「仅汇总」冒充", () => {
     const wrapper = mount(PlatformStatsCard, {
-      props: { platforms: { items: [unbound] } as never },
+      props: { platforms: { items: [PLATFORM_STATS.items[2]] } as never },
     })
     const cells = wrapper
       .findAll('[data-testid="data-row"]')[0]!

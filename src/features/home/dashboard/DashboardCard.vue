@@ -12,7 +12,7 @@
       <EmptyState
         v-else-if="isEmpty"
         title="还没有刷题数据"
-        description="绑定 OJ 账号并同步后，这里会显示你的 AC 数据"
+        description="绑定 OJ 账号并同步后，这里会显示你的刷题数据"
         icon="inbox"
       />
 
@@ -38,12 +38,11 @@
 /**
  * 首页仪表盘卡：只渲染后端返回的字段。
  *
- * AC 率由后端算好（period_ac_rate，ratio），这里只做百分比格式化，不二次计算；
- * 缺失（分母 0 → null）显示「—」，不做 0 兜底。
+ * 四项 = 今日 / 本周 / 生涯已解决题数 + 本周提交次数，全部是 OJD 现算值；
+ * 不再有「本周 AC 率」（通过率整条链路已删）。缺失字段显示「—」，不做 0 兜底。
  */
 import { computed, onMounted } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"
-import { formatRatioPercent } from "@/shared/utils/datetime"
 import { platformLabelOf } from "@/shared/utils/platform"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
@@ -72,24 +71,17 @@ const metricItems = computed<MetricItem[]>(() => {
     if (value !== null) items.push({ key, label, value, testId })
     else if (missingText) items.push({ key, label, value: missingText, testId })
   }
-  push("today", "今日 AC", metrics.value?.todayAc ?? null, "dashboard-today-ac")
-  push("week", "本周 AC", metrics.value?.weekAc ?? null, "dashboard-week-ac")
-  // 契约里有 period_submits（WEEK 响应）；缺失时显示「—」，不当 0
+  push("today", "今日已解决题数", metrics.value?.todaySolved ?? null, "dashboard-today-solved")
+  push("week", "本周已解决题数", metrics.value?.weekSolved ?? null, "dashboard-week-solved")
+  // 本周提交次数取 WEEK 响应的 submits；缺失时显示「—」，不当 0
   push(
     "week-submits",
-    "本周提交",
+    "本周提交次数",
     metrics.value?.weekSubmits ?? null,
     "dashboard-week-submits",
     "—",
   )
-  // AC 率由后端算好（ratio）；null（0 分母）显示「—」，不在前端二次计算
-  push(
-    "week-rate",
-    "本周 AC 率",
-    formatRatioPercent(metrics.value?.weekAcRate ?? null),
-    "dashboard-week-rate",
-  )
-  push("career", "生涯 AC", metrics.value?.careerAc ?? null, "dashboard-career-ac")
+  push("career", "生涯已解决题数", metrics.value?.careerSolved ?? null, "dashboard-career-solved")
   return items
 })
 
@@ -98,7 +90,7 @@ const excludedNote = computed(() => {
   if (!platforms.length) return ""
   return (
     platforms.map((platform) => platformLabelOf(platform)).join("、") +
-    " 没有逐日明细，今日 / 本周 AC 不含这些平台。"
+    " 没有提交流水：今日 / 本周的已解决题数与提交次数不含这些平台。"
   )
 })
 

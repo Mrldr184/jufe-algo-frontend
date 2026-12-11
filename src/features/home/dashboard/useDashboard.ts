@@ -1,8 +1,8 @@
 /**
  * 首页仪表盘五态：loading / error / empty / data。
  *
- * 空态口径：后端给的三个 AC 全是 0（或字段缺失）——新号还没有数据；
- * 只要有一个真实数字就进入数据态。0 是后端返回值，不是前端兜底。
+ * 空态口径：后端给的今日/本周/生涯已解决题数与本周提交次数全是 0（或字段缺失）——
+ * 新号还没有数据；只要有一个真实数字就进入数据态。0 是后端返回值，不是前端兜底。
  */
 import { computed, ref } from "vue"
 import { problemMessage } from "@/shared/api/problem"
@@ -19,9 +19,9 @@ export const useDashboard = (userId: () => string | null) => {
   const isEmpty = computed(() => {
     if (loading.value || errorText.value || !metrics.value) return false
     return (
-      zeroOrMissing(metrics.value.todayAc) &&
-      zeroOrMissing(metrics.value.weekAc) &&
-      zeroOrMissing(metrics.value.careerAc) &&
+      zeroOrMissing(metrics.value.todaySolved) &&
+      zeroOrMissing(metrics.value.weekSolved) &&
+      zeroOrMissing(metrics.value.careerSolved) &&
       zeroOrMissing(metrics.value.weekSubmits)
     )
   })

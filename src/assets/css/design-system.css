@@ -644,10 +644,6 @@ select {
   grid-template-columns: 56px minmax(0, 1fr) 120px 96px 96px;
   height: 40px;
 }
-.mrow {
-  grid-template-columns: minmax(0, 1fr) 96px 96px 80px 96px 128px 168px;
-  height: 48px;
-}
 .note {
   font-size: 12px;
   color: var(--ink-3);
@@ -827,47 +823,6 @@ select {
   aspect-ratio: 1;
   border-radius: 3px;
   background: var(--card-2);
-}
-
-/* ---- 平台明细 ---- */
-.prow {
-  display: grid;
-  grid-template-columns: 7px 72px minmax(0, 1fr) 32px 32px;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.prow.ph {
-  height: 24px;
-  font-size: 11px;
-  color: var(--ink-3);
-}
-.prow .pn {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.prow .pb {
-  height: 6px;
-  border-radius: var(--r-pill);
-  background: var(--card-2);
-  overflow: hidden;
-}
-.prow .pb b {
-  display: block;
-  height: 100%;
-  background: var(--ink-2);
-  border-radius: var(--r-pill);
-}
-.prow .pv {
-  text-align: right;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.prow.ph .pv {
-  color: var(--ink-3);
 }
 
 /* ---- 我的资料：OJ 绑定列表 / 设置页 ---- */
@@ -1379,9 +1334,6 @@ select {
   .rkrow {
     grid-template-columns: 56px minmax(0, 1fr) 96px 96px;
   }
-  .mrow {
-    grid-template-columns: minmax(0, 1fr) 88px 88px 64px 80px 120px;
-  }
 }
 
 @media (max-width: 860px) {
@@ -1490,9 +1442,6 @@ select {
   .rkrow {
     grid-template-columns: 40px minmax(0, 1fr) 72px;
   }
-  .mrow {
-    grid-template-columns: minmax(0, 1fr) 64px 96px;
-  }
   .ojl .ojv {
     display: none;
   }
@@ -1527,7 +1476,6 @@ select {
 /* 正文 / 小字：随全局 --fw-body（500），避免深色底发虚 */
 .row,
 .tbl,
-.prow,
 .ojl,
 .rank-row,
 .rate-row,
@@ -1564,8 +1512,6 @@ select {
 .err,
 .tbl.th,
 .tbl .num,
-.prow .pv,
-.prow.ph,
 .rate-row .v,
 .st,
 .badge,

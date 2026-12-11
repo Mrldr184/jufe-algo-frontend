@@ -181,7 +181,7 @@ export interface paths {
      * 上报一页同步数据
      * @description 公开接口：**不读 Cookie**（security: []）。凭证 = Header `X-Plugin-Session-Token`（30 分钟 TTL）。
      *     校验页大小/顺序/digest 后同事务 ingest + 回执（重复页幂等，返回 duplicate=true）。
-     *     只写 ojdata.submissions 与 ojdata.solved_problems，绝不写汇总表（08 §2.9-5）。
+     *     只写 ojdata.submissions 一张事实表；三数由视图现算，绝不写任何汇总（08 §2.9-5）。
      *     非法页返回 422；超限（洛谷 500 页/10000 条，QOJ 200 页/20000 条）也返回 422。
      */
     post: operations["postPluginSyncSessionPage"]
@@ -511,8 +511,8 @@ export interface paths {
     post?: never
     /**
      * 解绑 OJ 账号
-     * @description 同事务清理：sync_states、插件授权与同步会话/回执、ojdata 五类数据（submissions/solved/platform_stats/daily/contest_participations）；
-     *     提交后清统计缓存（08 §2.6-3）。幂等：不存在也返回 204？——不：不存在的 id 返回 404（与其他资源一致）。
+     * @description 同事务清理：sync_states、插件授权与同步会话/回执、ojdata 事实数据（submissions / platform_snapshots / contest_participations），
+     *     对应视图随之变空；提交后清统计缓存（08 §2.6-3）。幂等：不存在也返回 204？——不：不存在的 id 返回 404（与其他资源一致）。
      */
     delete: operations["deleteOJAccount"]
     options?: never
@@ -702,8 +702,9 @@ export interface paths {
     }
     /**
      * 个人统计
-     * @description 08 §2.1-1 的唯一统计入口，数字全部由 OJD 计算，前端不二次计算。
-     *     生涯 AC：非力扣 = solved_problems 行数；力扣 = GREATEST(platform_stats.total_ac, 力扣 solved 行数)（08 §1.2）。
+     * @description 08 §2.1-1 的唯一统计入口，三数全部由 OJD 用视图现算，前端不二次计算。
+     *     指标词表固定：已解决题数 / AC 次数 / 提交次数。CAREER 三数由 v_platform_totals 求和（含力扣快照）；
+     *     窗口（TODAY/WEEK/MONTH/YEAR）三数直接数提交流水，力扣不参与。
      */
     get: operations["getUserStatistics"]
     put?: never
@@ -751,7 +752,8 @@ export interface paths {
     /**
      * 个人分平台统计
      * @description 每平台一行。**能力差异显式表达**：力扣没有提交流水与当日 AC 明细，其行 submit_history_available=false、
-     *     daily_ac_available=false，total_ac 来自聚合表；未绑定平台 bound=false 且数值字段为 null（不是 0）。
+     *     daily_ac_available=false，数量来自平台快照（observed_at 为最近一次观测时间）。
+     *     bound 由绑定关系判定：未绑定平台 bound=false 且三数为 null（不是 0）；已绑定但尚无数据时 bound=true 且三数为 0。
      */
     get: operations["getUserStatisticsPlatforms"]
     put?: never
@@ -952,7 +954,7 @@ export interface paths {
      *     学生看被布置到自己的任务（CLASS/TEAM/USER 目标解析命中且账号 ACTIVE）。
      *     status 缺省 ACTIVE；ARCHIVED 只有显式过滤才返回。target_type 与 target_id 必须同时提供（否则 422）。
      *     my_completed 为当前用户在该任务的完成状态（非任务成员为 null）。
-     *     响应另带 data_synced_at「数据同步至」水位（全局 MAX(last_success_at)，非按用户；无成功同步为 null）。
+     *     响应另带 data_synced_at「数据同步至」水位（全站最近一次成功同步：服务端抓取与插件同步取较晚者；全局，不按用户；无成功同步为 null）。
      */
     get: operations["getTasks"]
     put?: never
@@ -2759,10 +2761,20 @@ export interface components {
     /** @description 绑定请求。 */
     OJAccountCreateRequest: {
       platform: components["schemas"]["Platform"]
+      /**
+       * @description 平台用户名。NOWCODER 必须是 1..20 位纯数字的用户 ID（个人主页链接里的那串数字）；
+       *     可直接粘贴含 nowcoder.com 的个人主页链接，服务端会提取其中的数字 ID。
+       *     其它平台为平台用户名（Codeforces handle 区分大小写）。
+       */
       username: string
     }
     /** @description 换绑请求（只允许改 username）。 */
     OJAccountPatchRequest: {
+      /**
+       * @description 平台用户名。NOWCODER 必须是 1..20 位纯数字的用户 ID（个人主页链接里的那串数字）；
+       *     可直接粘贴含 nowcoder.com 的个人主页链接，服务端会提取其中的数字 ID。
+       *     其它平台为平台用户名（Codeforces handle 区分大小写）。
+       */
       username: string
     }
     /** @description 同步状态（OJI 运行态；不读 OJD）。 */
@@ -2939,26 +2951,26 @@ export interface components {
       ac_detail_available: boolean
       excluded_platforms: components["schemas"]["Platform"][]
     }
-    /** @description 个人统计（OJD 唯一口径；前端不二次计算）。 */
+    /**
+     * @description 个人统计（OJD 唯一口径；前端不二次计算）。三数词表固定：已解决题数 / AC 次数 / 提交次数。
+     *     CAREER 三数含力扣；窗口（TODAY/WEEK/MONTH/YEAR）三数不含力扣（无提交流水，见
+     *     availability.excluded_platforms），由窗口内提交流水现算。
+     */
     UserStatistics: {
       /** Format: uuid */
       user_id: string
       period: components["schemas"]["StatsPeriod"]
-      career_ac: number
-      period_ac: number
-      period_submits: number
-      /**
-       * Format: double
-       * @description 周期 AC 率 = 周期内 AC 提交数 ÷ 周期提交数（08 §1 period_ac_rate；两者同为提交级、
-       *     同一 submissions 源）。分子排除力扣（无提交流水），由 availability.excluded_platforms
-       *     声明；**分母为 0 时为 null**，不用 0 冒充；不在 required 内（向后兼容）。
-       */
-      period_ac_rate?: number | null
-      solved_problems?: number
-      active_days?: number
+      /** @description 该周期的已解决题数 = AC 过的不同题数；CAREER 含力扣（acTotal 口径已按视图夹取）。 */
+      solved_problems: number
+      /** @description 该周期的 AC 次数 = 判定为 AC 的提交条数；CAREER 含力扣（acSubmissions）。 */
+      ac_submits: number
+      /** @description 该周期的提交次数 = 全部提交条数；CAREER 含力扣（totalSubmissions），窗口不含（力扣无流水）。 */
+      submits: number
+      /** @description 窗口内有提交的上海自然日数（力扣无流水，不计）。 */
+      active_days: number
       /** Format: date-time */
-      last_submit_at?: string | null
-      availability?: components["schemas"]["StatisticsAvailability"]
+      last_submit_at: string | null
+      availability: components["schemas"]["StatisticsAvailability"]
     }
     /**
      * @description 热力图模式（08 §1.2 heatmap_daily）。AC 模式按 distinct(platform,problem_key) 计数，**不含力扣 AC 明细**。
@@ -2989,23 +3001,32 @@ export interface components {
       totals?: components["schemas"]["HeatmapTotals"]
       availability: components["schemas"]["StatisticsAvailability"]
     }
-    /** @description 单平台统计；未绑定平台数值为 null（不是 0），力扣能力差异显式声明。 */
+    /**
+     * @description 单平台统计。bound 由绑定关系判定（不是「有没有汇总行」）：未绑定平台三数为 null（不是 0）；
+     *     已绑定但尚未抓到数据时三数为 0。力扣能力差异显式声明（无提交流水、无当日 AC 明细）。
+     */
     PlatformStatistics: {
       platform: components["schemas"]["Platform"]
       bound: boolean
-      total_ac?: number | null
-      total_submits?: number | null
+      /** @description 已解决题数；未绑定为 null。 */
+      solved?: number | null
+      /** @description AC 次数；未绑定为 null。 */
       ac_submits?: number | null
+      /** @description 提交次数；未绑定为 null。 */
+      submits?: number | null
       submit_history_available?: boolean
       daily_ac_available?: boolean
-      /** Format: date-time */
-      updated_at?: string | null
+      /**
+       * Format: date-time
+       * @description 最近一次平台快照的观测时间；只有快照平台（力扣）有值，其余为 null。
+       */
+      observed_at?: string | null
     }
     /** @description 分平台统计。 */
     PlatformStatisticsList: {
       items: components["schemas"]["PlatformStatistics"][]
     }
-    /** @description 班级成员行（08 §0.1：**不返回学号与邮箱**）；含生涯/本周 AC 与班内排名。 */
+    /** @description 班级成员行（08 §0.1：**不返回学号与邮箱**）；含全期/本周已解决题数与班内排名。 */
     ClassMemberRow: {
       /** Format: uuid */
       user_id: string
@@ -3280,7 +3301,7 @@ export interface components {
       name: string
     }
     /**
-     * @description 任务题项类型（task.task_items.type CHECK）。PROBLEM=指定题，按生涯 AC 判定（布置前 AC 也算）；
+     * @description 任务题项类型（task.task_items.type CHECK）。PROBLEM=指定题，按全期已解决题判定（布置前 AC 也算）；
      *     COUNT=窗口内 AC 题数（窗口 [start_at,due_at)，力扣不参与）；MANUAL=人工题，只看人工确认。
      *     人工确认优先于自动判定，撤销后回自动判定（08 §2.11-2）。
      * @example PROBLEM
@@ -3408,8 +3429,8 @@ export interface components {
       last: string
       /**
        * Format: date-time
-       * @description 全站 OJ 同步水位 = MAX(oj.sync_states.last_success_at)（**全局，不按用户**）；
-       *     无任何成功同步时为 null。前端只格式化、不二次计算（08 §2.11-8）。
+       * @description 全站 OJ 同步水位 = 最近一次成功同步（服务端抓取或插件同步，取两者较晚者；
+       *     **全局，不按用户**）；无任何成功同步时为 null。前端只格式化、不二次计算（08 §2.11-8）。
        */
       data_synced_at: string | null
     }

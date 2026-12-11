@@ -3,7 +3,7 @@
  *
  * 只做数据；Toast/路由由页面决定。
  */
-import { computed, ref } from "vue"
+import { computed, ref, type Ref } from "vue"
 import {
   createOjAccount,
   deleteOjAccount,
@@ -11,25 +11,40 @@ import {
   updateOjAccount,
   type OJAccount,
   type Platform,
+  type PluginAuthorization,
 } from "./api"
+import { boundPlatformCount, isSyncableAuthorization } from "./boundPlatforms"
 import { PLATFORM_META } from "./constants"
 import { problemMessage } from "@/shared/api/problem"
 
-export const useOjAccounts = () => {
+/**
+ * @param authorizations 插件授权列表（调用方已加载）；与服务端绑定取并集算「已绑定」。
+ *   不传时只按服务端绑定计数（仅用于不需要联合结论的场景）。
+ */
+export const useOjAccounts = (authorizations?: Ref<PluginAuthorization[]>) => {
   const accounts = ref<OJAccount[]>([])
   const loading = ref(true)
   const errorText = ref("")
   const forbidden = ref(false)
 
-  /** 按 6 平台固定顺序排列（未绑定的平台也要出现，方便学生知道还有哪些可绑） */
+  /**
+   * 按 6 平台固定顺序排列（未绑定的平台也要出现，方便学生知道还有哪些可绑）。
+   * `authorizationActive` = 无服务端绑定、但有生效中的插件授权（行内三态的第二态）。
+   */
   const rows = computed(() =>
-    PLATFORM_META.map((meta) => ({
-      meta,
-      account: accounts.value.find((item) => item.platform === meta.platform) ?? null,
-    })),
+    PLATFORM_META.map((meta) => {
+      const account = accounts.value.find((item) => item.platform === meta.platform) ?? null
+      const authorizationActive =
+        account === null &&
+        (authorizations?.value ?? []).some(
+          (item) => item.platform === meta.platform && isSyncableAuthorization(item),
+        )
+      return { meta, account, authorizationActive }
+    }),
   )
 
-  const boundCount = computed(() => accounts.value.length)
+  /** 08 §2.6-5：服务端绑定 ∪ 生效中的插件授权，按平台去重 */
+  const boundCount = computed(() => boundPlatformCount(accounts.value, authorizations?.value ?? []))
 
   const load = async (): Promise<void> => {
     loading.value = true

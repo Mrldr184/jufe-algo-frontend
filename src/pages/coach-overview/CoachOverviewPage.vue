@@ -83,15 +83,15 @@
                   <dd class="num">{{ stats.member_count }}</dd>
                 </div>
                 <div class="kpi">
-                  <dt>生涯 AC</dt>
+                  <dt>已解决题数</dt>
                   <dd class="num">{{ stats.total_ac }}</dd>
                 </div>
                 <div class="kpi">
-                  <dt>本周 AC</dt>
+                  <dt>本周已解决</dt>
                   <dd class="num">{{ stats.week_ac }}</dd>
                 </div>
                 <div class="kpi">
-                  <dt>人均 AC</dt>
+                  <dt>人均已解决</dt>
                   <dd class="num">{{ stats.avg_ac.toFixed(1) }}</dd>
                 </div>
                 <div class="kpi">
@@ -107,7 +107,7 @@
           <section class="card" data-testid="coach-class-ranking">
             <div class="card-h">
               <div class="card-t">班内榜</div>
-              <div class="card-s">本班成员按生涯总分排名</div>
+              <div class="card-s">本班成员按已解决题数排名</div>
             </div>
             <div class="card-b">
               <RankingTable

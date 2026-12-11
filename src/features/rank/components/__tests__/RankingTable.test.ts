@@ -25,6 +25,13 @@ describe("排行榜表格（W6-06）", () => {
     wrapper.unmount()
   })
 
+  it("榜单列名按新口径：已解决题数（score 字段语义不变）", () => {
+    const wrapper = mount(RankingTable, { props: { rows: [] } })
+    const headers = wrapper.findAll('[data-testid="data-header"]').map((node) => node.text())
+    expect(headers).toContain("已解决题数")
+    wrapper.unmount()
+  })
+
   it("空列表给空态；有 #empty 插槽时由页面补动作", () => {
     const empty = mount(RankingTable, { props: { rows: [] } })
     expect(empty.find('[data-testid="table-empty"]').exists()).toBe(true)

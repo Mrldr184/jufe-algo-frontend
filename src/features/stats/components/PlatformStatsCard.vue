@@ -46,17 +46,14 @@
             row.bound ? "已绑定" : "未绑定"
           }}</span>
         </template>
-        <template #cell-ac="{ row }">
-          <span class="num" data-testid="platform-ac">{{ row.acText }}</span>
+        <template #cell-solved="{ row }">
+          <span class="num" data-testid="platform-solved">{{ row.solvedText }}</span>
         </template>
-        <template #cell-submit="{ row }">
-          <!-- 力扣：无流水 → 「仅汇总」；未绑定 → 「—」；绝不渲染成 0 -->
-          <span
-            class="num"
-            :class="{ aggregate: row.aggregateOnly }"
-            data-testid="platform-submit"
-            >{{ row.submitText }}</span
-          >
+        <template #cell-submits="{ row }">
+          <span class="num" data-testid="platform-submits">{{ row.submitsText }}</span>
+        </template>
+        <template #cell-ac-submits="{ row }">
+          <span class="num" data-testid="platform-ac-submits">{{ row.acSubmitsText }}</span>
         </template>
       </AppTable>
     </div>
@@ -65,10 +62,11 @@
 
 <script setup lang="ts">
 /**
- * 平台维度卡（W3e-03）：平台 / 绑定 / AC / 提交四列。
+ * 平台维度卡：平台 / 绑定 / 已解决 / 提交 / AC 次数五列。
  *
- * 语义锁定：力扣 submit_history_available=false → 提交列显示「仅汇总」；
- * 未绑定平台一律「—」；缺失数值一律「—」。**不出现 0 兜底**。
+ * 三数逐平台直出（力扣来自平台快照，与其它五个事实平台同权展示，不再「仅汇总」）；
+ * 未绑定平台三数为 null → 「—」，缺失数值一律「—」。**不出现 0 兜底**。
+ * 「力扣没有流水」只在流水/时间窗/热力图处说明，这里不重复。
  * 空态给「去绑定 OJ」出口，跳转由页面消费 bind 事件完成。
  */
 import { computed } from "vue"
@@ -78,7 +76,7 @@ import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import { platformLabelOf } from "@/shared/utils/platform"
-import { isAggregateOnly, platformAcText, platformSubmitText } from "../availability"
+import { nullableCountText } from "../availability"
 import type { PlatformStatisticsList } from "../api"
 
 const props = withDefaults(
@@ -95,21 +93,19 @@ defineEmits<{ retry: []; bind: [] }>()
 const columns: TableColumn[] = [
   { key: "platform", title: "平台" },
   { key: "bound", title: "绑定" },
-  { key: "ac", title: "AC", align: "right" },
-  { key: "submit", title: "提交", align: "right" },
+  { key: "solved", title: "已解决", align: "right" },
+  { key: "submits", title: "提交", align: "right" },
+  { key: "ac-submits", title: "AC 次数", align: "right" },
 ]
 
 const rows = computed<Record<string, unknown>[]>(() =>
-  (props.platforms?.items ?? []).map((stat) => {
-    const aggregateOnly = isAggregateOnly(stat)
-    return {
-      platform: stat.platform,
-      bound: stat.bound,
-      acText: platformAcText(stat),
-      submitText: platformSubmitText(stat),
-      aggregateOnly,
-    }
-  }),
+  (props.platforms?.items ?? []).map((stat) => ({
+    platform: stat.platform,
+    bound: stat.bound,
+    solvedText: nullableCountText(stat.solved),
+    submitsText: nullableCountText(stat.submits),
+    acSubmitsText: nullableCountText(stat.ac_submits),
+  })),
 )
 </script>
 
@@ -169,8 +165,5 @@ const rows = computed<Record<string, unknown>[]>(() =>
 }
 .num {
   font-variant-numeric: tabular-nums;
-}
-.aggregate {
-  color: var(--ink-3);
 }
 </style>

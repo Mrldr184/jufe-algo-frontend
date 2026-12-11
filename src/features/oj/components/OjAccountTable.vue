@@ -24,6 +24,13 @@
             <span class="sep">·</span>
             <span>{{ lastSyncText(row.account) }}</span>
           </template>
+          <span
+            v-else-if="row.authorizationActive"
+            class="muted"
+            data-testid="oj-authorization-active"
+          >
+            已绑定 · 插件同步
+          </span>
           <span v-else class="muted">未绑定</span>
         </div>
         <p class="oj-note">{{ row.meta.note }}</p>
@@ -54,6 +61,14 @@
           >
         </template>
         <AppButton
+          v-else-if="row.authorizationActive"
+          size="sm"
+          variant="ghost"
+          data-testid="oj-manage-auth"
+          @click="$emit('manageAuth', row.meta)"
+          >管理授权</AppButton
+        >
+        <AppButton
           v-else
           size="sm"
           variant="primary"
@@ -78,7 +93,7 @@ import { syncModeText, syncStatusText, syncStatusTone, type PlatformMeta } from 
 import type { OJAccount } from "../api"
 
 defineProps<{
-  rows: Array<{ meta: PlatformMeta; account: OJAccount | null }>
+  rows: Array<{ meta: PlatformMeta; account: OJAccount | null; authorizationActive?: boolean }>
 }>()
 
 defineEmits<{
@@ -86,10 +101,11 @@ defineEmits<{
   rebind: [meta: PlatformMeta, account: OJAccount]
   unbind: [account: OJAccount]
   syncState: [account: OJAccount]
+  manageAuth: [meta: PlatformMeta]
 }>()
 
 const lastSyncText = (account: OJAccount): string => {
-  if (account.last_success_at) return "上次成功 " + formatMonthDayTime(account.last_success_at)
+  if (account.last_success_at) return "上次同步 " + formatMonthDayTime(account.last_success_at)
   if (account.pending_full_sync) return "等待全量同步"
   return "尚未同步"
 }

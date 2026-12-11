@@ -2,8 +2,10 @@
  * features/stats 的传输层（OJD）：个人统计 / 热力图 / 平台维度。
  *
  * 契约要点（08 §2.10 + 生成类型）：
- * - 力扣**没有提交流水**：availability.submit_history_available=false、
- *   时间窗 AC/日 AC 不含力扣；相关字段是 **null 而不是 0**。
+ * - 三数词表固定：已解决题数 solved_problems / AC 次数 ac_submits / 提交次数 submits；
+ *   CAREER 三数含力扣（来自平台快照），窗口三数不含（力扣无流水）。
+ * - 力扣**没有提交流水**：availability.submit_history_available=false，时间窗/热力图/
+ *   最近提交不含力扣；这些维度的字段是 **null 而不是 0**。
  * - 本层只搬运数据，不做任何 null→0 的兜底（那是展示层要显式区分的语义）。
  */
 import { client, problemOf } from "@/shared/api/client"
@@ -65,7 +67,7 @@ export const fetchUserHeatmap = async (
   return ok(data)
 }
 
-/** 平台维度统计（力扣行会出现 submit_history_available=false + null 计数） */
+/** 平台维度统计（逐平台三数；未绑定平台三数为 null，力扣三数来自平台快照） */
 export const fetchUserPlatformStats = async (
   userId: string,
 ): Promise<ApiResult<PlatformStatisticsList>> => {

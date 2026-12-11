@@ -1,11 +1,12 @@
 /**
  * 首页新手引导：首次进入（无绑定 OJ）时显示，可关闭。
  *
- * 判定口径：当前用户不是教师（教师不能绑定 OJ）且 OJ 绑定数为 0。
+ * 判定口径：当前用户不是教师（教师不能绑定 OJ），且「已绑定平台」联合数为 0
+ * （服务端绑定 ∪ 生效中的插件授权，见 08 §2.6-5）。
  * 关闭状态只记 localStorage（不设后端），key 见 ONBOARDING_DISMISSED_KEY。
  */
 import { computed, ref } from "vue"
-import { useOjAccounts } from "@/features/oj"
+import { useOjAccounts, usePluginAuthorizations } from "@/features/oj"
 import { useAuthStore } from "@/shared/stores/auth"
 
 export const ONBOARDING_DISMISSED_KEY = "home:onboarding:oj-dismissed"
@@ -30,7 +31,9 @@ const writeDismissed = (): void => {
 
 export const useOnboarding = () => {
   const auth = useAuthStore()
-  const oj = useOjAccounts()
+  // 插件授权也是「已绑定」的一种（08 §2.6-5）：只查 platform_accounts 会把纯插件用户误判为未绑定。
+  const plugin = usePluginAuthorizations()
+  const oj = useOjAccounts(plugin.items)
 
   const dismissed = ref(readDismissed())
   // OJ 绑定态探测完成前不闪现引导条
@@ -42,6 +45,7 @@ export const useOnboarding = () => {
       !auth.isTeacher &&
       checked.value &&
       !oj.errorText.value &&
+      !plugin.errorText.value &&
       oj.boundCount.value === 0,
   )
 
@@ -50,7 +54,7 @@ export const useOnboarding = () => {
       checked.value = true
       return
     }
-    await oj.load()
+    await Promise.all([oj.load(), plugin.load()])
     checked.value = true
   }
 

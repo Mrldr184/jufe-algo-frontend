@@ -249,53 +249,51 @@ export const SYNC_STATE_FAILED = {
 }
 
 /**
- * 平台统计 fixture —— **力扣：submit_history_available=false 且 total_submits=null**
- * 这是「仅汇总」语义的关键样本：前端必须显示「仅汇总」，绝不能渲染成 0。
+ * 平台统计 fixture —— 三数逐平台直出（力扣来自快照，正常显示数字）；
+ * 未绑定平台三数为 null（不是 0），UI 显示「—」。每行满足 solved ≤ ac_submits ≤ submits。
  */
 export const PLATFORM_STATS = {
   items: [
     {
       platform: "CODEFORCES",
       bound: true,
-      total_ac: 300,
-      total_submits: 900,
-      ac_submits: 300,
+      solved: 300,
+      ac_submits: 400,
+      submits: 900,
       submit_history_available: true,
       daily_ac_available: true,
-      updated_at: "2026-12-08T02:00:00Z",
+      observed_at: null,
     },
     {
       platform: "LEETCODE",
       bound: true,
-      total_ac: 120,
-      total_submits: null,
-      ac_submits: null,
+      solved: 120,
+      ac_submits: 140,
+      submits: 160,
       submit_history_available: false,
       daily_ac_available: false,
-      updated_at: "2026-12-08T02:00:00Z",
+      observed_at: "2026-12-08T02:00:00Z",
     },
     {
       platform: "LUOGU",
-      bound: true,
-      total_ac: null,
-      total_submits: null,
+      bound: false,
+      solved: null,
       ac_submits: null,
+      submits: null,
       submit_history_available: false,
       daily_ac_available: false,
-      updated_at: null,
+      observed_at: null,
     },
   ],
 }
 
-/** 个人统计 fixture：力扣被排除在时间窗之外 */
+/** 个人统计 fixture：CAREER 三数含力扣；时间窗三数不含（excluded_platforms 声明） */
 export const USER_STATISTICS = {
   user_id: "01930000-0000-7000-8000-000000000101",
   period: "CAREER",
-  career_ac: 420,
-  period_ac: 420,
-  period_submits: 900,
-  period_ac_rate: 0.4667,
   solved_problems: 420,
+  ac_submits: 520,
+  submits: 900,
   active_days: 88,
   last_submit_at: "2026-12-08T02:00:00Z",
   availability: {
@@ -331,7 +329,8 @@ export const PLUGIN_AUTHORIZATIONS = {
       status: "ACTIVE",
       scope: "oj:sync",
       created_at: "2026-12-05T02:00:00Z",
-      expires_at: null,
+      // ACTIVE 授权必有 90 天到期时间（后端 Syncable 要求非空且未过期）；固定远期避免时间炸弹。
+      expires_at: "2099-12-05T02:00:00Z",
       last_used_at: "2026-12-08T01:00:00Z",
       revoked_at: null,
       client_kind: "userscript",

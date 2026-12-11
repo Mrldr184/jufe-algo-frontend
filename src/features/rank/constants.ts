@@ -39,6 +39,12 @@ export const rankPeriodText = (period?: string | null): string => {
 export const RANK_SCOPES: RankingScope[] = ["GLOBAL", "CLASS", "TEAM"]
 export const RANK_PERIODS: RankingPeriod[] = ["CAREER", "WEEK"]
 
+/**
+ * 榜单一列的列名：后端 score 字段名不变，含义就是**已解决题数**（榜单 key）。
+ * 前端只改文案，不做任何换算。
+ */
+export const RANK_SCORE_TITLE = "已解决题数"
+
 /** 无名次/无周增量时的统一占位由 shared/utils/nullable 提供；这里只做文案 */
 export const RANK_EMPTY_TITLE = "排行榜暂无数据"
 export const RANK_EMPTY_DESC = "榜单每小时刷新；刚绑定的账号要等下一次同步后才有分数"

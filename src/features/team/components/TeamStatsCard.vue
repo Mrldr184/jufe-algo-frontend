@@ -69,9 +69,9 @@ defineEmits<{ retry: [] }>()
 
 const items = computed(() => [
   { key: "members", label: "成员数", value: teamNumberText(props.statistics?.members) },
-  { key: "total", label: "累计 AC", value: teamNumberText(props.statistics?.total_ac) },
-  { key: "week", label: "本周 AC", value: teamNumberText(props.statistics?.week_ac) },
-  { key: "avg", label: "人均 AC", value: teamNumberText(props.statistics?.avg_ac) },
+  { key: "total", label: "累计已解决", value: teamNumberText(props.statistics?.total_ac) },
+  { key: "week", label: "本周已解决", value: teamNumberText(props.statistics?.week_ac) },
+  { key: "avg", label: "人均已解决", value: teamNumberText(props.statistics?.avg_ac) },
   {
     key: "active",
     label: "本周活跃",

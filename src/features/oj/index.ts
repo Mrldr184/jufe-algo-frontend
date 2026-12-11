@@ -11,6 +11,7 @@ export { default as PluginAuthorizationList } from "./components/PluginAuthoriza
 export { default as PluginGrantPanel } from "./components/PluginGrantPanel.vue"
 export { default as PluginAuthorizePanel } from "./components/PluginAuthorizePanel.vue"
 export { useOjAccounts } from "./useOjAccounts"
+export { boundPlatformCount, isSyncableAuthorization } from "./boundPlatforms"
 export { useSyncState } from "./useSyncState"
 export {
   useSyncJobs,

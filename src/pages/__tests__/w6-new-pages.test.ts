@@ -192,11 +192,13 @@ describe("P05 训练页 /training", () => {
     expect(platformCard.findAll('[data-testid="data-header"]').map((node) => node.text())).toEqual([
       "平台",
       "绑定",
-      "AC",
+      "已解决",
       "提交",
+      "AC 次数",
     ])
-    expect(platformCard.findAll('[data-testid="platform-ac"]').length).toBeGreaterThan(0)
-    expect(platformCard.findAll('[data-testid="platform-submit"]').length).toBeGreaterThan(0)
+    expect(platformCard.findAll('[data-testid="platform-solved"]').length).toBeGreaterThan(0)
+    expect(platformCard.findAll('[data-testid="platform-submits"]').length).toBeGreaterThan(0)
+    expect(platformCard.findAll('[data-testid="platform-ac-submits"]').length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 

@@ -10,6 +10,7 @@ import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
 import {
   OJ_ACCOUNT_CF,
   ojAccountsList,
+  PLUGIN_AUTHORIZATIONS,
   problemResponse,
   SYNC_STATE_FAILED,
 } from "@/test/msw/handlers"
@@ -78,6 +79,34 @@ describe("OJ 绑定页（W3e-01）", () => {
     expect(wrapper.text()).toContain("需插件")
     expect(wrapper.text()).toContain("仅支持中国站")
     expect(wrapper.text()).toContain("已绑定 2 / 6")
+    wrapper.unmount()
+  })
+
+  it("联合口径：只有插件授权、没有 platform_accounts 也算已绑定", async () => {
+    seed()
+    server.use(
+      http.get("/api/oj-accounts", () => HttpResponse.json({ items: [] })),
+      http.get("/api/plugin-authorizations", () =>
+        HttpResponse.json({ items: [PLUGIN_AUTHORIZATIONS.items[0]] }),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("已绑定 1 / 6"))
+    expect(wrapper.text()).not.toContain("已绑定 0 / 6")
+    const luogu = wrapper
+      .findAll('[data-testid="oj-row"]')
+      .find((row) => row.attributes("data-platform") === "LUOGU")
+    expect(luogu).toBeTruthy()
+    expect(luogu!.text()).toContain("已绑定 · 插件同步")
+    expect(luogu!.text()).not.toContain("未绑定")
+    expect(luogu!.find('[data-testid="oj-manage-auth"]').exists()).toBe(true)
+    expect(luogu!.find('[data-testid="oj-bind"]').exists()).toBe(false)
+
+    // 「管理授权」滚动到下方插件授权卡
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
+    await luogu!.get('[data-testid="oj-manage-auth"]').trigger("click")
+    expect(scrollIntoView).toHaveBeenCalled()
+    scrollIntoView.mockRestore()
     wrapper.unmount()
   })
 

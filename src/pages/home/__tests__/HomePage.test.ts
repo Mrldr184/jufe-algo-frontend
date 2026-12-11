@@ -127,6 +127,7 @@ describe("首页编排", () => {
     server.use(
       ...homeHandlers(),
       http.get("/api/oj-accounts", () => HttpResponse.json({ items: [] })),
+      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
     )
     const wrapper = mountPage()
     await vi.waitFor(() =>

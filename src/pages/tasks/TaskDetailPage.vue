@@ -52,7 +52,7 @@
         任务已归档：以下数据来自归档快照（只读），不可再修改、人工确认或撤销。
       </p>
       <p v-else-if="isTaskExpired(task)" class="expired-note" data-testid="task-expired-note">
-        已过期但可补操作：指定题仍按生涯 AC 判定；计题数窗口固定为 [开始时间, 截止时间)， 过期后新
+        已过期但可补操作：指定题仍按是否已解决判定；计题数窗口固定为 [开始时间, 截止时间)， 过期后新
         AC 不再计入；人工题仍可由 staff 补确认。
       </p>
 
@@ -145,7 +145,7 @@
  *
  * - 创建者/staff 看统计与成员进度；成员至少能看题项与我的完成状态；
  * - ARCHIVED 全量读归档快照（from_snapshot=true），不显示实时/重新判定来源；
- * - 过期只标「已过期（可补操作）」：指定题仍按生涯 AC 判定，COUNT 窗口已关闭，MANUAL 仍可补勾；
+ * - 过期只标「已过期（可补操作）」：指定题仍按是否已解决判定，COUNT 窗口已关闭，MANUAL 仍可补勾；
  * - 人工确认/撤销只对 MANUAL + ACTIVE + staff；归档为二次确认。
  */
 import { computed, onMounted, ref } from "vue"

@@ -52,6 +52,7 @@ describe("OJ 绑定/解绑流程（页面级 MSW，W6-06）", () => {
     let body: Record<string, unknown> | null = null
     server.use(
       http.get("/api/oj-accounts", () => HttpResponse.json(ojAccountsList(accounts as never))),
+      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
       http.post("/api/oj-accounts", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
         const created = {
@@ -94,6 +95,7 @@ describe("OJ 绑定/解绑流程（页面级 MSW，W6-06）", () => {
     let deletes = 0
     server.use(
       http.get("/api/oj-accounts", () => HttpResponse.json(ojAccountsList(accounts as never))),
+      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
       http.delete("/api/oj-accounts/:id", ({ params }) => {
         deletes += 1
         const index = accounts.findIndex((item) => item.id === params.id)

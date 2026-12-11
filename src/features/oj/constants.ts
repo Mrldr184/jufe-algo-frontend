@@ -43,8 +43,8 @@ export const PLATFORM_META: PlatformMeta[] = [
     label: "牛客",
     needsPlugin: false,
     serverSync: true,
-    note: "填牛客用户名（不是昵称）。服务端定时抓取。",
-    usernamePlaceholder: "牛客用户名",
+    note: "填牛客数字 ID（个人主页链接里的那串数字，不是昵称），也可以直接粘贴个人主页链接。服务端定时抓取。",
+    usernamePlaceholder: "如 1234567 或主页链接",
   },
   {
     platform: "LEETCODE",

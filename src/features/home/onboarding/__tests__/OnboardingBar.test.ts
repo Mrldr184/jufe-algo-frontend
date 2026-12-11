@@ -7,6 +7,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { useAuthStore } from "@/shared/stores/auth"
+import { PLUGIN_AUTHORIZATIONS, problemResponse } from "@/test/msw/handlers"
 import OnboardingBar from "../OnboardingBar.vue"
 import { ONBOARDING_DISMISSED_KEY } from "../useOnboarding"
 
@@ -61,7 +62,10 @@ describe("首页新手引导", () => {
 
   it("无绑定 OJ 时显示三步引导，「去绑定」跳 /me/oj", async () => {
     seed()
-    server.use(http.get("/api/oj-accounts", () => HttpResponse.json({ items: [] })))
+    server.use(
+      http.get("/api/oj-accounts", () => HttpResponse.json({ items: [] })),
+      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
+    )
     const wrapper = mount(OnboardingBar)
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='home-onboarding']").exists()).toBe(true),
@@ -86,6 +90,40 @@ describe("首页新手引导", () => {
     wrapper.unmount()
   })
 
+  it("联合口径：只有插件授权、没有服务端绑定时不显示引导", async () => {
+    seed()
+    let pluginCalls = 0
+    server.use(
+      http.get("/api/oj-accounts", () => HttpResponse.json({ items: [] })),
+      http.get("/api/plugin-authorizations", () => {
+        pluginCalls += 1
+        return HttpResponse.json({ items: [PLUGIN_AUTHORIZATIONS.items[0]] })
+      }),
+    )
+    const wrapper = mount(OnboardingBar)
+    await vi.waitFor(() => expect(pluginCalls).toBe(1))
+    await flush()
+    expect(wrapper.find("[data-testid='home-onboarding']").exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("授权列表加载失败时不显示引导（状态未知，不误判为无绑定）", async () => {
+    seed()
+    let pluginCalls = 0
+    server.use(
+      http.get("/api/oj-accounts", () => HttpResponse.json({ items: [] })),
+      http.get("/api/plugin-authorizations", () => {
+        pluginCalls += 1
+        return problemResponse(500, "INTERNAL", "授权服务暂时不可用")
+      }),
+    )
+    const wrapper = mount(OnboardingBar)
+    await vi.waitFor(() => expect(pluginCalls).toBe(1))
+    await flush()
+    expect(wrapper.find("[data-testid='home-onboarding']").exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it("关闭后写入 localStorage，重挂不再显示也不再请求", async () => {
     seed()
     let calls = 0
@@ -94,6 +132,7 @@ describe("首页新手引导", () => {
         calls += 1
         return HttpResponse.json({ items: [] })
       }),
+      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
     )
     const wrapper = mount(OnboardingBar)
     await vi.waitFor(() =>

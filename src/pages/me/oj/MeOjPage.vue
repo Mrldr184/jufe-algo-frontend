@@ -25,7 +25,13 @@
           <div class="card-s">已绑定 {{ boundCount }} / {{ PLATFORM_META.length }} 个平台</div>
         </div>
         <div class="card-b">
-          <LoadingState v-if="loading" title="正在读取绑定" subtitle="" :height="120" />
+          <!-- 账号表与授权表都就绪后再渲染行内三态，避免纯插件用户在授权未返回前先看到「未绑定」 -->
+          <LoadingState
+            v-if="loading || authLoading"
+            title="正在读取绑定"
+            subtitle=""
+            :height="120"
+          />
           <OjAccountTable
             v-else
             :rows="rows"
@@ -33,17 +39,20 @@
             @rebind="openRebind"
             @unbind="askUnbind"
             @sync-state="showSyncState"
+            @manage-auth="manageAuthorization"
           />
         </div>
       </div>
 
-      <PluginAuthorizationList
-        :rows="authorizationRows"
-        :loading="authLoading"
-        :error-text="authError"
-        @reload="loadAuthorizations"
-        @revoke="revokeAuthorization"
-      />
+      <div id="plugin-authorizations" ref="authSection" data-testid="plugin-authorizations-section">
+        <PluginAuthorizationList
+          :rows="authorizationRows"
+          :loading="authLoading"
+          :error-text="authError"
+          @reload="loadAuthorizations"
+          @revoke="revokeAuthorization"
+        />
+      </div>
 
       <PluginAuthorizePanel
         :create-handler="createAuthorization"
@@ -117,8 +126,6 @@ import PageHeader from "@/shared/ui/PageHeader.vue"
 
 const crumbs = [{ label: "OJ 绑定与同步" }]
 
-const { rows, boundCount, loading, errorText, forbidden, load, bind, rebind, unbind } =
-  useOjAccounts()
 const {
   items: authorizations,
   loading: authLoading,
@@ -129,7 +136,16 @@ const {
   dismissGrant,
   revoke,
 } = usePluginAuthorizations()
+// 「已绑定 N / 6」是联合结论：服务端绑定 ∪ 生效中的插件授权（08 §2.6-5）。
+const { rows, boundCount, loading, errorText, forbidden, load, bind, rebind, unbind } =
+  useOjAccounts(authorizations)
 const syncState = useSyncState()
+
+/** 「管理授权」从绑定行跳到这里：滚动到下方插件授权卡 */
+const authSection = ref<HTMLElement | null>(null)
+const manageAuthorization = (): void => {
+  authSection.value?.scrollIntoView({ behavior: "smooth", block: "start" })
+}
 
 const bindOpen = ref(false)
 const bindMeta = ref<PlatformMeta | null>(null)

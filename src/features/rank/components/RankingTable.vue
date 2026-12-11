@@ -46,6 +46,7 @@ import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { nullableCountText } from "@/shared/utils/nullable"
+import { RANK_SCORE_TITLE } from "../constants"
 
 withDefaults(
   defineProps<{
@@ -63,7 +64,7 @@ const columns: TableColumn[] = [
   { key: "name", title: "姓名" },
   { key: "class", title: "班级" },
   { key: "team", title: "团队" },
-  { key: "score", title: "总分", align: "right" },
+  { key: "score", title: RANK_SCORE_TITLE, align: "right" },
   { key: "week", title: "本周", align: "right" },
   { key: "last", title: "最近提交" },
 ]

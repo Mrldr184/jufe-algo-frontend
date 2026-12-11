@@ -115,15 +115,15 @@
               <dd class="num">{{ classStats.member_count }}</dd>
             </div>
             <div class="kpi">
-              <dt>生涯 AC</dt>
+              <dt>已解决题数</dt>
               <dd class="num">{{ classStats.total_ac }}</dd>
             </div>
             <div class="kpi">
-              <dt>本周 AC</dt>
+              <dt>本周已解决</dt>
               <dd class="num">{{ classStats.week_ac }}</dd>
             </div>
             <div class="kpi">
-              <dt>人均 AC</dt>
+              <dt>人均已解决</dt>
               <dd class="num">{{ classAvgText }}</dd>
             </div>
             <div class="kpi">

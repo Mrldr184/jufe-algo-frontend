@@ -7,11 +7,15 @@ import OjAccountTable from "../OjAccountTable.vue"
 import { PLATFORM_META } from "../../constants"
 import { OJ_ACCOUNT_CF, OJ_ACCOUNT_LUOGU } from "@/test/msw/handlers"
 
-const rowsOf = (accounts: Array<Record<string, unknown>>) =>
-  PLATFORM_META.map((meta) => ({
-    meta,
-    account: (accounts.find((item) => item.platform === meta.platform) as never) ?? null,
-  }))
+const rowsOf = (accounts: Array<Record<string, unknown>>, authorizedPlatforms: string[] = []) =>
+  PLATFORM_META.map((meta) => {
+    const account = (accounts.find((item) => item.platform === meta.platform) as never) ?? null
+    return {
+      meta,
+      account,
+      authorizationActive: account === null && authorizedPlatforms.includes(meta.platform),
+    }
+  })
 
 describe("OJ 绑定表（W6-06）", () => {
   it("6 个平台都出现；已绑定行显示用户名/模式，未绑定行给「绑定」入口", () => {
@@ -30,6 +34,30 @@ describe("OJ 绑定表（W6-06）", () => {
     // CF 已绑定 → 解绑按钮；AtCoder 未绑定 → 绑定按钮
     expect(wrapper.find("[data-testid='oj-unbind']").exists()).toBe(true)
     expect(wrapper.findAll("[data-testid='oj-bind']").length).toBe(4)
+    wrapper.unmount()
+  })
+
+  it("三态：仅插件授权行显示「已绑定 · 插件同步」，不给「绑定」按钮，给「管理授权」", async () => {
+    const wrapper = mount(OjAccountTable, {
+      props: { rows: rowsOf([OJ_ACCOUNT_CF], ["LUOGU"]) },
+    })
+    const rows = wrapper.findAll('[data-testid="oj-row"]')
+    const rowOf = (platform: string) =>
+      rows.find((row) => row.attributes("data-platform") === platform)!
+    const luogu = rowOf("LUOGU")
+    expect(luogu.text()).toContain("已绑定 · 插件同步")
+    expect(luogu.text()).not.toContain("未绑定")
+    expect(luogu.find('[data-testid="oj-bind"]').exists()).toBe(false)
+    const manage = luogu.find('[data-testid="oj-manage-auth"]')
+    expect(manage.exists()).toBe(true)
+    await manage.trigger("click")
+    expect((wrapper.emitted("manageAuth")?.[0]?.[0] as { platform: string }).platform).toBe("LUOGU")
+
+    // 服务端绑定行仍是用户名 + 解绑；真正未绑定的行仍是「绑定」
+    expect(rowOf("CODEFORCES").text()).toContain("tourist")
+    expect(rowOf("CODEFORCES").find('[data-testid="oj-unbind"]').exists()).toBe(true)
+    expect(rowOf("ATCODER").text()).toContain("未绑定")
+    expect(rowOf("ATCODER").find('[data-testid="oj-bind"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
