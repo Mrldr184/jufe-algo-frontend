@@ -84,6 +84,7 @@ export const NAV_SECTIONS: NavSection[] = [
     defaultOpen: true,
     items: [
       { key: "profile", label: "我的资料", route: "/me/profile" },
+      { key: "achievements", label: "称号与成就", route: "/me/achievements" },
       { key: "submissions", label: "我的提交", route: "/me/submissions" },
       { key: "oj", label: "OJ 绑定", route: "/me/oj", role: "non-teacher" },
       { key: "exports", label: "我的导出", route: "/me/exports", role: "non-teacher" },

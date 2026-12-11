@@ -78,6 +78,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "我的资料" },
   },
   {
+    path: "/me/achievements",
+    name: "MyAchievements",
+    component: () => import("@/pages/me/achievements/AchievementsPage.vue"),
+    meta: { title: "称号与成就" },
+  },
+  {
     path: "/me/oj",
     name: "MeOj",
     component: () => import("@/pages/me/oj/MeOjPage.vue"),

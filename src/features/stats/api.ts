@@ -28,6 +28,8 @@ export type Submission = components["schemas"]["Submission"]
 export type SubmissionsPage = components["schemas"]["SubmissionsPage"]
 export type SubmissionAvailability = components["schemas"]["SubmissionAvailability"]
 export type SubmissionsQuery = NonNullable<operations["getSubmissions"]["parameters"]["query"]>
+export type AchievementItem = components["schemas"]["AchievementItem"]
+export type AchievementsResponse = components["schemas"]["AchievementsResponse"]
 
 export interface ApiResult<T> {
   data: T | null
@@ -104,6 +106,14 @@ export const fetchSubmissions = async (
   query: SubmissionsQuery,
 ): Promise<ApiResult<SubmissionsPage>> => {
   const { data, response } = await client.GET("/api/submissions", { params: { query } })
+  const problem = problemOf(response, data)
+  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+  return ok(data)
+}
+
+/** 成就定义 + 当前用户进度（后端是唯一计算者；隐藏未解锁不返回条件/描述）。 */
+export const fetchAchievements = async (): Promise<ApiResult<AchievementsResponse>> => {
+  const { data, response } = await client.GET("/api/achievements")
   const problem = problemOf(response, data)
   if (problem || !data) return fail(problem ?? toProblem(data, response.status))
   return ok(data)
