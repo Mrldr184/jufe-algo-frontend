@@ -122,6 +122,14 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "班级详情" },
   },
 
+  /* ---- 赞助与经费（枫零基金）：登录后可见（公开页仅 /login、/register，见 AGENTS.md） ---- */
+  {
+    path: "/support",
+    name: "Support",
+    component: () => import("@/pages/support/SupportPage.vue"),
+    meta: { title: "赞助与经费" },
+  },
+
   /* ---- 团队（P15/P16） ---- */
   {
     path: "/teams",
@@ -379,6 +387,12 @@ export const routes: RouteRecordRaw[] = [
     name: "AdminSyncJobs",
     component: () => import("@/pages/admin/sync-jobs/AdminSyncJobsPage.vue"),
     meta: { requiresRole: "admin", title: "同步作业" },
+  },
+  {
+    path: "/dashboard/foundation",
+    name: "AdminFoundation",
+    component: () => import("@/pages/admin/foundation/AdminFoundationPage.vue"),
+    meta: { requiresRole: "admin", title: "枫零基金" },
   },
 
   /* ---- 旧 /admin/* 兼容：永久 redirect 到 /dashboard/*，避免死链 ---- */
