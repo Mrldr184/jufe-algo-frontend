@@ -9,6 +9,7 @@
 import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
 import { toProblem, type Problem } from "@/shared/api/problem"
 import type { components, operations } from "@/api/gen/types"
+import { nextCursorOf } from "@/shared/utils/cursor"
 import { filenameFromContentDisposition, saveBlob } from "@/shared/utils/download"
 
 export type RosterImport = components["schemas"]["RosterImport"]
@@ -24,6 +25,11 @@ export interface ApiResult<T> {
 
 const ok = <T>(data: T): ApiResult<T> => ({ data, problem: null })
 const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
+
+/** CSRF 双提交令牌头（写请求必填；上传走 multipart，单独内联） */
+const csrf = (): { header: { "X-CSRF-Token": string } } => ({
+  header: { "X-CSRF-Token": currentCsrfToken() },
+})
 
 /** 导入日志列表（kind/status 过滤 + 游标分页） */
 export const listRosterImports = async (
@@ -76,4 +82,83 @@ export const downloadRosterTemplate = async (kind: RosterKind): Promise<ApiResul
   )
   saveBlob(data as unknown as Blob, filename)
   return ok(true)
+}
+
+// ── 名单学生（名单管理：浏览 / 单行改删 / 批量清空）──────────────────────────
+// 契约：GET /api/roster-students（kind/class_id/keyword + 学号 keyset 游标）、
+//       PUT/DELETE /api/roster-students/{studentId}、POST /api/roster-clear（dry_run 预演）。
+
+export type RosterStudent = components["schemas"]["RosterStudent"]
+export type RosterStudentsPage = components["schemas"]["RosterStudentsPage"]
+export type RosterStudentUpdateRequest = components["schemas"]["RosterStudentUpdateRequest"]
+export type RosterClearMode = components["schemas"]["RosterClearMode"]
+export type RosterClearRequest = components["schemas"]["RosterClearRequest"]
+export type RosterClearResult = components["schemas"]["RosterClearResult"]
+export type RosterStudentsQuery = NonNullable<
+  operations["getRosterStudents"]["parameters"]["query"]
+>
+export type ClassesQuery = NonNullable<operations["getClasses"]["parameters"]["query"]>
+/** 班级下拉选项（ACTIVE 班级；名单筛选与编辑弹窗共用） */
+export type RosterClassOption = components["schemas"]["Class"]
+
+/** 名单学生列表（kind / class_id / keyword 过滤 + 学号 keyset 游标；ADMIN-only） */
+export const listRosterStudents = async (
+  query: RosterStudentsQuery,
+): Promise<ApiResult<RosterStudentsPage>> => {
+  const { data, response } = await client.GET("/api/roster-students", { params: { query } })
+  const problem = problemOf(response, data)
+  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+  return ok(data)
+}
+
+/** 整行替换一个名单学生（学号不可改；两列班级不能同时为 null，后端 422） */
+export const updateRosterStudent = async (
+  studentId: string,
+  body: RosterStudentUpdateRequest,
+): Promise<ApiResult<RosterStudent>> => {
+  const { data, response } = await client.PUT("/api/roster-students/{studentId}", {
+    params: { path: { studentId }, ...csrf() },
+    body,
+  })
+  const problem = problemOf(response, data)
+  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+  return ok(data)
+}
+
+/** 物理删除一个名单学生（账号保留、只清班级归属）；不存在/重复删除 404 */
+export const deleteRosterStudent = async (studentId: string): Promise<ApiResult<true>> => {
+  const { response, error } = await client.DELETE("/api/roster-students/{studentId}", {
+    params: { path: { studentId }, ...csrf() },
+  })
+  const problem = problemOf(response, error)
+  if (problem) return fail(problem)
+  if (response.status !== 204) return fail(toProblem(error, response.status))
+  return ok(true)
+}
+
+/** 批量清空 / 删除名单行；dry_run=true 只统计不写库（响应结构一致） */
+export const clearRoster = async (
+  body: RosterClearRequest,
+): Promise<ApiResult<RosterClearResult>> => {
+  const { data, response } = await client.POST("/api/roster-clear", { params: csrf(), body })
+  const problem = problemOf(response, data)
+  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+  return ok(data)
+}
+
+/** 班级下拉选项：只取 ACTIVE 班（后端一次全量、按 name 排序；最多翻 5 页兜底） */
+export const listRosterClasses = async (): Promise<ApiResult<RosterClassOption[]>> => {
+  const classes: RosterClassOption[] = []
+  let cursor: string | undefined
+  for (let page = 0; page < 5; page++) {
+    const query: ClassesQuery = { limit: 100, status: "ACTIVE", ...(cursor ? { cursor } : {}) }
+    const { data, response } = await client.GET("/api/classes", { params: { query } })
+    const problem = problemOf(response, data)
+    if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+    classes.push(...(data.items ?? []))
+    const next = nextCursorOf(data)
+    if (!next) break
+    cursor = next
+  }
+  return ok(classes)
 }

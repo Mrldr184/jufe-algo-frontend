@@ -4,13 +4,35 @@
 export { default as RosterUploadCard } from "./components/RosterUploadCard.vue"
 export { default as RosterLogList } from "./components/RosterLogList.vue"
 export { default as RosterImportResult } from "./components/RosterImportResult.vue"
+export { default as RosterStudentTable } from "./components/RosterStudentTable.vue"
+export { default as RosterStudentEditDialog } from "./components/RosterStudentEditDialog.vue"
+export { default as RosterStudentDeleteDialog } from "./components/RosterStudentDeleteDialog.vue"
+export { default as RosterClearDialog } from "./components/RosterClearDialog.vue"
 export { useRosterImports } from "./useRosterImports"
-export { listRosterImports, uploadRoster, downloadRosterTemplate } from "./api"
+export { useRosterStudents } from "./useRosterStudents"
+export {
+  listRosterImports,
+  uploadRoster,
+  downloadRosterTemplate,
+  listRosterStudents,
+  updateRosterStudent,
+  deleteRosterStudent,
+  clearRoster,
+  listRosterClasses,
+} from "./api"
 export type {
   RosterImport,
   RosterImportsPage,
   RosterKind,
   RosterSource,
   RosterQuery,
+  RosterStudent,
+  RosterStudentsPage,
+  RosterStudentsQuery,
+  RosterStudentUpdateRequest,
+  RosterClearMode,
+  RosterClearRequest,
+  RosterClearResult,
+  RosterClassOption,
   ApiResult,
 } from "./api"
