@@ -7,7 +7,7 @@
     <ErrorState v-else-if="errorText" title="文章加载失败" :message="errorText" @retry="load" />
 
     <div v-else-if="notFound" class="card" data-testid="detail-not-found">
-      <EmptyState title="文章不存在或尚未发布" description="可能已被归档、删除，或作者还在等待审核">
+      <EmptyState title="文章不存在或尚未发布" description="可能已被删除，或作者还在等待审核">
         <AppButton size="sm" variant="primary" @click="goList">返回文化天地</AppButton>
       </EmptyState>
     </div>
@@ -134,17 +134,20 @@
           </AppButton>
 
           <AppButton
-            v-if="canArchive"
+            v-if="canDelete"
             size="sm"
             variant="danger"
             :disabled="mutating"
-            data-testid="detail-archive"
-            @click="archiveOpen = true"
+            data-testid="detail-delete"
+            @click="deleteOpen = true"
           >
-            归档
+            删除
           </AppButton>
 
-          <span v-if="!isInteractive" class="muted">只有已发布文章可以点赞 / 收藏。</span>
+          <span v-if="archived" class="muted" data-testid="detail-archived-note">
+            这篇是历史删除数据（只读），不能点赞 / 收藏；需要彻底清掉请用「删除」。
+          </span>
+          <span v-else-if="!isInteractive" class="muted">只有已发布文章可以点赞 / 收藏。</span>
         </div>
         <p v-if="actionError" class="bad action-error" data-testid="detail-action-error">
           {{ actionError }}
@@ -162,27 +165,13 @@
       @submit="submitReview"
     />
 
-    <AppModal
-      :open="archiveOpen"
-      title="归档文章"
-      subtitle="归档后文章不再展示，荣誉墙上的关联会自动解除。"
-      @close="archiveOpen = false"
-    >
-      <p>确认归档《{{ article?.title }}》？该操作不可撤销。</p>
-      <p v-if="archiveError" class="bad" data-testid="detail-archive-error">{{ archiveError }}</p>
-      <template #footer>
-        <AppButton size="sm" :disabled="archiving" @click="archiveOpen = false">取消</AppButton>
-        <AppButton
-          size="sm"
-          variant="danger"
-          :disabled="archiving"
-          data-testid="detail-archive-confirm"
-          @click="confirmArchive"
-        >
-          {{ archiving ? "归档中…" : "确认归档" }}
-        </AppButton>
-      </template>
-    </AppModal>
+    <CultureDeleteDialog
+      :open="deleteOpen"
+      :article="article"
+      :submit-handler="remove"
+      @close="deleteOpen = false"
+      @deleted="onDeleted"
+    />
   </section>
 </template>
 
@@ -192,14 +181,14 @@
  *
  * - 正文只用 MarkdownView（marked + DOMPurify），页面不写 v-html；
  * - 点赞/收藏 PUT/DELETE 幂等，先乐观更新，失败回滚（composable 内处理）；
- * - staff 按字段级权限显示「审核 / 置顶 / 归档」；普通学生看不到这些入口；
+ * - staff 按字段级权限显示「审核 / 置顶」；「删除」给作者本人与 staff（DELETE 是硬删除，
+ *   必须输入标题二次确认，成功后回列表）；普通学生看不到这些入口；
  * - 非 PUBLISHED 且不可见 → 后端 404，页面走空态（不泄露文章是否存在）。
  */
 import { computed, onMounted, ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useAuthStore } from "@/shared/stores/auth"
 import AppButton from "@/shared/ui/AppButton.vue"
-import AppModal from "@/shared/ui/AppModal.vue"
 import MarkdownView from "@/shared/ui/markdown/MarkdownView.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
@@ -208,6 +197,7 @@ import NoPermission from "@/shared/ui/states/NoPermission.vue"
 import { toast } from "@/shared/utils/toast"
 import { formatCount } from "@/shared/utils/datetime"
 import {
+  CultureDeleteDialog,
   CultureReviewDialog,
   cultureAssetUrl,
   cultureCategoryLabel,
@@ -242,19 +232,21 @@ const {
   canEdit,
   canReview,
   canPin,
-  canArchive,
+  canDelete,
   isInteractive,
   load,
   toggleLike,
   toggleFavorite,
   review,
   togglePin,
-  archive,
+  remove,
 } = useCultureArticle(articleId)
 
 const categoryLabel = computed(() => cultureCategoryLabel(article.value?.category))
 const statusLabel = computed(() => cultureStatusLabel(article.value?.status))
 const statusTone = computed(() => cultureStatusTone(article.value?.status))
+/** ARCHIVED = 历史删除数据：展示为「已删除」，只读、不可编辑 */
+const archived = computed(() => article.value?.status === "ARCHIVED")
 const timeText = computed(() => formatCultureDateTime(article.value?.published_at))
 const viewCount = computed(() => formatCount(article.value?.view_count))
 const likeCount = computed(() => formatCount(article.value?.like_count))
@@ -327,22 +319,17 @@ const submitReview = async (payload: {
   toast.success(payload.status === "PUBLISHED" ? "已通过并发布" : "已驳回")
 }
 
-/* ---- 归档确认 ---- */
-const archiveOpen = ref(false)
-const archiving = ref(false)
-const archiveError = ref("")
+/* ---- 删除确认（硬删除，二次确认输入标题） ---- */
+const deleteOpen = ref(false)
 
-const confirmArchive = async (): Promise<void> => {
-  archiving.value = true
-  archiveError.value = ""
-  const ok = await archive()
-  archiving.value = false
-  if (!ok) {
-    archiveError.value = actionError.value || "归档失败，请重试"
-    return
-  }
-  archiveOpen.value = false
-  toast.success("文章已归档")
+/** 删除成功后：清本机收藏快照 → 提示 → 回列表（详情页已经没有这篇了） */
+const onDeleted = (alreadyDeleted: boolean): void => {
+  deleteOpen.value = false
+  const userId = auth.user?.id ?? ""
+  if (userId) forgetFavorite(userId, articleId.value)
+  if (alreadyDeleted) toast.info("这篇文章已经被删除了")
+  else toast.success("文章已删除")
+  void router.push("/culture")
 }
 
 onMounted(async () => {
@@ -385,13 +372,23 @@ onMounted(async () => {
 
 .cover-card {
   overflow: hidden;
+  background: var(--bg-2);
+  display: grid;
+  place-items: center;
 }
 
+/*
+ * 封面只封顶、不放大、不裁切：width:auto 让图片停留在自身像素尺寸（小图不会被拉到卡宽糊掉），
+ * max-height 触顶时 object-fit:contain 保留整图（竖图不再被裁成一条），margin:auto 居中。
+ */
 .cover {
   display: block;
-  width: 100%;
+  margin: 0 auto;
+  width: auto;
+  max-width: 100%;
   max-height: 360px;
-  object-fit: cover;
+  height: auto;
+  object-fit: contain;
 }
 
 .tags {

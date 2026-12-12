@@ -59,8 +59,9 @@ const pageOf = (items: unknown[]) => ({
   last: "/api/culture/articles?limit=20&status=PENDING",
 })
 
-const mountPage = () =>
+const mountPage = (props: Record<string, unknown> = {}) =>
   mount(CultureReviewPage, {
+    props,
     attachTo: document.body,
     global: {
       stubs: {
@@ -178,6 +179,54 @@ describe("文化审核台（W5-09）", () => {
       expect(document.querySelector('[data-testid="no-permission"]')).toBeTruthy(),
     )
     expect(wrapper.find('[data-testid="review-list"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+  it("后台模式：状态 Tab 切换会带对应 status 查询", async () => {
+    const statuses: Array<string | null> = []
+    server.use(
+      http.get("/api/culture/articles", ({ request }) => {
+        const status = new URL(request.url).searchParams.get("status")
+        statuses.push(status)
+        return HttpResponse.json(
+          status === "PUBLISHED"
+            ? pageOf([{ ...PENDING, status: "PUBLISHED" }])
+            : pageOf([PENDING]),
+        )
+      }),
+    )
+    const wrapper = mountPage({ adminMode: true })
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="review-tab-published"]').exists()).toBe(true),
+    )
+    await vi.waitFor(() => expect(statuses).toEqual(["PENDING"]))
+    await wrapper.find('[data-testid="review-tab-published"]').trigger("click")
+    await vi.waitFor(() => expect(statuses).toContain("PUBLISHED"))
+    wrapper.unmount()
+  })
+
+  it("后台模式：已发布文章也能删（DELETE 带 confirm_title，成功后移除条目）", async () => {
+    const published = { ...PENDING, status: "PUBLISHED", published_at: "2026-12-08T10:00:00Z" }
+    let confirmedTitle: string | null = null
+    server.use(
+      http.get("/api/culture/articles", () => HttpResponse.json(pageOf([published]))),
+      http.delete("/api/culture/articles/:id", ({ request }) => {
+        confirmedTitle = new URL(request.url).searchParams.get("confirm_title")
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const wrapper = mountPage({ adminMode: true })
+    await vi.waitFor(() => expect(wrapper.text()).toContain(published.title))
+
+    await wrapper.find('[data-testid="review-delete-' + ARTICLE_ID + '"]').trigger("click")
+    await vi.waitFor(() => expect(bodyEl("culture-delete-confirm")).toBeTruthy())
+    const input = bodyEl<HTMLInputElement>("culture-delete-confirm-title")!
+    input.value = published.title
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    bodyEl<HTMLButtonElement>("culture-delete-confirm")!.click()
+
+    await vi.waitFor(() => expect(confirmedTitle).toBe(published.title))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="review-row"]')).toHaveLength(0))
     wrapper.unmount()
   })
 })

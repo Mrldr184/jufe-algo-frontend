@@ -17,6 +17,7 @@ export * from "./favoriteCache"
 
 export { default as CoverUploader } from "./components/CoverUploader.vue"
 export { default as CultureArticleCard } from "./components/CultureArticleCard.vue"
+export { default as CultureDeleteDialog } from "./components/CultureDeleteDialog.vue"
 export { default as CultureReviewDialog } from "./components/CultureReviewDialog.vue"
 export { default as HonorCard } from "./components/HonorCard.vue"
 export { default as HonorFormDialog } from "./components/HonorFormDialog.vue"

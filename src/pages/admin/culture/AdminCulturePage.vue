@@ -1,12 +1,15 @@
 <template>
   <section class="page">
-    <CultureReviewPage />
+    <CultureReviewPage admin-mode />
   </section>
 </template>
 
 <script setup lang="ts">
 /**
- * 文化审核（后台 A08）：直接挂文化审核台，不在后台重写一套队列/审批逻辑。
+ * 文化文章管理（后台 A08，/dashboard/culture）：复用审核台并打开 adminMode。
+ *
+ * 后台需要的不只是「待审核」队列：PENDING / REJECTED / PUBLISHED 都要能清掉，
+ * 所以这里开 adminMode（状态 Tab + 任一状态可删），不在后台重写一套队列/审批逻辑。
  */
 import CultureReviewPage from "@/pages/culture/CultureReviewPage.vue"
 </script>
@@ -16,16 +19,5 @@ import CultureReviewPage from "@/pages/culture/CultureReviewPage.vue"
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.notice {
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
 }
 </style>

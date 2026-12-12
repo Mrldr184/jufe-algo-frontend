@@ -61,6 +61,16 @@ const resolvePurifier = (): PurifierLike | null => {
 /** 无 DOM 环境下的保守兜底：直接去掉所有标签（宁可少渲染，也不输出未清洗 HTML） */
 const stripHtml = (html: string): string => html.replace(/<[^>]*>/g, "")
 
+/**
+ * 给正文图片补 loading="lazy" / decoding="async"（只加属性，不动任何尺寸）。
+ *
+ * 尺寸交给 CSS：.md-body img 是 `max-width:100%; height:auto`，等比缩放由浏览器按
+ * 内部比例算，不需要（也不该）在这里写 width/height —— 写了反而会和作者的原图比例打架。
+ * 幂等：已经带 loading 的 <img> 原样保留。
+ */
+export const withLazyImages = (html: string): string =>
+  html.replace(/<img\b(?![^>]*\bloading=)/gi, '<img loading="lazy" decoding="async"')
+
 /** 渲染并清洗 Markdown；空内容返回空串 */
 export const renderMarkdown = (markdown: string): string => {
   const source = String(markdown ?? "")
@@ -68,7 +78,8 @@ export const renderMarkdown = (markdown: string): string => {
   const raw = marked.parse(source, { async: false }) as string
   const purifier = resolvePurifier()
   if (!purifier) return stripHtml(raw)
-  return purifier.sanitize(raw, { FORBID_TAGS, FORBID_ATTR })
+  // 属性注入放在清洗之后：只往已经干净的 HTML 里追加常量属性，不引入任何用户输入
+  return withLazyImages(purifier.sanitize(raw, { FORBID_TAGS, FORBID_ATTR }))
 }
 
 /** 去除 Markdown 标记后的纯文本摘要（列表/预览兜底用，最多 maxLength 字符） */

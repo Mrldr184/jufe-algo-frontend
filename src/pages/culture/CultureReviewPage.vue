@@ -7,16 +7,37 @@
 
     <p v-if="notice" class="notice" data-testid="review-notice">{{ notice }}</p>
 
+    <div v-if="adminMode" class="card">
+      <div class="card-b toolbar">
+        <div class="seg-tabs" role="tablist" aria-label="文章状态">
+          <button
+            v-for="tab in ADMIN_STATUS_TABS"
+            :key="tab.value"
+            class="t"
+            :class="{ on: status === tab.value }"
+            type="button"
+            role="tab"
+            :aria-selected="status === tab.value"
+            :data-testid="'review-tab-' + tab.value.toLowerCase()"
+            @click="setStatus(tab.value)"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+        <span class="muted">任何状态的文章都可以删除（不可恢复，需输入标题确认）。</span>
+      </div>
+    </div>
+
     <NoPermission v-if="forbidden" description="只有助教 / 教师 / 管理员可以审核投稿。" />
-    <LoadingState v-else-if="loading" title="正在读取待审投稿" />
+    <LoadingState v-else-if="loading" :title="adminMode ? '正在读取文章' : '正在读取待审投稿'" />
     <ErrorState
       v-else-if="errorText"
-      title="待审列表加载失败"
+      :title="adminMode ? '文章列表加载失败' : '待审列表加载失败'"
       :message="errorText"
       @retry="refresh"
     />
     <div v-else-if="items.length === 0" class="card" data-testid="review-empty">
-      <EmptyState title="暂无待审核投稿" description="学生提交后，这里会出现待审文章">
+      <EmptyState :title="emptyTitle" :description="emptyDescription">
         <AppButton size="sm" @click="refresh">刷新</AppButton>
       </EmptyState>
     </div>
@@ -24,7 +45,7 @@
     <template v-else>
       <div class="card">
         <div class="card-h">
-          <div class="card-t">待审核</div>
+          <div class="card-t">{{ listTitle }}</div>
           <div class="card-s">共 {{ items.length }} 篇</div>
         </div>
         <div class="list" data-testid="review-list">
@@ -32,7 +53,13 @@
             <div class="main">
               <div class="tops">
                 <span class="st none">{{ cultureCategoryLabel(item.category) }}</span>
-                <span class="st wait">待审核</span>
+                <span
+                  class="st"
+                  :class="cultureStatusTone(item.status)"
+                  data-testid="review-row-status"
+                >
+                  {{ cultureStatusLabel(item.status) }}
+                </span>
               </div>
               <h3 class="title">
                 <RouterLink class="title-link" :to="cultureArticlePath(item.id)">
@@ -51,23 +78,34 @@
               </p>
             </div>
             <div class="row-acts">
-              <AppButton
-                size="sm"
-                variant="primary"
-                :disabled="submittingId === item.id"
-                :data-testid="'review-approve-' + item.id"
-                @click="openReview(item, 'approve')"
-              >
-                通过
-              </AppButton>
+              <template v-if="item.status === 'PENDING'">
+                <AppButton
+                  size="sm"
+                  variant="primary"
+                  :disabled="submittingId === item.id"
+                  :data-testid="'review-approve-' + item.id"
+                  @click="openReview(item, 'approve')"
+                >
+                  通过
+                </AppButton>
+                <AppButton
+                  size="sm"
+                  variant="danger"
+                  :disabled="submittingId === item.id"
+                  :data-testid="'review-reject-' + item.id"
+                  @click="openReview(item, 'reject')"
+                >
+                  驳回
+                </AppButton>
+              </template>
               <AppButton
                 size="sm"
                 variant="danger"
-                :disabled="submittingId === item.id"
-                :data-testid="'review-reject-' + item.id"
-                @click="openReview(item, 'reject')"
+                :disabled="deleting"
+                :data-testid="'review-delete-' + item.id"
+                @click="openDelete(item)"
               >
-                驳回
+                删除
               </AppButton>
             </div>
           </article>
@@ -98,15 +136,25 @@
       @close="closeDialog"
       @submit="submitReview"
     />
+
+    <CultureDeleteDialog
+      :open="deleteOpen"
+      :article="deleteTarget"
+      :submit-handler="submitDelete"
+      @close="deleteOpen = false"
+      @deleted="onDeleted"
+    />
   </section>
 </template>
 
 <script setup lang="ts">
 /**
- * 文化审核台（W5-09，/culture/review，requiresRole=staff）。
+ * 文化审核台 / 后台文章管理（/culture/review 与 /dashboard/culture，requiresRole=staff）。
  *
- * - 只查 status=PENDING（学生传非 PUBLISHED 会 403，故本页仅 staff 可达）；
+ * - 默认（审核台）只查 status=PENDING（学生传非 PUBLISHED 会 403，故本页仅 staff 可达）；
+ * - adminMode（后台）额外给状态 Tab：待审核 / 已发布 / 已驳回，任一状态都能删除；
  * - 通过 → PATCH {status: PUBLISHED}；驳回 → PATCH {status: REJECTED, reject_reason}；
+ * - 删除 → DELETE + confirm_title（硬删除，不可恢复；重复删 404 视作「已经没了」）；
  * - 操作成功后把条目从队列移除并给一条可见提示；403 走 NoPermission 五态。
  */
 import { computed, onMounted, ref } from "vue"
@@ -119,23 +167,38 @@ import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 import {
+  CultureDeleteDialog,
   CultureReviewDialog,
   cultureArticlePath,
   cultureArticleSummary,
   cultureCategoryLabel,
+  cultureStatusLabel,
+  cultureStatusTone,
+  deleteCultureArticle,
   formatCultureDateTime,
   updateCultureArticle,
   useCultureArticles,
   type CultureArticle,
+  type CultureArticleListStatus,
+  type CultureRemoveResult,
   type CultureReviewStatus,
 } from "@/features/culture"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 
-const crumbs = [{ label: "文化审核台" }]
+const props = withDefaults(
+  defineProps<{
+    /** 后台管理视图：给状态 Tab，并且任何状态的文章都能删 */
+    adminMode?: boolean
+  }>(),
+  { adminMode: false },
+)
+
+const crumbs = computed(() => [{ label: props.adminMode ? "文化文章管理" : "文化审核台" }])
 
 const router = useRouter()
 
 const {
+  status,
   items,
   loading,
   loadingMore,
@@ -199,8 +262,72 @@ const submitReview = async (payload: {
   toast.success(notice.value)
 }
 
+/* ---- 后台状态 Tab ---- */
+const ADMIN_STATUS_TABS: Array<{ value: CultureArticleListStatus; label: string }> = [
+  { value: "PENDING", label: "待审核" },
+  { value: "PUBLISHED", label: "已发布" },
+  { value: "REJECTED", label: "已驳回" },
+]
+
+const setStatus = async (next: CultureArticleListStatus): Promise<void> => {
+  if (status.value === next) return
+  status.value = next
+  notice.value = ""
+  await refresh()
+}
+
+const listTitle = computed(() => {
+  if (!props.adminMode) return "待审核"
+  return ADMIN_STATUS_TABS.find((tab) => tab.value === status.value)?.label ?? "文章"
+})
+
+const emptyTitle = computed(() => (props.adminMode ? "这个状态下没有文章" : "暂无待审核投稿"))
+
+const emptyDescription = computed(() =>
+  props.adminMode
+    ? "换个状态看看；学生提交后，待审核的文章会出现在「待审核」里"
+    : "学生提交后，这里会出现待审文章",
+)
+
 const goList = (): void => {
   void router.push("/culture")
+}
+
+/* ---- 删除（硬删除，二次确认输入标题） ---- */
+const deleteOpen = ref(false)
+const deleteTarget = ref<CultureArticle | null>(null)
+const deleting = ref(false)
+
+const openDelete = (item: CultureArticle): void => {
+  deleteTarget.value = item
+  deleteOpen.value = true
+}
+
+const submitDelete = async (confirmTitle: string): Promise<CultureRemoveResult> => {
+  const target = deleteTarget.value
+  if (!target) return { removed: false, alreadyDeleted: false, message: "文章不存在" }
+  deleting.value = true
+  const result = await deleteCultureArticle(target.id, confirmTitle)
+  deleting.value = false
+  if (result.problem) {
+    // 重复删 / 别人先删：这篇已经不在库里了，按「已删除」处理，不报失败
+    if (result.problem.status === 404) return { removed: true, alreadyDeleted: true, message: "" }
+    return {
+      removed: false,
+      alreadyDeleted: false,
+      message: problemMessage(result.problem),
+    }
+  }
+  return { removed: true, alreadyDeleted: false, message: "" }
+}
+
+const onDeleted = (alreadyDeleted: boolean): void => {
+  const target = deleteTarget.value
+  deleteOpen.value = false
+  if (target) removeItem(target.id)
+  deleteTarget.value = null
+  notice.value = alreadyDeleted ? "这篇文章已经被删除了" : "已删除《" + (target?.title ?? "") + "》"
+  toast.success(notice.value)
 }
 
 onMounted(() => {
@@ -224,6 +351,14 @@ onMounted(() => {
   background: var(--card);
   color: var(--ok);
   font-size: 12px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
 }
 
 .list {

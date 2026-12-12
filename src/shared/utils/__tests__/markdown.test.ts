@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { markdownToPlainText, renderMarkdown } from "../markdown"
+import { markdownToPlainText, renderMarkdown, withLazyImages } from "../markdown"
 
 describe("Markdown 渲染（文化板块 R18/R20）", () => {
   it("空内容返回空串", () => {
@@ -16,6 +16,18 @@ describe("Markdown 渲染（文化板块 R18/R20）", () => {
     expect(html).not.toContain("onerror")
     expect(html).toContain("标题")
     expect(html).toContain("粗体")
+  })
+
+  it("正文图片补懒加载属性，但不改尺寸（比例交给 CSS）", () => {
+    const html = withLazyImages('<p><img src="a.png" alt="图"></p>')
+    expect(html).toContain('loading="lazy"')
+    expect(html).toContain('decoding="async"')
+    // 尺寸属性一个都不加：加了会和原图比例打架
+    expect(html).not.toMatch(/<img[^>]*\s(width|height)=/)
+    // 幂等：已经带 loading 的保持原样，不会重复插入
+    const twice = withLazyImages(html)
+    expect(twice).toBe(html)
+    expect(twice.match(/loading=/g)).toHaveLength(1)
   })
 
   it("纯文本摘要去掉 Markdown 标记并截断", () => {

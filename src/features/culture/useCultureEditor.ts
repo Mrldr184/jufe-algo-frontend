@@ -85,6 +85,11 @@ export const useCultureEditor = (articleId?: string) => {
       forbidden.value = true
       return
     }
+    // ARCHIVED 是历史墓碑（已删除）：只读展示，不允许再改内容
+    if (article.status === "ARCHIVED") {
+      forbidden.value = true
+      return
+    }
     applyArticle(article)
   }
 

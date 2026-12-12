@@ -56,6 +56,9 @@ const ARTICLE = {
   favorited: false,
 }
 
+const bodyEl = <T extends Element>(testid: string): T | null =>
+  document.body.querySelector<T>('[data-testid="' + testid + '"]')
+
 const mountPage = () =>
   mount(CultureDetailPage, {
     attachTo: document.body,
@@ -108,11 +111,11 @@ describe("文化详情页（W5-09）", () => {
     const body = wrapper.get('[data-testid="detail-body"]')
     expect(body.text()).toContain("建模")
     expect(body.text()).toContain("先把问题抽象成图")
-    // 学生看不到审核/置顶入口；但作者本人可以编辑与归档（契约：作者或 staff 可归档）
+    // 学生看不到审核/置顶入口；但作者本人可以编辑与删除（契约：作者或 staff 可删）
     expect(wrapper.find('[data-testid="detail-review-approve"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="detail-pin"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="detail-edit"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="detail-archive"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="detail-delete"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
@@ -162,7 +165,7 @@ describe("文化详情页（W5-09）", () => {
     wrapper.unmount()
   })
 
-  it("staff：已发布文章显示置顶/归档入口；教师会话可见审核入口", async () => {
+  it("staff：已发布文章显示置顶/删除入口；教师会话可见审核入口", async () => {
     useAuthStore().setSession({
       user: { ...STUDENT, id: "01930000-0000-7000-8000-000000000002", role: "TEACHER" },
       csrf_token: "csrf-token",
@@ -172,7 +175,7 @@ describe("文化详情页（W5-09）", () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="detail-pin"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="detail-archive"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="detail-delete"]').exists()).toBe(true)
     // PUBLISHED 不是待审状态，审核按钮隐藏
     expect(wrapper.find('[data-testid="detail-review-approve"]').exists()).toBe(false)
     wrapper.unmount()
@@ -193,6 +196,117 @@ describe("文化详情页（W5-09）", () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain("缺少题目来源"))
     expect(wrapper.find('[data-testid="detail-reject"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="detail-reject"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+  it("删除：非作者的学生看不到删除入口", async () => {
+    useAuthStore().setSession({
+      user: { ...STUDENT, id: "01930000-0000-7000-8000-000000000003" },
+      csrf_token: "csrf-token",
+      must_change_password: false,
+    })
+    server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
+    expect(wrapper.find('[data-testid="detail-delete"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("删除：作者输入标题才可确认；DELETE 带 confirm_title，成功后回列表", async () => {
+    let deletes = 0
+    let confirmedTitle: string | null = null
+    server.use(
+      http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)),
+      http.delete("/api/culture/articles/:id", ({ request }) => {
+        deletes += 1
+        confirmedTitle = new URL(request.url).searchParams.get("confirm_title")
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
+
+    await wrapper.find('[data-testid="detail-delete"]').trigger("click")
+    await vi.waitFor(() => expect(bodyEl("culture-delete-confirm")).toBeTruthy())
+
+    // 标题不一致：按钮禁用，点也不发请求
+    const input = bodyEl<HTMLInputElement>("culture-delete-confirm-title")!
+    input.value = "不是这个标题"
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(bodyEl("culture-delete-confirm")!.hasAttribute("disabled")).toBe(true)
+    expect(deletes).toBe(0)
+
+    input.value = ARTICLE.title
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    bodyEl<HTMLButtonElement>("culture-delete-confirm")!.click()
+
+    await vi.waitFor(() => expect(deletes).toBe(1))
+    expect(confirmedTitle).toBe(ARTICLE.title)
+    await vi.waitFor(() => expect(routerPush).toHaveBeenCalledWith("/culture"))
+    wrapper.unmount()
+  })
+
+  it("删除失败（422 标题不符）：留在原页并给出 problem 文案，不假装成功", async () => {
+    server.use(
+      http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)),
+      http.delete("/api/culture/articles/:id", () =>
+        problemResponse(422, "UNPROCESSABLE", "confirm_title 与文章标题不一致。"),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
+    await wrapper.find('[data-testid="detail-delete"]').trigger("click")
+    await vi.waitFor(() => expect(bodyEl("culture-delete-confirm")).toBeTruthy())
+
+    const input = bodyEl<HTMLInputElement>("culture-delete-confirm-title")!
+    input.value = ARTICLE.title
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    bodyEl<HTMLButtonElement>("culture-delete-confirm")!.click()
+
+    await vi.waitFor(() =>
+      expect(document.body.textContent ?? "").toContain("confirm_title 与文章标题不一致"),
+    )
+    expect(routerPush).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it("删除：重复删 404 视作已删除（不报失败，仍回列表）", async () => {
+    server.use(
+      http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)),
+      http.delete("/api/culture/articles/:id", () =>
+        problemResponse(404, "NOT_FOUND", "文章不存在。"),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
+    await wrapper.find('[data-testid="detail-delete"]').trigger("click")
+    await vi.waitFor(() => expect(bodyEl("culture-delete-confirm")).toBeTruthy())
+
+    const input = bodyEl<HTMLInputElement>("culture-delete-confirm-title")!
+    input.value = ARTICLE.title
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    bodyEl<HTMLButtonElement>("culture-delete-confirm")!.click()
+
+    await vi.waitFor(() => expect(routerPush).toHaveBeenCalledWith("/culture"))
+    wrapper.unmount()
+  })
+
+  it("历史 ARCHIVED：展示为「已删除」且没有编辑入口", async () => {
+    server.use(
+      http.get("/api/culture/articles/:id", () =>
+        HttpResponse.json({ ...ARTICLE, status: "ARCHIVED", published_at: null }),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
+    expect(wrapper.find('[data-testid="detail-status"]').text()).toContain("已删除")
+    expect(wrapper.find('[data-testid="detail-edit"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="detail-archived-note"]').exists()).toBe(true)
+    // ARCHIVED 仍可删（旧归档行只能靠删除清掉）
+    expect(wrapper.find('[data-testid="detail-delete"]').exists()).toBe(true)
     wrapper.unmount()
   })
 })
