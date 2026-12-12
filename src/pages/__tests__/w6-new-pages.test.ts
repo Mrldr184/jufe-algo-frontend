@@ -336,6 +336,61 @@ describe("P10 我的提交 /me/submissions", () => {
     )
     forbidden.unmount()
   })
+
+  it("学生：提交页可直接导出，弹窗默认本人并带入当前平台筛选", async () => {
+    seed()
+    let calls = 0
+    server.use(
+      http.get("/api/submissions", () => {
+        calls += 1
+        return HttpResponse.json({
+          items: [],
+          availability: { history_available: true, excluded_platforms: [], reason: null },
+          ...PAGE_LINKS("/api/submissions"),
+        })
+      }),
+    )
+    const wrapper = mountPage(MySubmissionsPage)
+    await vi.waitFor(() => expect(calls).toBe(1))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="submissions-export"]').exists()).toBe(true)
+
+    await wrapper.find('[data-testid="submissions-platform"]').setValue("LUOGU")
+    await vi.waitFor(() => expect(calls).toBe(2))
+    await flushPromises()
+    await wrapper.find('[data-testid="submissions-export"]').trigger("click")
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="export-target-type"]')).toBeTruthy(),
+    )
+
+    const target = document.querySelector('[data-testid="export-target-type"]') as HTMLSelectElement
+    expect(target.value).toBe("USER")
+    const luogu = document.querySelector(
+      'input[type="checkbox"][value="LUOGU"]',
+    ) as HTMLInputElement
+    expect(luogu?.checked).toBe(true)
+    wrapper.unmount()
+  })
+
+  it("教师：提交页不显示导出按钮（教师无 OJ 流水，本人导出会 403）", async () => {
+    seed("TEACHER")
+    let calls = 0
+    server.use(
+      http.get("/api/submissions", () => {
+        calls += 1
+        return HttpResponse.json({
+          items: [],
+          availability: { history_available: true, excluded_platforms: [], reason: null },
+          ...PAGE_LINKS("/api/submissions"),
+        })
+      }),
+    )
+    const wrapper = mountPage(MySubmissionsPage)
+    await vi.waitFor(() => expect(calls).toBe(1))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="submissions-export"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
 })
 
 describe("P09 插件安装说明 /userscript", () => {
