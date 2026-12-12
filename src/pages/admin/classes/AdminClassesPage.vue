@@ -23,7 +23,7 @@
               >
                 <option value="">全部类型</option>
                 <option value="ADMIN">行政班</option>
-                <option value="ELECTIVE">选班班</option>
+                <option value="ELECTIVE">选课班</option>
               </select>
             </label>
             <label class="fld">

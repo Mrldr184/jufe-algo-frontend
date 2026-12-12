@@ -29,7 +29,7 @@ export const classTypeLabel = (type: unknown): string => {
     case "admin":
       return "行政班"
     case "elective":
-      return "选班班"
+      return "选课班"
     default:
       return "班级"
   }

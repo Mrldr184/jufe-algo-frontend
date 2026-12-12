@@ -22,7 +22,7 @@ describe("后台枚举文案（W2-18）", () => {
 
   it("班级类型/状态", () => {
     expect(classTypeText("ADMIN")).toBe("行政班")
-    expect(classTypeText("ELECTIVE")).toBe("选班班")
+    expect(classTypeText("ELECTIVE")).toBe("选课班")
     expect(classStatusText("ACTIVE")).toBe("在用")
     expect(classStatusText("ARCHIVED")).toBe("已归档")
   })

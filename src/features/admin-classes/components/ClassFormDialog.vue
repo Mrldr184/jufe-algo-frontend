@@ -7,7 +7,7 @@
         <span>类型</span>
         <select v-model="type" data-testid="class-type" :disabled="isEdit">
           <option value="ADMIN">行政班</option>
-          <option value="ELECTIVE">选班班</option>
+          <option value="ELECTIVE">选课班</option>
         </select>
         <em v-if="isEdit" class="tips">类型不可修改</em>
       </label>

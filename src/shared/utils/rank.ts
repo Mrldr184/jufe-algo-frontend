@@ -87,11 +87,11 @@ export const rankQueryFor = (state: {
   return query
 }
 
-/** 班级类型中文名：admin=行政班 / elective=选班班 */
+/** 班级类型中文名：admin=行政班 / elective=选课班 */
 export const classTypeLabel = (type: unknown): string => {
   const value = String(type || "").toLowerCase()
   if (value === "admin") return "行政班"
-  if (value === "elective") return "选班班"
+  if (value === "elective") return "选课班"
   return "班级"
 }
 

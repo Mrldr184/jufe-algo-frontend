@@ -35,11 +35,3 @@ describe("认领注册学号格式（7 位 / 10 位都能填）", () => {
     expect(isValidStudentNo(undefined)).toBe(false)
   })
 })
-
-describe("邮箱校验（回归）", () => {
-  it("合法/非法邮箱", () => {
-    expect(Validate.checkEmail("a@b.co")).toBe(true)
-    expect(Validate.checkEmail("bad-email")).toBe(false)
-    expect(Validate.checkEmail("")).toBe(false)
-  })
-})

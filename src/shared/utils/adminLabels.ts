@@ -36,7 +36,7 @@ export const statusTone = (status: unknown): "ok" | "wait" | "none" | "bad" => {
 
 export const CLASS_TYPE_TEXT: Record<string, string> = {
   ADMIN: "行政班",
-  ELECTIVE: "选班班",
+  ELECTIVE: "选课班",
 }
 
 export const classTypeText = (type: unknown): string => {

@@ -193,7 +193,7 @@ const statsNote = computed(() => {
   )
 })
 
-const classTypeLabel = (type: unknown): string => (type === "ELECTIVE" ? "选班班" : "行政班")
+const classTypeLabel = (type: unknown): string => (type === "ELECTIVE" ? "选课班" : "行政班")
 
 const loadClasses = async (): Promise<void> => {
   classesLoading.value = true

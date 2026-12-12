@@ -46,7 +46,7 @@ const {
 describe("后台展示口径与学号规则（F6 / B6）", () => {
   it("班级类型 / 用户状态文案与色类", () => {
     expect(classTypeLabel("admin")).toBe("行政班")
-    expect(classTypeLabel("elective")).toBe("选班班")
+    expect(classTypeLabel("elective")).toBe("选课班")
     expect(classTypeLabel("other")).toBe("班级")
     expect(userStatusLabel("active")).toBe("在读")
     expect(userStatusLabel("left")).toBe("离校")

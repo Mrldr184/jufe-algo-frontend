@@ -57,7 +57,7 @@ describe("班级合并弹窗（W6-06）", () => {
     expect(sourceOptions.join("|")).toContain("2202 班")
     expect(sourceOptions.join("|")).toContain("2201 班")
     expect(sourceOptions.join("|")).not.toContain("已归档")
-    // 源班可以是任一在用班（含选班班）；目标班才按同类型收窄
+    // 源班可以是任一在用班（含选课班）；目标班才按同类型收窄
     expect(sourceOptions.join("|")).toContain("算法选班")
 
     await selectOption("merge-source", ADMIN_CLASS.id)
