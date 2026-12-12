@@ -65,6 +65,27 @@ describe("登录表单（W2-16）", () => {
     expect(wrapper.emitted("success")).toBeUndefined()
   })
 
+  it("记住我：默认勾选 → remember=true；取消勾选 → remember=false", async () => {
+    const bodies: Array<Record<string, unknown>> = []
+    server.use(
+      http.post("/api/auth/session", async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(SESSION_PAYLOAD)
+      }),
+    )
+    const wrapper = mountForm()
+    await fill(wrapper, "s20230001", "correct-horse-battery-staple")
+    await wrapper.find("form").trigger("submit")
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ remember: true })
+
+    await wrapper.find('input[name="remember"]').setValue(false)
+    await wrapper.find("form").trigger("submit")
+    await vi.waitFor(() => expect(bodies).toHaveLength(2))
+    expect(bodies[1]).toMatchObject({ remember: false })
+    expect(wrapper.emitted("success")).toHaveLength(2)
+  })
+
   it("校验：用户名/密码为空时不发请求、就地提示", async () => {
     const wrapper = mountForm()
     await wrapper.find("form").trigger("submit")

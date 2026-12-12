@@ -27,6 +27,18 @@
       <em v-if="fieldError.password" class="err">{{ fieldError.password }}</em>
     </label>
 
+    <label class="check">
+      <input
+        v-model="remember"
+        name="remember"
+        type="checkbox"
+        autocomplete="off"
+        :disabled="submitting"
+      />
+      <span>记住我（30 天内免登录）</span>
+      <span class="hint">公用电脑请取消勾选</span>
+    </label>
+
     <AppButton variant="primary" type="submit" block :disabled="submitting">
       {{ submitting ? "登录中…" : "登录" }}
     </AppButton>
@@ -40,6 +52,7 @@
  * 登录表单（W2-16）。
  * - 失败提示优先用后端 problem.detail（08 §2.1 #5 统一 401 不区分原因）
  * - 成功后由页面按 safeRedirect 回跳
+ * - 「记住我」默认勾选（ADR-030）：true 持久 Cookie，false 会话级 Cookie
  */
 import { reactive, ref } from "vue"
 import { RouterLink } from "vue-router"
@@ -53,6 +66,8 @@ const emit = defineEmits<{ success: [] }>()
 const auth = useAuthStore()
 const username = ref("")
 const password = ref("")
+/** 默认勾选：常用设备免重复登录；公用电脑可取消（会话级 Cookie，关浏览器即失效）。 */
+const remember = ref(true)
 const submitting = ref(false)
 const errorText = ref("")
 const errorTitle = ref("登录失败")
@@ -69,7 +84,7 @@ const submit = async (): Promise<void> => {
   errorText.value = ""
   if (!validate()) return
   submitting.value = true
-  const problem = await auth.login(username.value, password.value)
+  const problem = await auth.login(username.value, password.value, remember.value)
   submitting.value = false
   if (problem) {
     errorTitle.value = problem.code === "RATE_LIMITED" ? "登录过于频繁" : "登录失败"
@@ -105,6 +120,19 @@ const submit = async (): Promise<void> => {
 }
 .fld input[aria-invalid="true"] {
   border-color: var(--bad);
+}
+.check {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.check input {
+  flex: none;
+  margin: 0;
 }
 .err {
   color: var(--bad);

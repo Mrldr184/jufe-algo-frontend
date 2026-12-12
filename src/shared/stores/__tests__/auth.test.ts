@@ -47,6 +47,22 @@ describe("shared/stores/auth", () => {
     expect(store.user?.name).toBe("学生甲")
   })
 
+  it("登录：remember 默认 true，显式 false 时原样透传", async () => {
+    const bodies: Array<Record<string, unknown>> = []
+    server.use(
+      http.post("/api/auth/session", async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(SESSION_OK)
+      }),
+    )
+    const store = useAuthStore()
+    expect(await store.login("stu", "secret")).toBeNull()
+    expect(await store.login("stu", "secret", false)).toBeNull()
+    expect(bodies).toHaveLength(2)
+    expect(bodies[0]).toMatchObject({ username: "stu", remember: true })
+    expect(bodies[1]).toMatchObject({ username: "stu", remember: false })
+  })
+
   it("updateUsername 只更新用户名；未登录时 no-op", () => {
     const store = useAuthStore()
     store.setSession({
