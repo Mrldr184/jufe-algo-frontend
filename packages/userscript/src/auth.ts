@@ -395,7 +395,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
   let snapshot: AuthorizationFlowSnapshot = {
     phase: "idle",
     platform: null,
-    message: "未连接：点「连接授权」打开授权页。",
+    message: "未连接：点「连接 JUFE Algo」打开授权页。",
   }
 
   const emit = (next: AuthorizationFlowSnapshot): AuthorizationFlowSnapshot => {
@@ -417,14 +417,14 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
   /** 用 pending 里的 code + verifier 交换 token 并落 GM。 */
   const exchangePending = async (): Promise<AuthorizationResult> => {
     if (!pending)
-      return fail(null, new Error("没有进行中的授权，请先点「连接授权」。"), "NO_PENDING")
+      return fail(null, new Error("没有进行中的授权，请先点「连接 JUFE Algo」。"), "NO_PENDING")
     const platform = pending.platform
     const code = pending.code ?? (await claimPendingCode())
     const verifier = pending.pageVerifier ?? pending.localVerifier
     if (!verifier) {
       return fail(
         platform,
-        new Error("没收到授权页的 PKCE 校验参数：请允许弹出窗口后重新点「连接授权」。"),
+        new Error("没收到授权页的校验参数：请允许弹出窗口后重新点「连接 JUFE Algo」。"),
         "PKCE_VERIFIER_MISSING",
       )
     }
@@ -464,7 +464,11 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
   const claimPendingCode = async (): Promise<string> => {
     if (!pending) throw new Error("没有进行中的授权")
     const claimCode = pending.claimCode
-    if (!claimCode) throw new Error("还没有领取码：请把授权页上的领取码粘贴到插件面板。")
+    if (!claimCode) {
+      throw new Error(
+        "没收到授权页的领取信息：请回到授权页重新点「发起授权」，或刷新页面后重新连接。",
+      )
+    }
     const response = await claimWithRetry({
       client: deps.client,
       claimCode,
@@ -510,7 +514,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
       emit({
         phase: "awaiting-claim-code",
         platform,
-        message: "已打开授权页：在网页上点「发起授权」，再把领取码粘贴到插件面板。",
+        message: "已打开授权页：在网页上点「发起授权」，完成后面板会自动同步。",
       })
       return { authorizationUrl: url, state }
     },
@@ -532,7 +536,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
         emit({
           phase: "awaiting-claim-code",
           platform: pending.platform,
-          message: "已收到授权页的校验参数，请粘贴领取码。",
+          message: "已收到授权页的校验参数，正在等待授权页完成领取…",
         })
         return verdict
       }
@@ -543,7 +547,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
         emit({
           phase: "claiming",
           platform: pending.platform,
-          message: "已收到授权页的领取码，正在领取授权码…",
+          message: "已收到授权页的领取信息，正在完成连接…",
         })
         void flow.submitClaimCode(verdict.claimCode, pending.platform)
         return verdict
@@ -575,7 +579,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
         emit({
           phase: "error",
           platform: pending?.platform ?? platform ?? snapshot.platform,
-          message: "领取码格式不对：应为 16~128 位字母/数字/下划线/短横线。",
+          message: "授权信息格式不对：请回到授权页重新点「发起授权」。",
           errorCode: "INVALID_CLAIM_CODE",
         })
         return { ok: false, message: snapshot.message }
@@ -586,7 +590,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
           emit({
             phase: "error",
             platform: null,
-            message: "请先选择平台并点「连接授权」，再粘贴领取码。",
+            message: "没有进行中的授权：请先点「连接 JUFE Algo」完成连接。",
             errorCode: "NO_PENDING",
           })
           return { ok: false, message: snapshot.message }

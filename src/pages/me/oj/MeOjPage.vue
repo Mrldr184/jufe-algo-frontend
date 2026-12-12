@@ -54,11 +54,19 @@
         />
       </div>
 
-      <PluginAuthorizePanel
-        :create-handler="createAuthorization"
-        @created="onAuthorizationCreated"
-      />
-      <PluginGrantPanel :grant="grant" @dismiss="dismissGrant" />
+      <section class="card" data-testid="plugin-install-hint">
+        <div class="card-b">
+          <p>
+            洛谷 / QOJ 的授权不用在这里发起：打开洛谷 / QOJ 页面，点右侧「JUFE
+            同步」小胶囊，再点「连接 JUFE Algo」按引导授权一次即可；授权成功后平台会自动记为已绑定。
+          </p>
+          <p>
+            <RouterLink class="link" to="/userscript" data-testid="plugin-install-link"
+              >还没装插件？看安装说明</RouterLink
+            >
+          </p>
+        </div>
+      </section>
     </template>
 
     <OjBindDialog
@@ -99,16 +107,16 @@
  *
  * - 绑定/换绑/解绑都二次确认（解绑会清该平台历史数据，必须显式确认）。
  * - 同步进度来自 OJI sync-state 轮询；面板只展示状态、上次成功与失败原因。
- * - 插件授权：不假设插件已装；claim_code 只展示一次。
+ * - 插件授权：在插件内完成（洛谷 / QOJ 页面右侧面板），本页只展示授权列表与撤销，
+ *   不再提供「发起授权」入口 —— 从这里发起会把人带到领取码兜底路径。
  */
 import { computed, onMounted, ref } from "vue"
+import { RouterLink } from "vue-router"
 import {
   OjAccountTable,
   OjBindDialog,
   PLATFORM_META,
   PluginAuthorizationList,
-  PluginAuthorizePanel,
-  PluginGrantPanel,
   SyncStatePanel,
   useOjAccounts,
   usePluginAuthorizations,
@@ -130,10 +138,7 @@ const {
   items: authorizations,
   loading: authLoading,
   errorText: authError,
-  grant,
   load: loadAuthorizations,
-  create: createAuthorization,
-  dismissGrant,
   revoke,
 } = usePluginAuthorizations()
 // 「已绑定 N / 6」是联合结论：服务端绑定 ∪ 生效中的插件授权（08 §2.6-5）。
@@ -225,10 +230,6 @@ const showSyncState = async (account: OJAccount): Promise<void> => {
 const closeSync = (): void => {
   syncState.stop()
   syncOpen.value = false
-}
-
-const onAuthorizationCreated = (): void => {
-  void loadAuthorizations()
 }
 
 const revokeAuthorization = async (auth: { id: string }): Promise<void> => {

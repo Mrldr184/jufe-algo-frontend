@@ -339,7 +339,7 @@ describe("P10 我的提交 /me/submissions", () => {
 })
 
 describe("P09 插件安装说明 /userscript", () => {
-  it("三步照着做：商店链接 / 脚本下载 / 回本站授权", () => {
+  it("三步照着做：装扩展 → 装脚本 → 去 OJ 授权并同步", () => {
     const wrapper = mountPage(UserscriptHelpPage)
     const text = wrapper.text()
     expect(wrapper.find('[data-testid="userscript-steps"]').exists()).toBe(true)
@@ -359,11 +359,36 @@ describe("P09 插件安装说明 /userscript", () => {
     expect(edge.attributes("href")).toContain("microsoftedge.microsoft.com")
     expect(edge.attributes("href")).toContain("iikmkjmpaadaobahmlepeloendndfphd")
 
-    const download = wrapper.find('[data-testid="userscript-download-link"]')
-    expect(download.attributes("href")).toBe("/userscript/jufe-algo-sync.user.js")
-    expect(wrapper.find('[data-testid="userscript-oj-link"]').attributes("href")).toBe("/me/oj")
-
     // 版本号/协议/域名/状态码等禁用词已并入 student-copy 门禁（全站学生可见文案），这里不再重复。
+    wrapper.unmount()
+  })
+
+  it("第 3 步按真实点击顺序写清四个动作：胶囊 → 连接 → 授权页选平台发起 → 自动同步", () => {
+    const wrapper = mountPage(UserscriptHelpPage)
+    const step3 = wrapper.find('[data-testid="userscript-step-3"]').text()
+
+    // 锁的是交互顺序（用的都是面板/授权页上的真实按钮名），不锁排版：
+    // 右侧先出现「JUFE 同步」胶囊 → 点开面板「连接 JUFE Algo」→ 授权页确认平台并点「发起授权」→ 自动开始同步。
+    const keywords = ["JUFE 同步", "连接 JUFE Algo", "平台", "发起授权", "自动开始同步"]
+    const positions = keywords.map((keyword) => step3.indexOf(keyword))
+    expect(positions.every((index) => index >= 0)).toBe(true)
+    expect([...positions].sort((left, right) => left - right)).toEqual(positions)
+
+    // 授权成功后脚本自己会开始同步，再让人补点「开始同步」会把人带偏。
+    expect(step3).not.toContain("再点")
+    wrapper.unmount()
+  })
+
+  it("只留一条可点路径：扩展商店之外没有备用安装链接，也没有绑定页入口", () => {
+    const wrapper = mountPage(UserscriptHelpPage)
+    const hrefs = wrapper.findAll("a").map((anchor) => anchor.attributes("href") ?? "")
+
+    // 点得动的地方只有第 1 步的两个商店链接；其余入口（备用安装链接、/me/oj）会把人带偏。
+    expect(hrefs).toHaveLength(2)
+    expect(
+      hrefs.every((href) => /chromewebstore\.google\.com|microsoftedge\.microsoft\.com/.test(href)),
+    ).toBe(true)
+
     wrapper.unmount()
   })
 
@@ -385,7 +410,7 @@ describe("P09 插件安装说明 /userscript", () => {
     wrapper.unmount()
   })
 
-  it("折叠区答授权失败：过期重新授权 / 版本过旧重装 / 太频繁稍后再试", async () => {
+  it("折叠区答授权失败：重新连接 / 重装脚本 / 稍后再试", async () => {
     const wrapper = mountPage(UserscriptHelpPage)
     const toggle = wrapper.find('[data-testid="userscript-faq-toggle"]')
 

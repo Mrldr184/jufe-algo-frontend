@@ -17,9 +17,9 @@
           <li class="step" data-testid="userscript-step-1">
             <span class="no" aria-hidden="true">1</span>
             <div class="step-body">
-              <h3>安装 Tampermonkey</h3>
+              <h3>安装篡改猴</h3>
               <p>
-                在 Chrome 或 Edge 安装 Tampermonkey 扩展（中文名「篡改猴」）：
+                在 Chrome 或 Edge 安装篡改猴（Tampermonkey）扩展：
                 <a
                   href="https://chromewebstore.google.com/detail/dhdgffkkebhmkfjojejmpbldmpobfkfo"
                   target="_blank"
@@ -43,7 +43,7 @@
             <span class="no" aria-hidden="true">2</span>
             <div class="step-body">
               <h3>安装同步脚本</h3>
-              <p>点下面的按钮，Tampermonkey 会弹出安装页，确认安装即可。</p>
+              <p>这一页只需要点下面这一个按钮：篡改猴会弹出安装页，确认安装即可。</p>
               <div class="step-cta">
                 <AppButton
                   variant="primary"
@@ -55,24 +55,25 @@
                   安装同步脚本
                 </AppButton>
               </div>
-              <p>
-                按钮没反应？<a :href="DOWNLOAD_PATH" data-testid="userscript-download-link"
-                  >直接打开安装链接</a
-                >。
-              </p>
+              <p>没弹出安装页？先确认篡改猴扩展已启用，再点一次。</p>
             </div>
           </li>
 
           <li class="step" data-testid="userscript-step-3">
             <span class="no" aria-hidden="true">3</span>
             <div class="step-body">
-              <h3>回本站完成授权</h3>
-              <p>
-                登录后打开
-                <a href="/me/oj" data-testid="userscript-oj-link">「OJ 绑定与同步」</a
-                >，绑定你的洛谷 / QOJ 用户名，再按页面提示完成授权。之后打开这两个 OJ，
-                插件会自动同步提交记录。
-              </p>
+              <h3>去洛谷 / QOJ 授权并同步</h3>
+              <p>打开并登录洛谷官网（或 QOJ），然后按顺序做四件事：</p>
+              <ol class="substeps">
+                <li>页面右侧有一个「JUFE 同步」小胶囊，先点它展开同步面板。</li>
+                <li>点面板里的「连接 JUFE Algo」，会弹出授权页。</li>
+                <li>
+                  在授权页确认「平台」选的是你正在用的洛谷 / QOJ（不是就切换），点「发起授权」，
+                  等页面显示「已生效」。
+                </li>
+                <li>回到 OJ 页面：插件会自动开始同步，不用点任何按钮，等面板显示同步完成即可。</li>
+              </ol>
+              <p>授权成功后这个平台会自动记为已绑定；以后打开这两个 OJ 也会自动同步。</p>
             </div>
           </li>
         </ol>
@@ -98,9 +99,9 @@
         </button>
         <div id="userscript-faq-body" class="fold-b">
           <ul class="faq">
-            <li><strong>提示「授权已过期」</strong>：回到「OJ 绑定与同步」重新发起一次授权。</li>
-            <li><strong>提示「脚本版本过旧」</strong>：回到第 2 步重新安装脚本，覆盖安装即可。</li>
-            <li><strong>提示「操作太频繁」</strong>：等几分钟再试，别连续点授权。</li>
+            <li><strong>提示授权已过期</strong>：回到洛谷 / QOJ 页面，在右侧面板重新连接一次。</li>
+            <li><strong>提示脚本需要更新</strong>：回到第 2 步重新安装一次，覆盖安装即可。</li>
+            <li><strong>提示操作太频繁</strong>：等几分钟再试，别连续点授权。</li>
           </ul>
         </div>
       </div>
@@ -114,6 +115,10 @@
  *
  * - 页面不发起任何 API 请求，纯静态说明；
  * - 安装地址用站内相对路径常量，不写死域名 / IP；
+ * - 第 3 步按真实点击顺序写全：右侧「JUFE 同步」胶囊 → 「连接 JUFE Algo」→
+ *   授权页确认平台并点「发起授权」→ 插件自动开始同步（不写「再点开始同步」）；
+ * - 只留一条可点路径（装扩展 → 装脚本 → 去 OJ 授权同步）：不提供备用下载链接，
+ *   也不把人引去绑定页 —— 授权成功后平台会自动记为已绑定；
  * - 不展示版本、协议与实现细节：学生只需要知道装什么、点哪里。
  */
 import { ref } from "vue"
@@ -194,6 +199,20 @@ const installScript = (): void => {
 }
 .step-body p {
   margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+.step-body p + p {
+  margin-top: 8px;
+}
+.substeps {
+  margin: 8px 0;
+  padding: 0 0 0 20px;
+  list-style: lower-alpha;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   font-size: 13px;
   line-height: 20px;
   color: var(--ink-2);

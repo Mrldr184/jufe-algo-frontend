@@ -19,7 +19,7 @@
         :loading="loading"
         :row-key="(row) => String(row.id ?? '')"
         empty-title="还没有插件授权"
-        empty-description="在下方选择平台发起授权后，到浏览器插件里完成领取"
+        empty-description="到洛谷 / QOJ 页面点「连接 JUFE Algo」完成授权后，这里会显示已授权的插件"
       >
         <template #cell-platform="{ row }">{{
           pluginPlatformLabel(String(row.platform ?? ""))

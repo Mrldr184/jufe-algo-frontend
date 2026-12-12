@@ -8,7 +8,11 @@
     <template v-else>
       <PageHeader :crumbs="crumbs" />
 
-      <PluginAuthorizePanel :create-handler="createAuthorization" @created="onCreated" />
+      <PluginAuthorizePanel
+        :create-handler="createAuthorization"
+        :initial-platform="initialPlatform"
+        @created="onCreated"
+      />
 
       <section v-if="pluginContext" class="card" data-testid="plugin-status">
         <div class="card-b">
@@ -32,7 +36,7 @@
             </p>
           </template>
           <p v-else class="blocked-p" data-testid="plugin-idle">
-            在插件面板点「连接」会打开本页；点上方「发起授权」后回到插件确认。
+            在插件面板点「连接 JUFE Algo」会打开本页；点上方「发起授权」后回到插件确认。
           </p>
         </div>
       </section>
@@ -51,9 +55,9 @@
       <section v-if="showGrantFallback" class="card" data-testid="fallback-tips">
         <div class="card-b tips-block">
           <p class="tips">
-            插件没反应时，才需要手动把上面的领取码粘贴到插件面板。还没有安装插件？脚本地址
-            <a href="/userscript/jufe-algo-sync.user.js">/userscript/jufe-algo-sync.user.js</a>
-            （用 Tampermonkey 打开安装）。授权撤销后插件会立即停止同步。
+            插件没反应时，才需要手动把上面的领取码粘贴到插件面板。还没装脚本？请先在
+            <RouterLink to="/userscript" data-testid="authorize-install-link">安装页</RouterLink>
+            装好脚本再授权。授权撤销后插件会立即停止同步。
           </p>
         </div>
       </section>
@@ -87,13 +91,19 @@
  * 由插件弹窗打开时（opener 存在）：发起授权后只显示「等待插件确认」，
  * 成功后显示「已生效」；领取码/授权链接收进「插件没反应？手动兜底」。
  * 只有非弹窗、拿不到 opener 或超时未领取，才默认展开手动兜底卡。
+ *
+ * 平台预选：脚本 window.open 本页时会带 ?platform=LUOGU|QOJ（packages/userscript/src/auth.ts
+ * buildAuthorizeUrl）。本页把它交给授权面板预选，避免 QOJ 用户忘了切平台、插件按
+ * platform_mismatch 丢弃回传消息。参数缺失/非法按 null 处理，界面回到原来的默认值。
  */
 import { computed, onMounted, onUnmounted, ref } from "vue"
+import { RouterLink, useRoute } from "vue-router"
 import {
   PluginAuthorizationList,
   PluginAuthorizePanel,
   PluginGrantPanel,
   usePluginAuthorizations,
+  type PluginPlatform,
 } from "@/features/oj"
 import AppButton from "@/shared/ui/AppButton.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
@@ -102,6 +112,20 @@ import { toast } from "@/shared/utils/toast"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 
 const crumbs = [{ label: "插件授权" }]
+
+/**
+ * 授权页 URL 里的平台参数（插件 window.open 时带入）。
+ * 只认洛谷 / QOJ（大小写不敏感，query 数组取第一个）；其余一律 null —— 页面不因坏参数报错。
+ */
+const authorizePlatformFromQuery = (value: unknown): PluginPlatform | null => {
+  const raw = Array.isArray(value) ? value[0] : value
+  const text = typeof raw === "string" ? raw.trim().toUpperCase() : ""
+  return text === "LUOGU" || text === "QOJ" ? text : null
+}
+
+const route = useRoute()
+/** 预选平台：null 表示没有可用参数，交给授权面板用它自己的默认值 */
+const initialPlatform = authorizePlatformFromQuery(route?.query?.platform)
 
 const {
   items,

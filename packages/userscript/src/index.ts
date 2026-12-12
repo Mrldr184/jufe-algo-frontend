@@ -325,7 +325,7 @@ export async function startUserscript(
     if (verdict.accept && (verdict.kind === "pkce" || verdict.kind === "claim")) {
       // 授权页已把 verifier / 领取码交给脚本：claim 轮询在 flow 内部自动跑。
       if (verdict.kind === "claim") {
-        progress = { ...progress, message: "已收到授权页的领取码，正在换取设备令牌…" }
+        progress = { ...progress, message: "已收到授权页的领取信息，正在完成连接…" }
         render()
       }
     }

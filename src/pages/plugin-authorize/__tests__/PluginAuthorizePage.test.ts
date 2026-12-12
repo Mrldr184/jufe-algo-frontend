@@ -10,16 +10,19 @@ import { server } from "@/test/msw/server"
 import PluginAuthorizePage from "@/pages/plugin-authorize/PluginAuthorizePage.vue"
 import { PLUGIN_AUTHORIZATIONS, PLUGIN_GRANT, problemResponse } from "@/test/msw/handlers"
 
+const routeState = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
+
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()
   return {
     ...actual,
+    useRoute: () => ({ params: {}, query: routeState.query }),
     useRouter: () => ({
       push: vi.fn(),
       replace: vi.fn(),
       currentRoute: { value: { name: "PluginAuthorize" } },
     }),
-    RouterLink: { template: "<a><slot /></a>" },
+    RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
   }
 })
 
@@ -69,6 +72,60 @@ describe("插件授权页（W3e-02）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     setOpener({ postMessage: vi.fn() })
+    routeState.query = {}
+  })
+
+  it("插件带 platform=QOJ 打开：打开即选中 QOJ，并把预选标出来", async () => {
+    routeState.query = { platform: "QOJ" }
+    server.use(
+      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
+    )
+    const wrapper = mountPage()
+    const select = (await waitForSelector('[data-testid="auth-platform"]')) as HTMLSelectElement
+    expect(select.value).toBe("QOJ")
+    expect(document.querySelector('[data-testid="auth-platform-preselected"]')).toBeTruthy()
+    const hint = await waitForSelector('[data-testid="auth-platform-hint"]')
+    expect(hint.textContent ?? "").toContain("QOJ")
+    wrapper.unmount()
+  })
+
+  it("没有 platform 参数或参数非法：维持默认洛谷，不出现预选提示", async () => {
+    for (const query of [{}, { platform: "CODEFORCES" }, { platform: "" }]) {
+      routeState.query = query
+      server.use(
+        http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
+      )
+      const wrapper = mountPage()
+      const select = (await waitForSelector('[data-testid="auth-platform"]')) as HTMLSelectElement
+      expect(select.value).toBe("LUOGU")
+      expect(document.querySelector('[data-testid="auth-platform-preselected"]')).toBeNull()
+      expect(document.querySelector('[data-testid="auth-platform-hint"]')).toBeNull()
+      wrapper.unmount()
+    }
+  })
+
+  it("预选后仍可改平台：发起授权用的是改后的平台", async () => {
+    routeState.query = { platform: "QOJ" }
+    let platformSent = ""
+    server.use(
+      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
+      http.post("/api/plugin-authorizations", async ({ request }) => {
+        const body = (await request.json()) as { platform?: string }
+        platformSent = body.platform ?? ""
+        return HttpResponse.json(PLUGIN_GRANT, { status: 201 })
+      }),
+    )
+    const wrapper = mountPage()
+    const select = (await waitForSelector('[data-testid="auth-platform"]')) as HTMLSelectElement
+    expect(select.value).toBe("QOJ")
+
+    select.value = "LUOGU"
+    select.dispatchEvent(new Event("change"))
+    await vi.waitFor(() => expect(select.value).toBe("LUOGU"))
+
+    await clickAuthCreate()
+    await vi.waitFor(() => expect(platformSent).toBe("LUOGU"))
+    wrapper.unmount()
   })
 
   it("插件弹窗：发起后进入等待态，默认不展示领取码；手动兜底可展开", async () => {
@@ -107,6 +164,13 @@ describe("插件授权页（W3e-02）", () => {
     expect(document.querySelector('[data-testid="fallback-tips"]')).toBeTruthy()
     expect(document.querySelector('[data-testid="context-blocked"]')).toBeNull()
     expect(document.querySelector('[data-testid="plugin-waiting"]')).toBeNull()
+
+    // 兜底提示只给安装页链接，不再让学生手抄脚本地址
+    const installLink = document.querySelector(
+      '[data-testid="authorize-install-link"]',
+    ) as HTMLAnchorElement | null
+    expect(installLink?.getAttribute("href")).toBe("/userscript")
+    expect(document.body.textContent ?? "").not.toContain(".user.js")
     wrapper.unmount()
   })
 

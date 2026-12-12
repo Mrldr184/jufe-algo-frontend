@@ -363,6 +363,24 @@ describe("auth：授权页消息与 claim 轮询", () => {
     await vi.waitFor(() => expect(flow.snapshot().phase).toBe("connected"))
     expect(tokens.load("QOJ")?.token).toBe("device-token-2")
   })
+
+  it("面板文案与按钮同名：只说「连接 JUFE Algo」，不把领取码抛给学生", async () => {
+    const flow = createAuthorizationFlow({
+      apiOrigin: API_ORIGIN,
+      client: { claim: vi.fn(), exchangeToken: vi.fn() } as unknown as PluginClient,
+      tokens: createTokenStore(createMemoryStore(), API_ORIGIN),
+      clientVersion: "0.3.0-test",
+      openPopup: () => {},
+    })
+
+    expect(flow.snapshot().message).toContain("连接 JUFE Algo")
+    expect(flow.snapshot().message).not.toContain("连接授权")
+    expect(flow.snapshot().message).not.toContain("领取码")
+
+    await flow.begin("QOJ")
+    expect(flow.snapshot().message).not.toContain("领取码")
+    expect(flow.snapshot().message).not.toContain("连接授权")
+  })
 })
 
 const RECORD = (id: string, verdict: PluginSyncRecord["verdict"] = "AC"): PluginSyncRecord => ({

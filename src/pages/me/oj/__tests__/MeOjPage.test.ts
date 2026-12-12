@@ -25,7 +25,7 @@ vi.mock("vue-router", async (importOriginal) => {
       replace: vi.fn(),
       currentRoute: { value: { name: "MeOj" } },
     }),
-    RouterLink: { template: "<a><slot /></a>" },
+    RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
   }
 })
 
@@ -107,6 +107,28 @@ describe("OJ 绑定页（W3e-01）", () => {
     await luogu!.get('[data-testid="oj-manage-auth"]').trigger("click")
     expect(scrollIntoView).toHaveBeenCalled()
     scrollIntoView.mockRestore()
+    wrapper.unmount()
+  })
+
+  it("授权入口：不再提供「发起授权」卡片，改成说明 + 安装页链接", async () => {
+    seed()
+    server.use(
+      http.get("/api/oj-accounts", () => HttpResponse.json({ items: [] })),
+      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="plugin-install-hint"]').exists()).toBe(true),
+    )
+    // 旧的「发起授权」卡片（含创建按钮）不该再出现在绑定页
+    expect(wrapper.find('[data-testid="auth-create"]').exists()).toBe(false)
+    // 说明指向插件内的真实流程，并给出去安装页的入口
+    expect(wrapper.text()).toContain("JUFE 同步")
+    // 授权列表空态也不再让人「在下方发起授权」
+    expect(wrapper.text()).toContain("连接 JUFE Algo")
+    const link = wrapper.find('[data-testid="plugin-install-link"]')
+    expect(link.exists()).toBe(true)
+    expect(link.attributes("href")).toBe("/userscript")
     wrapper.unmount()
   })
 
