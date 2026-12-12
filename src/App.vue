@@ -19,17 +19,16 @@
         aria-label="侧栏"
         data-testid="app-sidebar"
       >
-        <div class="sb-head" data-popover>
-          <!-- 折叠态：只留 logo；点击浮出工具条（不显示任何导航项） -->
+        <div class="sb-head">
+          <!-- 折叠态：只留 logo，点它直接展开（一步；图标是 button，不导航） -->
           <button
             v-if="effectiveCollapsed"
             class="sb-logo"
             type="button"
             aria-label="展开侧栏菜单"
-            aria-haspopup="true"
-            :aria-expanded="toolbarOpen"
+            title="展开侧栏菜单"
             data-testid="sidebar-logo"
-            @click="onLogoClick"
+            @click="expandSidebar"
           >
             <img class="brand-img" :src="logoUrl" alt="" />
             <span
@@ -47,6 +46,7 @@
 
           <button
             v-if="!effectiveCollapsed"
+            ref="collapseToggleEl"
             class="sb-toggle"
             type="button"
             aria-label="折叠侧栏"
@@ -55,21 +55,6 @@
           >
             «
           </button>
-
-          <div
-            v-if="effectiveCollapsed && toolbarOpen"
-            class="sb-toolbar"
-            data-testid="sidebar-toolbar"
-          >
-            <AppButton
-              size="sm"
-              variant="primary"
-              data-testid="sidebar-expand"
-              @click="expandSidebar"
-            >
-              展开
-            </AppButton>
-          </div>
         </div>
 
         <nav v-if="!effectiveCollapsed" class="nav" aria-label="主导航" data-testid="sidebar-nav">
@@ -218,7 +203,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router"
 import { useAuthStore } from "@/shared/stores/auth"
 import { useUnreadCounts } from "@/features/content"
@@ -236,7 +221,6 @@ import {
 } from "@/shared/utils/theme"
 import { formatUnreadBadge, visibleNavSections, type NavBadgeKey, type NavSection } from "@/app/nav"
 import Footer from "@/app/layout/Footer.vue"
-import AppButton from "@/shared/ui/AppButton.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ToastNotification from "@/shared/ui/ToastNotification.vue"
 import ErrorBoundary from "@/app/ErrorBoundary.vue"
@@ -255,8 +239,8 @@ const logoUrl = "/jufe-emblem.png"
 const sidebarOpen = ref(false)
 /** >860 侧栏折叠：只留 logo（折叠状态不持久化） */
 const collapsed = ref(false)
-/** 折叠态点 logo 浮出的工具条 */
-const toolbarOpen = ref(false)
+/** 展开态「折叠侧栏」按钮：展开后把焦点放回这里，键盘用户不用从文档头重新 Tab */
+const collapseToggleEl = ref<HTMLButtonElement | null>(null)
 /** 底部账号菜单 */
 const accountOpen = ref(false)
 /** 内容区滚动容器：切路由时回到顶部（壳接管了原来的 window 滚动） */
@@ -274,14 +258,14 @@ const effectiveCollapsed = computed(() => collapsed.value && !isNarrow.value)
 
 const collapseSidebar = (): void => {
   collapsed.value = true
-  toolbarOpen.value = false
 }
 const expandSidebar = (): void => {
   collapsed.value = false
-  toolbarOpen.value = false
-}
-const onLogoClick = (): void => {
-  toolbarOpen.value = !toolbarOpen.value
+  // 折叠态 logo 与展开态按钮是不同节点：展开后主动把焦点放到「折叠侧栏」，
+  // 否则键盘用户的下一个 Tab 会从文档头开始。
+  void nextTick(() => {
+    collapseToggleEl.value?.focus()
+  })
 }
 
 const onNarrowChange = (): void => {
@@ -299,20 +283,17 @@ const onPointerDown = (event: Event): void => {
   const target = event.target as HTMLElement | null
   if (target?.closest("[data-popover]")) return
   accountOpen.value = false
-  toolbarOpen.value = false
 }
 const onKeydown = (event: KeyboardEvent): void => {
   if (event.key !== "Escape") return
   if (sidebarOpen.value) sidebarOpen.value = false
   else if (accountOpen.value) accountOpen.value = false
-  else if (toolbarOpen.value) toolbarOpen.value = false
 }
 watch(
   () => route.fullPath,
   () => {
     sidebarOpen.value = false
     accountOpen.value = false
-    toolbarOpen.value = false
     if (typeof mainEl.value?.scrollTo === "function") mainEl.value.scrollTo({ top: 0 })
   },
 )
@@ -521,9 +502,10 @@ watch(choice, syncTheme)
   position: relative;
   display: grid;
   place-items: center;
-  width: 40px;
+  /* 折叠态整条 rail 都能点：热区从 40×40 扩到 rail 宽，降低「点不准」 */
+  width: 100%;
   height: 40px;
-  margin: 0 auto;
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: var(--r-ctl);
@@ -535,28 +517,14 @@ watch(choice, syncTheme)
 }
 .logo-dot {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  /* 热区是整条 rail，红点仍贴在 30px logo 图标的右上角 */
+  top: 6px;
+  left: calc(50% + 11px);
   width: 10px;
   height: 10px;
   border-radius: var(--r-pill);
   background: var(--bad);
   border: 2px solid var(--bg-2);
-}
-.sb-toolbar {
-  position: absolute;
-  top: 56px;
-  left: 50%;
-  z-index: 30;
-  display: flex;
-  gap: 8px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  box-shadow: var(--shadow);
-  transform: translateX(-50%);
-  white-space: nowrap;
 }
 .hamb {
   display: none;
