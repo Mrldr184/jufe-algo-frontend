@@ -470,6 +470,96 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/roster-students": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 名单学生列表（管理员）
+     * @description 浏览 org.students（名单事实源；ADMIN-only，返回学号，08 §0.1 roster.read）。
+     *     kind=ADMIN 表示「有行政班归属」、ELECTIVE 表示「有选课班归属」；同一学生两个班都有时会同时出现在两种筛选里。
+     *     kind 与 class_id 同时给出时班级类型必须与 kind 一致（否则 422 UNPROCESSABLE）；只给 class_id 时按该班所在列过滤。
+     *     keyword 匹配 10 位学号前缀或姓名包含（trim 后 1..32 字符）。
+     *     排序固定 student_id ASC（主键 keyset，游标不透明）；不返回 total（00 §5.1 #5）。
+     *     claimed/account 由 IAM Reader 批量解析（student_id -> user_id -> 摘要），不 join iam schema（ADR-019）。
+     */
+    get: operations["getRosterStudents"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/roster-students/{studentId}": {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description 10 位学号（名单主键；不可修改）。 */
+        studentId: string
+      }
+      cookie?: never
+    }
+    get?: never
+    /**
+     * 修改一个名单学生（管理员，整行替换）
+     * @description 整行替换；学生不存在 404 NOT_FOUND。学号不可改：请求体没有 student_id 字段，出现未声明字段或缺失必填字段按严格解码 400。
+     *     两个班级列必须出现、可各自为 null，但不能同时为 null（422）；班级必须存在、ACTIVE、且类型与列匹配（admin_class_id 只收 ADMIN 班），
+     *     否则 422 UNPROCESSABLE（08 口径：名单指向缺失/归档班级是 422）。
+     *     已认领学生：同一事务重写 org.memberships 两列；姓名变化时同一事务同步 iam.users.name（NameSyncer：名单是姓名的唯一来源）。
+     *     写审计 admin.roster.student.update。幂等：同一请求体重复提交结果不变。下一次导入仍会按名单覆盖同 kind 字段。
+     */
+    put: operations["putRosterStudent"]
+    post?: never
+    /**
+     * 删除一个名单学生（管理员，物理删除，破坏性）
+     * @description 物理删除 org.students 一行（名单行没有软删列/状态）。
+     *     已认领学生：iam.users 账号保留；同一事务把 org.memberships 两列置 NULL（行保留），避免遗留指向班级的投影。
+     *     删除后该学生无法再「认领」（名单里已无此人），重新导入会按导入 kind 重建行并恢复对应归属（另一列不会自动恢复）。
+     *     班级不删不归档（仍走 DELETE /api/classes/{id}）；导入日志不动。写审计 admin.roster.student.delete。
+     *     幂等：效果幂等；学号不存在（含重复删除）返回 404 NOT_FOUND。
+     */
+    delete: operations["deleteRosterStudent"]
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/roster-clear": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * 批量清空名单归属 / 删除名单行（管理员，破坏性）
+     * @description 作用域 = kind（必填）+ class_id（可选）+ keyword（可选）。一次只处理一个班型列。
+     *     mode=DETACH（默认）：把作用域内的该班型列置 NULL；置空后两列都为 NULL 的行被物理删除
+     *     （CHECK ck_students_has_class 不允许无班行）；memberships 对应列置 NULL（行保留，账号保留）；
+     *     org.classes / org.roster_imports / iam.users 一律 0 行改动。
+     *     mode=DELETE_ROWS：直接物理删除作用域内的名单行（不保留另一班归属），并清空这些学生账号的 memberships 两列。
+     *     dry_run=true 只统计不写库，响应结构相同（供 UI 二次确认展示）。
+     *     与导入共用同一把 advisory lock，不会与导入交错；幂等：重复调用返回 200 + 全 0 计数。
+     *     class_id 不存在 404；class_id 已归档 409 FAILED_PRECONDITION（归档班必为 0 引用，清空无意义）；
+     *     class_id 类型与 kind 不一致 422 UNPROCESSABLE；keyword 非法 400。
+     *     keyword 的 % 与 _ 按字面匹配（不当作 LIKE 通配符）：输入 % 只命中姓名/学号里真含 % 的行，不会清空整档名单。
+     *     写审计 admin.roster.clear（一次请求一条，含 scope 与计数，不含姓名）。
+     */
+    post: operations["postRosterClear"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/oj-accounts": {
     parameters: {
       query?: never
@@ -961,7 +1051,7 @@ export interface paths {
     /**
      * 创建任务
      * @description targets（CLASS/TEAM/USER 混选）+ items（PROBLEM/COUNT/MANUAL），201 + Location: /api/tasks/{id}。
-     *     权限（08 §0.1）：学生仅 target=自己；助教限本人选班班（CLASS 且本班）；组长限本队；
+     *     权限（08 §0.1）：学生仅 target=自己；助教限本人选课班（CLASS 且本班）；组长限本队；
      *     教师/管理员不限。目标对象不存在 404；对无权对象布置 403。
      *     校验上限（422 UNPROCESSABLE，R-W4-12）：标题 1..200；due_at>start_at 且跨度≤366 天；
      *     items≤50；targets≤50；题项字段必须与 type 匹配。
@@ -991,7 +1081,17 @@ export interface paths {
     get: operations["getTask"]
     put?: never
     post?: never
-    delete?: never
+    /**
+     * 删除任务（硬删除，不可逆）
+     * @description **不可逆**：物理删除 task.tasks 行，级联删除 task_items / task_targets / task_checks / task_archives
+     *     （四张子表外键均 ON DELETE CASCADE，07 §3.7）。删除后该任务从任务列表、红点、对象汇总、统计中消失；
+     *     任务侧唯一的人为数据 task_checks（人工确认/覆盖）一并消失；PROBLEM/COUNT 的判定证据在 OJD 提交流水，不受影响。
+     *     已生成的导出文件不受影响（24h 内仍可下载）；排队中/运行中的 TASK 导出将以 FAILED + error_code=TARGET_UNAVAILABLE 结束（08 §2.15-2）。
+     *     权限（08 §0.1 task.update_archive，复用同一动作）：创建者本人或 ADMIN；助教/教师仅本人创建的任务，无班级范围谓词；ARCHIVED 任务也可删。
+     *     confirm_title 必须与任务标题（去首尾空白）完全一致，否则 422 UNPROCESSABLE（防误触，与解散团队 confirm_name 同口径）。
+     *     重复删除同一 id 返回 404 NOT_FOUND（硬删除无残留行，不做 204 幂等）。归档仍走 POST /api/tasks/{id}/archive（归档≠删除）。
+     */
+    delete: operations["deleteTask"]
     options?: never
     head?: never
     /**
@@ -1043,7 +1143,7 @@ export interface paths {
      * 任务统计（完成率/题项统计）
      * @description 返回完成人数、完成率与题项级完成数。ACTIVE 实时判定（唯一入口 Judge()）；
      *     ARCHIVED 只读归档快照（from_snapshot=true），不重新判定、不解析成员（R-W4-4）。
-     *     权限：创建者/staff；助教仅本人选班班；学生 403（08 §0.1 task.stats_export）。
+     *     权限：创建者/staff；助教仅本人选课班；学生 403（08 §0.1 task.stats_export）。
      */
     get: operations["getTaskStatistics"]
     put?: never
@@ -1097,7 +1197,7 @@ export interface paths {
      * @description checked=true 写入 task_checks（人工确认优先于自动判定）；checked=false 删除该行（撤销后回自动判定）。
      *     仅 MANUAL 题项接受（PROBLEM/COUNT 返回 422 UNPROCESSABLE）；user_id 必须是任务当前成员（否则 404）；
      *     题项必须属于该任务（否则 404）。ARCHIVED 任务返回 409 FAILED_PRECONDITION。
-     *     权限（08 §0.1 task.manual_check）：教师/管理员；助教仅本人选班班；学生 403。
+     *     权限（08 §0.1 task.manual_check）：教师/管理员；助教仅本人选课班；学生 403。
      */
     post: operations["postTaskCheck"]
     delete?: never
@@ -1950,7 +2050,7 @@ export interface paths {
      * @description 创建一次历史做题记录导出（export.export_jobs），立即返回 202 + Location + Retry-After，不等文件生成
      *     （08 §2.15 #1）。文件只来自真实提交流水（零假行）。
      *     权限（08 §0.1）：export.create_self（STUDENT/ASSISTANT/ADMIN）只能导出本人；
-     *     export.create_class_team_task（ASSISTANT/ADMIN/TEACHER）可导出 CLASS/TEAM/TASK，助教限本人选班班；
+     *     export.create_class_team_task（ASSISTANT/ADMIN/TEACHER）可导出 CLASS/TEAM/TASK，助教限本人选课班；
      *     TEACHER 无 OJ 数据，USER 目标一律 403。目标不存在、不可见或超出允许范围统一 403 PERMISSION_DENIED
      *     （不泄露资源存在性）。
      *
@@ -2718,6 +2818,106 @@ export interface components {
        * @description 名单文件（xlsx/csv，≤5MiB、≤2000 行）。
        */
       file: string
+    }
+    /** @description 名单行对应的账号摘要（只读，来自 IAM；不返回姓名/学号副本）。 */
+    RosterStudentAccount: {
+      /** Format: uuid */
+      id: string
+      username: string
+    }
+    /** @description 名单学生（org.students）+ 当前归属投影；ADMIN-only（含学号，08 §0.1）。 */
+    RosterStudent: {
+      /** @description 10 位学号（主键，不可改）。 */
+      student_id: string
+      name: string
+      /** @description 学院；空串表示未填写。 */
+      college: string
+      /** @description 专业；空串表示未填写。 */
+      major: string
+      /** @description 当前行政班；没有时为 null。 */
+      admin_class?: components["schemas"]["ClassRef"] | null
+      /** @description 当前选课班；没有时为 null。 */
+      elective_class?: components["schemas"]["ClassRef"] | null
+      /** @description 是否存在未删除的 iam.users 账号（student_id 相同）；由 IAM Reader 批量解析。 */
+      claimed: boolean
+      /** @description 已认领账号摘要；未认领为 null。 */
+      account?: components["schemas"]["RosterStudentAccount"] | null
+      /** Format: date-time */
+      created_at: string
+      /** Format: date-time */
+      updated_at: string
+    }
+    /** @description 游标分页页对象（items 已具体化，link 六字段复用 Page）。 */
+    RosterStudentsPage: components["schemas"]["Page"] & {
+      items?: components["schemas"]["RosterStudent"][]
+    }
+    /**
+     * @description 整行替换。学号不可改：请求体没有 student_id 字段（出现未声明字段或缺失必填字段 → 400）。
+     *     两个班级列必须出现、可各自为 null，但不能同时为 null（422）。
+     */
+    RosterStudentUpdateRequest: {
+      /** @description 姓名（1..64）；名单是姓名的唯一来源。 */
+      name: string
+      /** @description 学院；空串表示未填写。 */
+      college: string
+      /** @description 专业；空串表示未填写。 */
+      major: string
+      /**
+       * Format: uuid
+       * @description 行政班 id（必须是 ACTIVE 的 ADMIN 班）；null 表示清除该归属。
+       */
+      admin_class_id: string | null
+      /**
+       * Format: uuid
+       * @description 选课班 id（必须是 ACTIVE 的 ELECTIVE 班）；null 表示清除该归属。
+       */
+      elective_class_id: string | null
+    }
+    /**
+     * @description DETACH：清空该班型列（置 NULL），两列都为 NULL 的行随之删除；账号与班级保留。
+     *     DELETE_ROWS：直接物理删除名单行（另一班归属一并丢失）；账号保留、归属两列清空。
+     * @example DETACH
+     * @enum {string}
+     */
+    RosterClearMode: "DETACH" | "DELETE_ROWS"
+    /** @description 批量清空/删除的作用域（kind 必填；一次只处理一个班型列）。 */
+    RosterClearRequest: {
+      kind: components["schemas"]["RosterKind"]
+      /**
+       * Format: uuid
+       * @description 限定到一个班级；null 或省略表示该班型全部名单。
+       */
+      class_id?: string | null
+      /** @description 只收窄名单行（学号前缀或姓名包含），trim 后 1..32 字符；% 与 _ 按字面匹配（不当作通配符）。 */
+      keyword?: string | null
+      mode: components["schemas"]["RosterClearMode"]
+      /**
+       * @description true 只统计不写库；false（默认）执行并返回实际计数。
+       * @default false
+       */
+      dry_run: boolean
+    }
+    /** @description 生效的作用域（响应回显）。 */
+    RosterClearScope: {
+      kind: components["schemas"]["RosterKind"]
+      /** Format: uuid */
+      class_id?: string | null
+      keyword?: string | null
+    }
+    /** @description 一次清空/删除的计数；dry_run=true 时是预演计数（未写库）。 */
+    RosterClearResult: {
+      scope: components["schemas"]["RosterClearScope"]
+      dry_run: boolean
+      /** @description 命中的名单行数。 */
+      matched_rows: number
+      /** @description 保留行、清空该班型列的条数（DETACH）。 */
+      detached_rows: number
+      /** @description 物理删除的名单行数。 */
+      deleted_rows: number
+      /** @description 被置 NULL 的 memberships 列数（账号与行都保留）。 */
+      memberships_cleared: number
+      /** @description 命中行中已认领（存在未删除账号）的行数，仅供确认展示。 */
+      claimed_rows: number
     }
     /**
      * @description OJ 平台（07 §3.6 / ADR-018 的 6 平台；力扣只支持中国站 leetcode.cn）。数据库侧为 ojdata.*.platform CHECK 枚举。
@@ -5172,7 +5372,7 @@ export interface operations {
         status?: components["schemas"]["UserStatus"]
         /** @description 按当前班级过滤（行政班或选修班命中即可）。 */
         class_id?: string
-        /** @description 模糊匹配 username / name / student_id（忽略前后空白）。 */
+        /** @description 模糊匹配 username / name / student_id（忽略前后空白）；% 与 _ 按字面匹配（不当作通配符）。 */
         keyword?: string
       }
       header?: never
@@ -5691,6 +5891,145 @@ export interface operations {
       400: components["responses"]["BadRequest"]
       401: components["responses"]["Unauthenticated"]
       403: components["responses"]["Forbidden"]
+    }
+  }
+  getRosterStudents: {
+    parameters: {
+      query?: {
+        /**
+         * @description 页大小，取值 1..100，默认 20。
+         * @example 20
+         */
+        limit?: components["parameters"]["Limit"]
+        /**
+         * @description 不透明游标（keyset 分页）。首次请求省略；下一页从上一页响应 next 链接原样取用，
+         *     客户端不得解析或自行构造。
+         * @example eyJpZCI6IjAxOTJmMGM0LTdhM2ItN2M0ZC04ZTlmLTAxMjM0NTY3ODlhYiJ9
+         */
+        cursor?: components["parameters"]["Cursor"]
+        /** @description 按当前归属班型过滤。 */
+        kind?: components["schemas"]["RosterKind"]
+        /** @description 按具体班级过滤（与 kind 同时给出时类型必须与 kind 一致）。 */
+        class_id?: string
+        /** @description 学号前缀或姓名包含；trim 后 1..32 字符。% 与 _ 按字面匹配（不当作通配符）。 */
+        keyword?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 名单学生页 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["RosterStudentsPage"]
+        }
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+      404: components["responses"]["NotFound"]
+      422: components["responses"]["Unprocessable"]
+    }
+  }
+  putRosterStudent: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
+        "X-CSRF-Token": components["parameters"]["CsrfToken"]
+      }
+      path: {
+        /** @description 10 位学号（名单主键；不可修改）。 */
+        studentId: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RosterStudentUpdateRequest"]
+      }
+    }
+    responses: {
+      /** @description 修改后的名单学生 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["RosterStudent"]
+        }
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+      404: components["responses"]["NotFound"]
+      422: components["responses"]["Unprocessable"]
+    }
+  }
+  deleteRosterStudent: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
+        "X-CSRF-Token": components["parameters"]["CsrfToken"]
+      }
+      path: {
+        /** @description 10 位学号（名单主键；不可修改）。 */
+        studentId: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 已删除（无响应体） */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+      404: components["responses"]["NotFound"]
+    }
+  }
+  postRosterClear: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
+        "X-CSRF-Token": components["parameters"]["CsrfToken"]
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RosterClearRequest"]
+      }
+    }
+    responses: {
+      /** @description 清空/删除结果（dry_run 时是预演计数） */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["RosterClearResult"]
+        }
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+      404: components["responses"]["NotFound"]
+      409: components["responses"]["FailedPrecondition"]
+      422: components["responses"]["Unprocessable"]
     }
   }
   getOJAccounts: {
@@ -6511,6 +6850,38 @@ export interface operations {
       401: components["responses"]["Unauthenticated"]
       403: components["responses"]["Forbidden"]
       404: components["responses"]["NotFound"]
+    }
+  }
+  deleteTask: {
+    parameters: {
+      query: {
+        /** @description 二次确认：必须与任务标题完全一致（去首尾空白）。 */
+        confirm_title: string
+      }
+      header: {
+        /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
+        "X-CSRF-Token": components["parameters"]["CsrfToken"]
+      }
+      path: {
+        /** @description 任务 UUIDv7。 */
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 已删除（无响应体）；再次删除同一 id 返回 404。 */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+      404: components["responses"]["NotFound"]
+      422: components["responses"]["Unprocessable"]
     }
   }
   patchTask: {
