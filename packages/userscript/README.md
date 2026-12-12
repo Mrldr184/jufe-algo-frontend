@@ -154,7 +154,7 @@ node packages/userscript/build.mjs --release
    （客户端最多 3 次，`PLUGIN_MAX_SYNC_RESTARTS`）。I-167：`sessions.generation` 是绑定代次，
    不承载重启计数；restart 由 `pages.restart` 承载，客户端不发送/不维护 generation。
 4. 收到 409 + `SYNC_RESTART_EXCEEDED` → 立即终止并提示稍后再试。
-5. 同一平台 start 有 **5 分钟冷却**（409），冷却中提示「稍后再试」，不自动狂点。
+5. 同一平台已有会话时，新 start 要等旧会话 **2 分钟无进展**才可替换，否则返回 **409**（忙），提示「稍后再试」，不自动狂点。
 6. 触发平台风控/人机验证（QOJ Challenge）时**不自动重试**，需学生先在平台手动完成验证。
 7. 会话 30 分钟 TTL；中断后重新点「同步」从服务端 `expected_page` 继续（request_id 持久化到 GM）。
 8. 自动同步间隔只有 **0（关闭）与 6~12 小时**（默认 6）；旧存值 1~5 读时钳到 6，不会替学生打开自动同步。
@@ -192,7 +192,7 @@ node packages/userscript/scripts/simulate.mjs
 - **对真后端复跑**：把 fake server 换成真后端（B3 合并后），确认 `remote_count/per_page`
   校验口径、restart 上限与 `SYNC_RESTART_EXCEEDED` 文案。
 - **授权账号一致性**：协议未下发绑定 OJ 账号，QOJ 首次同步的「当前账号 == 授权账号」只能做页面级校验。
-- **发布**：`--release` 会覆盖行为 oracle，需等真实浏览器全链路验通后再执行；当前版本 0.4.0。
+- **发布**：`--release` 覆盖 `public/userscript/` 的 `.user.js` 与 `.meta.js`（默认构建只写 `dist/`）；当前版本 **0.4.0**，产物与源码 fresh build 逐字节一致。
 - **CI**：根 `npm run lint` / `format:check` / `test` 已覆盖本包源码与测试（测试在
   `src/shared/utils/__tests__/pluginSync*.test.ts`）；根 `build` 只打包 `src/` 应用、不构建本包。
   把 `node packages/userscript/build.mjs --check` 接进 CI 属于仓库级调整，本块未改 CI。
