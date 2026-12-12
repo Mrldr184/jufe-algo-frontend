@@ -117,7 +117,7 @@ test("② API 上传名单 → UI 日志显示计数，后端确实写入名单"
 
   // UI：导入日志里能看到刚导入的文件与计数
   await page.goto("/dashboard/roster")
-  await expect(page.getByRole("heading", { name: "名单导入" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "名单管理" })).toBeVisible()
   const logRow = page
     .locator('[data-testid="data-row"]')
     .filter({ hasText: imported.file_name })
