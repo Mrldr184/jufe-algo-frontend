@@ -15,6 +15,7 @@
             name="current_password"
             type="password"
             autocomplete="current-password"
+            data-testid="password-current"
             :disabled="submitting"
           />
           <em v-if="fieldError.currentPassword" class="err">{{ fieldError.currentPassword }}</em>
@@ -26,6 +27,7 @@
             name="new_password"
             type="password"
             autocomplete="new-password"
+            data-testid="password-new"
             :disabled="submitting"
           />
           <em v-if="fieldError.newPassword" class="err">{{ fieldError.newPassword }}</em>
@@ -37,6 +39,7 @@
             name="confirm_password"
             type="password"
             autocomplete="new-password"
+            data-testid="password-confirm"
             :disabled="submitting"
           />
           <em v-if="fieldError.confirm" class="err">{{ fieldError.confirm }}</em>

@@ -28,6 +28,15 @@ export type ExportClass = components["schemas"]["Class"]
 export type ExportTeam = components["schemas"]["Team"]
 export type ExportTask = components["schemas"]["Task"]
 export type Platform = components["schemas"]["Platform"]
+
+/**
+ * 导出弹窗打开时的预填选项：由调用页从自己的筛选带入（如提交页的平台/仅 AC）。
+ * 只影响表单初值，不是契约字段——合同的导出选项仍是 only_ac / from_at / to_at / platforms。
+ */
+export interface ExportDialogDefaults {
+  platforms?: Platform[]
+  onlyAc?: boolean
+}
 export type ExportJobsQuery = NonNullable<operations["getExportJobs"]["parameters"]["query"]>
 
 export interface ApiResult<T> {

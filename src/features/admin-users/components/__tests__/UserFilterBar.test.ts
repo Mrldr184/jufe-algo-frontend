@@ -27,14 +27,13 @@ describe("用户筛选条（W6-06）", () => {
 
   it("关键词在回车时提交并 trim；刷新/重置筛选各自派发事件", async () => {
     const wrapper = mountBar({ filters: { keyword: "" } })
-    const input = wrapper.find("input[type='search']")
+    const input = wrapper.get('[data-testid="filter-keyword"]')
     await input.setValue("  张三  ")
     await input.trigger("keyup.enter")
     expect(wrapper.emitted("update:filters")?.[0]).toEqual([{ keyword: "张三" }])
 
-    const buttons = wrapper.findAll("button")
-    await buttons[0]!.trigger("click")
-    await buttons[1]!.trigger("click")
+    await wrapper.get('[data-testid="filter-refresh"]').trigger("click")
+    await wrapper.get('[data-testid="filter-reset"]').trigger("click")
     expect(wrapper.emitted("refresh")).toHaveLength(1)
     expect(wrapper.emitted("reset")).toHaveLength(1)
   })

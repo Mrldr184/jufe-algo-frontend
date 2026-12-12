@@ -4,7 +4,8 @@
  * - App.vue 只负责渲染，不再写死任何导航项；新增页面必须在这里登记。
  * - 角色过滤口径与 J §4「导航可见性」一致：
  *   authenticated = 登录即可；staff = 助教/管理员/教师；admin = 仅管理员；
- *   non-teacher = 登录且非教师（OJ 绑定 / 我的导出入口对教师隐藏）。
+ *   non-teacher = 登录且非教师（OJ 绑定与插件安装说明对教师隐藏——教师无 OJ 段；
+ *   「我的导出」对教师保留：教师可以从班级/团队/任务详情发起导出）。
  * - 徽标（badge）只声明「挂在哪个入口」，具体数字由 App.vue 的 composable 提供；
  *   未读数展示格式见 formatUnreadBadge（0 不显示、>99 显示 99+）。
  */
@@ -86,9 +87,10 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "profile", label: "我的资料", route: "/me/profile" },
       { key: "achievements", label: "称号与成就", route: "/me/achievements" },
       { key: "submissions", label: "我的提交", route: "/me/submissions" },
+      { key: "exports", label: "我的导出", route: "/me/exports" },
+      // 接入仍是同一件事的上/下游：OJ 绑定紧跟插件安装说明，收在「我的」末尾
       { key: "oj", label: "OJ 绑定", route: "/me/oj", role: "non-teacher" },
-      { key: "exports", label: "我的导出", route: "/me/exports", role: "non-teacher" },
-      { key: "userscript", label: "插件安装说明", route: "/userscript" },
+      { key: "userscript", label: "插件安装说明", route: "/userscript", role: "non-teacher" },
     ],
   },
   {

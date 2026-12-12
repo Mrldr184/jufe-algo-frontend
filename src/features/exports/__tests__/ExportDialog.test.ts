@@ -161,6 +161,44 @@ describe("导出弹窗（W5-11）", () => {
     wrapper.unmount()
   })
 
+  it("预填选项：平台与「仅 AC」按调用方筛选带入，提交体随之为 platforms + only_ac", async () => {
+    seed("STUDENT")
+    let body: Record<string, unknown> | null = null
+    server.use(
+      http.post("/api/export-jobs", async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(createdJob, {
+          status: 202,
+          headers: { Location: "/api/export-jobs/" + createdJob.id, "Retry-After": "5" },
+        })
+      }),
+    )
+    const wrapper = mount(ExportDialog, {
+      props: {
+        open: true,
+        defaultTargetType: "USER",
+        defaultOptions: { platforms: ["LUOGU"], onlyAc: true },
+      },
+      attachTo: document.body,
+      global: { stubs: { "font-awesome-icon": true } },
+    })
+    await vi.waitFor(() => expect(submitButton()).toBeTruthy())
+    expect(
+      (document.querySelector('input[type="checkbox"][value="LUOGU"]') as HTMLInputElement).checked,
+    ).toBe(true)
+    expect((document.querySelector('[data-testid="only-ac"]') as HTMLInputElement).checked).toBe(
+      true,
+    )
+
+    submitButton().click()
+    await vi.waitFor(() => expect(wrapper.emitted("close")).toBeTruthy())
+    expect(body).toMatchObject({
+      target_type: "USER",
+      options: { only_ac: true, platforms: ["LUOGU"] },
+    })
+    wrapper.unmount()
+  })
+
   it("班级目标：下拉可选并提交 target_id（TEAM/TASK 已启用，不再是禁用项）", async () => {
     seed("ADMIN")
     let body: Record<string, unknown> | null = null
