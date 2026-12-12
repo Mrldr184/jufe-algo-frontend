@@ -213,8 +213,9 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "dashboard-culture",
     path: "/dashboard/culture",
     session: "admin",
-    note: "后台文化审核 A08：复用 P26 审核台",
-    landmark: byHeading("文化审核台"),
+    // 后台这条复用审核台但开了 adminMode：面包屑是「文化文章管理」，与 staff 的 /culture/review 不同
+    note: "后台文化文章管理 A08：状态 Tab + 任意状态删除",
+    landmark: byHeading("文化文章管理"),
   },
   {
     name: "dashboard-system",
