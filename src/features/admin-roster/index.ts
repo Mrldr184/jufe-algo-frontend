@@ -6,6 +6,7 @@ export { default as RosterLogList } from "./components/RosterLogList.vue"
 export { default as RosterImportResult } from "./components/RosterImportResult.vue"
 export { default as RosterStudentTable } from "./components/RosterStudentTable.vue"
 export { default as RosterStudentEditDialog } from "./components/RosterStudentEditDialog.vue"
+export { default as RosterStudentCreateDialog } from "./components/RosterStudentCreateDialog.vue"
 export { default as RosterStudentDeleteDialog } from "./components/RosterStudentDeleteDialog.vue"
 export { default as RosterClearDialog } from "./components/RosterClearDialog.vue"
 export { useRosterImports } from "./useRosterImports"
@@ -15,6 +16,7 @@ export {
   uploadRoster,
   downloadRosterTemplate,
   listRosterStudents,
+  createRosterStudent,
   updateRosterStudent,
   deleteRosterStudent,
   clearRoster,
@@ -29,6 +31,7 @@ export type {
   RosterStudent,
   RosterStudentsPage,
   RosterStudentsQuery,
+  RosterStudentCreateRequest,
   RosterStudentUpdateRequest,
   RosterClearMode,
   RosterClearRequest,

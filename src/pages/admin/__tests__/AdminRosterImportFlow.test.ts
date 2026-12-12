@@ -199,11 +199,13 @@ describe("名单导入页 · 上传即导入", () => {
     await pickFile(wrapper)
     await clickUpload(wrapper)
 
+    // 行级错误按行渲染：行号与原因分开，原文保留可复制
     await vi.waitFor(() => {
-      const state = wrapper.find("[data-testid='error-state']")
+      const state = wrapper.find("[data-testid='roster-import-errors']")
       expect(state.exists()).toBe(true)
       expect(state.attributes("data-error-code")).toBe("UNPROCESSABLE")
-      expect(state.text()).toContain(detail)
+      expect(state.text()).toContain("第 3 行")
+      expect(state.text()).toContain("学号应为 10 位数字")
     })
     expect(wrapper.find("[data-testid='roster-import-result']").exists()).toBe(false)
 

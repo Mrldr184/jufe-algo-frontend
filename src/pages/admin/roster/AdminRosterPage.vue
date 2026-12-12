@@ -38,6 +38,8 @@
         <RosterUploadCard
           @imported="onImported"
           @failed="onFailed"
+          @cancelled="onImportCancelled"
+          @create="openCreateFromImport"
           @forbidden="importForbidden = true"
           @template-downloaded="onTemplateDownloaded"
         />
@@ -77,8 +79,16 @@
           @edit="openEdit"
           @remove="openDelete"
           @clear="clearOpen = true"
+          @create="openCreate"
         />
 
+        <RosterStudentCreateDialog
+          :open="createOpen"
+          :classes="classes"
+          :submit-handler="submitCreate"
+          @close="createOpen = false"
+          @created="onCreated"
+        />
         <RosterStudentEditDialog
           :open="editOpen"
           :student="editTarget"
@@ -113,6 +123,8 @@
  *
  * - 两个 tab 各自独立取数：导入 tab 只是原页面内容，学生名单 tab 懒加载（第一次进入才请求），
  *   避免给只看导入的人多打两个请求；
+ * - 只加一两个学生不必做 Excel：学生名单卡头「新增学生」直接写一行（不建账号、不建班、不留导入日志），
+ *   导入 tab 也给一条 ghost 引导；新增成功后按学号筛选把新行定位出来；
  * - 学生名单 tab 的四类危险操作分档确认：编辑=diff（中）、单行删除=输入学号（高）、
  *   按班级清空=输入班级名（高）、整档清空/删除=固定短语（最高），清空对话框先 dry_run 预演；
  * - 403 PERMISSION_DENIED 整页无权限（导入或名单任一接口判定即可）。
@@ -123,11 +135,13 @@ import {
   RosterClearDialog,
   RosterImportResult,
   RosterLogList,
+  RosterStudentCreateDialog,
   RosterStudentDeleteDialog,
   RosterStudentEditDialog,
   RosterStudentTable,
   RosterUploadCard,
   clearRoster,
+  createRosterStudent,
   deleteRosterStudent,
   updateRosterStudent,
   useRosterImports,
@@ -136,6 +150,7 @@ import {
   type RosterImport,
   type RosterQuery,
   type RosterStudent,
+  type RosterStudentCreateRequest,
   type RosterStudentUpdateRequest,
 } from "@/features/admin-roster"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
@@ -228,20 +243,31 @@ const onImported = (item: RosterImport): void => {
 }
 
 const onFailed = (): void => {
-  // 解析失败时后端已写一条 FAILED 日志，刷新列表让管理员看到
-  void refresh()
+  // 解析失败时后端已写一条 FAILED 日志。回到第 1 页，并解开「只看成功」的筛选，
+  // 否则刚失败的那条可能被旧筛选或游标挡在视野外。
+  const next: Partial<RosterQuery> = query.value.status === "SUCCEEDED" ? { status: undefined } : {}
+  void applyQuery(next)
+}
+
+const onImportCancelled = (): void => {
+  // 取消只是断开前端请求：服务端可能已经提交，刷新日志让管理员看到到底有没有落地
+  void applyQuery({})
 }
 
 const onTemplateDownloaded = (): void => {
   toast.success("模板已开始下载")
 }
 
-/** 学生名单 tab 懒加载：第一次进入才取班级与自己那一页 */
-let studentsLoaded = false
+/**
+ * 学生名单 tab 懒加载：第一次进入才取班级与自己那一页。
+ * 共享同一个 Promise：切 tab 后立刻点「新增学生」时不会因为「已标记加载过」而拿到空班级列表。
+ */
+let studentsLoad: Promise<void> | null = null
 const ensureStudents = async (): Promise<void> => {
-  if (studentsLoaded) return
-  studentsLoaded = true
-  await Promise.all([loadClasses(), refreshStudents()])
+  if (!studentsLoad) {
+    studentsLoad = Promise.all([loadClasses(), refreshStudents()]).then(() => undefined)
+  }
+  await studentsLoad
 }
 
 const switchTab = (next: RosterTab): void => {
@@ -249,6 +275,42 @@ const switchTab = (next: RosterTab): void => {
   tab.value = next
   void router.replace({ query: { ...route.query, tab: next } })
   if (next === "students") void ensureStudents()
+}
+
+// ── 新增单个学生（中危：会同步已认领账号姓名，弹窗红字说明） ──
+const createOpen = ref(false)
+
+/** 学生名单 tab 的卡头入口：保证班级下拉与列表已经取过数 */
+const openCreate = async (): Promise<void> => {
+  await ensureStudents()
+  createOpen.value = true
+}
+
+/** 导入 tab 的 ghost 引导：切到学生名单再打开弹窗 */
+const openCreateFromImport = async (): Promise<void> => {
+  switchTab("students")
+  await ensureStudents()
+  createOpen.value = true
+}
+
+const submitCreate = async (body: RosterStudentCreateRequest): Promise<string> => {
+  const result = await createRosterStudent(body)
+  if (!result.problem) return ""
+  if (result.problem.status === 409) {
+    const detail = result.problem.detail?.trim()
+    return (
+      "该学号已在名单中，请到列表里用「编辑」修改，而不是再次新增。" +
+      (detail ? "（" + detail + "）" : "")
+    )
+  }
+  return problemMessage(result.problem)
+}
+
+const onCreated = async (studentId: string, name: string): Promise<void> => {
+  createOpen.value = false
+  // 列表按学号 keyset 分页：新行不保证落在第 1 页，用关键字把它定位出来
+  await applyStudentQuery({ keyword: studentId })
+  toast.success("已新增 " + name + "（" + studentId + "），已按学号筛选定位")
 }
 
 // ── 单行编辑（中危：diff 确认在弹窗里） ──
@@ -329,5 +391,10 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+/* .card-b 不带内上边距（靠 40px 卡头撑开）；这页的 tab 卡没有 .card-h，需要自己补上 */
+.tabs-bar {
+  padding-top: 12px;
+  min-width: 0;
 }
 </style>

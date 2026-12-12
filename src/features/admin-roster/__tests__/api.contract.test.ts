@@ -11,8 +11,14 @@
 import { describe, expect, it, vi } from "vitest"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { delay } from "msw"
 import { ROSTER_IMPORT, problemResponse, rosterImportsPage } from "@/test/msw/handlers"
-import { downloadRosterTemplate, listRosterImports, uploadRoster } from "../api"
+import {
+  createRosterStudent,
+  downloadRosterTemplate,
+  listRosterImports,
+  uploadRoster,
+} from "../api"
 
 /** 下载落盘在单测里没有意义（happy-dom 会把文档导航到 blob 地址），只验证文件名与接口调用 */
 const saveBlobMock = vi.hoisted(() => vi.fn(() => true))
@@ -104,6 +110,23 @@ describe("名单导入上传（POST /api/roster-imports）", () => {
     }
   })
 
+  it("取消（AbortSignal）：归一成 aborted，不当成业务错误", async () => {
+    server.use(
+      http.post("/api/roster-imports", async () => {
+        await delay(2000)
+        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+      }),
+    )
+    const controller = new AbortController()
+    const pending = uploadRoster("ADMIN", "TEMPLATE", makeFile(), controller.signal)
+    controller.abort()
+    const result = await pending
+
+    expect(result.aborted).toBe(true)
+    expect(result.data).toBeNull()
+    expect(result.problem).toBeNull()
+  })
+
   it("非 problem 的 500：归一为可读错误，不抛异常", async () => {
     server.use(
       http.post(
@@ -120,6 +143,74 @@ describe("名单导入上传（POST /api/roster-imports）", () => {
     expect(result.data).toBeNull()
     expect(result.problem?.status).toBe(500)
     expect(result.problem?.code).toBe("INTERNAL")
+  })
+})
+
+describe("新增名单学生（POST /api/roster-students）", () => {
+  const CREATED = {
+    student_id: "2205910003",
+    name: "丙三",
+    college: "信息管理学院",
+    major: "计算机科学与技术",
+    admin_class: { id: "01930000-0000-7000-8000-000000000301", name: "2202 班" },
+    elective_class: null,
+    claimed: false,
+    account: null,
+    created_at: "2026-12-12T00:00:00Z",
+    updated_at: "2026-12-12T00:00:00Z",
+  }
+
+  it("POST 带 CSRF 头，请求体只发契约字段，201 原样返回", async () => {
+    let captured: { csrf: string | null; body: unknown } = { csrf: null, body: null }
+    server.use(
+      http.post("/api/roster-students", async ({ request }) => {
+        captured = { csrf: request.headers.get("x-csrf-token"), body: await request.json() }
+        return HttpResponse.json(CREATED, { status: 201 })
+      }),
+    )
+    const body = {
+      student_id: "2205910003",
+      name: "丙三",
+      college: "",
+      major: "",
+      admin_class_id: "01930000-0000-7000-8000-000000000301",
+      elective_class_id: null,
+    }
+    const result = await createRosterStudent(body)
+
+    expect(result.problem).toBeNull()
+    expect(result.data?.student_id).toBe("2205910003")
+    expect(result.data?.claimed).toBe(false)
+    expect(captured.body).toEqual(body)
+    // CSRF 双提交：契约把 X-CSRF-Token 声明成必填 header
+    expect(captured.csrf).not.toBeNull()
+  })
+
+  it("409 与 422：problem 的 status/code/detail 原样透传，不伪造成功", async () => {
+    const cases = [
+      { status: 409, code: "ALREADY_EXISTS", detail: "名单中已有学号 2205910003 的记录" },
+      { status: 422, code: "UNPROCESSABLE", detail: "行政班与选课班不能同时为空" },
+      { status: 400, code: "INVALID_ARGUMENT", detail: "学号必须是 10 位数字" },
+    ] as const
+    for (const item of cases) {
+      server.use(
+        http.post("/api/roster-students", () =>
+          problemResponse(item.status, item.code, item.detail),
+        ),
+      )
+      const result = await createRosterStudent({
+        student_id: "2205910003",
+        name: "丙三",
+        college: "",
+        major: "",
+        admin_class_id: null,
+        elective_class_id: null,
+      })
+      expect(result.data).toBeNull()
+      expect(result.problem?.status).toBe(item.status)
+      expect(result.problem?.code).toBe(item.code)
+      expect(result.problem?.detail).toBe(item.detail)
+    }
   })
 })
 

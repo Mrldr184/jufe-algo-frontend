@@ -1152,6 +1152,34 @@ const rosterImports = Array.from({ length: 12 }, (_, index) => {
   }
 })
 
+/** 名单学生（学生名单 tab、清空弹窗、单条新增的演示数据；学号与姓名都不是真实学生） */
+const rosterStudents = [
+  {
+    student_id: "2205910001",
+    name: "陈知远",
+    college: "信息管理学院",
+    major: "计算机科学与技术",
+    admin_class: { id: MOCK_IDS.classId, name: CLASSES[0]?.name ?? "" },
+    elective_class: null,
+    claimed: true,
+    account: { id: MOCK_IDS.student, username: "chenzhiyuan" },
+    created_at: TS.lastSync,
+    updated_at: TS.lastSync,
+  },
+  {
+    student_id: "2205910002",
+    name: "林晓",
+    college: "信息管理学院",
+    major: "软件工程",
+    admin_class: { id: CLASSES[1]?.id ?? MOCK_IDS.classId, name: CLASSES[1]?.name ?? "" },
+    elective_class: { id: CLASSES[3]?.id ?? MOCK_IDS.classId, name: CLASSES[3]?.name ?? "" },
+    claimed: false,
+    account: null,
+    created_at: TS.lastSync,
+    updated_at: TS.lastSync,
+  },
+]
+
 /* ------------------------------------------------------------------ *
  * W6 新增页面：文化 / 提交 / 公告 / 任务 fixture
  * ------------------------------------------------------------------ */
@@ -1423,6 +1451,35 @@ export async function installApiMocks(page: Page, session: SessionKind): Promise
           return sendJson(201, rosterImports[0])
         }
 
+        if (path === "/api/roster-students" && method === "POST") {
+          const body = (request.postDataJSON() ?? {}) as Record<string, unknown>
+          return sendJson(201, {
+            student_id: String(body.student_id ?? ""),
+            name: String(body.name ?? ""),
+            college: String(body.college ?? ""),
+            major: String(body.major ?? ""),
+            admin_class: null,
+            elective_class: null,
+            claimed: false,
+            account: null,
+            created_at: TS.lastSync,
+            updated_at: TS.lastSync,
+          })
+        }
+
+        if (path === "/api/roster-clear" && method === "POST") {
+          // dry_run 与真执行只差「有没有写库」：演示统一给同一份计数
+          return sendJson(200, {
+            scope: { kind: "ADMIN", class_id: null, keyword: null },
+            dry_run: true,
+            matched_rows: rosterStudents.length,
+            claimed_rows: rosterStudents.filter((item) => item.claimed).length,
+            detached_rows: rosterStudents.length,
+            deleted_rows: 0,
+            memberships_cleared: 0,
+          })
+        }
+
         if (path === "/api/oj-accounts" && method === "POST") {
           return sendJson(201, ojAccounts.items[0])
         }
@@ -1589,6 +1646,14 @@ export async function installApiMocks(page: Page, session: SessionKind): Promise
         const status = url.searchParams.get("status")
         const items = rosterImports.filter(
           (item) => (!kind || item.kind === kind) && (!status || item.status === status),
+        )
+        return sendJson(200, pageOf(items, path))
+      }
+
+      if (path === "/api/roster-students") {
+        const keyword = url.searchParams.get("keyword")
+        const items = rosterStudents.filter(
+          (item) => !keyword || item.student_id.startsWith(keyword) || item.name.includes(keyword),
         )
         return sendJson(200, pageOf(items, path))
       }

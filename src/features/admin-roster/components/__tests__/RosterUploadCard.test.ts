@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { delay, http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import RosterUploadCard from "../RosterUploadCard.vue"
 import { ROSTER_IMPORT, problemResponse } from "@/test/msw/handlers"
@@ -108,6 +108,73 @@ describe("名单导入卡（即时导入）", () => {
     await wrapper.find("[data-testid='upload-roster']").trigger("click")
     await vi.waitFor(() => expect(wrapper.emitted("forbidden")).toBeTruthy())
     expect(wrapper.emitted("imported")).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it("422 行级错误：按行渲染（行号 + 原因），不再塞进一句话，也不丢原文", async () => {
+    server.use(
+      http.post("/api/roster-imports", () =>
+        problemResponse(422, "UNPROCESSABLE", "文件 roster.xlsx：第 3 行：学号应为 10 位数字"),
+      ),
+    )
+    const wrapper = mount(RosterUploadCard)
+    await pickFile(wrapper)
+    await wrapper.find("[data-testid='upload-roster']").trigger("click")
+
+    await vi.waitFor(() =>
+      expect(wrapper.find("[data-testid='roster-import-errors']").exists()).toBe(true),
+    )
+    const issues = wrapper.find("[data-testid='roster-import-errors']")
+    expect(issues.text()).toContain("第 3 行")
+    expect(issues.text()).toContain("学号应为 10 位数字")
+    expect(issues.attributes("data-error-code")).toBe("UNPROCESSABLE")
+    // 有行号就不再用整段 ErrorState 顶在卡片顶部（避免同一段文字出现两次）
+    expect(wrapper.find("[data-testid='error-state']").exists()).toBe(false)
+    expect(wrapper.emitted("failed")).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it("取消导入：派发 cancelled，不把取消当成失败", async () => {
+    server.use(
+      http.post("/api/roster-imports", async () => {
+        await delay(2000)
+        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+      }),
+    )
+    const wrapper = mount(RosterUploadCard)
+    await pickFile(wrapper)
+    await wrapper.find("[data-testid='upload-roster']").trigger("click")
+    // 上传中：进度与取消入口都在，重复提交被禁用
+    await vi.waitFor(() =>
+      expect(wrapper.find("[data-testid='roster-upload-progress']").exists()).toBe(true),
+    )
+    expect(
+      (wrapper.find("[data-testid='upload-roster']").element as HTMLButtonElement).disabled,
+    ).toBe(true)
+
+    await wrapper.find("[data-testid='roster-upload-cancel']").trigger("click")
+    await vi.waitFor(() => expect(wrapper.emitted("cancelled")).toHaveLength(1))
+    expect(wrapper.emitted("failed")).toBeUndefined()
+    expect(wrapper.emitted("imported")).toBeUndefined()
+    // 取消后回到可以再次提交的状态（不谎报成功）
+    await vi.waitFor(() =>
+      expect(wrapper.find("[data-testid='roster-upload-progress']").exists()).toBe(false),
+    )
+    wrapper.unmount()
+  })
+
+  it("ghost 引导直达单条新增：派发 create，不发导入请求", async () => {
+    let posts = 0
+    server.use(
+      http.post("/api/roster-imports", () => {
+        posts += 1
+        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+      }),
+    )
+    const wrapper = mount(RosterUploadCard)
+    await wrapper.find("[data-testid='roster-create-hint']").trigger("click")
+    expect(wrapper.emitted("create")).toHaveLength(1)
+    expect(posts).toBe(0)
     wrapper.unmount()
   })
 

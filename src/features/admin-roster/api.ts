@@ -21,10 +21,13 @@ export type RosterQuery = NonNullable<operations["getRosterImports"]["parameters
 export interface ApiResult<T> {
   data: T | null
   problem: Problem | null
+  /** 请求被调用方取消（AbortController）：既不是成功也不是业务错误，调用方不提示错误 */
+  aborted?: boolean
 }
 
 const ok = <T>(data: T): ApiResult<T> => ({ data, problem: null })
 const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
+const aborted = <T>(): ApiResult<T> => ({ data: null, problem: null, aborted: true })
 
 /** CSRF 双提交令牌头（写请求必填；上传走 multipart，单独内联） */
 const csrf = (): { header: { "X-CSRF-Token": string } } => ({
@@ -44,21 +47,49 @@ export const listRosterImports = async (
 /**
  * 导入名单（上传即写入）。
  * 前端只做大小与扩展名早校验；行数、表头、重复学号由后端整份校验（422 含文件名+行号）。
+ *
+ * signal 由调用方传入：取消时 fetch 直接 reject（没有响应），这里归一成 aborted，
+ * 不伪装成业务错误 —— 服务端可能已经把这一批写完了，界面要提示刷新日志确认。
  */
 export const uploadRoster = async (
   kind: RosterKind,
   source: RosterSource,
   file: File,
+  signal?: AbortSignal,
 ): Promise<ApiResult<RosterImport>> => {
   const form = new FormData()
   form.append("kind", kind)
   form.append("source", source)
   form.append("file", file)
-  const { data, response } = await client.POST("/api/roster-imports", {
-    // openapi-fetch 对 FormData 原样透传（不设 Content-Type，浏览器自动带 boundary）
-    body: form as unknown as components["schemas"]["RosterImportCreateRequest"],
-    bodySerializer: () => form,
-    params: { header: { "X-CSRF-Token": currentCsrfToken() } },
+  try {
+    const { data, response } = await client.POST("/api/roster-imports", {
+      // openapi-fetch 对 FormData 原样透传（不设 Content-Type，浏览器自动带 boundary）
+      body: form as unknown as components["schemas"]["RosterImportCreateRequest"],
+      bodySerializer: () => form,
+      params: { header: { "X-CSRF-Token": currentCsrfToken() } },
+      ...(signal ? { signal } : {}),
+    })
+    const problem = problemOf(response, data)
+    if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+    return ok(data)
+  } catch (error) {
+    if (signal?.aborted || isAbortError(error)) return aborted()
+    // 断网 / 连接被重置：没有响应可解析，给一条可读的网络错误
+    return fail(toProblem({ detail: "请求没有送达服务端（网络中断），请重试。" }, 0))
+  }
+}
+
+/** fetch 被取消时抛 DOMException(name=AbortError)；不同环境也可能是普通 Error */
+const isAbortError = (error: unknown): boolean =>
+  error instanceof Error && (error.name === "AbortError" || error.message.includes("aborted"))
+
+/** 新增一个名单学生（POST /api/roster-students）。重复学号 409，班级缺失/类型不符 422，学号格式 400。 */
+export const createRosterStudent = async (
+  body: RosterStudentCreateRequest,
+): Promise<ApiResult<RosterStudent>> => {
+  const { data, response } = await client.POST("/api/roster-students", {
+    params: csrf(),
+    body,
   })
   const problem = problemOf(response, data)
   if (problem || !data) return fail(problem ?? toProblem(data, response.status))
@@ -89,6 +120,7 @@ export const downloadRosterTemplate = async (kind: RosterKind): Promise<ApiResul
 //       PUT/DELETE /api/roster-students/{studentId}、POST /api/roster-clear（dry_run 预演）。
 
 export type RosterStudent = components["schemas"]["RosterStudent"]
+export type RosterStudentCreateRequest = components["schemas"]["RosterStudentCreateRequest"]
 export type RosterStudentsPage = components["schemas"]["RosterStudentsPage"]
 export type RosterStudentUpdateRequest = components["schemas"]["RosterStudentUpdateRequest"]
 export type RosterClearMode = components["schemas"]["RosterClearMode"]

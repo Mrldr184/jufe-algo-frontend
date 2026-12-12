@@ -67,7 +67,9 @@ export const useAuthStore = defineStore("auth", () => {
     loading.value = true
     lastError.value = null
     const { data, response } = await client.POST("/api/auth/session", {
-      body: { username, password },
+      // remember 由契约要求（会话级 Cookie vs 持久 Cookie）；登录页的「记住我」入口另立改动，
+      // 在它落地前一律按会话级提交，与现状行为一致。
+      body: { username, password, remember: false },
     })
     loading.value = false
     const problem = problemOf(response, data)
