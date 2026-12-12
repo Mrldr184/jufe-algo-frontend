@@ -7,7 +7,13 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import TaskFormPage from "@/pages/tasks/TaskFormPage.vue"
-import { TASK_SESSION_USER_ID, tasksPage } from "@/test/msw/handlers"
+import {
+  ADMIN_CLASS,
+  TASK_SESSION_USER_ID,
+  USER_DETAIL,
+  problemResponse,
+  tasksPage,
+} from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({
@@ -40,14 +46,14 @@ const mountPage = () =>
     },
   })
 
-const seed = (): void => {
+const seed = (role = "STUDENT"): void => {
   const auth = useAuthStore()
   auth.setSession({
     user: {
       id: TASK_SESSION_USER_ID,
       username: "dev_user",
       name: "开发用户",
-      role: "STUDENT",
+      role: role as never,
       student_id: null,
       avatar_url: "",
     },
@@ -59,6 +65,32 @@ const seed = (): void => {
 const fillTitle = async (wrapper: ReturnType<typeof mountPage>, value: string) => {
   await wrapper.find('[data-testid="task-title"]').setValue(value)
 }
+
+/** 助教只能布置本人选课班：班号取自 GET /api/users/{id} 的 elective_class */
+const ELECTIVE_CLASS = {
+  ...ADMIN_CLASS,
+  id: "01930000-0000-7000-8000-000000000302",
+  type: "ELECTIVE",
+  name: "数据结构选课班",
+  member_count: 1,
+}
+
+const classesResponse = (items: unknown[]) => ({
+  items,
+  self: "/api/classes?limit=100",
+  first: "/api/classes?limit=100",
+  prev: null,
+  next: null,
+  last: "/api/classes?limit=100",
+})
+
+const assistantDetail = (elective: { id: string; name: string } | null) => ({
+  ...USER_DETAIL,
+  id: TASK_SESSION_USER_ID,
+  role: "ASSISTANT",
+  admin_class: null,
+  elective_class: elective,
+})
 
 describe("任务表单（W4-10）", () => {
   beforeEach(() => {
@@ -159,6 +191,104 @@ describe("任务表单（W4-10）", () => {
     await vi.waitFor(() =>
       expect(routerState.push).toHaveBeenCalledWith("/tasks/01930000-0000-7000-8000-000000001299"),
     )
+    wrapper.unmount()
+  })
+
+  it("助教：班级候选只留本人选课班，其余班级不再出现", async () => {
+    seed("ASSISTANT")
+    server.use(
+      http.get("/api/users/:id", () =>
+        HttpResponse.json(assistantDetail({ id: ELECTIVE_CLASS.id, name: ELECTIVE_CLASS.name })),
+      ),
+      http.get("/api/classes", () =>
+        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').exists()).toBe(
+        true,
+      ),
+    )
+    expect(wrapper.find('[data-testid="target-class-' + ADMIN_CLASS.id + '"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="target-class-hint"]').text()).toContain("选课班")
+    wrapper.unmount()
+  })
+
+  it("助教没有选课班：班级候选为空并给出提示，不回退成全量", async () => {
+    seed("ASSISTANT")
+    server.use(
+      http.get("/api/users/:id", () => HttpResponse.json(assistantDetail(null))),
+      http.get("/api/classes", () =>
+        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="target-class-hint"]').exists()).toBe(true),
+    )
+    expect(wrapper.find('[data-testid="target-class-hint"]').text()).toContain("选课班")
+    expect(wrapper.find('[data-testid="target-class-' + ADMIN_CLASS.id + '"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').exists()).toBe(
+      false,
+    )
+    expect(wrapper.find('[data-testid="target-class-search"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("保存仍以后端为准：后端 403 原样提示（前端过滤不是权限判据）", async () => {
+    seed("ASSISTANT")
+    server.use(
+      http.get("/api/users/:id", () =>
+        HttpResponse.json(assistantDetail({ id: ELECTIVE_CLASS.id, name: ELECTIVE_CLASS.name })),
+      ),
+      http.get("/api/classes", () =>
+        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
+      ),
+      http.post("/api/tasks", () =>
+        problemResponse(403, "PERMISSION_DENIED", "助教只能给本人选课班布置任务。"),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
+    await fillTitle(wrapper, "助教任务")
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').exists()).toBe(
+        true,
+      ),
+    )
+    await wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').trigger("change")
+    await wrapper.find('[data-testid="task-add-count"]').trigger("click")
+    await wrapper.find('[data-testid="task-save"]').trigger("click")
+    await vi.waitFor(() => expect(wrapper.text()).toContain("助教只能给本人选课班布置任务"))
+    wrapper.unmount()
+  })
+
+  it("管理员回归：班级候选仍是全量，分组与搜索照旧可用", async () => {
+    seed("ADMIN")
+    server.use(
+      http.get("/api/classes", () =>
+        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="target-class-' + ADMIN_CLASS.id + '"]').exists()).toBe(
+        true,
+      ),
+    )
+    expect(wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').exists()).toBe(
+      true,
+    )
+    expect(wrapper.find('[data-testid="target-class-group-ADMIN"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="target-class-group-ELECTIVE"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="target-class-hint"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="target-class-search"]').setValue("选课")
+    expect(wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').exists()).toBe(
+      true,
+    )
+    expect(wrapper.find('[data-testid="target-class-' + ADMIN_CLASS.id + '"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

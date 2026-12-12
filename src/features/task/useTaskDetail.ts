@@ -10,12 +10,26 @@
 import { computed, ref, type Ref } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import { problemMessage } from "@/shared/api/problem"
-import { archiveTask, checkTaskItem, getTask, getTaskProgress, getTaskStatistics } from "./api"
+import {
+  archiveTask,
+  checkTaskItem,
+  deleteTask,
+  getTask,
+  getTaskProgress,
+  getTaskStatistics,
+} from "./api"
 import type { Task, TaskProgress, TaskProgressItem, TaskStatistics } from "./api"
 import { taskItemLabel } from "./constants"
 import { emitTaskBadgeUpdated } from "./badge"
 
 export type TaskItemSource = "auto" | "manual" | "none" | "unknown"
+
+/** 删除任务的结果：alreadyDeleted 表示 404（视为已删，不报失败） */
+export interface TaskRemoveResult {
+  message: string
+  removed: boolean
+  alreadyDeleted: boolean
+}
 
 export interface TaskItemView {
   item: Task["items"][number]
@@ -62,6 +76,10 @@ export const useTaskDetail = (taskId: Ref<string>) => {
       task.value?.status === "ACTIVE" && (task.value.creator_id === auth.user?.id || auth.isAdmin),
   )
   const canEdit = computed(() => canArchive.value)
+  /** 删除与归档共用 task.update_archive 权限：创建者本人或管理员（ARCHIVED 也可删） */
+  const canDelete = computed(
+    () => task.value !== null && (task.value.creator_id === auth.user?.id || auth.isAdmin),
+  )
   const canManualCheck = computed(() => auth.isStaff && task.value?.status === "ACTIVE")
   const fromSnapshot = computed(
     () => statistics.value?.from_snapshot === true || progress.value?.from_snapshot === true,
@@ -161,6 +179,27 @@ export const useTaskDetail = (taskId: Ref<string>) => {
     return ""
   }
 
+  /**
+   * 删除任务：成功返回 removed=true；404 视为「已在别处删掉」（alreadyDeleted=true，不报失败）；
+   * 其它错误返回人话。成功后清空本地任务并广播红点刷新。
+   */
+  const remove = async (confirmTitle: string): Promise<TaskRemoveResult> => {
+    if (!taskId.value) return { message: "任务不存在", removed: false, alreadyDeleted: false }
+    const result = await deleteTask(taskId.value, confirmTitle)
+    if (result.problem) {
+      if (result.problem.status === 404) {
+        task.value = null
+        notFound.value = true
+        emitTaskBadgeUpdated()
+        return { message: "", removed: true, alreadyDeleted: true }
+      }
+      return { message: problemMessage(result.problem), removed: false, alreadyDeleted: false }
+    }
+    task.value = null
+    emitTaskBadgeUpdated()
+    return { message: "", removed: true, alreadyDeleted: false }
+  }
+
   /** 人工确认/撤销：成功返回空串；失败返回人话 */
   const check = async (itemId: string, userId: string, checked: boolean): Promise<string> => {
     if (!taskId.value) return "任务不存在"
@@ -200,6 +239,7 @@ export const useTaskDetail = (taskId: Ref<string>) => {
     isArchived,
     canArchive,
     canEdit,
+    canDelete,
     canManualCheck,
     fromSnapshot,
     myMember,
@@ -210,6 +250,7 @@ export const useTaskDetail = (taskId: Ref<string>) => {
     loadProgress,
     loadAggregates,
     archive,
+    remove,
     check,
     itemStatusOf,
   }

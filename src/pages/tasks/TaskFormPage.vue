@@ -96,6 +96,7 @@
             :can-create-class="canCreateClass"
             :can-create-team="canCreateTeam"
             :team-hint="teamHint"
+            :class-hint="classHint"
           />
           <em v-if="fieldErrors.targets" class="err">{{ fieldErrors.targets }}</em>
         </div>
@@ -204,6 +205,7 @@ const {
   loadingTeams,
   classesError,
   teamsError,
+  classHint,
   selfTarget,
   canCreateClass,
   canCreateTeam,

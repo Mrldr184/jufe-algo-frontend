@@ -5,7 +5,15 @@
  * items ≤50、targets ≤50；COUNT 1..10000；粘贴解析 ≤20 行/次。
  * 平台键名一律走 shared/utils/platform 的 platformLabelOf，不在页面手写映射。
  */
-import type { Task, TaskItem, TaskItemType, TaskStatus, TaskTarget, TaskTargetType } from "./api"
+import type {
+  ClassType,
+  Task,
+  TaskItem,
+  TaskItemType,
+  TaskStatus,
+  TaskTarget,
+  TaskTargetType,
+} from "./api"
 import { platformLabelOf } from "@/shared/utils/platform"
 
 export const TASK_LIMITS = {
@@ -48,6 +56,15 @@ export const TASK_TARGET_TYPE_TEXT: Record<TaskTargetType, string> = {
   TEAM: "团队",
   USER: "个人",
 }
+
+/**
+ * 布置对象里班级的分段顺序与标题：行政班在前、选课班在后。
+ * 段内顺序沿用后端（按班级名排序），不在前端重排。
+ */
+export const TASK_CLASS_GROUPS: ReadonlyArray<{ type: ClassType; title: string }> = [
+  { type: "ADMIN", title: "行政班" },
+  { type: "ELECTIVE", title: "选课班" },
+]
 
 export const TASK_ITEM_TYPE_TEXT: Record<TaskItemType, string> = {
   PROBLEM: "指定题",

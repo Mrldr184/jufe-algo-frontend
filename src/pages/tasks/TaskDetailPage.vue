@@ -34,11 +34,19 @@
         <AppButton
           v-if="canArchive"
           size="sm"
-          variant="danger"
           data-testid="task-archive"
           @click="archiveOpen = true"
         >
-          归档
+          归档（只读留存）
+        </AppButton>
+        <AppButton
+          v-if="canDelete"
+          size="sm"
+          variant="danger"
+          data-testid="task-delete"
+          @click="deleteOpen = true"
+        >
+          永久删除
         </AppButton>
       </PageHeader>
       <div class="title-row">
@@ -129,12 +137,20 @@
     <ConfirmDialog
       :open="archiveOpen"
       title="归档任务"
-      message="归档后任务只读（统计/进度读快照），不可再修改或人工确认。确定归档吗？"
+      message="归档只是把任务变只读：题项、对象与统计都保留（统计/进度读归档快照），随时可以查看。以后想彻底清掉，请用「永久删除」。确定归档吗？"
       confirm-text="确认归档"
-      danger
       :busy="archiveBusy"
       @confirm="confirmArchive"
       @cancel="archiveOpen = false"
+    />
+
+    <TaskDeleteDialog
+      :open="deleteOpen"
+      :task="task"
+      :progress="progress"
+      :submit-handler="remove"
+      @close="deleteOpen = false"
+      @deleted="onDeleted"
     />
   </section>
 </template>
@@ -146,7 +162,9 @@
  * - 创建者/staff 看统计与成员进度；成员至少能看题项与我的完成状态；
  * - ARCHIVED 全量读归档快照（from_snapshot=true），不显示实时/重新判定来源；
  * - 过期只标「已过期（可补操作）」：指定题仍按是否已解决判定，COUNT 窗口已关闭，MANUAL 仍可补勾；
- * - 人工确认/撤销只对 MANUAL + ACTIVE + staff；归档为二次确认。
+ * - 人工确认/撤销只对 MANUAL + ACTIVE + staff；归档为二次确认；
+ * - 永久删除只放详情页（V1）：需要展示标题原文、对象与完成数字，列表页拿不到这些；
+ *   确认框要求输入标题（与后端 confirm_title 同口径），归档与删除的入口/文案明确区分。
  */
 import { computed, onMounted, ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
@@ -163,6 +181,7 @@ import {
   TASK_ITEM_TYPE_TEXT,
   TASK_SOURCE_TEXT,
   TASK_TARGET_TYPE_TEXT,
+  TaskDeleteDialog,
   TaskProgressTable,
   TaskStatisticsCard,
   formatTaskDateTime,
@@ -204,6 +223,7 @@ const {
   isArchived,
   canArchive,
   canEdit,
+  canDelete,
   canManualCheck,
   fromSnapshot,
   itemViews,
@@ -211,11 +231,13 @@ const {
   loadStatistics,
   loadProgress,
   archive,
+  remove,
   check,
 } = useTaskDetail(taskId)
 
 const archiveOpen = ref(false)
 const archiveBusy = ref(false)
+const deleteOpen = ref(false)
 
 const creatorText = computed(() => {
   const current = task.value
@@ -253,6 +275,14 @@ const confirmArchive = async (): Promise<void> => {
   }
   archiveOpen.value = false
   toast.success("已归档，统计/进度改为归档快照")
+}
+
+/** 删除成功（或 404 视为已删）：回列表并提示；红点刷新由 useTaskDetail.remove 广播 */
+const onDeleted = (alreadyDeleted: boolean): void => {
+  deleteOpen.value = false
+  if (alreadyDeleted) toast.info("任务已被删除（可能已在其它页面删过）")
+  else toast.success("任务已永久删除")
+  void router.push("/tasks")
 }
 
 const onCheck = async (itemId: string, userId: string, checked: boolean): Promise<void> => {

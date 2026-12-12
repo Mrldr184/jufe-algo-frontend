@@ -23,23 +23,44 @@
 
     <section v-if="canCreateClass" class="group">
       <div class="group-title">班级</div>
+      <p v-if="classHint" class="tips" data-testid="target-class-hint">{{ classHint }}</p>
       <p v-if="loadingClasses" class="tips">正在加载班级…</p>
       <p v-else-if="classesError" class="err">{{ classesError }}</p>
-      <p v-else-if="!classes.length" class="tips">
+      <p v-else-if="!classes.length && !classHint" class="tips">
         没有可布置的班级（需先由管理员建班/导入名单）。
       </p>
-      <div v-else class="opt-list">
-        <label v-for="klass in classes" :key="klass.id" class="opt">
-          <input
-            type="checkbox"
-            :checked="isSelected('CLASS', klass.id)"
-            :data-testid="'target-class-' + klass.id"
-            @change="toggle({ type: 'CLASS', target_id: klass.id, name: klass.name })"
-          />
-          <span class="opt-name">{{ klass.name }}</span>
-          <span class="opt-meta">{{ classTypeText(klass.type) }}</span>
-        </label>
-      </div>
+      <template v-else-if="classes.length">
+        <input
+          v-model="classQuery"
+          type="search"
+          class="class-search"
+          placeholder="搜索班级名"
+          aria-label="搜索班级名"
+          data-testid="target-class-search"
+        />
+        <div
+          v-for="group in classGroups"
+          :key="group.key"
+          class="subgroup"
+          :data-testid="'target-class-group-' + group.key"
+        >
+          <div class="subgroup-title">{{ group.title }}</div>
+          <div class="opt-list">
+            <label v-for="klass in group.classes" :key="klass.id" class="opt">
+              <input
+                type="checkbox"
+                :checked="isSelected('CLASS', klass.id)"
+                :data-testid="'target-class-' + klass.id"
+                @change="toggle({ type: 'CLASS', target_id: klass.id, name: klass.name })"
+              />
+              <span class="opt-name">{{ klass.name }}</span>
+            </label>
+          </div>
+        </div>
+        <p v-if="!classGroups.length" class="tips" data-testid="target-class-empty">
+          没有匹配「{{ trimmedQuery }}」的班级。
+        </p>
+      </template>
     </section>
 
     <section v-if="canCreateTeam || teams.length || teamHint" class="group">
@@ -78,11 +99,15 @@
 <script setup lang="ts">
 /**
  * 布置对象选择器（P19）：个人 / 班级 / 团队混选，选中项以 chips 回显。
- * 选中项保留 name（编辑已存在任务时，选项列表可能不含历史对象，仍可展示与移除）。
+ *
+ * - 班级按行政班 / 选课班分段（TASK_CLASS_GROUPS），段内保持后端顺序；两段都能多选，
+ *   选中项仍是 {type:"CLASS", target_id, name}，payload 不变；
+ * - 班级多时用搜索框按班级名过滤，过滤只影响可见范围，已选项不丢；
+ * - 选中项保留 name（编辑已存在任务时，选项列表可能不含历史对象，仍可展示与移除）。
  */
+import { computed, ref } from "vue"
 import type { TaskClass, TaskTarget, TaskTargetType, TaskTeam } from "../api"
-import { TASK_TARGET_LIMIT, TASK_TARGET_TYPE_TEXT } from "../constants"
-import { classTypeText } from "@/shared/utils/adminLabels"
+import { TASK_CLASS_GROUPS, TASK_TARGET_LIMIT, TASK_TARGET_TYPE_TEXT } from "../constants"
 
 const props = withDefaults(
   defineProps<{
@@ -97,6 +122,8 @@ const props = withDefaults(
     canCreateClass?: boolean
     canCreateTeam?: boolean
     teamHint?: string
+    /** 班级候选的口径说明（助教：只能布置本人选课班）；有值时不再显示「没有可布置的班级」 */
+    classHint?: string
     accessError?: string
   }>(),
   {
@@ -109,6 +136,7 @@ const props = withDefaults(
     canCreateClass: false,
     canCreateTeam: false,
     teamHint: "",
+    classHint: "",
     accessError: "",
   },
 )
@@ -135,6 +163,32 @@ const toggle = (target: TaskTarget): void => {
   if (props.modelValue.length >= TASK_TARGET_LIMIT) return
   emit("update:modelValue", [...props.modelValue, target])
 }
+
+/** 班级搜索词：只按班级名过滤，不改选中项 */
+const classQuery = ref("")
+const trimmedQuery = computed(() => classQuery.value.trim())
+
+const filteredClasses = computed<TaskClass[]>(() => {
+  const keyword = trimmedQuery.value.toLowerCase()
+  if (!keyword) return props.classes
+  return props.classes.filter((klass) => klass.name.toLowerCase().includes(keyword))
+})
+
+/**
+ * 分段结果：行政班在前、选课班在后，段内保持传入顺序（后端按班级名排序）。
+ * 出现契约外的类型时单独成段，避免某个班在选择器里直接消失。
+ */
+const classGroups = computed<Array<{ key: string; title: string; classes: TaskClass[] }>>(() => {
+  const groups = TASK_CLASS_GROUPS.map((group) => ({
+    key: group.type as string,
+    title: group.title,
+    classes: filteredClasses.value.filter((klass) => klass.type === group.type),
+  }))
+  const known = new Set<string>(TASK_CLASS_GROUPS.map((group) => group.type as string))
+  const rest = filteredClasses.value.filter((klass) => !known.has(klass.type))
+  if (rest.length) groups.push({ key: "OTHER", title: "其他班级", classes: rest })
+  return groups.filter((group) => group.classes.length > 0)
+})
 </script>
 
 <style scoped>
@@ -164,6 +218,26 @@ const toggle = (target: TaskTarget): void => {
   font-size: 12px;
   font-weight: var(--fw-medium);
   color: var(--ink-3);
+}
+.subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.subgroup-title {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.class-search {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 13px;
 }
 .opt-list {
   display: grid;

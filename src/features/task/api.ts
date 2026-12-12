@@ -111,6 +111,20 @@ export const archiveTask = async (id: string): Promise<ApiResult<Task>> => {
   return ok(data)
 }
 
+/**
+ * 删除任务：物理删除，级联删掉题项 / 对象 / 人工确认 / 归档快照，不可恢复。
+ * confirm_title 必须与服务端标题一致（否则 422）；重复删除/不存在 404。
+ */
+export const deleteTask = async (id: string, confirmTitle: string): Promise<ApiResult<true>> => {
+  const { data, response } = await client.DELETE("/api/tasks/{id}", {
+    params: { path: { id }, query: { confirm_title: confirmTitle }, ...csrf() },
+  })
+  const problem = problemOf(response, data)
+  if (problem) return fail(problem)
+  if (response.status !== 204) return fail(toProblem(data, response.status))
+  return ok(true)
+}
+
 /** 统计：ACTIVE 实时判定；ARCHIVED 只读归档快照（from_snapshot=true） */
 export const getTaskStatistics = async (id: string): Promise<ApiResult<TaskStatistics>> => {
   const { data, response } = await client.GET("/api/tasks/{id}/statistics", {
