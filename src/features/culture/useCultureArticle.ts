@@ -180,7 +180,7 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
   const archive = async (): Promise<boolean> => {
     actionError.value = ""
     mutating.value = true
-    const result = await archiveCultureArticle(id.value)
+    const result = await archiveCultureArticle(id.value, article.value?.title ?? "")
     mutating.value = false
     if (result.problem) {
       actionError.value = problemMessage(result.problem)

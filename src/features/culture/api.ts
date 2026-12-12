@@ -106,10 +106,17 @@ export const updateCultureArticle = async (
   return ok(data)
 }
 
-/** 归档（204；已归档仍 204 幂等；PENDING/REJECTED/DRAFT 409） */
-export const archiveCultureArticle = async (id: string): Promise<ApiResult<true>> => {
+/**
+ * 删除（硬删除，不可逆；204）。
+ * 契约要求 confirm_title 与文章标题（去首尾空白）完全一致，否则 422；重复删除 404。
+ * 文化位的删除确认交互由文化前端改动负责，这里只按契约传值。
+ */
+export const archiveCultureArticle = async (
+  id: string,
+  confirmTitle: string,
+): Promise<ApiResult<true>> => {
   const { data, response } = await client.DELETE("/api/culture/articles/{id}", {
-    params: { path: { id }, ...csrf() },
+    params: { path: { id }, query: { confirm_title: confirmTitle }, ...csrf() },
   })
   const problem = problemOf(response, data)
   if (problem) return fail(problem)
