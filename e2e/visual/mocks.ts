@@ -129,7 +129,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     path: "/dashboard/roster",
     session: "admin",
     note: "名单导入卡 + 本次导入计数 + 导入日志表",
-    landmark: byHeading("名单导入"),
+    landmark: byHeading("名单管理"),
   },
   {
     name: "admin-classes",
