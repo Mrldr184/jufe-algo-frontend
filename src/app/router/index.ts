@@ -327,13 +327,13 @@ export const routes: RouteRecordRaw[] = [
     path: "/dashboard/roster",
     name: "AdminRoster",
     component: () => import("@/pages/admin/roster/AdminRosterPage.vue"),
-    meta: { requiresRole: "admin", title: "名单导入" },
+    meta: { requiresRole: "admin", title: "名单管理" },
   },
   {
     // 旧导入详情深链不再有页面；永久跳到名单导入列表，避免 404
     path: "/dashboard/roster/:batchId",
     redirect: "/dashboard/roster",
-    meta: { requiresRole: "admin", title: "名单导入" },
+    meta: { requiresRole: "admin", title: "名单管理" },
   },
   {
     path: "/dashboard/classes",
