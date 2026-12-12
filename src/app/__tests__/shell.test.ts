@@ -215,7 +215,7 @@ describe("壳：侧栏折叠（PR1）", () => {
     wrapper.unmount()
   })
 
-  it("折叠态只剩 logo；点 logo 浮出工具条，点「展开」恢复导航", async () => {
+  it("折叠态只剩 logo；点 logo 直接展开导航（一步）", async () => {
     signIn()
     const wrapper = mountShell()
     await nextTick()
@@ -224,13 +224,15 @@ describe("壳：侧栏折叠（PR1）", () => {
     await wrapper.get('[data-testid="sidebar-collapse"]').trigger("click")
     expect(wrapper.find('[data-testid="sidebar-nav"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="sidebar-brand"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="sidebar-logo"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="sidebar-toolbar"]').exists()).toBe(false)
 
-    await wrapper.get('[data-testid="sidebar-logo"]').trigger("click")
-    expect(wrapper.find('[data-testid="sidebar-toolbar"]').exists()).toBe(true)
+    // 折叠态 logo 是普通按钮：不再声明 popover 语义，点一下就是展开
+    const logo = wrapper.get('[data-testid="sidebar-logo"]')
+    expect(logo.attributes("aria-label")).toBe("展开侧栏菜单")
+    expect(logo.attributes("title")).toBe("展开侧栏菜单")
+    expect(logo.attributes("aria-haspopup")).toBeUndefined()
+    expect(logo.attributes("aria-expanded")).toBeUndefined()
 
-    await wrapper.get('[data-testid="sidebar-expand"]').trigger("click")
+    await logo.trigger("click")
     expect(wrapper.find('[data-testid="sidebar-nav"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="sidebar-logo"]').exists()).toBe(false)
     wrapper.unmount()
