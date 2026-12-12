@@ -1,6 +1,14 @@
 <template>
   <section class="page">
     <PageHeader :crumbs="crumbs">
+      <AppButton
+        v-if="canExport"
+        size="sm"
+        data-testid="submissions-export"
+        @click="exportOpen = true"
+      >
+        导出
+      </AppButton>
       <AppButton size="sm" :disabled="loading" data-testid="submissions-refresh" @click="refresh">
         刷新
       </AppButton>
@@ -119,6 +127,14 @@
         </div>
       </div>
     </template>
+
+    <!-- 导出：复用导出弹窗（异步作业），默认导出本人；平台/仅 AC 跟随当前筛选 -->
+    <ExportDialog
+      :open="exportOpen"
+      default-target-type="USER"
+      :default-options="exportDefaults"
+      @close="exportOpen = false"
+    />
   </section>
 </template>
 
@@ -130,11 +146,14 @@
  * - availability.history_available=false 或 excluded_platforms 非空必须显式说明（力扣无流水），
  *   空列表不能伪装成「没有做题」；
  * - 长文本列用 LongText，数值/时间列 tabular-nums 且不省略。
+ * - 页头「导出」复用导出弹窗（异步作业），默认本人、平台/仅 AC 跟随当前筛选；
+ *   教师无 OJ 流水且 USER 导出会 403，所以对教师隐藏该按钮（两页不合并）。
  */
-import { computed } from "vue"
-import { onMounted } from "vue"
+import { computed, onMounted, ref } from "vue"
 import { PLATFORM_META } from "@/features/oj"
+import { ExportDialog, type ExportDialogDefaults } from "@/features/exports"
 import { normalizeVerdict, useSubmissions, type Platform, type Verdict } from "@/features/stats"
+import { useAuthStore } from "@/shared/stores/auth"
 import { platformLabelOf } from "@/shared/utils/platform"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import AppButton from "@/shared/ui/AppButton.vue"
@@ -212,6 +231,17 @@ const excludedText = computed(() => {
     "没有提交流水，已被排除在列表之外（不使用 0 或空数组冒充有数据）。"
   )
 })
+
+const auth = useAuthStore()
+/** 教师没有本人流水，USER 导出固定 403：入口直接不给 */
+const canExport = computed(() => !auth.isTeacher)
+
+const exportOpen = ref(false)
+/** 把当前筛选映射到导出选项：平台直接对应；「仅 AC」对应 only_ac；WA 等判定没有契约字段，不映射 */
+const exportDefaults = computed<ExportDialogDefaults>(() => ({
+  platforms: platform.value ? [platform.value as Platform] : [],
+  onlyAc: verdict.value === "AC",
+}))
 
 const onPlatform = (value: string): void => {
   void applyFilters({ platform: (value || "") as Platform | "" })

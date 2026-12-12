@@ -7,7 +7,13 @@
  * - 侧栏目标全部是站内绝对路径（配合路由对齐测试断言无死链）。
  */
 import { describe, expect, it } from "vitest"
-import { formatUnreadBadge, navRouteTargets, roleVisible, type NavContext } from "@/app/nav"
+import {
+  NAV_SECTIONS,
+  formatUnreadBadge,
+  navRouteTargets,
+  roleVisible,
+  type NavContext,
+} from "@/app/nav"
 
 const ctxOf = (role: "guest" | "STUDENT" | "ASSISTANT" | "TEACHER" | "ADMIN"): NavContext => ({
   isLogin: role !== "guest",
@@ -56,10 +62,11 @@ describe("菜单角色过滤（附录 J §4 导航可见性）", () => {
     expect(routes).not.toContain("/culture/review")
   })
 
-  it("教师隐藏 OJ 绑定与我的导出，但保留个人任务/文化/公告", () => {
+  it("教师隐藏 OJ 绑定与插件安装说明，但保留「我的导出」（班级/团队/任务导出要用）", () => {
     const routes = routesOf("TEACHER")
     expect(routes).not.toContain("/me/oj")
-    expect(routes).not.toContain("/me/exports")
+    expect(routes).not.toContain("/userscript")
+    expect(routes).toContain("/me/exports")
     expect(routes).toContain("/me/profile")
     expect(routes).toContain("/tasks")
     expect(routes).toContain("/coach/overview")
@@ -94,6 +101,15 @@ describe("菜单角色过滤（附录 J §4 导航可见性）", () => {
 
   it("roleVisible 对未知角色（undefined）默认可见，便于普通入口复用", () => {
     expect(roleVisible(undefined, ctxOf("STUDENT"))).toBe(true)
+  })
+})
+
+describe("侧栏「我的」分组顺序（接入对收尾）", () => {
+  it("顺序为 资料 → 成就 → 提交 → 导出 → OJ 绑定 → 插件安装说明", () => {
+    const keys = NAV_SECTIONS.find((section) => section.key === "mine")?.items.map((i) => i.key)
+    expect(keys).toEqual(["profile", "achievements", "submissions", "exports", "oj", "userscript"])
+    // 不变式：OJ 绑定与插件安装说明相邻且收尾，导出不得再夹回两者之间
+    expect(keys?.slice(-2)).toEqual(["oj", "userscript"])
   })
 })
 

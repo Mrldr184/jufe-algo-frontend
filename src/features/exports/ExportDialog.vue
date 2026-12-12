@@ -224,6 +224,7 @@ import {
   listExportTasks,
   listExportTeams,
   type ExportClass,
+  type ExportDialogDefaults,
   type ExportFormat,
   type ExportJob,
   type ExportJobCreateRequest,
@@ -239,6 +240,8 @@ const props = defineProps<{
   defaultTargetType?: ExportTargetType
   defaultTargetId?: string
   defaultTargetName?: string
+  /** 打开时的预填选项（调用页从自己的筛选带入；只影响初值，不改契约字段） */
+  defaultOptions?: ExportDialogDefaults
 }>()
 
 const emit = defineEmits<{ close: []; created: [job: ExportJob] }>()
@@ -367,10 +370,10 @@ const resetForm = (): void => {
       ? (props.defaultTargetId ?? "")
       : ""
   format.value = "CSV"
-  onlyAc.value = false
+  onlyAc.value = props.defaultOptions?.onlyAc === true
   fromAt.value = ""
   toAt.value = ""
-  platforms.value = []
+  platforms.value = [...(props.defaultOptions?.platforms ?? [])]
   formError.value = ""
   targetError.value = ""
   optionsError.value = ""

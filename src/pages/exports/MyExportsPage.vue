@@ -40,7 +40,9 @@
       <div class="card">
         <div class="card-h">
           <div class="card-t">导出任务</div>
-          <div class="card-s">同一时间只允许 1 个进行中任务</div>
+          <div class="card-s">
+            异步生成：同一时间只允许 1 个进行中任务；文件生成后保留 24 小时，过期需重新导出
+          </div>
         </div>
         <div class="card-b">
           <LoadingState
