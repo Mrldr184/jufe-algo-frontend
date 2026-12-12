@@ -72,8 +72,10 @@ describe("AppTable（W6-06）", () => {
     const wrapper = mount(AppTable, {
       props: { columns: COLUMNS, rows: [], emptyTitle: "还没有数据" },
     })
-    expect(wrapper.text()).toContain("还没有数据")
-    expect(wrapper.findAll("button")).toHaveLength(0)
+    const empty = wrapper.get('[data-testid="table-empty"]')
+    expect(empty.text()).toContain("还没有数据")
+    // 默认空态只给一句话，不塞主操作（要操作就传 #empty 插槽）
+    expect(empty.findAll("button")).toHaveLength(0)
   })
 
   it("#empty 插槽：渲染非紧凑空态，标题/说明保留，动作区放调用方按钮", async () => {

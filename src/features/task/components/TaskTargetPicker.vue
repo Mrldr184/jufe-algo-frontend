@@ -1,7 +1,12 @@
 <template>
   <div class="targets">
     <div class="hint-row">
-      <span class="selected-count">已选 {{ modelValue.length }} 个对象</span>
+      <span
+        class="selected-count"
+        data-testid="target-selected-count"
+        :data-count="modelValue.length"
+        >已选 {{ modelValue.length }} 个对象</span
+      >
       <span class="tips">上限 {{ TASK_TARGET_LIMIT }} 个（班级/团队/个人可混选）</span>
     </div>
 
@@ -43,6 +48,7 @@
           :key="group.key"
           class="subgroup"
           :data-testid="'target-class-group-' + group.key"
+          :data-class-type="group.key"
         >
           <div class="subgroup-title">{{ group.title }}</div>
           <div class="opt-list">

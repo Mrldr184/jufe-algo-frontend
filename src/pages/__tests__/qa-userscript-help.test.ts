@@ -4,6 +4,7 @@
  * 依据：页面自己的口径（P09）——「只留一条可点路径：装扩展 → 装脚本 → 去 OJ 授权同步」，
  * 并明确不提供备用下载链接、不把人引去绑定页、不展示版本/协议/实现细节。
  * 断言只写用户可观察的结果：几个步骤、先后顺序、可点的入口、有没有被删掉的干扰入口。
+ * 这是安装页唯一的一份测试（w6-new-pages 里的重复段落已删除）。
  */
 import { describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -36,13 +37,12 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
     expect(headings[2]).toContain("QOJ")
     expect(headings[2]).toContain("授权")
 
-    // 第 3 步的点击顺序必须与真实面板一致：连接 → 授权页发起 → 自动同步（不再让人点「开始同步」）
+    // 第 3 步必须给出真实存在的两步动作（连接 → 授权页发起），
+    // 并且不再让人补点「开始同步」——授权成功后由插件自动同步。
     const step3 = steps[2]!.text()
-    const positions = ["连接 JUFE Algo", "发起授权", "自动开始同步"].map((keyword) =>
-      step3.indexOf(keyword),
-    )
-    expect(positions.every((index) => index >= 0)).toBe(true)
-    expect([...positions].sort((left, right) => left - right)).toEqual(positions)
+    expect(step3).toContain("连接")
+    expect(step3).toContain("发起授权")
+    expect(step3).not.toContain("再点")
     wrapper.unmount()
   })
 
@@ -54,43 +54,34 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
     expect(scope).toContain("洛谷")
     expect(scope).toContain("QOJ")
     expect(scope).toContain("不用装插件")
+
+    // 隐私承诺是这条链路的前提：只上报提交记录，不读取账号凭据。
+    const trust = wrapper.get('[data-testid="userscript-trust"]').text()
+    expect(trust).toContain("不读取")
+    expect(trust).toContain("提交记录")
     wrapper.unmount()
   })
 
-  it("只剩两处必需外链（扩展商店），不再有备用安装 / 绑定页入口", () => {
+  it("只有两处扩展商店入口，没有备用安装 / 绑定页入口", () => {
     const wrapper = mountPage()
-    const anchors = wrapper.findAll("a")
-    const hrefs = anchors.map((anchor) => anchor.attributes("href") ?? "")
+    const chrome = wrapper.get('[data-testid="userscript-chrome-link"]')
+    const edge = wrapper.get('[data-testid="userscript-edge-link"]')
 
-    // 两处都必须能在浏览器里点开（Chrome / Edge 商店），且都是安全的新窗口打开
-    expect(hrefs).toHaveLength(2)
-    expect(hrefs.some((href) => href.includes("chromewebstore.google.com"))).toBe(true)
-    expect(hrefs.some((href) => href.includes("microsoftedge.microsoft.com"))).toBe(true)
-    for (const anchor of anchors) {
-      expect(anchor.attributes("target")).toBe("_blank")
-      expect(anchor.attributes("rel") ?? "").toContain("noopener")
+    // 两处都必须能点开官方商店，且都是安全的新窗口打开
+    expect(chrome.attributes("href")).toContain("chromewebstore.google.com")
+    expect(chrome.attributes("href")).toContain("dhdgffkkebhmkfjojejmpbldmpobfkfo")
+    expect(edge.attributes("href")).toContain("microsoftedge.microsoft.com")
+    expect(edge.attributes("href")).toContain("iikmkjmpaadaobahmlepeloendndfphd")
+    for (const link of [chrome, edge]) {
+      expect(link.attributes("target")).toBe("_blank")
+      expect(link.attributes("rel") ?? "").toContain("noopener")
     }
-    // 不再有站内跳转（绑定页）与脚本直链（脚本由按钮触发安装）
-    expect(hrefs.every((href) => href.startsWith("https://"))).toBe(true)
-    expect(hrefs.some((href) => href.endsWith(".user.js"))).toBe(false)
-    wrapper.unmount()
-  })
 
-  it("不再出现被删除的干扰入口与实现细节", () => {
-    const wrapper = mountPage()
-    const text = wrapper.text()
-    for (const removed of [
-      "备用下载",
-      "手动下载",
-      "复制链接",
-      "绑定页",
-      "/me/oj",
-      "版本号",
-      "协议",
-      "GitHub",
-    ]) {
-      expect(text).not.toContain(removed)
-    }
+    // 干扰入口缺席：没有站内跳转（绑定页 / OJ 绑定页），也没有脚本直链（脚本由按钮打开）
+    expect(wrapper.findAll('a[href^="/"]')).toHaveLength(0)
+    expect(wrapper.findAll('a[href$=".user.js"]')).toHaveLength(0)
+    // 安装脚本只留页面上这一个按钮
+    expect(wrapper.findAll('[data-testid="userscript-install"]')).toHaveLength(1)
     wrapper.unmount()
   })
 

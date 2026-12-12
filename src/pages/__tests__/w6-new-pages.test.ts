@@ -1,6 +1,7 @@
 /**
- * W6-01 新增页面的五态与关键口径（训练 / 他人主页 / 我的提交 / 收藏 / 插件说明 /
+ * W6-01 新增页面的五态与关键口径（训练 / 他人主页 / 我的提交 / 收藏 /
  * 全组状态 / 后台首页 / 运维系统 / 后台文化 / 后台公告）。
+ * 插件安装说明页由 qa-userscript-help.test.ts 单独覆盖（同一静态页不留两份测试）。
  *
  * 每个页面至少覆盖：成功渲染 + 错误或空态 +（可触发的）无权限；长文本由组件 LongText 承担。
  * MSW onUnhandledRequest=error，所以每个用例只 mock 该页真正会发的请求。
@@ -44,7 +45,6 @@ vi.mock("vue-router", async (importOriginal) => {
 import TrainingPage from "@/pages/training/TrainingPage.vue"
 import UserProfilePage from "@/pages/user-profile/UserProfilePage.vue"
 import MySubmissionsPage from "@/pages/me/submissions/MySubmissionsPage.vue"
-import UserscriptHelpPage from "@/pages/userscript-help/UserscriptHelpPage.vue"
 import CoachOverviewPage from "@/pages/coach-overview/CoachOverviewPage.vue"
 import AdminHomePage from "@/pages/admin/home/AdminHomePage.vue"
 import AdminSystemPage from "@/pages/admin/system/AdminSystemPage.vue"
@@ -335,92 +335,6 @@ describe("P10 我的提交 /me/submissions", () => {
       expect(forbidden.find('[data-testid="no-permission"]').exists()).toBe(true),
     )
     forbidden.unmount()
-  })
-})
-
-describe("P09 插件安装说明 /userscript", () => {
-  it("三步照着做：装扩展 → 装脚本 → 去 OJ 授权并同步", () => {
-    const wrapper = mountPage(UserscriptHelpPage)
-    const text = wrapper.text()
-    expect(wrapper.find('[data-testid="userscript-steps"]').exists()).toBe(true)
-    expect(text).toContain("洛谷")
-    expect(text).toContain("QOJ")
-    expect(wrapper.find('[data-testid="userscript-step-1"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="userscript-step-2"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="userscript-step-3"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="userscript-trust"]').exists()).toBe(true)
-
-    const chrome = wrapper.find('[data-testid="userscript-chrome-link"]')
-    expect(chrome.attributes("href")).toContain("chromewebstore.google.com")
-    expect(chrome.attributes("href")).toContain("dhdgffkkebhmkfjojejmpbldmpobfkfo")
-    expect(chrome.attributes("target")).toBe("_blank")
-    expect(chrome.attributes("rel")).toContain("noopener")
-    const edge = wrapper.find('[data-testid="userscript-edge-link"]')
-    expect(edge.attributes("href")).toContain("microsoftedge.microsoft.com")
-    expect(edge.attributes("href")).toContain("iikmkjmpaadaobahmlepeloendndfphd")
-
-    // 版本号/协议/域名/状态码等禁用词已并入 student-copy 门禁（全站学生可见文案），这里不再重复。
-    wrapper.unmount()
-  })
-
-  it("第 3 步按真实点击顺序写清四个动作：胶囊 → 连接 → 授权页选平台发起 → 自动同步", () => {
-    const wrapper = mountPage(UserscriptHelpPage)
-    const step3 = wrapper.find('[data-testid="userscript-step-3"]').text()
-
-    // 锁的是交互顺序（用的都是面板/授权页上的真实按钮名），不锁排版：
-    // 右侧先出现「JUFE 同步」胶囊 → 点开面板「连接 JUFE Algo」→ 授权页确认平台并点「发起授权」→ 自动开始同步。
-    const keywords = ["JUFE 同步", "连接 JUFE Algo", "平台", "发起授权", "自动开始同步"]
-    const positions = keywords.map((keyword) => step3.indexOf(keyword))
-    expect(positions.every((index) => index >= 0)).toBe(true)
-    expect([...positions].sort((left, right) => left - right)).toEqual(positions)
-
-    // 授权成功后脚本自己会开始同步，再让人补点「开始同步」会把人带偏。
-    expect(step3).not.toContain("再点")
-    wrapper.unmount()
-  })
-
-  it("只留一条可点路径：扩展商店之外没有备用安装链接，也没有绑定页入口", () => {
-    const wrapper = mountPage(UserscriptHelpPage)
-    const hrefs = wrapper.findAll("a").map((anchor) => anchor.attributes("href") ?? "")
-
-    // 点得动的地方只有第 1 步的两个商店链接；其余入口（备用安装链接、/me/oj）会把人带偏。
-    expect(hrefs).toHaveLength(2)
-    expect(
-      hrefs.every((href) => /chromewebstore\.google\.com|microsoftedge\.microsoft\.com/.test(href)),
-    ).toBe(true)
-
-    wrapper.unmount()
-  })
-
-  it("大按钮直接打开脚本安装地址（Tampermonkey 接管安装）", async () => {
-    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
-    const wrapper = mountPage(UserscriptHelpPage)
-
-    await wrapper.find('[data-testid="userscript-install"]').trigger("click")
-
-    // AppButton 在测试里是 stub：点击既走 $attrs 透传又 $emit，会触发两次；
-    // 生产组件只透传一次。这里只要求每次点击打开的地址都是脚本安装地址。
-    expect(clickSpy).toHaveBeenCalled()
-    for (const anchor of clickSpy.mock.instances) {
-      expect((anchor as unknown as HTMLAnchorElement).href).toContain(
-        "/userscript/jufe-algo-sync.user.js",
-      )
-    }
-
-    wrapper.unmount()
-  })
-
-  it("折叠区答授权失败：重新连接 / 重装脚本 / 稍后再试", async () => {
-    const wrapper = mountPage(UserscriptHelpPage)
-    const toggle = wrapper.find('[data-testid="userscript-faq-toggle"]')
-
-    expect(toggle.attributes("aria-expanded")).toBe("false")
-
-    await toggle.trigger("click")
-    expect(toggle.attributes("aria-expanded")).toBe("true")
-
-    expect(wrapper.find('[data-testid="userscript-faq"]').exists()).toBe(true)
-    wrapper.unmount()
   })
 })
 

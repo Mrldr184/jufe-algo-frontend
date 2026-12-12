@@ -168,10 +168,13 @@ describe("名单管理（qa：删除入口 / 二次确认 / 刷新）", () => {
 
     expect(wrapper.findAll('[data-testid^="roster-student-delete-"]')).toHaveLength(2)
     expect(wrapper.find('[data-testid="roster-clear-open"]').exists()).toBe(true)
-    // 已认领行显示账号用户名，未认领行显示「未认领」（账号与名单的语义区别）
-    const text = wrapper.get('[data-testid="roster-student-table"]').text()
-    expect(text).toContain("s2205910001")
-    expect(text).toContain("未认领")
+    // 账号列断的是「有没有认领」这一状态：已认领给账号名，未认领明确标记
+    const claimed = wrapper.get('[data-testid="roster-student-claim-2205910001"]')
+    expect(claimed.attributes("data-claimed")).toBe("true")
+    expect(claimed.text()).toBe("s2205910001")
+
+    const unclaimed = wrapper.get('[data-testid="roster-student-claim-2205910002"]')
+    expect(unclaimed.attributes("data-claimed")).toBe("false")
     wrapper.unmount()
   })
 
@@ -272,9 +275,7 @@ describe("名单管理（qa：删除入口 / 二次确认 / 刷新）", () => {
       expect(wrapper.find('[data-testid="roster-delete-confirm-id"]').exists()).toBe(true),
     )
 
-    const cancel = wrapper.findAll("button").find((button) => button.text() === "取消")
-    expect(cancel).toBeTruthy()
-    await cancel!.trigger("click")
+    await wrapper.get('[data-testid="confirm-cancel"]').trigger("click")
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="roster-delete-confirm-id"]').exists()).toBe(false),
     )

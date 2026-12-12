@@ -1,8 +1,10 @@
 /**
  * 壳（App.vue）：侧栏/账号区、未读红点与导航可见性。
- * - 未登录不启动未读轮询（useUnreadCounts autoStart=false + watch 登录态）；
+ * - 未登录只给访客入口，不显示未读徽标；
  * - 登录后 messages / broadcasts / total 分别渲染为徽标，超过 99 显示 99+；
- * - 退出登录停止轮询；
+ * - 退出登录后徽标与登录态导航一起消失（回到访客入口）。
+ * - 轮询生命周期（登录启动 / 退出停止 / 隐藏暂停）由 useUnreadCounts 自己的单测覆盖，
+ *   壳测试只断言用户在界面上看得到的结果。
  * - 侧栏新分组按角色显示（所有人 / staff / admin）；
  * - 折叠 / 展开、折叠态 logo 红点、底部账号菜单。
  */
@@ -121,11 +123,14 @@ describe("壳导航与未读红点（W5）", () => {
     unreadState.total.value = 0
   })
 
-  it("未登录不启动轮询，导航只给访客入口", async () => {
+  it("未登录不显示未读徽标，导航只给访客入口", async () => {
+    unreadState.total.value = 3
+    unreadState.messages.value = 3
     const wrapper = mountShell()
     await nextTick()
-    expect(unreadState.start).not.toHaveBeenCalled()
     expect(navHrefs(wrapper)).toEqual(["/login", "/register"])
+    expect(wrapper.find('[data-testid="nav-total-badge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="nav-messages-badge"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -136,7 +141,6 @@ describe("壳导航与未读红点（W5）", () => {
     signIn()
     const wrapper = mountShell()
     await nextTick()
-    expect(unreadState.start).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-testid="nav-total-badge"]').text()).toBe("99+")
     expect(wrapper.find('[data-testid="nav-messages-badge"]').text()).toBe("99+")
     expect(wrapper.find('[data-testid="nav-broadcasts-badge"]').text()).toBe("5")
@@ -153,14 +157,18 @@ describe("壳导航与未读红点（W5）", () => {
     wrapper.unmount()
   })
 
-  it("退出登录后停止轮询", async () => {
+  it("退出登录后未读徽标消失，回到访客入口", async () => {
+    unreadState.total.value = 7
+    unreadState.messages.value = 7
     signIn()
     const wrapper = mountShell()
     await nextTick()
-    expect(unreadState.start).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="nav-messages-badge"]').text()).toBe("7")
+
     useAuthStore().clearSession()
     await nextTick()
-    expect(unreadState.stop).toHaveBeenCalled()
+    expect(navHrefs(wrapper)).toEqual(["/login", "/register"])
+    expect(wrapper.find('[data-testid="nav-messages-badge"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

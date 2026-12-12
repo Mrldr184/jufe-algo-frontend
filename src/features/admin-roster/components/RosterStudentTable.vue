@@ -97,10 +97,22 @@
           {{ student(row).elective_class?.name ?? "—" }}
         </template>
         <template #cell-account="{ row }">
-          <span v-if="student(row).claimed" class="claimed">
+          <span
+            v-if="student(row).claimed"
+            class="claimed"
+            :data-testid="'roster-student-claim-' + student(row).student_id"
+            :data-claimed="true"
+          >
             {{ student(row).account?.username ?? "已认领" }}
           </span>
-          <span v-else class="muted">未认领</span>
+          <span
+            v-else
+            class="muted"
+            :data-testid="'roster-student-claim-' + student(row).student_id"
+            :data-claimed="false"
+          >
+            未认领
+          </span>
         </template>
         <template #cell-actions="{ row }">
           <div class="row-acts">
