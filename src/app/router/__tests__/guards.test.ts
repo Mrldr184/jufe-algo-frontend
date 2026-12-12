@@ -238,6 +238,41 @@ describe("路由守卫（F03）", () => {
   })
 })
 
+describe("群发下线：旧链接不留死链", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it("/messages/notifications → 公告页（登录即可访问）", async () => {
+    mockSession("STUDENT")
+    const router = buildRouter()
+    await router.push("/messages/notifications")
+    expect(router.currentRoute.value.name).toBe("BulletinList")
+    expect(router.currentRoute.value.path).toBe("/bulletins")
+  })
+
+  it("/broadcasts/new → 发布公告：仍是 staff 守卫（学生 403，教师放行）", async () => {
+    mockSession("STUDENT")
+    const studentRouter = buildRouter()
+    await studentRouter.push("/broadcasts/new")
+    expect(studentRouter.currentRoute.value.name).toBe("Forbidden")
+    expect(studentRouter.currentRoute.value.query.reason).toBe("staff")
+
+    setActivePinia(createPinia())
+    mockSession("TEACHER")
+    const teacherRouter = buildRouter()
+    await teacherRouter.push("/broadcasts/new")
+    expect(teacherRouter.currentRoute.value.name).toBe("BulletinNew")
+  })
+
+  it("未登录访问旧链接 → 登录页，redirect 指向新地址", async () => {
+    const router = buildRouter()
+    await router.push("/messages/notifications")
+    expect(router.currentRoute.value.name).toBe("Login")
+    expect(router.currentRoute.value.query.redirect).toBe("/bulletins")
+  })
+})
+
 describe("任务与团队路由（W4）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -358,13 +393,7 @@ describe("内容编排 staff 守卫与后台审计（W5）", () => {
     setActivePinia(createPinia())
   })
 
-  it("学生访问 /broadcasts/new 与 /bulletins/:id/edit → /403；管理员放行", async () => {
-    mockSession("STUDENT")
-    const broadcastsRouter = buildRouter()
-    await broadcastsRouter.push("/broadcasts/new")
-    expect(broadcastsRouter.currentRoute.value.name).toBe("Forbidden")
-
-    setActivePinia(createPinia())
+  it("学生访问 /bulletins/:id/edit → /403；管理员放行", async () => {
     mockSession("STUDENT")
     const editRouter = buildRouter()
     await editRouter.push("/bulletins/0193b000-0000-7000-8000-000000000001/edit")
@@ -373,8 +402,8 @@ describe("内容编排 staff 守卫与后台审计（W5）", () => {
     setActivePinia(createPinia())
     mockSession("ADMIN")
     const adminRouter = buildRouter()
-    await adminRouter.push("/broadcasts/new")
-    expect(adminRouter.currentRoute.value.name).toBe("BroadcastCompose")
+    await adminRouter.push("/bulletins/0193b000-0000-7000-8000-000000000001/edit")
+    expect(adminRouter.currentRoute.value.name).toBe("BulletinEdit")
   })
 
   it("旧 /admin/operation-logs 与 /admin/system-configs redirect 到 A11（带 tab）", async () => {

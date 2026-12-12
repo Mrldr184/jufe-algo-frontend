@@ -122,6 +122,11 @@ describe("路由表自洽", () => {
     expect(record?.redirect).toEqual({ path: "/contests", query: { tab: "calendar" } })
   })
 
+  it("已下线页面的旧链接保留 redirect（群发 → 公告，不留空白页）", () => {
+    expect(byPath.get("/messages/notifications")?.redirect).toBe("/bulletins")
+    expect(byPath.get("/broadcasts/new")?.redirect).toBe("/bulletins/new")
+  })
+
   it("导航菜单的每个目标都能 resolve（无死链）", () => {
     const router = createAppRouter(createMemoryHistory())
     const targets = new Set(ALL_ROLES.flatMap((ctx) => navRouteTargets(ctx)))

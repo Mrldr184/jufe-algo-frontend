@@ -1,5 +1,5 @@
 /**
- * 内容域传输层（W5-10 / 06 · 公告 · 私信 · 群发 · 红点）。
+ * 内容域传输层（06 · 公告 · 私信 · 红点）。
  *
  * 契约来源：private.yaml 的 bulletins 段（14 个 operation，tags: [bulletins]）
  * 与生成类型 src/api/gen/types.ts。本层只做「调用生成客户端 + 归一成 {data, problem}」，
@@ -34,15 +34,6 @@ export type MessagesQuery = NonNullable<
   operations["getConversationMessages"]["parameters"]["query"]
 >
 
-/* ---------------- 群发（broadcasts） ---------------- */
-
-export type BroadcastInboxItem = components["schemas"]["BroadcastInboxItem"]
-export type BroadcastsPage = components["schemas"]["BroadcastsPage"]
-export type BroadcastsQuery = NonNullable<operations["getBroadcasts"]["parameters"]["query"]>
-export type Broadcast = components["schemas"]["Broadcast"]
-export type BroadcastCreateRequest = components["schemas"]["BroadcastCreateRequest"]
-export type BroadcastReadResult = components["schemas"]["BroadcastReadResult"]
-
 /* ---------------- 未读红点（content/unread-counts） ---------------- */
 
 export type ContentUnreadCounts = components["schemas"]["ContentUnreadCounts"]
@@ -60,14 +51,6 @@ const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
 const csrf = (): { header: { "X-CSRF-Token": string } } => ({
   header: { "X-CSRF-Token": currentCsrfToken() },
 })
-
-/** 从 Location 里取最后一段作为资源 ID（202/201 的兜底） */
-const idFromLocation = (location: string | null): string => {
-  if (!location) return ""
-  const clean = location.split("?")[0] ?? ""
-  const segments = clean.split("/").filter(Boolean)
-  return segments[segments.length - 1] ?? ""
-}
 
 /* =============================== 公告 =============================== */
 
@@ -189,53 +172,14 @@ export const sendMessage = async (
   return ok(data)
 }
 
-/* =============================== 群发 =============================== */
-
-/** 群发消息中心：缺省 received；staff 传 sent 查看自己发出的（非 staff 403） */
-export const listBroadcasts = async (
-  query: BroadcastsQuery,
-): Promise<ApiResult<BroadcastsPage>> => {
-  const { data, response } = await client.GET("/api/broadcasts", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
-
-/** 创建群发的返回值：202 + Retry-After（建议轮询秒数）+ Location（资源地址） */
-export interface BroadcastCreateResult extends ApiResult<Broadcast> {
-  retryAfter: number
-  locationId: string
-}
-
-/** 发送群发（staff，异步投递）：202 + Location + Retry-After；限流 429 */
-export const createBroadcast = async (
-  body: BroadcastCreateRequest,
-): Promise<BroadcastCreateResult> => {
-  const { data, response } = await client.POST("/api/broadcasts", { params: csrf(), body })
-  const retryAfterHeader = Number(response.headers.get("retry-after"))
-  const retryAfter =
-    Number.isFinite(retryAfterHeader) && retryAfterHeader > 0 ? retryAfterHeader : 5
-  const locationId = idFromLocation(response.headers.get("location"))
-  const problem = problemOf(response, data)
-  if (problem || !data) {
-    return { ...fail(problem ?? toProblem(data, response.status)), retryAfter, locationId }
-  }
-  return { ...ok(data), retryAfter, locationId }
-}
-
-/** 标记群发已读（幂等）：没有我的投递行 404；返回该投递的已读时间 */
-export const markBroadcastRead = async (id: string): Promise<ApiResult<BroadcastReadResult>> => {
-  const { data, response } = await client.PATCH("/api/broadcasts/{id}/read", {
-    params: { path: { id }, ...csrf() },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
-
 /* =============================== 未读红点 =============================== */
 
-/** 内容域未读计数：messages（私信）+ broadcasts（群发投递）+ total */
+/**
+ * 内容域未读计数：messages = 未读私信数。
+ *
+ * 群发（broadcast）已下线：响应里仍可能带 broadcasts/total，前端只用 messages
+ * （见 features/content/notifications.ts 的口径说明）。
+ */
 export const getContentUnreadCounts = async (): Promise<ApiResult<ContentUnreadCounts>> => {
   const { data, response } = await client.GET("/api/content/unread-counts")
   const problem = problemOf(response, data)

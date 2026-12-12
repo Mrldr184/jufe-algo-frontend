@@ -272,10 +272,9 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "私信" },
   },
   {
+    // 群发已从产品下线：旧通知页链接跳到公告页，不留空白页
     path: "/messages/notifications",
-    name: "Notifications",
-    component: () => import("@/pages/content/notifications/NotificationsPage.vue"),
-    meta: { title: "消息中心" },
+    redirect: "/bulletins",
   },
   {
     path: "/messages/:conversationId",
@@ -284,13 +283,9 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "私信" },
   },
   {
+    // 群发已下线：旧发布链接跳到发布公告（目标路由仍走 staff 守卫）
     path: "/broadcasts/new",
-    name: "BroadcastCompose",
-    component: () => import("@/pages/content/broadcasts/BroadcastComposePage.vue"),
-    meta: {
-      requiresRole: "staff",
-      title: "发送群发",
-    },
+    redirect: "/bulletins/new",
   },
 
   /* ---- 全组状态（P30，staff） ---- */

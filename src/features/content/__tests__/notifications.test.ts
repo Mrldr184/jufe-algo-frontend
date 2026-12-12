@@ -1,15 +1,16 @@
 /**
- * W5-10：内容红点 composable（useUnreadCounts）。
+ * 内容红点 composable（useUnreadCounts）。
  *
- * 断言：一次轮询返回 messages / broadcasts / total 三个数；60s 定时；
- * document.hidden 期间暂停（不发请求），恢复可见立即刷新。
+ * 断言：轮询只取私信未读数（群发已下线，响应里的 broadcasts 不计入展示）；
+ * 60s 定时；document.hidden 期间暂停（不发请求），恢复可见立即刷新。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { useUnreadCounts } from "../notifications"
 
-const counts = (messages: number, broadcasts: number) => ({
+/** 契约响应仍带 broadcasts/total（后端下线另做）；前端只认 messages */
+const counts = (messages: number, broadcasts = 0) => ({
   messages,
   broadcasts,
   total: messages + broadcasts,
@@ -34,7 +35,7 @@ describe("useUnreadCounts（内容红点）", () => {
     Reflect.deleteProperty(document, "visibilityState")
   })
 
-  it("每 60s 拉一次未读数，返回三个数；隐藏暂停、恢复可见立即刷新", async () => {
+  it("每 60s 拉一次未读私信；群发计数不计入；隐藏暂停、恢复可见立即刷新", async () => {
     let requests = 0
     let payload = counts(2, 1)
     server.use(
@@ -50,16 +51,16 @@ describe("useUnreadCounts（内容红点）", () => {
 
     expect(requests).toBe(1)
     expect(unread.messages.value).toBe(2)
-    expect(unread.broadcasts.value).toBe(1)
-    expect(unread.total.value).toBe(3)
+    expect(unread.total.value).toBe(2)
     expect(unread.hasUnread.value).toBe(true)
 
-    // 下一轮定时刷新
+    // 下一轮定时刷新：只有群发未读时，红点必须归零（已经没有页面能消费它）
     payload = counts(0, 4)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(requests).toBe(2)
-    expect(unread.total.value).toBe(4)
     expect(unread.messages.value).toBe(0)
+    expect(unread.total.value).toBe(0)
+    expect(unread.hasUnread.value).toBe(false)
 
     // 页面隐藏：下一轮不请求
     setHidden(true)
@@ -104,11 +105,12 @@ describe("useUnreadCounts（内容红点）", () => {
 
     const unread = useUnreadCounts({ autoStart: false })
     await unread.refresh()
-    expect(unread.total.value).toBe(3)
+    expect(unread.messages.value).toBe(1)
+    expect(unread.total.value).toBe(1)
 
     fail = true
     await unread.refresh()
-    expect(unread.total.value).toBe(3)
+    expect(unread.total.value).toBe(1)
     expect(unread.errorText.value).toContain("红点服务暂时不可用")
   })
 })

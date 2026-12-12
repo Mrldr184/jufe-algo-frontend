@@ -1,7 +1,7 @@
 /**
  * 壳（App.vue）：侧栏/账号区、未读红点与导航可见性。
  * - 未登录只给访客入口，不显示未读徽标；
- * - 登录后 messages / broadcasts / total 分别渲染为徽标，超过 99 显示 99+；
+ * - 登录后 messages / total 渲染为徽标（群发已下线，不再有 broadcasts 徽标），超过 99 显示 99+；
  * - 退出登录后徽标与登录态导航一起消失（回到访客入口）。
  * - 轮询生命周期（登录启动 / 退出停止 / 隐藏暂停）由 useUnreadCounts 自己的单测覆盖，
  *   壳测试只断言用户在界面上看得到的结果。
@@ -22,8 +22,6 @@ const unreadState = vi.hoisted(() => ({
   start: vi.fn(),
   stop: vi.fn(),
   messages: { value: 0 },
-  broadcasts: { value: 0 },
-  total: { value: 0 },
 }))
 
 vi.mock("@/features/task", async () => {
@@ -55,15 +53,10 @@ vi.mock("@/features/content", async () => {
   const { computed } = await import("vue")
   return {
     useUnreadCounts: () => ({
-      counts: computed(() => ({
-        messages: unreadState.messages.value,
-        broadcasts: unreadState.broadcasts.value,
-        total: unreadState.total.value,
-      })),
       messages: computed(() => unreadState.messages.value),
-      broadcasts: computed(() => unreadState.broadcasts.value),
-      total: computed(() => unreadState.total.value),
-      hasUnread: computed(() => unreadState.total.value > 0),
+      // 与实现一致：群发下线后社区分组的未读合计 = 私信未读
+      total: computed(() => unreadState.messages.value),
+      hasUnread: computed(() => unreadState.messages.value > 0),
       loading: { value: false },
       errorText: { value: "" },
       started: { value: false },
@@ -119,12 +112,9 @@ describe("壳导航与未读红点（W5）", () => {
     unreadState.start.mockClear()
     unreadState.stop.mockClear()
     unreadState.messages.value = 0
-    unreadState.broadcasts.value = 0
-    unreadState.total.value = 0
   })
 
   it("未登录不显示未读徽标，导航只给访客入口", async () => {
-    unreadState.total.value = 3
     unreadState.messages.value = 3
     const wrapper = mountShell()
     await nextTick()
@@ -134,16 +124,13 @@ describe("壳导航与未读红点（W5）", () => {
     wrapper.unmount()
   })
 
-  it("登录后启动轮询；messages/broadcasts/total 渲染为徽标（>99 显示 99+）", async () => {
+  it("登录后启动轮询；messages/total 渲染为徽标（>99 显示 99+）", async () => {
     unreadState.messages.value = 120
-    unreadState.broadcasts.value = 5
-    unreadState.total.value = 125
     signIn()
     const wrapper = mountShell()
     await nextTick()
     expect(wrapper.find('[data-testid="nav-total-badge"]').text()).toBe("99+")
     expect(wrapper.find('[data-testid="nav-messages-badge"]').text()).toBe("99+")
-    expect(wrapper.find('[data-testid="nav-broadcasts-badge"]').text()).toBe("5")
     wrapper.unmount()
   })
 
@@ -153,12 +140,10 @@ describe("壳导航与未读红点（W5）", () => {
     await nextTick()
     expect(wrapper.find('[data-testid="nav-total-badge"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="nav-messages-badge"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="nav-broadcasts-badge"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
   it("退出登录后未读徽标消失，回到访客入口", async () => {
-    unreadState.total.value = 7
     unreadState.messages.value = 7
     signIn()
     const wrapper = mountShell()
@@ -203,8 +188,6 @@ describe("壳：侧栏折叠（PR1）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     unreadState.messages.value = 0
-    unreadState.broadcasts.value = 0
-    unreadState.total.value = 0
   })
 
   it("分组标题可折叠：点「社区与内容」收起，再点展开", async () => {
@@ -255,7 +238,7 @@ describe("壳：侧栏折叠（PR1）", () => {
     wrapper.unmount()
 
     setActivePinia(createPinia())
-    unreadState.total.value = 7
+    unreadState.messages.value = 7
     signIn()
     const withUnread = mountShell()
     await nextTick()
@@ -269,7 +252,7 @@ describe("壳：侧栏折叠（PR1）", () => {
 describe("壳：底部账号区（PR1）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    unreadState.total.value = 0
+    unreadState.messages.value = 0
   })
 
   it("头像 + 昵称 +「…」打开账号菜单（资料 / 主题 / 退出）", async () => {

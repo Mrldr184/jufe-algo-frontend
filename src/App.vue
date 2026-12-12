@@ -336,7 +336,6 @@ const navSections = computed(() =>
 /* ---------------- 内容红点（W5-10）：未登录不轮询 ---------------- */
 const unread = useUnreadCounts({ autoStart: false })
 const messagesBadge = computed(() => formatUnreadBadge(unread.messages.value))
-const broadcastsBadge = computed(() => formatUnreadBadge(unread.broadcasts.value))
 const totalBadge = computed(() => formatUnreadBadge(unread.total.value))
 const totalUnread = computed(() => unread.total.value)
 
@@ -345,7 +344,6 @@ const BADGE_TESTIDS: Record<NavBadgeKey, string> = {
   task: "task-badge",
   team: "team-badge",
   messages: "nav-messages-badge",
-  broadcasts: "nav-broadcasts-badge",
 }
 const badgeText = (key: NavBadgeKey): string => {
   switch (key) {
@@ -355,8 +353,6 @@ const badgeText = (key: NavBadgeKey): string => {
       return formatUnreadBadge(teamBadge.value)
     case "messages":
       return messagesBadge.value
-    case "broadcasts":
-      return broadcastsBadge.value
   }
 }
 const badgeTestId = (key: NavBadgeKey): string => BADGE_TESTIDS[key]
@@ -368,8 +364,6 @@ const badgeTitle = (key: NavBadgeKey): string => {
       return teamBadge.value + " 条团队待办"
     case "messages":
       return unread.messages.value + " 条未读私信"
-    case "broadcasts":
-      return unread.broadcasts.value + " 条未读群发"
   }
 }
 

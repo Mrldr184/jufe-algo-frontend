@@ -9,7 +9,7 @@
  * - 徽标（badge）只声明「挂在哪个入口」，具体数字由 App.vue 的 composable 提供；
  *   未读数展示格式见 formatUnreadBadge（0 不显示、>99 显示 99+）。
  */
-export type NavBadgeKey = "task" | "team" | "messages" | "broadcasts"
+export type NavBadgeKey = "task" | "team" | "messages"
 
 /** 菜单可见性角色口径（guest 仅未登录时可见） */
 export type NavRole = "guest" | "authenticated" | "staff" | "admin" | "non-teacher"
@@ -70,12 +70,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "favorites", label: "我的收藏", route: "/me/favorites" },
       { key: "bulletins", label: "公告", route: "/bulletins" },
       { key: "messages", label: "私信", route: "/messages", badge: "messages" },
-      {
-        key: "notifications",
-        label: "消息中心",
-        route: "/messages/notifications",
-        badge: "broadcasts",
-      },
     ],
   },
   {
@@ -102,7 +96,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "coach-overview", label: "全组状态", route: "/coach/overview" },
       { key: "culture-review", label: "文化审核", route: "/culture/review" },
       { key: "bulletin-new", label: "发布公告", route: "/bulletins/new" },
-      { key: "broadcast-new", label: "发送群发", route: "/broadcasts/new" },
     ],
   },
   {

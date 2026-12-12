@@ -13,7 +13,7 @@ import {
 } from "./fixtures"
 
 /**
- * W5-14 / W6-07 e2e：W5（CUL / CNT / EXP）三条业务链路的真栈走查。
+ * W5-14 / W6-07 e2e：W5（CUL / EXP）两条业务链路的真栈走查。
  *
  * 真栈口径（与 chain.spec / w4-task-team.spec 一致）：真后端二进制 + 真 PostgreSQL 16 +
  * 真 scs 会话 / CSRF / River worker；本文件不 route.fulfill 任何业务响应，/api 代理只是把
@@ -21,9 +21,9 @@ import {
  *
  * 覆盖：
  *   ① 文化：学生投稿（编辑器）→ 教师审核台通过 → 详情页点赞（计数 0→1，API 复核 PUBLISHED/liked）
- *   ② 群发：教师 /broadcasts/new 发送（202 入队）→ River fan-out → 学生 /messages/notifications
- *      看到未读 → 点开自动标已读（API 复核 read_at + unread-counts 归零）
- *   ③ 导出：学生 /me/exports 创建 USER/CSV → 轮询到 SUCCEEDED → 点下载拿到非空 CSV（BOM+表头）
+ *   ② 导出：学生 /me/exports 创建 USER/CSV → 轮询到 SUCCEEDED → 点下载拿到非空 CSV（BOM+表头）
+ *
+ * 群发（消息中心）已从产品下线，不在覆盖范围。
  *
  * 账号策略（08 §2.2/§2.3：栈只 seed 管理员，没有预置学生/教师）：
  *   beforeAll 里用**真实接口**造数据 —— 管理员 API 登录 → 写教师邀请码配置 →
@@ -60,8 +60,6 @@ const CLASS_NAME = `W5真栈${RUN}`
 const ARTICLE_TITLE = `W5 真栈投稿 ${RUN}`
 const ARTICLE_SUMMARY = "真栈 e2e：投稿 → 审核 → 点赞"
 const ARTICLE_BODY = "## 真栈 e2e 正文\n\n**算法心得**：这条链路真的写进了 PostgreSQL。"
-const BROADCAST_TITLE = `W5 真栈群发 ${RUN}`
-const BROADCAST_BODY = "全体同学：**W5 真栈群发正文**"
 
 interface AdminSetup {
   ctx: APIRequestContext
@@ -313,91 +311,7 @@ test("① 文化：学生编辑器投稿 → 教师审核台通过 → 详情页
   expect(studentErrors.entries, studentErrors.entries.join("\n")).toEqual([])
 })
 
-test("② 群发：教师 /broadcasts/new 发送 → 学生消息中心看到未读 → 自动标已读", async ({
-  page,
-  browser,
-  serverErrors,
-}) => {
-  const studentSession = await newIsolatedPage(browser)
-  const studentErrors = studentSession.serverErrors
-  try {
-    // ---- 段 1：教师发送群发（UI，202 入队 + 轮询 sent 投递） ----
-    await uiLogin(page, TEACHER.username, TEACHER.finalPassword)
-    await page.goto("/broadcasts/new")
-    await expect(page.getByRole("heading", { name: "发送群发消息" })).toBeVisible()
-    await page.getByTestId("broadcast-title").fill(BROADCAST_TITLE)
-    await page.getByTestId("markdown-editor").fill(BROADCAST_BODY)
-    await page.getByTestId("broadcast-submit").click()
-    await expect(page.getByTestId("queued")).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByTestId("queued")).toContainText(BROADCAST_TITLE)
-    await expect(page.getByTestId("delivered")).toBeVisible({ timeout: 30_000 })
-
-    // ---- 段 2：River fan-out 是异步的：先等学生 API 侧真的出现这条投递 ----
-    await expect
-      .poll(
-        async () => {
-          const response = await student.api.get("/api/broadcasts?scope=received&limit=20")
-          if (response.status() !== 200) return `HTTP ${response.status()}`
-          const body = (await response.json()) as {
-            items: Array<{ id: string; title: string; read_at: string | null }>
-          }
-          const row = body.items.find((item) => item.title === BROADCAST_TITLE)
-          if (!row) return "missing"
-          return row.read_at === null ? "unread" : "read"
-        },
-        {
-          message: "群发投递必须由 River worker 落到该学生（202 只是入队，08 §2.14-4）",
-          timeout: 60_000,
-          intervals: [500, 1000, 2000],
-        },
-      )
-      .toBe("unread")
-
-    const beforeRead = await student.api.get("/api/content/unread-counts")
-    await expectStatus(beforeRead, 200, "GET /api/content/unread-counts（读前）")
-    expect((await beforeRead.json()) as { broadcasts: number }).toMatchObject({ broadcasts: 1 })
-
-    // ---- 段 3：学生消息中心看到未读并点开（UI 自动 PATCH 已读） ----
-    await uiLogin(studentSession.page, STUDENT.username, STUDENT.finalPassword)
-    await studentSession.page.goto("/messages/notifications")
-    await expect(studentSession.page.getByRole("heading", { name: "消息中心" })).toBeVisible()
-    const inboxRow = studentSession.page.getByTestId("bc-item").filter({ hasText: BROADCAST_TITLE })
-    await expect(inboxRow).toBeVisible({ timeout: 20_000 })
-    await expect(inboxRow.getByTestId("bc-unread")).toBeVisible()
-
-    await inboxRow.getByRole("link").first().click()
-    await expect(inboxRow.getByTestId("bc-body")).toBeVisible()
-    await expect(inboxRow.getByTestId("bc-body")).toContainText("W5 真栈群发正文")
-    await expect(inboxRow.getByTestId("bc-unread")).toHaveCount(0, { timeout: 20_000 })
-
-    // ---- 段 4：后端事实：read_at 已写、未读计数归零 ----
-    await expect
-      .poll(
-        async () => {
-          const response = await student.api.get("/api/broadcasts?scope=received&limit=20")
-          if (response.status() !== 200) return `HTTP ${response.status()}`
-          const body = (await response.json()) as {
-            items: Array<{ title: string; read_at: string | null }>
-          }
-          const row = body.items.find((item) => item.title === BROADCAST_TITLE)
-          return row?.read_at ?? null
-        },
-        { message: "点开条目后后端 read_at 必须写入", timeout: 20_000 },
-      )
-      .not.toBeNull()
-
-    const afterRead = await student.api.get("/api/content/unread-counts")
-    await expectStatus(afterRead, 200, "GET /api/content/unread-counts（读后）")
-    expect((await afterRead.json()) as { broadcasts: number }).toMatchObject({ broadcasts: 0 })
-  } finally {
-    await studentSession.context.close()
-  }
-
-  expect(serverErrors.entries, serverErrors.entries.join("\n")).toEqual([])
-  expect(studentErrors.entries, studentErrors.entries.join("\n")).toEqual([])
-})
-
-test("③ 导出：学生 /me/exports 创建 USER/CSV → 轮询 SUCCEEDED → 下载非空文件", async ({
+test("② 导出：学生 /me/exports 创建 USER/CSV → 轮询 SUCCEEDED → 下载非空文件", async ({
   page,
   serverErrors,
 }) => {
