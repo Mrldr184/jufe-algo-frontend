@@ -112,7 +112,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "admin-home", label: "后台首页", route: "/dashboard" },
       { key: "admin-users", label: "用户管理", route: "/dashboard/users" },
       { key: "admin-teachers", label: "教师账号", route: "/dashboard/teachers" },
-      { key: "admin-roster", label: "名单导入", route: "/dashboard/roster" },
+      { key: "admin-roster", label: "名单管理", route: "/dashboard/roster" },
       { key: "admin-classes", label: "班级管理", route: "/dashboard/classes" },
       { key: "admin-teams", label: "团队管理", route: "/dashboard/teams" },
       { key: "admin-culture", label: "文化审核", route: "/dashboard/culture" },
