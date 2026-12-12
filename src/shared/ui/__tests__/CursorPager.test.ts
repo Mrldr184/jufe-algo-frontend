@@ -14,28 +14,29 @@ describe("CursorPager（W6-06）", () => {
 
   it("首屏（只有下一页）时上一页禁用、下一页可点，并显示第 1 页", async () => {
     const wrapper = mount(CursorPager, { props: { hasPrev: false, hasNext: true, depth: 1 } })
-    const [prev, next] = wrapper.findAll("button")
-    expect(prev?.attributes("disabled")).toBeDefined()
-    expect(next?.attributes("disabled")).toBeUndefined()
+    const prev = wrapper.get('[data-testid="cursor-prev"]')
+    const next = wrapper.get('[data-testid="cursor-next"]')
+    expect(prev.attributes("disabled")).toBeDefined()
+    expect(next.attributes("disabled")).toBeUndefined()
     expect(wrapper.text()).toContain("第 1 页")
-    await next!.trigger("click")
+    await next.trigger("click")
     expect(wrapper.emitted("next")).toHaveLength(1)
     expect(wrapper.emitted("prev")).toBeUndefined()
   })
 
   it("末页：上一页可点、下一页禁用；disabled 时两个按钮都不可用", async () => {
     const wrapper = mount(CursorPager, { props: { hasPrev: true, hasNext: false, depth: 3 } })
-    const [prev, next] = wrapper.findAll("button")
-    expect(prev?.attributes("disabled")).toBeUndefined()
-    expect(next?.attributes("disabled")).toBeDefined()
-    await prev!.trigger("click")
+    const prev = wrapper.get('[data-testid="cursor-prev"]')
+    const next = wrapper.get('[data-testid="cursor-next"]')
+    expect(prev.attributes("disabled")).toBeUndefined()
+    expect(next.attributes("disabled")).toBeDefined()
+    await prev.trigger("click")
     expect(wrapper.emitted("prev")).toHaveLength(1)
 
     const disabled = mount(CursorPager, {
       props: { hasPrev: true, hasNext: true, depth: 2, disabled: true },
     })
-    for (const button of disabled.findAll("button")) {
-      expect(button.attributes("disabled")).toBeDefined()
-    }
+    expect(disabled.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeDefined()
+    expect(disabled.get('[data-testid="cursor-next"]').attributes("disabled")).toBeDefined()
   })
 })

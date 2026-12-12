@@ -36,14 +36,23 @@
         :value="filters.keyword ?? ''"
         type="search"
         placeholder="输入后回车搜索"
+        data-testid="filter-keyword"
         @keyup.enter="applyKeyword"
         @change="applyKeyword"
       />
     </label>
 
     <div class="acts">
-      <AppButton size="sm" :disabled="loading" @click="$emit('refresh')">刷新</AppButton>
-      <AppButton size="sm" variant="ghost" @click="$emit('reset')">重置筛选</AppButton>
+      <AppButton
+        size="sm"
+        :disabled="loading"
+        data-testid="filter-refresh"
+        @click="$emit('refresh')"
+        >刷新</AppButton
+      >
+      <AppButton size="sm" variant="ghost" data-testid="filter-reset" @click="$emit('reset')"
+        >重置筛选</AppButton
+      >
     </div>
   </div>
 </template>

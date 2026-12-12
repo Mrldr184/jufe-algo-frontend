@@ -65,7 +65,9 @@
       <em v-if="confirmTitle && !matches" class="err">标题不一致，请按原文重新输入</em>
     </div>
     <template #footer>
-      <AppButton size="sm" :disabled="busy" @click="requestClose">取消</AppButton>
+      <AppButton size="sm" :disabled="busy" data-testid="confirm-cancel" @click="requestClose"
+        >取消</AppButton
+      >
       <AppButton
         size="sm"
         variant="danger"

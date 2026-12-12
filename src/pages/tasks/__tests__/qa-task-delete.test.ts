@@ -198,9 +198,7 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
     const wrapper = mountPage()
     await openDeleteDialog(wrapper)
 
-    const cancel = wrapper.findAll("button").find((button) => button.text() === "取消")
-    expect(cancel).toBeTruthy()
-    await cancel!.trigger("click")
+    await wrapper.get('[data-testid="confirm-cancel"]').trigger("click")
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="task-delete-confirm-title"]').exists()).toBe(false),
     )

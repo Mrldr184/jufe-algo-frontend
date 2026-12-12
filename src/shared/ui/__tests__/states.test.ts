@@ -39,11 +39,15 @@ describe("五态组件（F05）", () => {
   it("NoPermission 透传文案与两个出口（插槽）", () => {
     const wrapper = mount(NoPermission, {
       props: { title: "NP-1", description: "NP-D" },
-      slots: { default: "<a>出口一</a><a>出口二</a>" },
+      slots: {
+        default: '<a data-testid="exit-back">出口一</a><a data-testid="exit-home">出口二</a>',
+      },
     })
     expect(wrapper.text()).toContain("NP-1")
     expect(wrapper.text()).toContain("NP-D")
-    expect(wrapper.findAll("a")).toHaveLength(2)
+    // 两个出口都可点：一个返回、一个回首页（具体文案由调用方决定）
+    expect(wrapper.get('[data-testid="exit-back"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="exit-home"]').exists()).toBe(true)
   })
 
   it("LongText 把完整文本放进 title", () => {
@@ -64,9 +68,8 @@ describe("AppButton / AppPagination / AppTable（F06）", () => {
 
   it("AppPagination 边界禁用且只派发合法页码", async () => {
     const wrapper = mount(AppPagination, { props: { page: 1, totalPages: 3 } })
-    const [prev, next] = wrapper.findAll("button")
-    expect(prev?.attributes("disabled")).toBeDefined()
-    await next?.trigger("click")
+    expect(wrapper.get('[data-testid="page-prev"]').attributes("disabled")).toBeDefined()
+    await wrapper.get('[data-testid="page-next"]').trigger("click")
     expect(wrapper.emitted("update:page")?.[0]).toEqual([2])
   })
 

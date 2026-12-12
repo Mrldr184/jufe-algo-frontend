@@ -104,20 +104,31 @@ describe("任务表单（qa：班级分组 + payload 契约）", () => {
       expect(wrapper.find('[data-testid="target-class-c-admin-2202"]').exists()).toBe(true),
     )
 
-    const groupIds = wrapper
-      .findAll('[data-testid^="target-class-group-"]')
-      .map((group) => group.attributes("data-testid"))
-    expect(groupIds).toEqual(["target-class-group-ADMIN", "target-class-group-ELECTIVE"])
+    const groups = wrapper.findAll('[data-testid^="target-class-group-"]')
+    // 行政班在前、选课班在后；每个分组只放本类型的班（段内沿用后端顺序）
+    expect(groups.map((group) => group.attributes("data-class-type"))).toEqual([
+      "ADMIN",
+      "ELECTIVE",
+    ])
 
-    const adminGroup = wrapper.get('[data-testid="target-class-group-ADMIN"]').text()
-    expect(adminGroup).toContain("2202 班")
-    expect(adminGroup).toContain("2203 班")
-    expect(adminGroup).not.toContain("数据结构选课班")
+    const adminOptions = wrapper
+      .get('[data-testid="target-class-group-ADMIN"]')
+      .findAll('[data-testid^="target-class-"]')
+      .map((option) => option.attributes("data-testid"))
+    expect(adminOptions).toEqual([
+      "target-class-" + ADMIN_CLASS.id,
+      "target-class-" + ADMIN_CLASS_2.id,
+    ])
 
-    const electiveGroup = wrapper.get('[data-testid="target-class-group-ELECTIVE"]').text()
-    expect(electiveGroup).toContain("数据结构选课班")
-    expect(electiveGroup).not.toContain("2202 班")
-    expect(electiveGroup).not.toContain("2203 班")
+    const electiveOptions = wrapper
+      .get('[data-testid="target-class-group-ELECTIVE"]')
+      .findAll('[data-testid^="target-class-"]')
+      .map((option) => option.attributes("data-testid"))
+    expect(electiveOptions).toEqual(["target-class-" + ELECTIVE_CLASS.id])
+    // 班级名来自接口数据（不是前端硬编码）
+    expect(wrapper.get('[data-testid="target-class-group-ADMIN"]').text()).toContain(
+      ADMIN_CLASS.name,
+    )
     wrapper.unmount()
   })
 
@@ -161,7 +172,11 @@ describe("任务表单（qa：班级分组 + payload 契约）", () => {
     )
     await wrapper.get('[data-testid="target-class-c-admin-2202"]').trigger("change")
     await wrapper.get('[data-testid="target-class-c-elective-ds"]').trigger("change")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("已选 2 个对象"))
+    await vi.waitFor(() =>
+      expect(wrapper.get('[data-testid="target-selected-count"]').attributes("data-count")).toBe(
+        "2",
+      ),
+    )
 
     await wrapper.get('[data-testid="task-title"]').setValue("第 13 周训练任务")
     await wrapper.get('[data-testid="task-add-count"]').trigger("click")
