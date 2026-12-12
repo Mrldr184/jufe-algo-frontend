@@ -62,14 +62,20 @@ export const useAuthStore = defineStore("auth", () => {
     mustChangePassword.value = false
   }
 
-  /** 登录：POST /api/auth/session（用户名/密码明文走 TLS，无客户端预哈希 —— ADR-017） */
-  const login = async (username: string, password: string): Promise<Problem | null> => {
+  /**
+   * 登录：POST /api/auth/session（用户名/密码明文走 TLS，无客户端预哈希 —— ADR-017）。
+   * remember（ADR-030，默认 true）：true 下发持久 Cookie（关浏览器再开仍登录，最长 30 天）；
+   * false 保持会话级 Cookie（关浏览器即失效，公用电脑用这个）。
+   */
+  const login = async (
+    username: string,
+    password: string,
+    remember = true,
+  ): Promise<Problem | null> => {
     loading.value = true
     lastError.value = null
     const { data, response } = await client.POST("/api/auth/session", {
-      // remember 由契约要求（会话级 Cookie vs 持久 Cookie）；登录页的「记住我」入口另立改动，
-      // 在它落地前一律按会话级提交，与现状行为一致。
-      body: { username, password, remember: false },
+      body: { username, password, remember },
     })
     loading.value = false
     const problem = problemOf(response, data)
