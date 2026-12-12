@@ -81,6 +81,11 @@ OJ 平台品牌色（只用于色点、去刷题菜单图标、平台明细，**
 | `--oj-leetcode`   | `#f59e0b` | 力扣       |
 | `--oj-qoj`        | `#7c3aed` | QOJ        |
 
+称号徽章色（跨主题一致，只用于排行榜称号，不参与主题换肤；数值见 `src/assets/css/theme.css`）：
+
+- 成长称号对齐 Codeforces 段位色阶：`--title-gray` → `--title-green` → `--title-cyan` → `--title-blue` → `--title-violet` → `--title-orange` → `--title-red`，最高级 `--title-black`（黑红）。
+- 角色称号专用：`--title-gold` / `--title-gold-ink`（管理员）、`--title-ice`（教师）、`--title-jade`（助教）；辅助色 `--title-deep`、`--title-ink`、`--title-red-ink`。
+
 ### 2.4 「酱菜红」取色来源（2026-12-04 实测江财各站 CSS 规则）
 
 | 站点                         | 取到的红                                                             | 备注                     |

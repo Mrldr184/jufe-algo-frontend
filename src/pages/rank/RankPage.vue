@@ -35,6 +35,37 @@
             <option value="WEEK">本周</option>
           </select>
         </label>
+
+        <div class="fld display-fld">
+          <span>称号展示</span>
+          <div class="seg-tabs" role="group" aria-label="称号展示方式">
+            <button
+              type="button"
+              class="t"
+              :class="{ on: display === 'badge' }"
+              @click="setDisplay('badge')"
+            >
+              徽章
+            </button>
+            <button
+              type="button"
+              class="t"
+              :class="{ on: display === 'title' }"
+              @click="setDisplay('title')"
+            >
+              称号
+            </button>
+          </div>
+        </div>
+
+        <div class="fld">
+          <span>佩戴称号</span>
+          <TitlePicker
+            :options="availableOptions"
+            :selected="preferredTitle ? (preferred ?? null) : null"
+            @change="onPreferred"
+          />
+        </div>
       </div>
     </div>
 
@@ -54,6 +85,9 @@
           :rows="rows as unknown as Record<string, unknown>[]"
           :loading="loading"
           :error-text="cursorError ? '' : errorText"
+          :display="display"
+          :my-user-id="auth.user?.id ?? ''"
+          :preferred-title="preferredTitle"
           @retry="refresh"
         >
           <template #empty>
@@ -91,7 +125,18 @@
  */
 import { computed, onMounted, ref } from "vue"
 import { ExportDialog } from "@/features/exports"
-import { RankingTable, useRankings } from "@/features/rank"
+import {
+  RankingTable,
+  TitlePicker,
+  availableTitleOptions,
+  readTitleDisplay,
+  readTitlePreference,
+  titleForKey,
+  useRankings,
+  writeTitleDisplay,
+  writeTitlePreference,
+  type TitleDisplay,
+} from "@/features/rank"
 import AppButton from "@/shared/ui/AppButton.vue"
 import CursorPager from "@/shared/ui/CursorPager.vue"
 import PageHeader from "@/shared/ui/PageHeader.vue"
@@ -104,6 +149,27 @@ const auth = useAuthStore()
 /** 班级导出入口：助教 / 管理员 / 教师可见（教师可导出班级，无 OJ 自身数据） */
 const canExport = computed(() => auth.isStaff)
 const exportOpen = ref(false)
+
+/** 称号展示偏好：徽章 / 称号（本地存储，待后端提供偏好字段） */
+const display = ref<TitleDisplay>(readTitleDisplay())
+const setDisplay = (value: TitleDisplay): void => {
+  display.value = value
+  writeTitleDisplay(value)
+}
+
+/** 佩戴的称号（只能选已解锁的）；本期只影响自己那行，待后端下发用户称号字段 */
+const preferred = ref<string | null>(readTitlePreference())
+/** 自己在本榜的刷题数（用于解锁判定）；榜上没有自己按 0 处理 */
+const myScore = computed(() => {
+  const mine = rows.value.find((row) => String(row.user_id ?? "") === (auth.user?.id ?? ""))
+  return mine ? Number(mine.score ?? 0) : 0
+})
+const availableOptions = computed(() => availableTitleOptions(auth.role ?? "", myScore.value))
+const preferredTitle = computed(() => titleForKey(preferred.value, auth.role ?? "", myScore.value))
+const onPreferred = (value: string | null): void => {
+  preferred.value = value
+  writeTitlePreference(value)
+}
 
 const {
   scope,
@@ -170,6 +236,9 @@ onMounted(() => {
   font-size: 12px;
   color: var(--ink-2);
   min-width: 140px;
+}
+.display-fld {
+  min-width: 160px;
 }
 select {
   height: 34px;
