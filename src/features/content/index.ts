@@ -1,26 +1,17 @@
 /** features/content 公共出口（pages 只能从这里引用内容域） */
 export {
-  createBroadcast,
   createBulletin,
   createConversation,
   deleteBulletin,
   getBulletin,
   getContentUnreadCounts,
-  listBroadcasts,
   listBulletins,
   listConversations,
   listMessages,
-  markBroadcastRead,
   markConversationRead,
   sendMessage,
   updateBulletin,
   type ApiResult,
-  type Broadcast,
-  type BroadcastCreateRequest,
-  type BroadcastInboxItem,
-  type BroadcastReadResult,
-  type BroadcastsPage,
-  type BroadcastsQuery,
   type Bulletin,
   type BulletinCreateRequest,
   type BulletinListItem,
@@ -38,9 +29,6 @@ export {
   type MessagesQuery,
 } from "./api"
 export {
-  BROADCAST_BODY_MAX,
-  BROADCAST_SCOPE_TEXT,
-  BROADCAST_TITLE_MAX,
   BULLETIN_CONTENT_MAX,
   BULLETIN_TITLE_MAX,
   MESSAGE_MAX_LENGTH,
@@ -49,9 +37,7 @@ export {
   formatDateTime,
   formatShortDateTime,
   previewText,
-  type BroadcastScope,
 } from "./format"
 export { useBulletinDetail, useBulletinEditor, useBulletinList } from "./useBulletins"
 export { useMessages } from "./useMessages"
-export { useBroadcastCompose, useBroadcastInbox } from "./useBroadcasts"
 export { useUnreadCounts, type UseUnreadCountsOptions } from "./notifications"

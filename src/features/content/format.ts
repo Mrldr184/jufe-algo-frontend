@@ -1,5 +1,5 @@
 /**
- * 内容域展示口径（公告 / 私信 / 群发）。
+ * 内容域展示口径（公告 / 私信）。
  *
  * 时间一律按 Asia/Shanghai 展示（后端返回 RFC 3339，带 Z 或偏移），
  * 禁止用 toLocaleString 让浏览器时区参与；文案中文。
@@ -55,7 +55,7 @@ export const formatConversationTime = (value: unknown, now: Date = new Date()): 
   return parts.year + "-" + padTwo(parts.month) + "-" + padTwo(parts.day)
 }
 
-/** 消息/群发预览：折叠空白并截断（服务端私信预览最多 80 字，这里只做展示兜底） */
+/** 会话预览：折叠空白并截断（服务端私信预览最多 80 字，这里只做展示兜底） */
 export const previewText = (value: unknown, maxLength = 80): string => {
   const text = String(value ?? "")
     .replace(/\s+/g, " ")
@@ -72,15 +72,3 @@ export const MESSAGE_MAX_LENGTH = 2000
 /** 公告标题 / 正文字数上限（契约：title 1..200、content_md 1..200000） */
 export const BULLETIN_TITLE_MAX = 200
 export const BULLETIN_CONTENT_MAX = 200000
-
-/** 群发标题 / 正文字数上限（契约：title 1..200、body 1..20000） */
-export const BROADCAST_TITLE_MAX = 200
-export const BROADCAST_BODY_MAX = 20000
-
-/** 群发范围（received=我收到的；sent=我发出的，仅 staff） */
-export type BroadcastScope = "received" | "sent"
-
-export const BROADCAST_SCOPE_TEXT: Record<BroadcastScope, string> = {
-  received: "我收到的",
-  sent: "我发出的",
-}

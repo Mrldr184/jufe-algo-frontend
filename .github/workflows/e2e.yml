@@ -5,7 +5,7 @@
 # 放进 ci.yml 的 PR 档会让每次推送都跑分钟级真栈；按 04 §9 归 nightly + 手动触发。
 #
 # 覆盖：e2e/chain.spec.ts（W2/W3 主链路）、e2e/w4-task-team.spec.ts（W4 任务/团队）、
-#       e2e/w5-content-export.spec.ts（W5 文化 / 群发 / 导出）。
+#       e2e/w5-content-export.spec.ts（W5 文化 / 导出）。
 # 这不是 mock 验收：浏览器真登录、真写 PG、真走 River 异步作业；任何一步红了就是红了。
 #
 # 后端 ref：**不写死 main**，与 ci.yml 共用同一个解析器

@@ -1,10 +1,9 @@
 /**
- * 内容域未读红点（W5-10）：**供壳（f-shell）顶栏/侧栏红点使用**，不在页面里自造轮询。
+ * 内容域未读红点：**供壳（f-shell）侧栏红点使用**，不在页面里自造轮询。
  *
- * 口径（契约 GET /api/content/unread-counts）：
- * - messages：receiver=me 且 read_at IS NULL 的私信数；
- * - broadcasts：user_id=me 且 read_at IS NULL 的群发投递数；
- * - total = messages + broadcasts（服务端实时计数，前端只展示）。
+ * 口径（契约 GET /api/content/unread-counts）：messages = receiver=me 且 read_at IS NULL 的私信数。
+ * 群发（broadcast）已从产品下线：响应里仍可能带 broadcasts，但前端不展示、也不计入侧栏徽标
+ * —— 已经没有页面能消费它，显示出来只会是点不掉的红点。
  *
  * 轮询策略：
  * - 默认 60s 拉一次；组件卸载自动停；
@@ -12,7 +11,7 @@
  * - 对外提供 refresh()（页面/壳在发送、标已读后可主动校正红点）。
  */
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref } from "vue"
-import { getContentUnreadCounts, type ContentUnreadCounts } from "./api"
+import { getContentUnreadCounts } from "./api"
 import { problemMessage } from "@/shared/api/problem"
 
 export interface UseUnreadCountsOptions {
@@ -22,13 +21,12 @@ export interface UseUnreadCountsOptions {
   autoStart?: boolean
 }
 
-const ZERO: ContentUnreadCounts = { messages: 0, broadcasts: 0, total: 0 }
-
 export const useUnreadCounts = (options: UseUnreadCountsOptions = {}) => {
   const intervalMs = Math.max(1000, options.intervalMs ?? 60_000)
   const autoStart = options.autoStart !== false
 
-  const counts = ref<ContentUnreadCounts>({ ...ZERO })
+  /** 未读私信数（社区分组当前唯一的未读来源） */
+  const messages = ref(0)
   const loading = ref(false)
   const errorText = ref("")
   const started = ref(false)
@@ -37,10 +35,9 @@ export const useUnreadCounts = (options: UseUnreadCountsOptions = {}) => {
   let timer: ReturnType<typeof setTimeout> | null = null
   let visibilityBound = false
 
-  const messages = computed(() => counts.value.messages)
-  const broadcasts = computed(() => counts.value.broadcasts)
-  const total = computed(() => counts.value.total)
-  const hasUnread = computed(() => counts.value.total > 0)
+  /** 社区分组徽标：群发下线后只剩私信，「未读合计」就是私信未读 */
+  const total = computed(() => messages.value)
+  const hasUnread = computed(() => messages.value > 0)
 
   const clearTimer = (): void => {
     if (timer !== null) {
@@ -63,12 +60,7 @@ export const useUnreadCounts = (options: UseUnreadCountsOptions = {}) => {
       return
     }
     errorText.value = ""
-    const data = result.data
-    counts.value = {
-      messages: Math.max(0, Number(data?.messages) || 0),
-      broadcasts: Math.max(0, Number(data?.broadcasts) || 0),
-      total: Math.max(0, Number(data?.total) || 0),
-    }
+    messages.value = Math.max(0, Number(result.data?.messages) || 0)
   }
 
   const schedule = (): void => {
@@ -140,9 +132,7 @@ export const useUnreadCounts = (options: UseUnreadCountsOptions = {}) => {
   }
 
   return {
-    counts,
     messages,
-    broadcasts,
     total,
     hasUnread,
     loading,

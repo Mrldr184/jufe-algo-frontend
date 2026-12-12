@@ -1,5 +1,5 @@
 /**
- * 内容域单测 fixtures（公告 / 私信 / 群发）。
+ * 内容域单测 fixtures（公告 / 私信）。
  *
  * 只放本域数据；problem+json 构造器复用 @/test/msw/handlers 的 problemResponse
  * （不往 src/test 里加东西：那里放跨域共享的测试资产）。
@@ -120,44 +120,3 @@ export const messagesPage = (
   next,
   last: next ?? "/api/conversations/" + CONVERSATION_UNREAD.id + "/messages?limit=30",
 })
-
-/* ---------------- 群发 ---------------- */
-
-export const BROADCAST_UNREAD = {
-  id: "01930000-0000-7000-8000-000000040001",
-  title: "本周训练安排",
-  body: "**周六下午两点** 在机房集合，带上笔记本。",
-  author_id: SELF_USER_ID,
-  author_name: "李老师",
-  created_at: "2026-12-08T02:00:00Z",
-  read_at: null,
-}
-
-export const BROADCAST_READ = {
-  ...BROADCAST_UNREAD,
-  id: "01930000-0000-7000-8000-000000040002",
-  title: "机房维护通知",
-  read_at: "2026-12-07T02:00:00Z",
-}
-
-export const broadcastsPage = (
-  items: Record<string, unknown>[] = [BROADCAST_UNREAD, BROADCAST_READ],
-  next: string | null = null,
-) => ({
-  items,
-  self: "/api/broadcasts?scope=received&limit=20",
-  first: "/api/broadcasts?scope=received&limit=20",
-  prev: null,
-  next,
-  last: next ?? "/api/broadcasts?scope=received&limit=20",
-})
-
-/** 202 返回的群发记录（POST /api/broadcasts） */
-export const BROADCAST_CREATED = {
-  id: "01930000-0000-7000-8000-000000040009",
-  author_id: SELF_USER_ID,
-  author_name: "李老师",
-  title: "周末集训通知",
-  body: "周日 9:00 开始，地点待定。",
-  created_at: "2026-12-08T04:00:00Z",
-}
