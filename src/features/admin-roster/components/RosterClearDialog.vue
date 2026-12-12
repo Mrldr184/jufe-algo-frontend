@@ -10,7 +10,7 @@
     <div class="body">
       <ErrorState v-if="errorText" title="执行失败" :message="errorText" @retry="submit" />
 
-      <div class="row">
+      <div class="form-row">
         <label class="fld">
           <span>名单类型</span>
           <select v-model="kind" data-testid="roster-clear-kind" :disabled="busy">
@@ -287,10 +287,12 @@ const submit = async (): Promise<void> => {
   flex-direction: column;
   gap: 10px;
 }
-.row {
+/* 表单行：不要用全局列表行 .row（44px 高 + 下边框会把控件压出线） */
+.form-row {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 .fld {
   display: flex;

@@ -23,6 +23,9 @@
           <dd class="num" data-testid="import-unchanged">{{ item.unchanged_rows }}</dd>
         </div>
       </dl>
+      <p class="tips">
+        计数只含名单行：新建班级、恢复已认领账号的班级归属与姓名同步不计入这三项；整批失败的行不写库。
+      </p>
       <p v-if="item.status === 'FAILED' && item.error_message" class="err">
         {{ item.error_message }}
       </p>
@@ -81,6 +84,11 @@ defineEmits<{ dismiss: [] }>()
   font-size: 12px;
   color: var(--bad);
   overflow-wrap: anywhere;
+}
+.tips {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-3);
 }
 .acts {
   display: flex;

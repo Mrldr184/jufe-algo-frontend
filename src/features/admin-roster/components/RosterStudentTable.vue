@@ -3,6 +3,16 @@
     <div class="card-h">
       <div class="card-t">学生名单</div>
       <div class="card-s">名单是学号 / 姓名的唯一来源；这里可以逐行纠正、也可以按班型批量清空</div>
+      <div class="r">
+        <AppButton
+          size="sm"
+          variant="primary"
+          data-testid="roster-student-create"
+          @click="$emit('create')"
+        >
+          新增学生
+        </AppButton>
+      </div>
     </div>
     <div class="card-b">
       <div class="filters">
@@ -185,6 +195,7 @@ const emit = defineEmits<{
   edit: [student: RosterStudent]
   remove: [student: RosterStudent]
   clear: []
+  create: []
 }>()
 
 const columns: TableColumn[] = [
