@@ -8,9 +8,9 @@
 #       e2e/w5-content-export.spec.ts（W5 文化 / 群发 / 导出）。
 # 这不是 mock 验收：浏览器真登录、真写 PG、真走 River 异步作业；任何一步红了就是红了。
 #
-# 后端 ref：**不写死 refactor/greenfield**，与 ci.yml 共用同一个解析器
-# （.github/scripts/resolve-contract.sh --ref-only），回退链见脚本头。这样 feature 分支
-# 能在后端无同名分支时拿到 greenfield 开发线，而不是 checkout 失败或拿到 v1 冻结线。
+# 后端 ref：**不写死 main**，与 ci.yml 共用同一个解析器
+# （.github/scripts/resolve-contract.sh --ref-only），回退链见脚本头。这样 dev/* 分支
+# 在后端无同名分支时仍能拿到 main 上的契约，而不是 checkout 失败。
 #
 # 约定：action 精确 tag；禁止 continue-on-error / || true / 放宽断言（04 §9）。
 # 前端 webServer 由 playwright.config.ts 在当前进程里托管（E2E_WEB_SERVER=1），
@@ -28,8 +28,8 @@ on:
       contract_fallbacks:
         description: "排障用：覆盖回退链（逗号/空格分隔）"
         required: false
-        # 默认链：先 greenfield 开发线，main 只作最后兜底。
-        default: "refactor/greenfield,main"
+        # 默认链：同名分支优先、main 兜底。
+        default: "main"
   schedule:
     # nightly：UTC 19:00 = Asia/Shanghai 次日 03:00，错开后端 nightly(18:00Z) / 前端 nightly(18:30Z)。
     - cron: "0 19 * * *"
@@ -77,13 +77,13 @@ jobs:
       - name: Checkout frontend
         uses: actions/checkout@v4
 
-      # 与 ci.yml 同一个解析器：显式 input → 同名分支 → refactor/greenfield → main。
+      # 与 ci.yml 同一个解析器：显式 input → 同名分支 → main。
       # --ref-only：e2e 要的是整个后端仓，契约 bundle 由 ci.yml 负责。
       - name: Resolve backend ref
         id: contract
         env:
           CONTRACT_REF: ${{ inputs.contract_ref }}
-          CONTRACT_FALLBACK_REFS: ${{ inputs.contract_fallbacks || 'refactor/greenfield,main' }}
+          CONTRACT_FALLBACK_REFS: ${{ inputs.contract_fallbacks || 'main' }}
         run: bash .github/scripts/resolve-contract.sh --ref-only
 
       # 真栈的另一半：后端仓 ref 来自上一步（不写死）。两仓同属一个 owner 且为公开仓，

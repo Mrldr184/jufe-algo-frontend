@@ -1,7 +1,8 @@
 # 维护用：按用例名更新 Linux 截图基线（只由 e2e/visual/update-grep.txt 变更触发，不参与 PR 门禁）
 #
-# 为什么不用 workflow_dispatch：本仓默认分支是 main，而 greenfield 在 refactor/greenfield；
-# GitHub 只允许 dispatch 默认分支上存在的 workflow（实测 404），因此改用「标记文件 push」触发。
+# 主路径是「标记文件 push」：workflow_dispatch 只对默认分支（main）上已存在的 workflow 生效，
+# 而基线更新通常随某个 PR 的分支一起做，所以用 update-grep.txt 的 push 触发；
+# workflow_dispatch 仍保留，供在默认分支上手动补跑。
 #
 # 用法：
 #   1. 把用例名写进 e2e/visual/update-grep.txt（例如 admin-users|me-favorites）并 push
@@ -13,7 +14,7 @@ name: Update Visual Baselines
 
 on:
   push:
-    branches: [main, refactor/greenfield]
+    branches: [main, "dev/**"]
     paths:
       - "e2e/visual/update-grep.txt"
   workflow_dispatch:

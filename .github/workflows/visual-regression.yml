@@ -3,7 +3,7 @@
 # 与 ci.yml 分开：CI 只跑 lint/format/test/build；浏览器任务单独一个 workflow，
 # 避免拖慢主门禁，也便于按需重跑。
 #
-# 触发：main / refactor/greenfield 的 push 与 PR。
+# 触发：main 与 dev/** 的 push 与 PR。
 # 内容：chromium 下跑 playwright.visual.config.ts（2 viewport × 3 主题 × 路由清单），
 #      含 axe 可访问性扫描（serious/critical 阈值）与截图基线。
 #
@@ -18,9 +18,9 @@ name: Visual Regression
 
 on:
   push:
-    branches: [main, refactor/greenfield]
+    branches: [main, "dev/**"]
   pull_request:
-    branches: [main, refactor/greenfield]
+    branches: [main, "dev/**"]
   workflow_dispatch:
     inputs:
       grep:

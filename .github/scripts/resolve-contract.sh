@@ -2,17 +2,15 @@
 # =============================================================================
 # .github/scripts/resolve-contract.sh — 跨仓 OpenAPI 契约解析（**唯一实现**）
 #
-# 背景：前端 src/api/gen/types.ts 是后端 api/openapi/root.yaml 的生成物；W7 workstream
-# 分支在后端仓通常没有同名分支。历史实现把「同名分支 -> main」写死在 ci.yml 里，
-# 而 main 是 v1 冻结线、没有 api/openapi/，所以 feature 分支必红
-# （.contract/api/openapi/root.yaml does not exist）。
+# 背景：前端 src/api/gen/types.ts 是后端 api/openapi/root.yaml 的生成物。GitHub Flow 下
+# 特性分支是短期 dev/<主题>，后端仓通常没有同名分支；main 是唯一长期分支，带 api/openapi/。
+# 历史实现默认回退到已停用的 refactor/greenfield，短分支会拿到旧契约、CI 必红。
 #
 # 回退链（按序探测；只有该 ref 上**存在** api/openapi/root.yaml 才会被采用）：
 #   1. 显式 --ref / CONTRACT_REF（workflow_dispatch 的 contract_ref 输入）
 #   2. 同名分支（PR: GITHUB_HEAD_REF；分支 push / dispatch: GITHUB_REF_NAME）
-#   3. refactor/greenfield（greenfield 开发线）
-#   4. main（v1 冻结线，**只作最后兜底**；没有契约时不会命中，会在错误里列出）
-#   workflow_dispatch 不填 contract_ref 时即走 2→3→4 自动链；fallback 列表接受逗号/空格分隔。
+#   3. main（唯一长期分支；没有契约时不会命中，会在错误里列出）
+#   workflow_dispatch 不填 contract_ref 时即走 2→3 自动链；fallback 列表接受逗号/空格分隔。
 #
 # 输出：
 #   - 默认（materialize）模式：把 api/openapi/ 复制到 --dest（默认 .contract），再用
@@ -42,8 +40,8 @@ mode="materialize"
 dest=".contract"
 explicit_ref="${CONTRACT_REF:-}"
 same_name_ref="${CONTRACT_SAME_NAME:-${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-}}}"
-fallbacks="${CONTRACT_FALLBACK_REFS:-refactor/greenfield main}"
-# workflow_dispatch 的 input 用逗号分隔（refactor/greenfield,main）；本地/HTTP 沿用空格分隔。
+fallbacks="${CONTRACT_FALLBACK_REFS:-main}"
+# workflow_dispatch 的 input 用逗号分隔（如 a,b）；本地/HTTP 沿用空格分隔。
 fallbacks="${fallbacks//,/ }"
 
 usage() { sed -n '2,31p' "$0"; }
