@@ -1614,7 +1614,9 @@ export interface paths {
      *     权限：作者本人或 staff（助教/教师/管理员），其他人 403 PERMISSION_DENIED。鉴权先于标题比对，
      *     无权者拿不到 422（不泄露标题是否匹配）。任何状态都可删（DRAFT/PENDING/REJECTED/PUBLISHED/ARCHIVED）；
      *     ARCHIVED 是历史状态，本接口不再产生它。
-     *     confirm_title 必须与文章标题（去首尾空白）完全一致，否则 422 UNPROCESSABLE（防误触，与 deleteTask 同口径）。
+     *     confirm_title 为二次确认（防误触，与 deleteTask 同口径）：服务端要求它必须与文章标题（去首尾空白）
+     *     完全一致，缺失或不一致一律 422 UNPROCESSABLE 且不删除。该参数在契约里声明为 optional（过渡期
+     *     不新增必填参数），服务端强制语义不变。
      *     重复删除同一 id 返回 404 NOT_FOUND（硬删除无残留行，不做 204 幂等）。
      */
     delete: operations["deleteCultureArticle"]
@@ -1966,6 +1968,71 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/broadcasts": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 群发消息中心
+     * @deprecated
+     * @description 缺省 scope=received：返回**投递给我**的群发（join broadcast_deliveries，含本条 delivery 的 read_at），
+     *     **已下线（deprecated 过渡保留）**：消息中心整体下线，前端不再调用本接口；为不引入新的破坏性契约变更，operation 暂以 deprecated 保留，下个版本删除。
+     *     排序 (read_at IS NULL) DESC, broadcasts.created_at DESC, id DESC（未读优先、再按时间倒序），
+     *     游标分页、不返回 total。
+     *     staff（broadcast.send）传 scope=sent 查看自己发出的群发（author_id=me），排序 broadcasts.created_at DESC, id DESC；
+     *     非 staff 传 scope=sent 返回 403 PERMISSION_DENIED。sent 结果的 read_at 恒为 null（该字段只表达接收方已读）。
+     *     投递由异步作业写入：刚创建（202）的群发可能暂时不在 received 结果里，轮询本接口观察。
+     */
+    get: operations["getBroadcasts"]
+    put?: never
+    /**
+     * 发送群发（staff，异步投递）
+     * @deprecated
+     * @description 仅 broadcast.send（助教/管理员/教师）可发，学生 403 PERMISSION_DENIED（08 §0.1）。当前没有配额限制；
+     *     **已下线（deprecated 过渡保留）**：消息中心整体下线，前端不再调用本接口；为不引入新的破坏性契约变更，operation 暂以 deprecated 保留，下个版本删除。
+     *     同一事务内写 broadcasts（author_name 快照）并投递
+     *     River 作业；作业为该广播给**执行时 ACTIVE 的用户**写 broadcast_deliveries
+     *     （PK(broadcast_id,user_id)，ON CONFLICT DO NOTHING，重跑幂等、不重复投递）。
+     *     接口立即返回 202 + Location: /api/broadcasts/{id} + Retry-After，不等投递完成；
+     *     客户端轮询 GET /api/broadcasts?scope=sent 观察自己发出的群发。
+     *     本接口不使用 Idempotency-Key（00 §5.4 仅导出与插件 claim 使用幂等键），重复提交会创建多条群发。
+     */
+    post: operations["postBroadcast"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/broadcasts/{id}/read": {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description 群发 UUIDv7（broadcasts.id）。 */
+        id: string
+      }
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /**
+     * 标记群发已读
+     * @deprecated
+     * @description 把我对这条群发的 delivery 置 read_at=now()。没有我的投递行（群发不存在、未投递给我、或已随删号清除）
+     *     **已下线（deprecated 过渡保留）**：消息中心整体下线，前端不再调用本接口；为不引入新的破坏性契约变更，operation 暂以 deprecated 保留，下个版本删除。
+     *     一律 404 NOT_FOUND；已读时重复调用幂等，返回原 read_at 且不改变时间。返回 200 + 该投递的已读时间。
+     */
+    patch: operations["patchBroadcastRead"]
+    trace?: never
+  }
   "/api/content/unread-counts": {
     parameters: {
       query?: never
@@ -1978,8 +2045,9 @@ export interface paths {
      * @description 侧栏一个红点用：messages = receiver=me 且 read_at IS NULL 的私信数；
      *     broadcasts = user_id=me 且 read_at IS NULL 的群发投递数；total = messages + broadcasts。
      *     全部为服务端实时计数（恒 ≥0）。
-     *     群发（消息中心）已下线（08 §2.14）：本接口保留，但 broadcasts 只可能反映历史投递行，
-     *     新登录用户恒为 0；前端不应再为 broadcasts 渲染红点。
+     *     群发（消息中心）已从产品下线（08 §2.14，前端无入口）；其三个 operation 仅以 deprecated
+     *     过渡保留，所以 broadcasts 仍会统计这些调用产生的投递，正常情况下是历史数据的残值。
+     *     前端不应再为 broadcasts 渲染红点。
      */
     get: operations["getContentUnreadCounts"]
     put?: never
@@ -4555,11 +4623,83 @@ export interface components {
       /** @description 正文（trim 后 1..2000 字符；空白正文 422 UNPROCESSABLE）。 */
       body: string
     }
+    /**
+     * @description 群发消息中心行（broadcast + 我的 delivery）。scope=received 时 read_at 是我的已读时间；
+     *     scope=sent 时是查看自己发出的群发，read_at 恒为 null（该字段只表达接收方已读状态）。
+     */
+    BroadcastInboxItem: {
+      /**
+       * Format: uuid
+       * @description 群发 UUIDv7（同时也是 PATCH /api/broadcasts/{id}/read 的路径 ID）。
+       */
+      id: string
+      title: string
+      /** @description 正文（Markdown 源）。 */
+      body: string
+      /** Format: uuid */
+      author_id: string
+      /** @description 发送者姓名快照。 */
+      author_name: string
+      /**
+       * Format: date-time
+       * @description 群发创建时间（received/sent 排序的时间键，非 delivery 创建时间）。
+       */
+      created_at: string
+      /**
+       * Format: date-time
+       * @description 我的 delivery 已读时间；未读或 scope=sent 为 null。
+       */
+      read_at: string | null
+    }
+    /** @description 游标分页页对象（items 已具体化，link 六字段复用 Page）。 */
+    BroadcastsPage: components["schemas"]["Page"] & {
+      items?: components["schemas"]["BroadcastInboxItem"][]
+    }
+    /** @description 发送群发（仅 broadcast.send）；author/时间由服务端决定，请求体不接受。 */
+    BroadcastCreateRequest: {
+      /** @description 标题（1..200）。 */
+      title: string
+      /** @description 正文（Markdown 源，1..20000；服务端不渲染）。 */
+      body: string
+    }
+    /**
+     * @description 群发记录（content.broadcasts）。author_name 为姓名快照，删号不删群发（08 §2.18 只清会话/消息）。
+     *     投递行由异步 River 作业写入，本结构**不含接收人数/已读人数**（投递进度用 GET /api/broadcasts 观察）。
+     */
+    Broadcast: {
+      /** Format: uuid */
+      id: string
+      /** Format: uuid */
+      author_id: string
+      /** @description 发送者姓名快照。 */
+      author_name: string
+      title: string
+      /** @description 正文（Markdown 源；服务端只存不渲染）。 */
+      body: string
+      /**
+       * Format: date-time
+       * @description 群发创建时间。
+       */
+      created_at: string
+    }
+    /** @description 标记群发已读的结果（已读重复调用返回原 read_at，不改变时间）。 */
+    BroadcastReadResult: {
+      /**
+       * Format: uuid
+       * @description 群发 ID。
+       */
+      broadcast_id: string
+      /**
+       * Format: date-time
+       * @description 我的 delivery 已读时间。
+       */
+      read_at: string
+    }
     /** @description 内容域未读计数（侧栏一个红点；实时统计，恒 ≥0）。 */
     ContentUnreadCounts: {
       /** @description receiver=me 且 read_at IS NULL 的私信数。 */
       messages: number
-      /** @description user_id=me 且 read_at IS NULL 的群发投递数（群发已下线，仅历史数据；恒 ≥0）。 */
+      /** @description user_id=me 且 read_at IS NULL 的群发投递数（群发已下线、接口 deprecated 保留；恒 ≥0）。 */
       broadcasts: number
       /** @description messages + broadcasts。 */
       total: number
@@ -7640,9 +7780,13 @@ export interface operations {
   }
   deleteCultureArticle: {
     parameters: {
-      query: {
-        /** @description 二次确认：必须与文章标题完全一致（去首尾空白）。 */
-        confirm_title: string
+      query?: {
+        /**
+         * @description 二次确认：必须与文章标题完全一致（去首尾空白）。
+         *     契约层标记为可选（过渡期不新增必填参数），但服务端**强制**：缺失或与标题不一致
+         *     一律 422 UNPROCESSABLE，不会删除任何文章。
+         */
+        confirm_title?: string
       }
       header: {
         /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
@@ -8421,6 +8565,112 @@ export interface operations {
       401: components["responses"]["Unauthenticated"]
       404: components["responses"]["NotFound"]
       422: components["responses"]["Unprocessable"]
+    }
+  }
+  getBroadcasts: {
+    parameters: {
+      query?: {
+        /**
+         * @description received=消息中心收到的群发（缺省）；sent=我发出的群发（仅 staff）。
+         * @example received
+         */
+        scope?: "received" | "sent"
+        /**
+         * @description 页大小，取值 1..100，默认 20。
+         * @example 20
+         */
+        limit?: components["parameters"]["Limit"]
+        /**
+         * @description 不透明游标（keyset 分页）。首次请求省略；下一页从上一页响应 next 链接原样取用，
+         *     客户端不得解析或自行构造。
+         * @example eyJpZCI6IjAxOTJmMGM0LTdhM2ItN2M0ZC04ZTlmLTAxMjM0NTY3ODlhYiJ9
+         */
+        cursor?: components["parameters"]["Cursor"]
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 群发页 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["BroadcastsPage"]
+        }
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+    }
+  }
+  postBroadcast: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
+        "X-CSRF-Token": components["parameters"]["CsrfToken"]
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BroadcastCreateRequest"]
+      }
+    }
+    responses: {
+      /** @description 已创建并进入异步投递 */
+      202: {
+        headers: {
+          /** @description 群发地址（/api/broadcasts/{id}）。 */
+          Location?: string
+          /**
+           * @description 建议轮询间隔（秒）。
+           * @example 5
+           */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["Broadcast"]
+        }
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+    }
+  }
+  patchBroadcastRead: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
+        "X-CSRF-Token": components["parameters"]["CsrfToken"]
+      }
+      path: {
+        /** @description 群发 UUIDv7（broadcasts.id）。 */
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 该投递的已读时间 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["BroadcastReadResult"]
+        }
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      404: components["responses"]["NotFound"]
     }
   }
   getContentUnreadCounts: {
