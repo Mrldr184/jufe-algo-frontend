@@ -57,6 +57,23 @@ html[data-theme="light"] {
   --line: oklch(92.2% 0 0);
   --line-soft: oklch(94% 0 0);
 
+  /* 称号徽章专属色板（Codeforces 段位风格，跨主题一致；只用于排行榜 / 称号） */
+  --title-gray: #808080;
+  --title-green: #008000;
+  --title-cyan: #03a89e;
+  --title-blue: #2563eb;
+  --title-violet: #aa00aa;
+  --title-orange: #ff8c00;
+  --title-red: #e11d48;
+  --title-black: #0d0d0d;
+  --title-gold: #f5b301;
+  --title-gold-ink: #ffd75e;
+  --title-ice: #bae6fd;
+  --title-jade: #99f6e4;
+  --title-deep: #0b0b12;
+  --title-red-ink: #ff3b3b;
+  --title-ink: #f5f3ff;
+
   /* 文字 */
   /* W6-05：小字在 card/card-2 上达到 WCAG AA（≥4.5:1），层级保持 ink < ink-2 < ink-3 */
   --ink: oklch(14.5% 0 0);

@@ -13,10 +13,16 @@
       <slot name="empty" />
     </template>
     <template #cell-rank="{ row }">
-      <span class="rank">{{ nullableCountText(Number(row.rank)) }}</span>
+      <span class="rank" :class="`tone-${titleFor(row).tone}`">
+        {{ nullableCountText(Number(row.rank)) }}
+      </span>
     </template>
     <template #cell-name="{ row }">
-      <LongText :text="String(row.name ?? '') || String(row.username ?? '')" />
+      <span class="name-cell">
+        <LongText :text="String(row.name ?? '') || String(row.username ?? '')" />
+        <TitleBadge v-if="display === 'title'" :title="titleFor(row)" />
+        <TitleEmblem v-else :title="titleFor(row)" />
+      </span>
     </template>
     <template #cell-class="{ row }">
       <LongText :text="String(row.class_name ?? '') || '—'" />
@@ -47,14 +53,36 @@ import LongText from "@/shared/ui/states/LongText.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { nullableCountText } from "@/shared/utils/nullable"
 import { RANK_SCORE_TITLE } from "../constants"
+import TitleBadge from "./TitleBadge.vue"
+import TitleEmblem from "./TitleEmblem.vue"
+import { titleForUser, type TitleLike } from "../titles"
+import type { TitleDisplay } from "../titleDisplay"
 
-withDefaults(
+/**
+ * 称号来源优先级：
+ * 1. 当前用户那行且已选择佩戴称号 → 佩戴的称号；
+ * 2. 角色称号（管理员/助教/教师）；
+ * 3. 按刷题数取成长称号。
+ */
+const titleFor = (row: Record<string, unknown>): TitleLike => {
+  const isSelf = Boolean(props.myUserId) && String(row.user_id ?? "") === props.myUserId
+  if (isSelf && props.preferredTitle) return props.preferredTitle
+  return titleForUser(String(row.role ?? ""), Number(row.score ?? 0))
+}
+
+const props = withDefaults(
   defineProps<{
     rows: Record<string, unknown>[]
     loading?: boolean
     errorText?: string
+    /** 称号展示方式：badge=大徽章放名字上方；title=文字称号在名字旁 */
+    display?: TitleDisplay
+    /** 当前登录用户 id：用于把「佩戴的称号」优先展示在自己那行 */
+    myUserId?: string
+    /** 当前用户选择佩戴的称号（为空则按角色/刷题数默认） */
+    preferredTitle?: TitleLike | null
   }>(),
-  { loading: false, errorText: "" },
+  { loading: false, errorText: "", display: "badge", myUserId: "", preferredTitle: null },
 )
 
 defineEmits<{ retry: [] }>()
@@ -75,6 +103,65 @@ const columns: TableColumn[] = [
   font-variant-numeric: tabular-nums;
   font-weight: var(--fw-num);
   color: var(--ink);
+}
+/* 名次颜色与称号配色一致。 */
+.rank.tone-gray {
+  color: var(--ink-2);
+}
+.rank.tone-green {
+  color: var(--title-green);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--title-green) 45%, transparent);
+}
+.rank.tone-cyan {
+  color: var(--title-cyan);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--title-cyan) 45%, transparent);
+}
+.rank.tone-blue {
+  color: var(--title-blue);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--title-blue) 45%, transparent);
+}
+.rank.tone-violet {
+  color: var(--title-violet);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--title-violet) 45%, transparent);
+}
+.rank.tone-orange {
+  color: color-mix(in srgb, var(--title-orange) 72%, var(--ink));
+  text-shadow: 0 0 6px color-mix(in srgb, var(--title-orange) 45%, transparent);
+}
+.rank.tone-red {
+  color: var(--title-red);
+  font-weight: var(--fw-bold);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--title-red) 55%, transparent);
+}
+.rank.tone-legendary {
+  color: var(--title-red-ink);
+  font-weight: var(--fw-bold);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--title-red-ink) 75%, transparent);
+}
+.rank.tone-admin {
+  color: var(--title-gold);
+  font-weight: var(--fw-bold);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--title-gold) 70%, transparent);
+}
+.rank.tone-teacher {
+  color: var(--title-ice);
+  font-weight: var(--fw-bold);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--title-ice) 60%, transparent);
+}
+.rank.tone-assistant {
+  color: var(--title-jade);
+  font-weight: var(--fw-bold);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--title-jade) 60%, transparent);
+}
+.name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.name-cell > :first-child {
+  min-width: 0;
 }
 .num {
   font-variant-numeric: tabular-nums;
