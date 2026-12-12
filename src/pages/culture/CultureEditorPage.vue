@@ -4,11 +4,14 @@
       <AppButton size="sm" @click="goBack">返回</AppButton>
     </PageHeader>
 
-    <NoPermission v-if="forbidden" description="只能编辑自己投稿的文章。" />
+    <NoPermission
+      v-if="forbidden"
+      description="只能编辑自己投稿的文章；历史删除（已删除状态）的文章只读，不能再编辑。"
+    />
     <LoadingState v-else-if="loading" title="正在读取文章" />
     <ErrorState v-else-if="loadError" title="文章加载失败" :message="loadError" @retry="load" />
     <div v-else-if="notFound" class="card" data-testid="editor-not-found">
-      <EmptyState title="文章不存在或尚未发布" description="可能已被归档或删除，无法继续编辑">
+      <EmptyState title="文章不存在或尚未发布" description="可能已被删除，无法继续编辑">
         <AppButton size="sm" variant="primary" @click="goList">返回文化天地</AppButton>
       </EmptyState>
     </div>

@@ -117,9 +117,15 @@ const html = computed(() => renderMarkdown(props.markdown))
   white-space: pre;
 }
 
+/*
+ * 正文图只保证「等比 + 不溢出 + 不放大」：max-width 封顶、height:auto 让浏览器按原图比例算高。
+ * 不要在这里写 width/height/object-fit(cover) —— 作者的内联 style 已被 DOMPurify 剥掉
+ * （shared/utils/markdown.ts 的 FORBID_ATTR），所以「比例」只能由这条规则负责。
+ */
 .md-body :deep(img) {
   max-width: 100%;
   height: auto;
+  vertical-align: bottom;
   border-radius: var(--r-ctl);
   border: 1px solid var(--line-soft);
 }

@@ -107,15 +107,24 @@ const awardedOnText = computed(() => formatCultureDate(props.honor.awarded_on))
 }
 
 .cert-wrap {
+  display: grid;
+  place-items: center;
   border-bottom: 1px solid var(--line-soft);
   background: var(--bg-2);
 }
 
+/*
+ * 证书是「证据图」：必须整张可读。width:auto + max-* 只封顶，object-fit:contain 保证
+ * max-height 生效时仍展示完整证书（原 cover 会把竖版/方版证书四角裁掉）。
+ */
 .cert {
   display: block;
-  width: 100%;
+  margin: 0 auto;
+  width: auto;
+  max-width: 100%;
   max-height: 220px;
-  object-fit: cover;
+  height: auto;
+  object-fit: contain;
 }
 
 .body {

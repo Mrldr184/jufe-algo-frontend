@@ -106,10 +106,21 @@ export const updateCultureArticle = async (
   return ok(data)
 }
 
-/** 归档（204；已归档仍 204 幂等；PENDING/REJECTED/DRAFT 409） */
-export const archiveCultureArticle = async (id: string): Promise<ApiResult<true>> => {
+/**
+ * 删除文章（硬删除，204 无响应体；**不可恢复**，没有回收站）。
+ *
+ * - `confirm_title` 必填：必须与文章标题（去首尾空白）完全一致，否则 422 UNPROCESSABLE
+ *   （防误触，与 DELETE /api/tasks/{id} 的 confirm_title 同口径）；
+ * - 权限：作者本人或 staff（助教/教师/管理员），其他人 403（鉴权先于标题比对）；
+ * - 任何状态都可删（DRAFT/PENDING/REJECTED/PUBLISHED/ARCHIVED）；
+ * - 重复删除同一 id 返回 404（硬删除无残留行，不做 204 幂等）。
+ */
+export const deleteCultureArticle = async (
+  id: string,
+  confirmTitle: string,
+): Promise<ApiResult<true>> => {
   const { data, response } = await client.DELETE("/api/culture/articles/{id}", {
-    params: { path: { id }, ...csrf() },
+    params: { path: { id }, query: { confirm_title: confirmTitle }, ...csrf() },
   })
   const problem = problemOf(response, data)
   if (problem) return fail(problem)

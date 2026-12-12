@@ -184,6 +184,7 @@ const upload = async (file: File): Promise<void> => {
 }
 
 .preview {
+  position: relative;
   width: 100%;
   max-width: 320px;
   border: 1px dashed var(--line);
@@ -202,11 +203,21 @@ const upload = async (file: File): Promise<void> => {
   aspect-ratio: 4 / 3;
 }
 
+/*
+ * 预览框是固定比例（封面 16:9 / 证书 4:3）的取景框，图只能「装进去」：
+ * 绝对定位 + inset:0 + margin:auto 把图限制在框内（否则 width/height:100% 会让图溢出被裁），
+ * object-fit:contain 保证露出的是整张图，作者看到的才是自己传的那张。
+ */
 .preview-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  position: absolute;
+  inset: 0;
+  margin: auto;
   display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }
 
 .placeholder {

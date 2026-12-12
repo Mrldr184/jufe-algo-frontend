@@ -1,5 +1,5 @@
 /**
- * 文化文章详情：加载 / 乐观点赞收藏（失败回滚）/ staff 审核·置顶·归档。
+ * 文化文章详情：加载 / 乐观点赞收藏（失败回滚）/ staff 审核·置顶·删除。
  *
  * 五态由页面消费：loading / notFound（可不见文章按 404）/ forbidden / error / content。
  */
@@ -7,7 +7,7 @@ import { computed, ref, type Ref } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import { problemMessage } from "@/shared/api/problem"
 import {
-  archiveCultureArticle,
+  deleteCultureArticle,
   fetchCultureArticle,
   setCultureArticleFavorite,
   setCultureArticleLike,
@@ -22,6 +22,13 @@ import {
   canReviewCulture,
   isCultureStaff,
 } from "./permissions"
+
+/** 删除结果：removed=false 时 message 是人话；alreadyDeleted=true 表示后端已无这篇（重复删 404） */
+export interface CultureRemoveResult {
+  removed: boolean
+  alreadyDeleted: boolean
+  message: string
+}
 
 export const useCultureArticle = (articleId: Ref<string> | string) => {
   const id = typeof articleId === "string" ? ref(articleId) : articleId
@@ -40,8 +47,11 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
     () => !!article.value && !!auth.user?.id && article.value.author_id === auth.user.id,
   )
   const isStaff = computed(() => isCultureStaff(auth.role))
-  const canEdit = computed(() =>
-    canEditCultureContent(auth.role, article.value?.author_id, auth.user?.id),
+  /** 编辑入口：作者本人或 staff；ARCHIVED 是历史墓碑（已删除），不再可编辑 */
+  const canEdit = computed(
+    () =>
+      article.value?.status !== "ARCHIVED" &&
+      canEditCultureContent(auth.role, article.value?.author_id, auth.user?.id),
   )
   const canReview = computed(
     () =>
@@ -49,9 +59,11 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
       (article.value?.status === "PENDING" || article.value?.status === "DRAFT"),
   )
   const canPin = computed(() => canPinCulture(auth.role) && article.value?.status === "PUBLISHED")
-  const canArchive = computed(
-    () => (isAuthor.value || isStaff.value) && article.value?.status === "PUBLISHED",
-  )
+  /**
+   * 删除：作者本人或 staff，任何状态都可删（DRAFT/PENDING/REJECTED/PUBLISHED/ARCHIVED）。
+   * ARCHIVED 是历史状态（DELETE 已改为硬删除），旧归档行同样只能靠它清理。
+   */
+  const canDelete = computed(() => !!article.value && (isAuthor.value || isStaff.value))
   const isInteractive = computed(() => article.value?.status === "PUBLISHED")
 
   const load = async (): Promise<void> => {
@@ -177,19 +189,29 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
     return runMutation(() => updateCultureArticle(id.value, { pinned: !current.pinned }))
   }
 
-  const archive = async (): Promise<boolean> => {
+  /**
+   * 删除文章（硬删除，不可恢复）。
+   *
+   * 404 视作「这篇已经被删掉了」（重复删 / 别人先删），不算失败：清本地并让页面回列表。
+   * 403（不是作者也不是 staff）与 422（confirm_title 与标题不一致）按 problem 文案原样给出。
+   */
+  const remove = async (confirmTitle: string): Promise<CultureRemoveResult> => {
     actionError.value = ""
     mutating.value = true
-    const result = await archiveCultureArticle(id.value)
+    const result = await deleteCultureArticle(id.value, confirmTitle)
     mutating.value = false
     if (result.problem) {
+      if (result.problem.status === 404) {
+        article.value = null
+        notFound.value = true
+        return { removed: true, alreadyDeleted: true, message: "" }
+      }
       actionError.value = problemMessage(result.problem)
-      return false
+      return { removed: false, alreadyDeleted: false, message: actionError.value }
     }
-    if (article.value) {
-      article.value = { ...article.value, status: "ARCHIVED", pinned: false }
-    }
-    return true
+    article.value = null
+    notFound.value = true
+    return { removed: true, alreadyDeleted: false, message: "" }
   }
 
   return {
@@ -205,7 +227,7 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
     canEdit,
     canReview,
     canPin,
-    canArchive,
+    canDelete,
     isInteractive,
     load,
     refresh: load,
@@ -213,6 +235,6 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
     toggleFavorite,
     review,
     togglePin,
-    archive,
+    remove,
   }
 }

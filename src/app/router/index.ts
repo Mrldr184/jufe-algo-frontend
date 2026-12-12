@@ -353,7 +353,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("@/pages/admin/culture/AdminCulturePage.vue"),
     meta: {
       requiresRole: "admin",
-      title: "文化审核（后台）",
+      title: "文化管理（后台）",
     },
   },
   {

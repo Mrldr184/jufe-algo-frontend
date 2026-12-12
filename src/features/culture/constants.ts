@@ -48,7 +48,9 @@ const STATUS_LABELS: Record<CultureArticleStatus, string> = {
   PENDING: "待审核",
   PUBLISHED: "已发布",
   REJECTED: "已驳回",
-  ARCHIVED: "已归档",
+  // ARCHIVED 是历史状态：DELETE 已改为硬删除，不再产生新的 ARCHIVED 行；
+  // 旧数据按「已删除」展示，只读、不可编辑，只能被删除清掉。
+  ARCHIVED: "已删除",
 }
 
 /** 文章状态 → 中文名 */
@@ -63,6 +65,8 @@ export const cultureStatusTone = (status: unknown): "ok" | "wait" | "none" | "ba
     case "PENDING":
       return "wait"
     case "REJECTED":
+      return "bad"
+    case "ARCHIVED":
       return "bad"
     default:
       return "none"

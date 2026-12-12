@@ -488,7 +488,19 @@ export interface paths {
      */
     get: operations["getRosterStudents"]
     put?: never
-    post?: never
+    /**
+     * 新增一个名单学生（管理员）
+     * @description 在 org.students 写一行（学号是主键，必须唯一）；201 返回与 PUT 相同的 RosterStudent（本资源没有单条 GET，故无 Location）。
+     *     **不创建账号**：账号仍由学生自助认领产生（08 §2.4）；**不自动建班**（班级缺失请先 POST /api/classes）；
+     *     **不写导入日志**（只有文件导入才记 org.roster_imports，08 §2.4-2）。
+     *     校验：学号必须 10 位数字（否则 400 INVALID_ARGUMENT）；两个班级列可各自为 null，但不能同时为 null（422）；
+     *     班级必须存在、ACTIVE、且类型与列匹配（admin_class_id 只收 ADMIN 班），否则 422 UNPROCESSABLE。
+     *     学号已在名单 → 409 ALREADY_EXISTS（本接口不做 upsert；整行替换请用 PUT /api/roster-students/{studentId}）。
+     *     该学号已认领（历史上删过名单行但账号还在）：同一事务 upsert org.memberships 两列并同步 iam.users.name
+     *     （名单是姓名的唯一来源，ADR-024），因为恢复出的名单行才是后续导入/归属的事实源。
+     *     写审计 admin.roster.student.create（detail 只记是否已认领、是否同步姓名、两个班级列是否有值）。
+     */
+    post: operations["postRosterStudent"]
     delete?: never
     options?: never
     head?: never
@@ -1552,6 +1564,7 @@ export interface paths {
      *
      *     可见性：学生只可见 PUBLISHED，传其他 status 返回 403 PERMISSION_DENIED；
      *     staff（教师/助教/管理员）可显式查询 PENDING/REJECTED/ARCHIVED；不传 status 时按 PUBLISHED 处理。
+     *     ARCHIVED 是历史状态：DELETE 已改为硬删除，不再产生新的 ARCHIVED 行。
      *     category=HONOR 一律 400 INVALID_ARGUMENT：HONOR 只作荣誉墙条目的关联长文，不进普通文章列表（08 §2.13-7）。
      *
      *     收藏过滤（08 §2.13、附录 J P12）：favorited=me 只返回**当前用户已收藏的已发布文章**，其他取值 400 INVALID_ARGUMENT；
@@ -1593,11 +1606,16 @@ export interface paths {
     put?: never
     post?: never
     /**
-     * 归档文化文章
-     * @description 删除即归档（PUBLISHED→ARCHIVED），204 无响应体（00 §5.1 #1）。作者本人或 staff 可归档；
-     *     其他人 403 PERMISSION_DENIED，不存在 404。已 ARCHIVED 视为幂等仍返回 204；
-     *     状态机不允许归档的状态（PENDING/REJECTED/DRAFT）返回 409 FAILED_PRECONDITION。
-     *     归档不删荣誉墙条目：honors.article_id 由应用置 NULL（08 §2.13-6）。
+     * 删除文化文章（硬删除，不可逆）
+     * @description **不可逆**：物理删除 culture.articles 行，204 无响应体（00 §5.1 #1）。culture.likes / culture.favorites
+     *     由外键 ON DELETE CASCADE 随行删除（07 §3.8）；荣誉墙条目保留，同事务把 honors.article_id 置 NULL（08 §2.13-6）。
+     *     封面图片资产在该资产已无任何引用（articles.cover_asset_id 与 honors.certificate_asset_id 都指向别处或为空）时，
+     *     事务提交后 best-effort 删除元数据行与磁盘文件；删除失败只记警告，不影响 204（08 §2.13-4：事务内零文件 IO）。
+     *     权限：作者本人或 staff（助教/教师/管理员），其他人 403 PERMISSION_DENIED。鉴权先于标题比对，
+     *     无权者拿不到 422（不泄露标题是否匹配）。任何状态都可删（DRAFT/PENDING/REJECTED/PUBLISHED/ARCHIVED）；
+     *     ARCHIVED 是历史状态，本接口不再产生它。
+     *     confirm_title 必须与文章标题（去首尾空白）完全一致，否则 422 UNPROCESSABLE（防误触，与 deleteTask 同口径）。
+     *     重复删除同一 id 返回 404 NOT_FOUND（硬删除无残留行，不做 204 幂等）。
      */
     delete: operations["deleteCultureArticle"]
     options?: never
@@ -2852,6 +2870,30 @@ export interface components {
       items?: components["schemas"]["RosterStudent"][]
     }
     /**
+     * @description 新增一个名单学生。学号必填且必须是 10 位数字（原样校验，不做 7→10 位的归一化）。
+     *     出现未声明字段或缺失必填字段 → 400；两个班级列可省略（等同于 null），但不能都为 null（422）。
+     */
+    RosterStudentCreateRequest: {
+      /** @description 10 位学号（名单主键）。 */
+      student_id: string
+      /** @description 姓名（1..64）；名单是姓名的唯一来源。 */
+      name: string
+      /** @description 学院；空串表示未填写。 */
+      college: string
+      /** @description 专业；空串表示未填写。 */
+      major: string
+      /**
+       * Format: uuid
+       * @description 行政班 id（必须是 ACTIVE 的 ADMIN 班）；省略或 null 表示无该归属。
+       */
+      admin_class_id?: string | null
+      /**
+       * Format: uuid
+       * @description 选课班 id（必须是 ACTIVE 的 ELECTIVE 班）；省略或 null 表示无该归属。
+       */
+      elective_class_id?: string | null
+    }
+    /**
      * @description 整行替换。学号不可改：请求体没有 student_id 字段（出现未声明字段或缺失必填字段 → 400）。
      *     两个班级列必须出现、可各自为 null，但不能同时为 null（422）。
      */
@@ -4078,7 +4120,7 @@ export interface components {
     CultureArticleListStatus: "PUBLISHED" | "PENDING" | "REJECTED" | "ARCHIVED"
     /**
      * @description 文章状态（culture.articles.status CHECK）。DRAFT=草稿；PENDING=待审；PUBLISHED=已发布；
-     *     REJECTED=已驳回（必有 reject_reason）；ARCHIVED=已归档（删除即归档）。状态机见 08 §3。
+     *     REJECTED=已驳回（必有 reject_reason）；ARCHIVED=历史归档状态（仅历史数据，DELETE 已改为硬删除）。状态机见 08 §3。
      * @example PUBLISHED
      * @enum {string}
      */
@@ -5936,6 +5978,38 @@ export interface operations {
       422: components["responses"]["Unprocessable"]
     }
   }
+  postRosterStudent: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
+        "X-CSRF-Token": components["parameters"]["CsrfToken"]
+      }
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RosterStudentCreateRequest"]
+      }
+    }
+    responses: {
+      /** @description 新增后的名单学生 */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["RosterStudent"]
+        }
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+      409: components["responses"]["Conflict"]
+      422: components["responses"]["Unprocessable"]
+    }
+  }
   putRosterStudent: {
     parameters: {
       query?: never
@@ -7687,7 +7761,10 @@ export interface operations {
   }
   deleteCultureArticle: {
     parameters: {
-      query?: never
+      query: {
+        /** @description 二次确认：必须与文章标题完全一致（去首尾空白）。 */
+        confirm_title: string
+      }
       header: {
         /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
         "X-CSRF-Token": components["parameters"]["CsrfToken"]
@@ -7700,17 +7777,18 @@ export interface operations {
     }
     requestBody?: never
     responses: {
-      /** @description 已归档（无响应体） */
+      /** @description 已删除（无响应体）；再次删除同一 id 返回 404。 */
       204: {
         headers: {
           [name: string]: unknown
         }
         content?: never
       }
+      400: components["responses"]["BadRequest"]
       401: components["responses"]["Unauthenticated"]
       403: components["responses"]["Forbidden"]
       404: components["responses"]["NotFound"]
-      409: components["responses"]["FailedPrecondition"]
+      422: components["responses"]["Unprocessable"]
     }
   }
   patchCultureArticle: {
