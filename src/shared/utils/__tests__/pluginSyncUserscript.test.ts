@@ -24,6 +24,7 @@ import {
   evaluateAuthorizeMessage,
 } from "../../../../packages/userscript/src/auth"
 import {
+  AUTO_SYNC_HOUR_OPTIONS,
   describeSyncError,
   normalizeAutoSyncHours,
   runSync,
@@ -637,5 +638,67 @@ describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
     expect(shouldAutoSync({ hours: 0, lastSuccessfulSyncAt: 1, now: 10 * hour })).toBe(false)
     expect(shouldAutoSync({ hours: 6, lastSuccessfulSyncAt: 1, now: 1 + 6 * hour })).toBe(true)
     expect(shouldAutoSync({ hours: 6, lastSuccessfulSyncAt: 1, now: 1 + hour })).toBe(false)
+  })
+
+  it("自动同步间隔只认 0 与 6~12：旧存值 1~5 钳到 6，0 仍是关闭", () => {
+    expect(AUTO_SYNC_HOUR_OPTIONS).toEqual([0, 6, 7, 8, 9, 10, 11, 12])
+    expect(normalizeAutoSyncHours(0)).toBe(0)
+    for (const hours of [6, 7, 8, 9, 10, 11, 12]) {
+      expect(normalizeAutoSyncHours(hours)).toBe(hours)
+    }
+    for (const legacy of [1, 2, 3, 4, 5]) {
+      expect(normalizeAutoSyncHours(legacy)).toBe(6)
+    }
+    expect(normalizeAutoSyncHours(13)).toBe(6)
+    expect(normalizeAutoSyncHours(-1)).toBe(6)
+    expect(normalizeAutoSyncHours(6.5)).toBe(6)
+    expect(normalizeAutoSyncHours("8")).toBe(6)
+    expect(normalizeAutoSyncHours(undefined)).toBe(6)
+  })
+
+  it("页间节流：两次上报起点间隔 ≥ page_delay_seconds，抓取与等待重叠", async () => {
+    let virtualNow = 0
+    const sleeps: number[] = []
+    const submitAt: number[] = []
+    const prefetched: number[] = []
+    const client = makeClient({
+      createSyncSession: vi.fn(async () => ({
+        session: { ...SESSION, page_delay_seconds: 1 },
+        replayed: false,
+      })),
+      submitPage: vi.fn(
+        async ({ page, records }: { page: number; records: PluginSyncRecord[] }) => {
+          submitAt.push(virtualNow)
+          return {
+            page,
+            accepted: records.length,
+            duplicated: false,
+            completed: page === 2,
+            next_expected_page: page + 1,
+          }
+        },
+      ),
+    })
+    const source: PluginPageSource = {
+      ...makePageSource(),
+      prefetch: (page) => prefetched.push(page),
+    }
+    const result = await runSync({
+      client,
+      token: "device-token",
+      source,
+      requestId: "request-00000009",
+      now: () => virtualNow,
+      sleep: async (milliseconds) => {
+        sleeps.push(milliseconds)
+        virtualNow += milliseconds
+      },
+    })
+    expect(result.status).toBe("completed")
+    expect(submitAt).toHaveLength(2)
+    expect(submitAt[1] - submitAt[0]).toBeGreaterThanOrEqual(1000)
+    expect(sleeps).toEqual([1000])
+    expect(prefetched.slice(0, 2)).toEqual([1, 2])
+    expect(prefetched).not.toContain(3)
   })
 })

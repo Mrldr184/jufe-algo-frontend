@@ -5,11 +5,11 @@
 // SyncPanelAction 交给 index.ts。面板不联网、不读存储、不碰凭据。
 //
 // 与旧脚本（public/userscript 0.1.5）对齐的交互：胶囊状态点、进度条、状态文案、
-// 自动同步间隔（0=关闭，默认 6 小时）、连接/暂停/继续/重试。
+// 自动同步间隔（0=关闭，可选 6~12 小时，默认 6）、连接/暂停/继续/重试。
 // =============================================================================
 
 import type { SyncProgress } from "./sync"
-import { DEFAULT_AUTO_SYNC_HOURS, MAX_AUTO_SYNC_HOURS, normalizeAutoSyncHours } from "./sync"
+import { AUTO_SYNC_HOUR_OPTIONS, DEFAULT_AUTO_SYNC_HOURS, normalizeAutoSyncHours } from "./sync"
 
 /** 面板动作：index.ts 负责执行（面板只发意图）。 */
 export type SyncPanelAction =
@@ -244,7 +244,8 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
   autoSync.className = "settings-select"
   autoSync.dataset.setting = "auto-sync-hours"
   autoSync.setAttribute("aria-label", "自动同步间隔")
-  for (let hours = 0; hours <= MAX_AUTO_SYNC_HOURS; hours += 1) {
+  // 0=关闭，其后 6~12 小时（不再提供 1~5 小时：间隔太短会显著提高封号风险）。
+  for (const hours of AUTO_SYNC_HOUR_OPTIONS) {
     const option = document.createElement("option") as HTMLOptionElement
     option.value = String(hours)
     option.textContent = hours === 0 ? "关闭" : hours + " 小时"

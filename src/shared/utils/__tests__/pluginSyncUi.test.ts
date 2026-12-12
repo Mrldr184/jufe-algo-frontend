@@ -87,6 +87,42 @@ describe("ui：面板动作回传", () => {
   })
 })
 
+describe("ui：自动同步间隔选项", () => {
+  it("只给 0（关闭）与 6~12；旧存值 1~5 显示为 6 小时", () => {
+    const onAutoSyncChange = vi.fn()
+    const panel = mountSyncPanel({
+      document,
+      countdown: false,
+      onAction: vi.fn(),
+      autoSyncHours: 3,
+      onAutoSyncChange,
+    })
+    panels.push(panel)
+    panel.update(view({ phase: "idle" }))
+    const select = panel.host.shadowRoot?.querySelector(
+      'select[data-setting="auto-sync-hours"]',
+    ) as HTMLSelectElement
+    expect([...select.options].map((option) => option.value)).toEqual([
+      "0",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+    ])
+    expect(select.value).toBe("6")
+
+    select.value = "0"
+    select.dispatchEvent(new Event("change"))
+    expect(onAutoSyncChange).toHaveBeenLastCalledWith(0)
+    select.value = "12"
+    select.dispatchEvent(new Event("change"))
+    expect(onAutoSyncChange).toHaveBeenLastCalledWith(12)
+  })
+})
+
 describe("ui：检查更新入口", () => {
   it("显示当前版本；点击后 busy，完成后展示结果并恢复按钮", async () => {
     let resolveUpdate: (message: string) => void = () => {}

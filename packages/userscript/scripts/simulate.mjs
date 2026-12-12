@@ -154,6 +154,8 @@ function createFakePluginServer() {
       restartDone: false,
       restartExceededPage: null,
       rateLimitStart: false,
+      /** 下发的 page_delay_seconds（生产固定 1；其它场景用 0 让模拟跑得快）。 */
+      pageDelaySeconds: 0,
     },
     seen: {
       protocolVersions: new Set(),
@@ -278,7 +280,9 @@ function createFakePluginServer() {
         recordsReceived: 0,
         completed: false,
         status: "ACTIVE",
+        completionReason: null,
         parts: new Map(),
+        submits: [],
       }
       state.sessions.set(body.request_id, session)
       sendJson(res, 201, sessionPayload(session), {
@@ -304,6 +308,7 @@ function createFakePluginServer() {
       }
       state.seen.submittedPages.push(body.page)
       state.seen.digests.push(body.digest)
+      session.submits.push({ page: body.page, at: Date.now(), records: body.records.length })
       if (state.flags.restartExceededPage === body.page) {
         sendProblem(
           res,
@@ -343,18 +348,21 @@ function createFakePluginServer() {
           sendProblem(res, 409, "SYNC_PAGE_ORDER", "页码顺序不正确。")
           return
         }
-        const isLast = body.page >= session.totalPages
-        if (isLast && body.has_next) {
-          sendProblem(res, 422, "REMOTE_COUNT_MISMATCH", "远端记录数与 has_next 不一致。")
-          return
-        }
         session.parts.set(body.page, body.records.length)
         session.pagesReceived += 1
         session.recordsReceived += body.records.length
         session.expectedPage = body.page + 1
-        if (isLast) {
+        // 完成判定与后端 domain.PluginSyncComplete 一致：
+        //   has_next=false → remote_end；否则 remote_count>0 且累计条数 ≥ remote_count → remote_count。
+        // 不再按「本页 >= 页数上限 && has_next」报错 —— 真实后端没有这条校验，
+        // 客户端声明 remote_count=0（未知）时也必须能靠 has_next 正常收尾。
+        const completed =
+          !body.has_next ||
+          (session.remoteCount > 0 && session.recordsReceived >= session.remoteCount)
+        if (completed) {
           session.completed = true
           session.status = "DONE"
+          session.completionReason = body.has_next ? "remote_count" : "remote_end"
         }
       }
       sendJson(res, 200, {
@@ -400,7 +408,7 @@ function createFakePluginServer() {
       session_id: session.id,
       session_token: session.token,
       expected_page: session.expectedPage,
-      page_delay_seconds: 0,
+      page_delay_seconds: state.flags.pageDelaySeconds,
       expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       limits: {
         max_pages: session.platform === "LUOGU" ? 500 : 200,
@@ -450,35 +458,159 @@ function luoguContextHtml({ uid, perPage, count, rows }) {
   )
 }
 
-function makeLuoguFetcher(records, perPage) {
+/**
+ * 网络观测器：一条同步链路的「在途请求」计数。
+ *
+ * mock OJ 抓取与自家 API 请求共用同一个 net —— 这样「任意时刻在途 ≤2」
+ * 是跨两条链路的整体约束，不是只数 OJ。
+ */
+function createNet() {
+  return {
+    inFlight: 0,
+    peakInFlight: 0,
+    ojRequests: 0,
+    apiRequests: 0,
+    begin() {
+      this.inFlight += 1
+      if (this.inFlight > this.peakInFlight) this.peakInFlight = this.inFlight
+    },
+    end() {
+      this.inFlight -= 1
+    },
+  }
+}
+
+/**
+ * mock 洛谷抓取器。
+ *
+ * options.latencyMs  单页 HTML 抓取耗时（模拟真实网络；0 = 立即返回）
+ * options.net        在途计数（createNet）
+ * options.failPages  { page: { times, status } }：该页前 times 次返回失败状态码
+ */
+function makeLuoguFetcher(records, perPage, options = {}) {
+  const latencyMs = options.latencyMs ?? 0
+  const net = options.net ?? null
+  const failPages = options.failPages ?? {}
+  const failedAttempts = new Map()
+  const fetchStarts = []
   let requests = 0
   const fetcher = async (url) => {
     requests += 1
-    const parsed = new URL(url)
-    if (parsed.origin !== "https://www.luogu.com.cn") {
-      return { url, status: 500, text: "" }
+    fetchStarts.push(Date.now())
+    if (net) {
+      net.begin()
+      net.ojRequests += 1
     }
-    if (parsed.pathname === "/") {
-      return {
-        url,
-        status: 200,
-        text: luoguContextHtml({ uid: LUOGU_UID, perPage, count: records.length, rows: [] }),
-      }
-    }
-    if (parsed.pathname === "/record/list") {
+    try {
+      if (latencyMs > 0) await sleep(latencyMs)
+      const parsed = new URL(url)
       const page = Number(parsed.searchParams.get("page") ?? "1")
-      const start = (page - 1) * perPage
-      const rows = records.slice(start, start + perPage)
-      return {
-        url,
-        status: 200,
-        text: luoguContextHtml({ uid: LUOGU_UID, perPage, count: records.length, rows }),
+      const failing = failPages[page]
+      if (failing) {
+        const used = failedAttempts.get(page) ?? 0
+        if (used < failing.times) {
+          failedAttempts.set(page, used + 1)
+          return { url, status: failing.status ?? 503, text: "" }
+        }
       }
+      if (parsed.origin !== "https://www.luogu.com.cn") {
+        return { url, status: 500, text: "" }
+      }
+      if (parsed.pathname === "/") {
+        return {
+          url,
+          status: 200,
+          text: luoguContextHtml({ uid: LUOGU_UID, perPage, count: records.length, rows: [] }),
+        }
+      }
+      if (parsed.pathname === "/record/list") {
+        const start = (page - 1) * perPage
+        const rows = records.slice(start, start + perPage)
+        return {
+          url,
+          status: 200,
+          text: luoguContextHtml({ uid: LUOGU_UID, perPage, count: records.length, rows }),
+        }
+      }
+      return { url, status: 404, text: "" }
+    } finally {
+      if (net) net.end()
     }
-    return { url, status: 404, text: "" }
   }
   fetcher.requests = () => requests
+  /** 每次抓取的起点时间戳（判断「连发」还是「有间隔」）。 */
+  fetcher.fetchStarts = () => fetchStarts
   return fetcher
+}
+
+/**
+ * 改造前的算法模型（对照基线，不参与被测代码路径）：
+ * remoteCount() 逐页扫到最后一页（无任何间隔、串行连发）并缓存，
+ * 随后主循环的 fetchPage 全部命中缓存 —— page_delay 于是变成纯死等。
+ */
+function createLegacyLuoguSource(mod, options) {
+  const origin = "https://www.luogu.com.cn"
+  const cache = new Map()
+  const load = async (page) => {
+    const cached = cache.get(page)
+    if (cached) return cached
+    const url = mod.buildOjRecordUrl("LUOGU", origin, options.account, page)
+    const response = await options.fetchPage(url)
+    if (response.status < 200 || response.status >= 300) {
+      throw new mod.OjPageError(
+        "PAGE_UNAVAILABLE",
+        "旧实现模型：OJ 记录页返回 HTTP " + response.status,
+      )
+    }
+    const parsed = mod.parseLuoguRecordPage(response.text, {
+      expectedUid: options.account,
+      page,
+    })
+    cache.set(page, parsed)
+    return parsed
+  }
+  return {
+    platform: "LUOGU",
+    perPage: options.perPage,
+    async remoteCount() {
+      let page = 1
+      let total = 0
+      for (;;) {
+        const slice = await load(page)
+        total += slice.records.length
+        if (!slice.hasNext) return total
+        page += 1
+      }
+    },
+    async fetchPage(page) {
+      const slice = await load(page)
+      return { records: slice.records, hasNext: slice.hasNext }
+    },
+  }
+}
+
+/**
+ * 给自家 API 请求加时延并记录「上报起点」时间戳（判 page_delay 间隔用）。
+ */
+function createTimedFetch(options = {}) {
+  const net = options.net ?? null
+  const latencyMs = options.latencyMs ?? 0
+  const submitStarts = options.submitStarts ?? null
+  return async (url, init) => {
+    if (net) {
+      net.begin()
+      net.apiRequests += 1
+    }
+    try {
+      if (submitStarts && typeof url === "string" && /\/pages$/.test(url)) {
+        submitStarts.push(Date.now())
+      }
+      if (latencyMs > 0) await sleep(latencyMs)
+      return await fetch(url, init)
+    } finally {
+      if (net) net.end()
+    }
+  }
 }
 
 function qojRows(startId, verdicts) {
@@ -547,7 +679,9 @@ function qojHtml({ username, page, rows, hasNext }) {
 function makeQojFetcher() {
   const pageOne = qojRows(5000, ["Accepted", "Wrong Answer", "Time Limit Exceeded"])
   const pageTwo = qojRows(5003, ["Accepted", "Memory Limit Exceeded"])
+  let requests = 0
   const fetcher = async (url) => {
+    requests += 1
     const parsed = new URL(url)
     if (parsed.origin !== "https://qoj.ac" || parsed.pathname !== "/submissions") {
       return { url, status: 404, text: "" }
@@ -571,6 +705,7 @@ function makeQojFetcher() {
       text: qojHtml({ username: "alice", page, rows: [], hasNext: false }),
     }
   }
+  fetcher.requests = () => requests
   return fetcher
 }
 
@@ -951,7 +1086,15 @@ async function main() {
       fetchPage: qojFetcher,
       perPage: 3,
     })
-    check((await qojSource.remoteCount()) === 5, "QOJ remote_count=5 (walked 2 pages)")
+    const qojRequestsBeforeCount = qojFetcher.requests()
+    check(
+      (await qojSource.remoteCount()) === 0,
+      "QOJ 页面没有 count：多页时 remote_count=0（未知），靠 has_next 收尾",
+    )
+    check(
+      qojFetcher.requests() - qojRequestsBeforeCount === 1,
+      "QOJ remote_count 只读第 1 页（旧实现要扫完所有页）",
+    )
     const qojResult = await mod.runSync({
       client,
       token,
@@ -1003,10 +1146,290 @@ async function main() {
       "Luogu page of another uid is rejected (no data written)",
     )
 
-    /* --------------------------- 8) 自动同步节流 ------------------------- */
-    section("policy: auto-sync interval (0=off, default 6h, max 12h)")
+    /* --------------- 8) 数据源：只读第 1 页，不做全量预扫 ------------------ */
+    section("source: remote_count 只读第 1 页（39 页账号也只发 1 个请求）")
+    const countFetcher = makeLuoguFetcher(luoguRecords(39 * 20), 20)
+    const countSource = mod.createOjPageSource({
+      platform: "LUOGU",
+      account: LUOGU_UID,
+      origin: "https://www.luogu.com.cn",
+      fetchPage: countFetcher,
+      perPage: 20,
+    })
+    check(
+      (await countSource.remoteCount()) === 780,
+      "39 页账号：remote_count=780 来自第 1 页自带的 count",
+    )
+    check(countFetcher.requests() === 1, "只抓 1 页就得到总数（旧实现要先抓 39 页）")
+    countSource.prefetch?.(2)
+    const countPageTwo = await countSource.fetchPage(2)
+    check(
+      countPageTwo.records.length === 20 && countPageTwo.hasNext === true,
+      "预取的第 2 页可直接取用",
+    )
+    check(countFetcher.requests() === 2, "预取与 fetchPage 共用同一次抓取（不重复请求）")
+
+    /* ------------------- 9) 单页失败重试（指数退避） ---------------------- */
+    section("source: 单页失败 500/1000/2000ms 指数退避；风控不重试")
+    const retryDelays = []
+    const retryFetcher = makeLuoguFetcher(luoguRecords(60), 20, {
+      failPages: { 2: { times: 2, status: 503 } },
+    })
+    const retrySource = mod.createOjPageSource({
+      platform: "LUOGU",
+      account: LUOGU_UID,
+      origin: "https://www.luogu.com.cn",
+      fetchPage: retryFetcher,
+      perPage: 20,
+      retrySleep: async (milliseconds) => {
+        retryDelays.push(milliseconds)
+      },
+    })
+    const retriedSlice = await retrySource.fetchPage(2)
+    check(retriedSlice.records.length === 20, "第 2 页两次 503 后重试成功并返回 20 条")
+    check(retryFetcher.requests() === 3, "1 次失败 + 2 次重试 = 3 次请求")
+    check(retryDelays.join(",") === "500,1000", "退避 500ms → 1000ms")
+
+    const exhaustedDelays = []
+    const exhaustedFetcher = makeLuoguFetcher(luoguRecords(20), 20, {
+      failPages: { 1: { times: 9, status: 500 } },
+    })
+    const exhaustedSource = mod.createOjPageSource({
+      platform: "LUOGU",
+      account: LUOGU_UID,
+      origin: "https://www.luogu.com.cn",
+      fetchPage: exhaustedFetcher,
+      perPage: 20,
+      retrySleep: async (milliseconds) => {
+        exhaustedDelays.push(milliseconds)
+      },
+    })
+    let exhaustedError = null
+    try {
+      await exhaustedSource.fetchPage(1)
+    } catch (error) {
+      exhaustedError = error
+    }
+    check(
+      exhaustedError instanceof mod.OjPageError && exhaustedError.code === "PAGE_UNAVAILABLE",
+      "重试 3 次仍失败 → 抛 PAGE_UNAVAILABLE（不假装成功）",
+    )
+    check(exhaustedFetcher.requests() === 4, "共 4 次尝试（首抓 + 3 次重试）")
+    check(exhaustedDelays.join(",") === "500,1000,2000", "退避 500 → 1000 → 2000ms")
+
+    let challengeRequests = 0
+    const challengeSource = mod.createOjPageSource({
+      platform: "QOJ",
+      account: "alice",
+      origin: "https://qoj.ac",
+      fetchPage: async (url) => {
+        challengeRequests += 1
+        return { url, status: 200, text: "<html>Just a moment...</html>" }
+      },
+      retrySleep: async () => {},
+    })
+    let challengeStop = null
+    try {
+      await challengeSource.fetchPage(1)
+    } catch (error) {
+      challengeStop = error
+    }
+    check(
+      challengeStop instanceof mod.OjPageError && challengeStop.code === "CHALLENGE",
+      "人机验证页直接停（CHALLENGE）",
+    )
+    check(challengeRequests === 1, "风控页只请求 1 次（绝不自动重试）")
+
+    /* ------------- 10) 提速对比：墙钟（39 页）+ 突发峰值 ------------------ */
+    section("pace: 39 页墙钟对比 + 突发峰值对比（改造前 vs 改造后）")
+    // 两个模型跑同一份 mock 数据、同一个 fake server、同一个 runSync：
+    //   改造前 = createLegacyLuoguSource（remoteCount 逐页扫完再上报，page_delay 变成纯死等）
+    //   改造后 = createOjPageSource + 预取（抓取与等待/上报重叠）
+    // 提速测量取「单页 HTML 1s、单页上报 0.2s」（与生产 page_delay=1s 同量级）；
+    // 突发测量取更接近家用网络的「单页 HTML 0.3s」，才能看出「无节流连发 vs 节流」。
+    const maxStartsInWindow = (starts, windowMs) => {
+      let max = 0
+      for (let head = 0; head < starts.length; head += 1) {
+        let count = 0
+        for (let tail = head; tail < starts.length; tail += 1) {
+          if (starts[tail] - starts[head] >= windowMs) break
+          count += 1
+        }
+        if (count > max) max = count
+      }
+      return max
+    }
+    const minGap = (starts) => {
+      let gap = Number.POSITIVE_INFINITY
+      for (let index = 1; index < starts.length; index += 1) {
+        gap = Math.min(gap, starts[index] - starts[index - 1])
+      }
+      return Number.isFinite(gap) ? gap : 0
+    }
+    const runBenchmark = async (kind, params) => {
+      const net = createNet()
+      const submitStarts = []
+      const fetcher = makeLuoguFetcher(
+        luoguRecords(params.pages * params.perPage),
+        params.perPage,
+        {
+          latencyMs: params.ojLatencyMs,
+          net,
+        },
+      )
+      const source =
+        kind === "legacy"
+          ? createLegacyLuoguSource(mod, {
+              account: LUOGU_UID,
+              fetchPage: fetcher,
+              perPage: params.perPage,
+            })
+          : mod.createOjPageSource({
+              platform: "LUOGU",
+              account: LUOGU_UID,
+              origin: "https://www.luogu.com.cn",
+              fetchPage: fetcher,
+              perPage: params.perPage,
+            })
+      const requestId = "sim-bench-" + params.tag + "-" + kind + "-0011"
+      const benchClient = mod.createPluginClient({
+        baseUrl,
+        clientVersion: "0.4.0-sim",
+        fetchImpl: createTimedFetch({ net, latencyMs: params.postLatencyMs, submitStarts }),
+      })
+      const startedAt = Date.now()
+      const result = await mod.runSync({ client: benchClient, token, source, requestId })
+      const wallMs = Date.now() - startedAt
+      const session = state.sessions.get(requestId)
+      const fetchStarts = fetcher.fetchStarts()
+      return {
+        kind,
+        tag: params.tag,
+        wallMs,
+        net,
+        result,
+        fetchStarts,
+        submitStarts,
+        fetchRequests: fetcher.requests(),
+        submitPages: session ? session.submits.map((item) => item.page) : [],
+        pages: session ? session.pagesReceived : 0,
+        records: session ? session.recordsReceived : 0,
+      }
+    }
+
+    state.flags.pageDelaySeconds = 1
+    const SPEED = { tag: "speed", pages: 39, perPage: 20, ojLatencyMs: 1000, postLatencyMs: 200 }
+    const BURST = { tag: "burst", pages: 10, perPage: 20, ojLatencyMs: 300, postLatencyMs: 50 }
+    const [legacySpeed, fastSpeed, legacyBurst, fastBurst] = await Promise.all([
+      runBenchmark("legacy", SPEED),
+      runBenchmark("fast", SPEED),
+      runBenchmark("legacy", BURST),
+      runBenchmark("fast", BURST),
+    ])
+    state.flags.pageDelaySeconds = 0
+
+    const reduction = (legacySpeed.wallMs - fastSpeed.wallMs) / legacySpeed.wallMs
+    const legacyBurstPeak = maxStartsInWindow(legacyBurst.fetchStarts, 1000)
+    const fastBurstPeak = maxStartsInWindow(fastSpeed.fetchStarts, 1000)
+    const fastBurstPeakShort = maxStartsInWindow(fastBurst.fetchStarts, 1000)
+    console.log(
+      "  [bench] 墙钟 改造前 " +
+        (legacySpeed.wallMs / 1000).toFixed(1) +
+        "s / 改造后 " +
+        (fastSpeed.wallMs / 1000).toFixed(1) +
+        "s（" +
+        legacySpeed.records +
+        " 条 / " +
+        fastSpeed.records +
+        " 条，OJ 抓取 " +
+        legacySpeed.fetchRequests +
+        " / " +
+        fastSpeed.fetchRequests +
+        " 次）",
+    )
+    console.log(
+      "  [bench] 改造后：在途峰值 " +
+        fastSpeed.net.peakInFlight +
+        "，最小上报间隔 " +
+        minGap(fastSpeed.submitStarts) +
+        "ms，最小抓取间隔 " +
+        minGap(fastSpeed.fetchStarts) +
+        "ms",
+    )
+    console.log(
+      "  [bench] 突发（10 页 / 单页 0.3s）：任意 1s 窗口内 OJ 抓取 改造前 " +
+        legacyBurstPeak +
+        " 次 / 改造后 " +
+        fastBurstPeakShort +
+        " 次；39 页场景改造后 " +
+        fastBurstPeak +
+        " 次",
+    )
+    check(
+      legacySpeed.result.status === "completed" && legacySpeed.records === 780,
+      "改造前模型：39 页 780 条（基线有效）",
+    )
+    check(
+      fastSpeed.result.status === "completed" && fastSpeed.records === 780,
+      "改造后：39 页 780 条全部同步完成",
+    )
+    check(
+      reduction >= 0.4,
+      "39 页模拟墙钟下降 ≥40%",
+      "改造前 " +
+        (legacySpeed.wallMs / 1000).toFixed(1) +
+        "s → 改造后 " +
+        (fastSpeed.wallMs / 1000).toFixed(1) +
+        "s（-" +
+        (reduction * 100).toFixed(1) +
+        "%）",
+    )
+    check(
+      fastSpeed.net.peakInFlight <= 2,
+      "改造后任意时刻在途请求 ≤2",
+      "峰值 " + fastSpeed.net.peakInFlight,
+    )
+    check(
+      fastSpeed.fetchRequests === 39,
+      "改造后每页只抓一次（39 次，无重复抓取）",
+      "实际 " + fastSpeed.fetchRequests,
+    )
+    check(
+      fastSpeed.submitPages.join(",") ===
+        Array.from({ length: 39 }, (_, index) => index + 1).join(","),
+      "上报页序不变（1..39，不越页不重报）",
+      fastSpeed.submitPages.join(","),
+    )
+    check(
+      minGap(fastSpeed.submitStarts) >= 1000 - 20,
+      "两次上报起点间隔 ≥ page_delay_seconds(1s)",
+      "最小间隔 " + minGap(fastSpeed.submitStarts) + "ms",
+    )
+    check(
+      fastBurstPeakShort < legacyBurstPeak,
+      "改造后突发峰值低于改造前（任意 1s 窗口内的 OJ 抓取次数）",
+      "改造前 " + legacyBurstPeak + " 次 / 改造后 " + fastBurstPeakShort + " 次",
+    )
+    check(
+      fastBurst.result.status === "completed" &&
+        fastBurst.records === BURST.pages * BURST.perPage &&
+        fastBurst.net.peakInFlight <= 2,
+      "突发场景同样收尾正确（10 页 200 条，在途 ≤2）",
+      fastBurst.records + " 条 / 在途峰值 " + fastBurst.net.peakInFlight,
+    )
+
+    /* ------------------------- 11) 自动同步节流 -------------------------- */
+    section("policy: auto-sync interval (0=off, 6..12h, default 6h)")
     check(mod.normalizeAutoSyncHours(0) === 0, "0 hours keeps auto-sync off")
     check(mod.normalizeAutoSyncHours(99) === 6, "invalid interval falls back to 6h")
+    check(
+      [6, 7, 8, 9, 10, 11, 12].every((hours) => mod.normalizeAutoSyncHours(hours) === hours),
+      "6..12 hours are kept as-is",
+    )
+    check(
+      [1, 2, 3, 4, 5].every((hours) => mod.normalizeAutoSyncHours(hours) === 6),
+      "legacy 1..5 hours are clamped to 6 (never used again)",
+    )
     check(
       mod.shouldAutoSync({ hours: 6, lastSuccessfulSyncAt: 0, now: 6 * 60 * 60 * 1000 }) === true,
       "6h elapsed triggers auto-sync",
