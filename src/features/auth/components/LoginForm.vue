@@ -27,17 +27,19 @@
       <em v-if="fieldError.password" class="err">{{ fieldError.password }}</em>
     </label>
 
-    <label class="check">
-      <input
-        v-model="remember"
-        name="remember"
-        type="checkbox"
-        autocomplete="off"
-        :disabled="submitting"
-      />
-      <span>记住我（30 天内免登录）</span>
-      <span class="hint">公用电脑请取消勾选</span>
-    </label>
+    <div class="remember">
+      <label class="check">
+        <input
+          v-model="remember"
+          name="remember"
+          type="checkbox"
+          autocomplete="off"
+          :disabled="submitting"
+        />
+        <span>记住我（最长 30 天）</span>
+      </label>
+      <p class="hint">连续 7 天未使用会自动退出；公用电脑请取消勾选</p>
+    </div>
 
     <AppButton variant="primary" type="submit" block :disabled="submitting">
       {{ submitting ? "登录中…" : "登录" }}
@@ -120,6 +122,11 @@ const submit = async (): Promise<void> => {
 }
 .fld input[aria-invalid="true"] {
   border-color: var(--bad);
+}
+.remember {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 .check {
   display: flex;
