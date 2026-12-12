@@ -3,7 +3,7 @@
 // @name:zh-CN   JUFE Algo 同步插件
 // @name:en      JUFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.3.3
+// @version      0.4.0
 // @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
@@ -27,7 +27,7 @@
 
   // packages/userscript/src/config.ts
   var DEFAULT_API_ORIGIN = "https://47.98.117.254";
-  var USERSCRIPT_VERSION = "0.3.3";
+  var USERSCRIPT_VERSION = "0.4.0";
 
   // packages/userscript/src/protocol.ts
   var PLUGIN_PROTOCOL_VERSION = 1;
@@ -826,7 +826,7 @@
     let snapshot = {
       phase: "idle",
       platform: null,
-      message: "未连接：点「连接授权」打开授权页。"
+      message: "未连接：点「连接 JUFE Algo」打开授权页。"
     };
     const emit = (next) => {
       snapshot = next;
@@ -840,14 +840,14 @@
     };
     const exchangePending = async () => {
       if (!pending)
-        return fail(null, new Error("没有进行中的授权，请先点「连接授权」。"), "NO_PENDING");
+        return fail(null, new Error("没有进行中的授权，请先点「连接 JUFE Algo」。"), "NO_PENDING");
       const platform = pending.platform;
       const code = pending.code ?? await claimPendingCode();
       const verifier = pending.pageVerifier ?? pending.localVerifier;
       if (!verifier) {
         return fail(
           platform,
-          new Error("没收到授权页的 PKCE 校验参数：请允许弹出窗口后重新点「连接授权」。"),
+          new Error("没收到授权页的校验参数：请允许弹出窗口后重新点「连接 JUFE Algo」。"),
           "PKCE_VERIFIER_MISSING"
         );
       }
@@ -885,7 +885,11 @@
     const claimPendingCode = async () => {
       if (!pending) throw new Error("没有进行中的授权");
       const claimCode = pending.claimCode;
-      if (!claimCode) throw new Error("还没有领取码：请把授权页上的领取码粘贴到插件面板。");
+      if (!claimCode) {
+        throw new Error(
+          "没收到授权页的领取信息：请回到授权页重新点「发起授权」，或刷新页面后重新连接。"
+        );
+      }
       const response = await claimWithRetry({
         client: deps.client,
         claimCode,
@@ -929,7 +933,7 @@
         emit({
           phase: "awaiting-claim-code",
           platform,
-          message: "已打开授权页：在网页上点「发起授权」，再把领取码粘贴到插件面板。"
+          message: "已打开授权页：在网页上点「发起授权」，完成后面板会自动同步。"
         });
         return { authorizationUrl: url, state };
       },
@@ -949,7 +953,7 @@
           emit({
             phase: "awaiting-claim-code",
             platform: pending.platform,
-            message: "已收到授权页的校验参数，请粘贴领取码。"
+            message: "已收到授权页的校验参数，正在等待授权页完成领取…"
           });
           return verdict;
         }
@@ -958,7 +962,7 @@
           emit({
             phase: "claiming",
             platform: pending.platform,
-            message: "已收到授权页的领取码，正在领取授权码…"
+            message: "已收到授权页的领取信息，正在完成连接…"
           });
           void flow.submitClaimCode(verdict.claimCode, pending.platform);
           return verdict;
@@ -988,7 +992,7 @@
           emit({
             phase: "error",
             platform: pending?.platform ?? platform ?? snapshot.platform,
-            message: "领取码格式不对：应为 16~128 位字母/数字/下划线/短横线。",
+            message: "授权信息格式不对：请回到授权页重新点「发起授权」。",
             errorCode: "INVALID_CLAIM_CODE"
           });
           return { ok: false, message: snapshot.message };
@@ -998,7 +1002,7 @@
             emit({
               phase: "error",
               platform: null,
-              message: "请先选择平台并点「连接授权」，再粘贴领取码。",
+              message: "没有进行中的授权：请先点「连接 JUFE Algo」完成连接。",
               errorCode: "NO_PENDING"
             });
             return { ok: false, message: snapshot.message };
@@ -1611,15 +1615,23 @@
     }
     return base + "/submissions?page=" + String(page) + "&submitter=" + encodeURIComponent(account);
   }
+  var PLUGIN_PAGE_FETCH_RETRIES = 3;
+  var PLUGIN_PAGE_RETRY_BASE_MS = 500;
+  var defaultRetrySleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+  function isTransientFetchError(error) {
+    if (error instanceof OjPageError) return error.code === "PAGE_UNAVAILABLE";
+    return true;
+  }
   function createOjPageSource(options) {
     const platform = options.platform;
     const perPage = options.perPage ?? PLUGIN_PER_PAGE_LIMITS[platform];
     const maxPages = OJ_MAX_PAGES[platform];
+    const retrySleep = options.retrySleep ?? defaultRetrySleep;
     const cache = /* @__PURE__ */ new Map();
+    const pending = /* @__PURE__ */ new Map();
+    let generation = 0;
     let totalRecords = null;
-    const load = async (page) => {
-      const cached = cache.get(page);
-      if (cached) return cached;
+    const fetchOnce = async (page) => {
       const requestedUrl = buildOjRecordUrl(platform, options.origin, options.account, page);
       const response = await options.fetchPage(requestedUrl);
       if (response.status === 401 || response.status === 403) {
@@ -1634,39 +1646,71 @@
           "OJ 记录页返回 HTTP " + response.status + "，请稍后重试。"
         );
       }
-      const parsed = platform === "LUOGU" ? parseLuoguRecordPage(response.text, { expectedUid: options.account, page }) : parseQojRecordPage(response.text, {
+      return platform === "LUOGU" ? parseLuoguRecordPage(response.text, { expectedUid: options.account, page }) : parseQojRecordPage(response.text, {
         expectedUsername: options.account,
         page,
         requestedUrl,
         finalUrl: response.url || requestedUrl
       });
-      cache.set(page, parsed);
-      return parsed;
+    };
+    const fetchWithRetry = async (page) => {
+      let retries = 0;
+      for (; ; ) {
+        try {
+          return await fetchOnce(page);
+        } catch (error) {
+          if (!isTransientFetchError(error) || retries >= PLUGIN_PAGE_FETCH_RETRIES) throw error;
+          retries += 1;
+          await retrySleep(PLUGIN_PAGE_RETRY_BASE_MS * 2 ** (retries - 1));
+        }
+      }
+    };
+    const load = (page) => {
+      const cached = cache.get(page);
+      if (cached) return Promise.resolve(cached);
+      const inFlight = pending.get(page);
+      if (inFlight) return inFlight;
+      const startedAt = generation;
+      const task = fetchWithRetry(page).then(
+        (parsed) => {
+          pending.delete(page);
+          if (startedAt === generation) cache.set(page, parsed);
+          return parsed;
+        },
+        (error) => {
+          pending.delete(page);
+          throw error;
+        }
+      );
+      void task.catch(() => {
+      });
+      pending.set(page, task);
+      return task;
     };
     return {
       platform,
       perPage,
       async remoteCount() {
         if (totalRecords !== null) return totalRecords;
-        let page = 1;
-        let total = 0;
-        while (page <= maxPages) {
-          const slice = await load(page);
-          total += slice.records.length;
-          if (!slice.hasNext) {
-            totalRecords = total;
-            return total;
-          }
-          page += 1;
-        }
-        throw new OjPageError(
-          "PAGE_LIMIT",
-          "提交记录超过单次同步上限（" + maxPages + " 页），本次已停止；请稍后再试或联系管理员。"
-        );
+        const first = await load(1);
+        totalRecords = platform === "LUOGU" ? first.remoteCount : first.hasNext ? 0 : first.records.length;
+        return totalRecords;
       },
       async fetchPage(page) {
         const slice = await load(page);
         return { records: slice.records, hasNext: slice.hasNext };
+      },
+      prefetch(page) {
+        if (pending.size > 0) return;
+        if (page < 1 || page > maxPages) return;
+        if (cache.has(page)) return;
+        void load(page).catch(() => {
+        });
+      },
+      reset() {
+        generation += 1;
+        cache.clear();
+        pending.clear();
       }
     };
   }
@@ -1808,12 +1852,24 @@
     return { message: toUserMessage(error), errorCode: "UNKNOWN", cooldown: false };
   }
   var DEFAULT_AUTO_SYNC_HOURS = 6;
+  var MIN_AUTO_SYNC_HOURS = 6;
   var MAX_AUTO_SYNC_HOURS = 12;
   var HOUR_MS = 60 * 60 * 1e3;
+  var AUTO_SYNC_HOUR_OPTIONS = [
+    0,
+    MIN_AUTO_SYNC_HOURS,
+    7,
+    8,
+    9,
+    10,
+    11,
+    MAX_AUTO_SYNC_HOURS
+  ];
   function normalizeAutoSyncHours(value) {
-    if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MAX_AUTO_SYNC_HOURS) {
-      return value;
-    }
+    if (typeof value !== "number" || !Number.isInteger(value)) return DEFAULT_AUTO_SYNC_HOURS;
+    if (value === 0) return 0;
+    if (value >= MIN_AUTO_SYNC_HOURS && value <= MAX_AUTO_SYNC_HOURS) return value;
+    if (value > 0 && value < MIN_AUTO_SYNC_HOURS) return MIN_AUTO_SYNC_HOURS;
     return DEFAULT_AUTO_SYNC_HOURS;
   }
   function shouldAutoSync(input) {
@@ -1911,19 +1967,21 @@
           message: "继续上次同步，从第 " + currentPage + " 页接着上传。"
         });
       }
-      let firstPage = true;
+      let nextSubmitAt = 0;
       let emptyPageSent = false;
       while (true) {
         interruption();
-        if (!firstPage && pageDelayMs > 0) {
+        source.prefetch?.(currentPage);
+        const waitMs = nextSubmitAt - now();
+        if (waitMs > 0) {
           emit({
             phase: "syncing",
-            message: "限速等待 " + Math.round(pageDelayMs / 1e3) + " 秒后继续（第 " + currentPage + " 页）…"
+            nextPage: currentPage,
+            message: "限速等待 " + Math.ceil(waitMs / 1e3) + " 秒后继续（第 " + currentPage + " 页）…"
           });
-          await sleep(pageDelayMs);
+          await sleep(waitMs);
           interruption();
         }
-        firstPage = false;
         emit({
           phase: "syncing",
           nextPage: currentPage,
@@ -1941,6 +1999,10 @@
           emptyPageSent = true;
         }
         const digest = await computePageDigest(slice.records);
+        if (totalPages <= 0 || currentPage + 1 <= totalPages) {
+          source.prefetch?.(currentPage + 1);
+        }
+        const submittedAt = now();
         const receipt = await options.client.submitPage({
           sessionToken: session.sessionToken,
           sessionId: session.sessionId,
@@ -1950,6 +2012,7 @@
           checkpoint: slice.checkpoint,
           digest
         });
+        nextSubmitAt = submittedAt + pageDelayMs;
         if (!receipt.duplicated) {
           progress = {
             ...progress,
@@ -1978,6 +2041,7 @@
               "同步重启次数已达上限（最多 " + PLUGIN_MAX_SYNC_RESTARTS + " 次），请稍后再试。"
             );
           }
+          source.reset?.();
           currentPage = 1;
           emit({
             phase: "restarting",
@@ -1996,6 +2060,9 @@
         currentPage = nextExpected;
         if (totalPages > 0 && currentPage > totalPages + 1) {
           throw new SyncRunError("PAGE_LIMIT", "服务端要求的页码超过远端总页数，已停止本次同步。");
+        }
+        if (totalPages === 0 && slice.hasNext) {
+          totalPages = currentPage;
         }
         emit({
           phase: "syncing",
@@ -2210,7 +2277,7 @@
     autoSync.className = "settings-select";
     autoSync.dataset.setting = "auto-sync-hours";
     autoSync.setAttribute("aria-label", "自动同步间隔");
-    for (let hours = 0; hours <= MAX_AUTO_SYNC_HOURS; hours += 1) {
+    for (const hours of AUTO_SYNC_HOUR_OPTIONS) {
       const option = document.createElement("option");
       option.value = String(hours);
       option.textContent = hours === 0 ? "关闭" : hours + " 小时";
@@ -2761,7 +2828,7 @@
       const verdict = flow.acceptMessage(event);
       if (verdict.accept && (verdict.kind === "pkce" || verdict.kind === "claim")) {
         if (verdict.kind === "claim") {
-          progress = { ...progress, message: "已收到授权页的领取码，正在换取设备令牌…" };
+          progress = { ...progress, message: "已收到授权页的领取信息，正在完成连接…" };
           render();
         }
       }

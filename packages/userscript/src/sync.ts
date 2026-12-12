@@ -13,8 +13,9 @@
 //      I-167：sessions.generation 是绑定代次，restart 由 pages.restart 承载，
 //      客户端不发送也不自行维护 generation，只按回执重扫。
 //   4. 收到 409+SYNC_RESTART_EXCEEDED ⇒ 立即终止并提示稍后再试。
-//   5. 页间按 page_delay_seconds 限速；用户暂停/取消在每页开始前检查，
-//      暂停返回 continuation（会话 token 30min TTL 内可继续）。
+//   5. 页间按 page_delay_seconds 限速（两次上报的请求起点间隔 ≥ 该值）；等待期间
+//      通过 PluginPageSource.prefetch 预取下一页，把「等」与「抓」重叠（在途 ≤2）；
+//      用户暂停/取消在每页开始前检查，暂停返回 continuation（会话 token 30min TTL 内可继续）。
 //
 // 本文件不发请求给 OJ：页面抓取通过 PluginPageSource 端口注入（index.ts 提供真实实现，
 // 模拟脚本注入 mock OJ）。
@@ -46,7 +47,7 @@ export interface SyncProgress {
   recordsReceived: number
   /** 下一待上传页（1-based）。 */
   nextPage: number
-  /** 计划总页数（remote_count / per_page 向上取整；0=未知/空账号）。 */
+  /** 计划总页数（remote_count / per_page 向上取整；0=未知/空账号，随页数增长）。 */
   totalPages: number
   /** 本次已从第 1 页重扫的次数。 */
   restarts: number
@@ -71,10 +72,17 @@ export interface PluginPageSlice {
 export interface PluginPageSource {
   readonly platform: PluginPlatform
   readonly perPage: number
-  /** 远端报告的总条数（start 的 remote_count；决定服务端页数上限）。 */
+  /** 远端报告的总条数（start 的 remote_count；决定服务端页数上限；0=未知）。 */
   remoteCount(): Promise<number>
   /** 读取第 page 页（1-based）。 */
   fetchPage(page: number): Promise<PluginPageSlice>
+  /**
+   * 可选：预取第 page 页（不等结果，抓取失败在 fetchPage 时抛出）。
+   * 实现方必须自行限制在途抓取数（约定 ≤1，加上串行上报后同一时刻在途 ≤2）。
+   */
+  prefetch?(page: number): void
+  /** 可选：丢弃已缓存/在途页（restart 重扫时调用，避免拿旧内容重扫）。 */
+  reset?(): void
 }
 
 /** 断点续传所需的最小会话信息（不含凭据以外的任何内容；调用方负责不落明文日志）。 */
@@ -267,20 +275,34 @@ export function describeSyncError(error: unknown, nowMs: number = Date.now()): S
   return { message: toUserMessage(error), errorCode: "UNKNOWN", cooldown: false }
 }
 
-/** 自动同步：0=关闭；默认 6 小时；只在平台页面打开时生效（由 index 调用时机保证）。 */
+/** 自动同步：0=关闭；可选 6~12 小时；只在平台页面打开时生效（由 index 调用时机保证）。 */
 export const DEFAULT_AUTO_SYNC_HOURS = 6
+/** 自动同步的最短间隔（小时）：低于它一律按 6 小时算（旧存值 1..5 保留兼容）。 */
+export const MIN_AUTO_SYNC_HOURS = 6
 export const MAX_AUTO_SYNC_HOURS = 12
 export const HOUR_MS = 60 * 60 * 1000
 
+/** 面板下拉的可选间隔（0=关闭，其后 6~12；顺序即展示顺序）。 */
+export const AUTO_SYNC_HOUR_OPTIONS: readonly number[] = [
+  0,
+  MIN_AUTO_SYNC_HOURS,
+  7,
+  8,
+  9,
+  10,
+  11,
+  MAX_AUTO_SYNC_HOURS,
+]
+
+/**
+ * 归一自动同步间隔：0=关闭（必须先判，否则会被下限钳成 6）；6~12 原值；
+ * 旧存值 1~5 钳到 6；其它（负数/小数/超上限/非数字）回落默认 6。
+ */
 export function normalizeAutoSyncHours(value: unknown): number {
-  if (
-    typeof value === "number" &&
-    Number.isInteger(value) &&
-    value >= 0 &&
-    value <= MAX_AUTO_SYNC_HOURS
-  ) {
-    return value
-  }
+  if (typeof value !== "number" || !Number.isInteger(value)) return DEFAULT_AUTO_SYNC_HOURS
+  if (value === 0) return 0
+  if (value >= MIN_AUTO_SYNC_HOURS && value <= MAX_AUTO_SYNC_HOURS) return value
+  if (value > 0 && value < MIN_AUTO_SYNC_HOURS) return MIN_AUTO_SYNC_HOURS
   return DEFAULT_AUTO_SYNC_HOURS
 }
 
@@ -403,24 +425,24 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
       })
     }
 
-    let firstPage = true
+    // 页间节流以「上报的请求起点」计时：两次上报起点间隔 ≥ page_delay_seconds。
+    // 等待之前先让 source 预取当前页，等待期间再把下一页预取出去，抓取与等待/上报重叠。
+    let nextSubmitAt = 0
     let emptyPageSent = false
     while (true) {
       interruption()
-      if (!firstPage && pageDelayMs > 0) {
+      source.prefetch?.(currentPage)
+      const waitMs = nextSubmitAt - now()
+      if (waitMs > 0) {
         emit({
           phase: "syncing",
+          nextPage: currentPage,
           message:
-            "限速等待 " +
-            Math.round(pageDelayMs / 1000) +
-            " 秒后继续（第 " +
-            currentPage +
-            " 页）…",
+            "限速等待 " + Math.ceil(waitMs / 1000) + " 秒后继续（第 " + currentPage + " 页）…",
         })
-        await sleep(pageDelayMs)
+        await sleep(waitMs)
         interruption()
       }
-      firstPage = false
 
       emit({
         phase: "syncing",
@@ -439,6 +461,12 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
         emptyPageSent = true
       }
       const digest = await computePageDigest(slice.records)
+      // 预取下一页与上报并行：在途 = 1 个抓取 + 1 个上报（≤2）；
+      // 已到计划末页就不再预取，避免多抓一个空页。
+      if (totalPages <= 0 || currentPage + 1 <= totalPages) {
+        source.prefetch?.(currentPage + 1)
+      }
+      const submittedAt = now()
       const receipt = await options.client.submitPage({
         sessionToken: session.sessionToken,
         sessionId: session.sessionId,
@@ -448,6 +476,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
         checkpoint: slice.checkpoint,
         digest,
       })
+      nextSubmitAt = submittedAt + pageDelayMs
 
       if (!receipt.duplicated) {
         progress = {
@@ -483,6 +512,8 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
             "同步重启次数已达上限（最多 " + PLUGIN_MAX_SYNC_RESTARTS + " 次），请稍后再试。",
           )
         }
+        // 远端内容已变：丢掉已缓存/在途页，第 1 页必须重新抓（不拿旧内容重扫）。
+        source.reset?.()
         currentPage = 1
         emit({
           phase: "restarting",
@@ -506,6 +537,10 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
       currentPage = nextExpected
       if (totalPages > 0 && currentPage > totalPages + 1) {
         throw new SyncRunError("PAGE_LIMIT", "服务端要求的页码超过远端总页数，已停止本次同步。")
+      }
+      if (totalPages === 0 && slice.hasNext) {
+        // 远端总数未知（如 QOJ 页面没有 count）：给进度条一个随页数增长的已知下界。
+        totalPages = currentPage
       }
       emit({
         phase: "syncing",

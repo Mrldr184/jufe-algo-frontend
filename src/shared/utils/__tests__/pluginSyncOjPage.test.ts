@@ -186,21 +186,24 @@ describe("ojpages：QOJ 解析", () => {
   })
 })
 
+const luoguRecordFetcher = () =>
+  vi.fn(async (url: string) => {
+    const parsed = new URL(url)
+    const page = Number(parsed.searchParams.get("page") ?? "1")
+    const rows =
+      page === 1
+        ? [luoguRow(1, 12), luoguRow(2, 6), luoguRow(3, 12)]
+        : [luoguRow(4, 12), luoguRow(5, 12)]
+    return {
+      url,
+      status: 200,
+      text: luoguHtml(rows, 3, 5),
+    }
+  })
+
 describe("ojpages：数据源与 URL 安全", () => {
-  it("remoteCount 走完所有页并缓存，fetchPage 不再重复请求", async () => {
-    const fetcher = vi.fn(async (url: string) => {
-      const parsed = new URL(url)
-      const page = Number(parsed.searchParams.get("page") ?? "1")
-      const rows =
-        page === 1
-          ? [luoguRow(1, 12), luoguRow(2, 6), luoguRow(3, 12)]
-          : [luoguRow(4, 12), luoguRow(5, 12)]
-      return {
-        url,
-        status: 200,
-        text: luoguHtml(rows, 3, 5),
-      }
-    })
+  it("remoteCount 只读第 1 页（用页面自带 count），fetchPage 复用缓存并按需抓下一页", async () => {
+    const fetcher = luoguRecordFetcher()
     const source = createOjPageSource({
       platform: "LUOGU",
       account: UID,
@@ -209,10 +212,144 @@ describe("ojpages：数据源与 URL 安全", () => {
       perPage: 3,
     })
     await expect(source.remoteCount()).resolves.toBe(5)
-    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher).toHaveBeenCalledWith("https://www.luogu.com.cn/record/list?user=123456&page=1")
     const pageOne = await source.fetchPage(1)
     expect(pageOne.records).toHaveLength(3)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    const pageTwo = await source.fetchPage(2)
+    expect(pageTwo.records).toHaveLength(2)
+    expect(pageTwo.hasNext).toBe(false)
     expect(fetcher).toHaveBeenCalledTimes(2)
+    await expect(source.remoteCount()).resolves.toBe(5)
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  })
+
+  it("prefetch 只保留 1 个在途抓取：fetchPage 复用预取结果，不再重复请求", async () => {
+    const fetcher = luoguRecordFetcher()
+    const source = createOjPageSource({
+      platform: "LUOGU",
+      account: UID,
+      origin: "https://www.luogu.com.cn",
+      fetchPage: fetcher,
+      perPage: 3,
+    })
+    source.prefetch?.(2)
+    source.prefetch?.(3)
+    const pageTwo = await source.fetchPage(2)
+    expect(pageTwo.records).toHaveLength(2)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher.mock.calls[0][0]).toContain("page=2")
+  })
+
+  it("QOJ 页面没有 count：多页时 remoteCount 声明未知(0)，单页时用条数", async () => {
+    const multiFetcher = vi.fn(async (url: string) => ({
+      url,
+      status: 200,
+      text: (() => {
+        const page = Number(new URL(url).searchParams.get("page") ?? "1")
+        return page === 1
+          ? qojHtml([qojRow(1, "Accepted", "2026-12-08 23:00:00")], true)
+          : qojHtml([qojRow(2, "Accepted", "2026-12-08 23:01:00")], false)
+      })(),
+    }))
+    const multi = createOjPageSource({
+      platform: "QOJ",
+      account: "alice",
+      origin: "https://qoj.ac",
+      fetchPage: multiFetcher,
+      perPage: 1,
+    })
+    await expect(multi.remoteCount()).resolves.toBe(0)
+    expect(multiFetcher).toHaveBeenCalledTimes(1)
+
+    const singleFetcher = vi.fn(async (url: string) => ({
+      url,
+      status: 200,
+      text: qojHtml([qojRow(9, "Accepted", "2026-12-08 23:00:00")], false),
+    }))
+    const single = createOjPageSource({
+      platform: "QOJ",
+      account: "alice",
+      origin: "https://qoj.ac",
+      fetchPage: singleFetcher,
+      perPage: 1,
+    })
+    await expect(single.remoteCount()).resolves.toBe(1)
+  })
+
+  it("单页失败按 500/1000ms 指数退避重试，成功后只算一次抓取", async () => {
+    const delays: number[] = []
+    let attempts = 0
+    const fetcher = vi.fn(async (url: string) => {
+      attempts += 1
+      if (attempts <= 2) return { url, status: 503, text: "" }
+      return { url, status: 200, text: luoguHtml([luoguRow(4, 12), luoguRow(5, 12)], 3, 5) }
+    })
+    const source = createOjPageSource({
+      platform: "LUOGU",
+      account: UID,
+      origin: "https://www.luogu.com.cn",
+      fetchPage: fetcher,
+      perPage: 3,
+      retrySleep: async (milliseconds) => {
+        delays.push(milliseconds)
+      },
+    })
+    const slice = await source.fetchPage(2)
+    expect(slice.records).toHaveLength(2)
+    expect(attempts).toBe(3)
+    expect(delays).toEqual([500, 1000])
+  })
+
+  it("重试 3 次仍失败则抛 PAGE_UNAVAILABLE，不假装成功", async () => {
+    const delays: number[] = []
+    const fetcher = vi.fn(async (url: string) => ({ url, status: 500, text: "" }))
+    const source = createOjPageSource({
+      platform: "LUOGU",
+      account: UID,
+      origin: "https://www.luogu.com.cn",
+      fetchPage: fetcher,
+      perPage: 3,
+      retrySleep: async (milliseconds) => {
+        delays.push(milliseconds)
+      },
+    })
+    const error = await source.fetchPage(1).catch((value: unknown) => value)
+    expect(error).toBeInstanceOf(OjPageError)
+    expect((error as OjPageError).code).toBe("PAGE_UNAVAILABLE")
+    expect(fetcher).toHaveBeenCalledTimes(4)
+    expect(delays).toEqual([500, 1000, 2000])
+  })
+
+  it("风控 / 登录失效不重试（绝不自动重试人机验证）", async () => {
+    const challengeFetcher = vi.fn(async (url: string) => ({
+      url,
+      status: 200,
+      text: "<html>Just a moment...</html>",
+    }))
+    const challengeSource = createOjPageSource({
+      platform: "QOJ",
+      account: "alice",
+      origin: "https://qoj.ac",
+      fetchPage: challengeFetcher,
+      retrySleep: async () => {},
+    })
+    const challengeError = await challengeSource.fetchPage(1).catch((value: unknown) => value)
+    expect((challengeError as OjPageError).code).toBe("CHALLENGE")
+    expect(challengeFetcher).toHaveBeenCalledTimes(1)
+
+    const loginFetcher = vi.fn(async (url: string) => ({ url, status: 403, text: "" }))
+    const loginSource = createOjPageSource({
+      platform: "LUOGU",
+      account: UID,
+      origin: "https://www.luogu.com.cn",
+      fetchPage: loginFetcher,
+      retrySleep: async () => {},
+    })
+    const loginError = await loginSource.fetchPage(1).catch((value: unknown) => value)
+    expect((loginError as OjPageError).code).toBe("LOGIN_REQUIRED")
+    expect(loginFetcher).toHaveBeenCalledTimes(1)
   })
 
   it("只允许白名单 origin；未知站点 URL 直接拒绝", () => {

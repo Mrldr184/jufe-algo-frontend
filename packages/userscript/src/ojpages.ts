@@ -3,7 +3,8 @@
 //
 // 只做两件事：
 //   1. 从当前登录页解析「当前 OJ 账号」（洛谷数字 UID / QOJ 用户名）；
-//   2. 按页读取提交列表并归一成 PluginSyncRecord（protocol.ts）。
+//   2. 按页读取提交列表并归一成 PluginSyncRecord（protocol.ts），按需逐页抓取
+//      （不做「先扫完全部页再上报」的预扫；下一页由 sync.ts 在等待/上报期间预取）。
 //
 // 红线：
 //   · 只请求白名单 origin（www.luogu.com.cn / luogu.com.cn / qoj.ac），URL 固定模板，不 fetch 用户输入；
@@ -497,24 +498,42 @@ export interface OjPageSourceOptions {
   fetchPage: OjPageFetcher
   /** 每页条数（默认按平台上限：洛谷 20、QOJ 100）。 */
   perPage?: number
+  /** 重试退避用（单测/模拟注入即时实现；默认真 sleep）。 */
+  retrySleep?: (milliseconds: number) => Promise<void>
+}
+
+/** 单页抓取的重试次数与退避基数（仅瞬时错误；风控/登录/账号不符不重试）。 */
+export const PLUGIN_PAGE_FETCH_RETRIES = 3
+export const PLUGIN_PAGE_RETRY_BASE_MS = 500
+
+const defaultRetrySleep = (milliseconds: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds))
+
+/** 瞬时错误才重试：网络/超时（非 OjPageError）与「OJ 记录页暂时不可用」。 */
+function isTransientFetchError(error: unknown): boolean {
+  if (error instanceof OjPageError) return error.code === "PAGE_UNAVAILABLE"
+  return true
 }
 
 /**
  * 创建 OJ 页面数据源（同步用）。
  *
- * remoteCount() 会逐页扫到最后一页并缓存，既拿到准确 remote_count，又避免重复抓取；
- * 页数超过平台上限时抛 PAGE_LIMIT（不假装成功）。
+ * 不再做「逐页扫完再上报」的串行预扫：remoteCount() 只读第 1 页，用页面自带 count
+ * 估总页数；抓取移到主循环逐页进行，由 prefetch() 在上一页上报/限速等待期间预取下一页，
+ * 因此任意时刻最多 1 个抓取在途（再加 1 个串行上报，在途 ≤2）。
+ * 单页失败按 500/1000/2000ms 指数退避重试 3 次；页数超过平台上限抛 PAGE_LIMIT。
  */
 export function createOjPageSource(options: OjPageSourceOptions): PluginPageSource {
   const platform = options.platform
   const perPage = options.perPage ?? PLUGIN_PER_PAGE_LIMITS[platform]
   const maxPages = OJ_MAX_PAGES[platform]
+  const retrySleep = options.retrySleep ?? defaultRetrySleep
   const cache = new Map<number, OjRecordPage>()
+  const pending = new Map<number, Promise<OjRecordPage>>()
+  let generation = 0
   let totalRecords: number | null = null
 
-  const load = async (page: number): Promise<OjRecordPage> => {
-    const cached = cache.get(page)
-    if (cached) return cached
+  const fetchOnce = async (page: number): Promise<OjRecordPage> => {
     const requestedUrl = buildOjRecordUrl(platform, options.origin, options.account, page)
     const response = await options.fetchPage(requestedUrl)
     if (response.status === 401 || response.status === 403) {
@@ -529,17 +548,53 @@ export function createOjPageSource(options: OjPageSourceOptions): PluginPageSour
         "OJ 记录页返回 HTTP " + response.status + "，请稍后重试。",
       )
     }
-    const parsed =
-      platform === "LUOGU"
-        ? parseLuoguRecordPage(response.text, { expectedUid: options.account, page })
-        : parseQojRecordPage(response.text, {
-            expectedUsername: options.account,
-            page,
-            requestedUrl,
-            finalUrl: response.url || requestedUrl,
-          })
-    cache.set(page, parsed)
-    return parsed
+    return platform === "LUOGU"
+      ? parseLuoguRecordPage(response.text, { expectedUid: options.account, page })
+      : parseQojRecordPage(response.text, {
+          expectedUsername: options.account,
+          page,
+          requestedUrl,
+          finalUrl: response.url || requestedUrl,
+        })
+  }
+
+  const fetchWithRetry = async (page: number): Promise<OjRecordPage> => {
+    let retries = 0
+    for (;;) {
+      try {
+        return await fetchOnce(page)
+      } catch (error) {
+        if (!isTransientFetchError(error) || retries >= PLUGIN_PAGE_FETCH_RETRIES) throw error
+        retries += 1
+        await retrySleep(PLUGIN_PAGE_RETRY_BASE_MS * 2 ** (retries - 1))
+      }
+    }
+  }
+
+  /** 取第 page 页：命中缓存直接返回；已有在途请求复用之；否则发起一次抓取并缓存。 */
+  const load = (page: number): Promise<OjRecordPage> => {
+    const cached = cache.get(page)
+    if (cached) return Promise.resolve(cached)
+    const inFlight = pending.get(page)
+    if (inFlight) return inFlight
+    const startedAt = generation
+    const task = fetchWithRetry(page).then(
+      (parsed) => {
+        pending.delete(page)
+        // reset()（restart 重扫）之后才返回的旧抓取结果直接丢弃，不写缓存。
+        if (startedAt === generation) cache.set(page, parsed)
+        return parsed
+      },
+      (error: unknown) => {
+        pending.delete(page)
+        throw error
+      },
+    )
+    // 预取没有立即 await 的接收方：先挂一个空 catch，避免 unhandledRejection；
+    // 错误仍会通过返回的同一个 promise 在 fetchPage 处照常抛出。
+    void task.catch(() => {})
+    pending.set(page, task)
+    return task
   }
 
   return {
@@ -547,25 +602,30 @@ export function createOjPageSource(options: OjPageSourceOptions): PluginPageSour
     perPage,
     async remoteCount() {
       if (totalRecords !== null) return totalRecords
-      let page = 1
-      let total = 0
-      while (page <= maxPages) {
-        const slice = await load(page)
-        total += slice.records.length
-        if (!slice.hasNext) {
-          totalRecords = total
-          return total
-        }
-        page += 1
-      }
-      throw new OjPageError(
-        "PAGE_LIMIT",
-        "提交记录超过单次同步上限（" + maxPages + " 页），本次已停止；请稍后再试或联系管理员。",
-      )
+      // 只读第 1 页：洛谷页内自带 count（远端总数，权威）；QOJ 页面没有总数，
+      // 单页可确定，多页时声明 0（未知）——估小会被服务端按 remote_count 提前判完成而截断数据。
+      const first = await load(1)
+      totalRecords =
+        platform === "LUOGU" ? first.remoteCount : first.hasNext ? 0 : first.records.length
+      return totalRecords
     },
     async fetchPage(page: number): Promise<PluginPageSlice> {
       const slice = await load(page)
       return { records: slice.records, hasNext: slice.hasNext }
+    },
+    prefetch(page: number) {
+      // 在途抓取 ≤1：已有在途/已缓存就什么都不做（在途 1 抓取 + 1 上报 = 2）。
+      if (pending.size > 0) return
+      if (page < 1 || page > maxPages) return
+      if (cache.has(page)) return
+      void load(page).catch(() => {})
+    },
+    reset() {
+      // restart 后内容已变：缓存与在途结果全部作废（代次 +1，旧结果返回时不再写缓存）。
+      // 在途请求无法 abort，但它与随后的新抓取各占 1 个槽位，仍不超过「2 个在途请求」。
+      generation += 1
+      cache.clear()
+      pending.clear()
     },
   }
 }
