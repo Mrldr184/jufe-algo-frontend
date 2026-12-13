@@ -110,6 +110,54 @@
           </ul>
         </div>
       </div>
+
+      <div class="fold" :class="{ open: manualOpen }">
+        <button
+          class="fold-h"
+          type="button"
+          :aria-expanded="manualOpen"
+          aria-controls="userscript-manual-body"
+          data-testid="userscript-manual-toggle"
+          @click="manualOpen = !manualOpen"
+        >
+          <span class="card-t">点「安装同步脚本」没反应怎么办</span>
+          <span class="chev" aria-hidden="true">▾</span>
+        </button>
+        <div id="userscript-manual-body" class="fold-b">
+          <ol class="substeps manual">
+            <li>
+              复制脚本全部源代码：点下面的「复制脚本源代码」。
+              <span class="manual-cta">
+                <AppButton
+                  size="sm"
+                  :disabled="copying"
+                  data-testid="userscript-copy-source"
+                  @click="copyScriptSource"
+                >
+                  {{ copyLabel }}
+                </AppButton>
+              </span>
+              <span v-if="copyState === 'failed'" class="manual-hint" role="status">
+                复制失败，请手动打开脚本链接复制
+              </span>
+            </li>
+            <li>
+              打开篡改猴的脚本编辑器：
+              <a
+                href="extension://iikmkjmpaadaobahmlepeloendndfphd/options.html#nav=new-user-script+editor"
+                >打开脚本编辑器</a
+              >。浏览器可能拦截这个地址，也可以手动打开：
+              <span class="manual-url"
+                >extension://iikmkjmpaadaobahmlepeloendndfphd/options.html#nav=new-user-script+editor</span
+              >
+            </li>
+            <li>删掉编辑器里自带的模板代码。</li>
+            <li>把刚复制的源代码全部粘贴进去。</li>
+            <li>点左上角「文件」→「保存」。</li>
+            <li>回到篡改猴的「已安装脚本」列表，确认这个脚本处于启用状态。</li>
+          </ol>
+        </div>
+      </div>
     </section>
   </section>
 </template>
@@ -118,22 +166,34 @@
 /**
  * 插件安装说明（P09）：面向学生的「照着做」三步安装页。
  *
- * - 页面不发起任何 API 请求，纯静态说明；
+ * - 页面不发起任何 API 请求；只有点「复制脚本源代码」时才读取站内脚本静态文件；
  * - 安装地址用站内相对路径常量，不写死域名 / IP；
  * - 第 3 步按真实点击顺序写全：右侧「JUFE 同步」胶囊 → 「连接 JUFE Algo」→
  *   授权页确认平台并点「发起授权」→ 插件自动开始同步（不写「再点开始同步」）；
- * - 只留一条可点路径（装扩展 → 装脚本 → 去 OJ 授权同步）：不提供备用下载链接，
+ * - 主路径只有一条（装扩展 → 装脚本 → 去 OJ 授权同步）：不提供站内备用下载链接，
  *   也不把人引去绑定页 —— 授权成功后平台会自动记为已绑定；
+ * - 装不上扩展、点安装没反应时，页面底部折叠区给手动兜底（开发人员模式 / 粘贴源码），
+ *   失败提示只说下一步，不讲脚本怎么跑；
  * - 不展示版本、协议与实现细节：学生只需要知道装什么、点哪里。
  */
-import { ref } from "vue"
+import { computed, onUnmounted, ref } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import PageHeader from "@/shared/ui/PageHeader.vue"
-import { USERSCRIPT_DOWNLOAD_PATH as DOWNLOAD_PATH } from "@/shared/utils/userscript"
+import {
+  fetchUserscriptSource,
+  USERSCRIPT_DOWNLOAD_PATH as DOWNLOAD_PATH,
+} from "@/shared/utils/userscript"
 
 const crumbs = [{ label: "插件安装说明" }]
 
 const faqOpen = ref(false)
+const manualOpen = ref(false)
+
+const copyState = ref<"idle" | "copied" | "failed">("idle")
+const copying = ref(false)
+let copyResetTimer: ReturnType<typeof window.setTimeout> | undefined
+
+const copyLabel = computed(() => (copyState.value === "copied" ? "已复制" : "复制脚本源代码"))
 
 /** 直接打开 .user.js：Tampermonkey 会接管并弹出安装页。 */
 const installScript = (): void => {
@@ -142,6 +202,35 @@ const installScript = (): void => {
   link.rel = "noopener"
   link.click()
 }
+
+/**
+ * 点按钮时才读脚本原文写入剪贴板：页面不预载整个脚本；
+ * 失败（取不到文件 / 无剪贴板权限）只提示下一步，不假装已复制。
+ */
+const copyScriptSource = async (): Promise<void> => {
+  if (copying.value) return
+  copying.value = true
+  if (copyResetTimer !== undefined) window.clearTimeout(copyResetTimer)
+  copyResetTimer = undefined
+  try {
+    const source = await fetchUserscriptSource()
+    if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable")
+    await navigator.clipboard.writeText(source)
+    copyState.value = "copied"
+    copyResetTimer = window.setTimeout(() => {
+      copyState.value = "idle"
+      copyResetTimer = undefined
+    }, 2000)
+  } catch {
+    copyState.value = "failed"
+  } finally {
+    copying.value = false
+  }
+}
+
+onUnmounted(() => {
+  if (copyResetTimer !== undefined) window.clearTimeout(copyResetTimer)
+})
 </script>
 
 <style scoped>
@@ -245,5 +334,23 @@ const installScript = (): void => {
 .faq strong {
   color: var(--ink);
   font-weight: var(--fw-medium);
+}
+.manual {
+  list-style: decimal;
+}
+.manual-cta {
+  display: block;
+  margin-top: 8px;
+}
+.manual-hint {
+  display: block;
+  margin-top: 8px;
+  color: var(--warn);
+}
+.manual-url {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
 }
 </style>

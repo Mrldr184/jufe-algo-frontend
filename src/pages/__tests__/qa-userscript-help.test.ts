@@ -1,13 +1,14 @@
 /**
- * 独立验证（t6）：插件安装说明页只保留一条必需的安装路径。
+ * 独立验证（t6）：插件安装说明页的主路径唯一，卡住时有手动兜底。
  *
- * 依据：页面自己的口径（P09）——「只留一条可点路径：装扩展 → 装脚本 → 去 OJ 授权同步」，
- * 并明确不提供备用下载链接、不把人引去绑定页、不展示版本/协议/实现细节。
- * 断言只写用户可观察的结果：几个步骤、先后顺序、可点的入口、有没有被删掉的干扰入口。
+ * 依据：页面自己的口径（P09）——主路径只有一条（装扩展 → 装脚本 → 去 OJ 授权同步），
+ * 不提供站内备用下载链接、不把人引去绑定页、不展示版本/协议/实现细节；
+ * 商店装不上、点安装没反应时，底部折叠给手动的下一步。
+ * 断言只写用户可观察的结果：几个步骤、先后顺序、可点的入口、折叠展开与复制结果。
  * 这是安装页唯一的一份测试（w6-new-pages 里的重复段落已删除）。
  */
 import { describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import UserscriptHelpPage from "@/pages/userscript-help/UserscriptHelpPage.vue"
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -62,7 +63,7 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
     wrapper.unmount()
   })
 
-  it("只有两处扩展商店入口，没有备用安装 / 绑定页入口", () => {
+  it("扩展商店入口只有两处，没有站内跳转与脚本直链", () => {
     const wrapper = mountPage()
     const chrome = wrapper.get('[data-testid="userscript-chrome-link"]')
     const edge = wrapper.get('[data-testid="userscript-edge-link"]')
@@ -114,5 +115,59 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
       expect(faq).toContain(action)
     }
     wrapper.unmount()
+  })
+
+  it("手动安装兜底：第二个胶囊默认收起，展开后是 6 步并指向脚本编辑器", async () => {
+    const wrapper = mountPage()
+    const toggle = wrapper.get('[data-testid="userscript-manual-toggle"]')
+    expect(toggle.attributes("aria-expanded")).toBe("false")
+
+    await toggle.trigger("click")
+    expect(toggle.attributes("aria-expanded")).toBe("true")
+
+    const body = wrapper.get("#userscript-manual-body")
+    expect(body.findAll("li")).toHaveLength(6)
+    const editor = body.get("a[href^='extension://']")
+    expect(editor.attributes("href")).toContain("options.html#nav=new-user-script+editor")
+    // 浏览器可能拦截该协议：地址要另留一份可选中文本
+    expect(body.text()).toContain("extension://iikmkjmpaadaobahmlepeloendndfphd/options.html")
+    wrapper.unmount()
+  })
+
+  it("复制脚本源代码：取站内脚本原文写入剪贴板，按钮短暂显示「已复制」", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue({ ok: true, text: async () => "// ==UserScript==\n// source" })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const wrapper = mountPage()
+    const button = wrapper.get('[data-testid="userscript-copy-source"]')
+    await button.trigger("click")
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith("/userscript/jufe-algo-sync.user.js", {
+      cache: "no-store",
+    })
+    expect(writeText).toHaveBeenCalledWith("// ==UserScript==\n// source")
+    expect(button.text()).toBe("已复制")
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it("复制失败时给出下一步，不谎报已复制", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true })
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
+
+    const wrapper = mountPage()
+    const button = wrapper.get('[data-testid="userscript-copy-source"]')
+    await button.trigger("click")
+    await flushPromises()
+
+    expect(button.text()).toBe("复制脚本源代码")
+    expect(wrapper.text()).toContain("复制失败，请手动打开脚本链接复制")
+    wrapper.unmount()
+    vi.unstubAllGlobals()
   })
 })
