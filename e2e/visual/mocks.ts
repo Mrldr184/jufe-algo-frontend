@@ -231,6 +231,20 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byTestId("admin-task-refresh"),
   },
   {
+    name: "support",
+    path: "/support",
+    session: "student",
+    note: "赞助与经费：资金用途 / 档位卡 + 鸣谢墙（含匿名）+ 经费台账汇总",
+    landmark: byHeading("赞助与经费"),
+  },
+  {
+    name: "dashboard-foundation",
+    path: "/dashboard/foundation",
+    session: "admin",
+    note: "后台枫零基金：赞助记录表 + 支出台账表 + 示例数据提示条",
+    landmark: byTestId("foundation-refresh"),
+  },
+  {
     name: "forbidden",
     path: "/403",
     session: "student",
