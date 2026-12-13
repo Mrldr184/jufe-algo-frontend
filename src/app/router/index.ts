@@ -122,6 +122,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "排行榜" },
   },
   {
+    path: "/store",
+    name: "Store",
+    component: () => import("@/pages/store/StorePage.vue"),
+    meta: { title: "文创商店" },
+  },
+  {
     path: "/classes/:id",
     name: "ClassDetail",
     component: () => import("@/pages/class-detail/ClassDetailPage.vue"),
