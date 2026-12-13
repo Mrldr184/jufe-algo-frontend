@@ -2,7 +2,7 @@
   <section class="page">
     <PageHeader :crumbs="crumbs" />
     <div v-if="IS_DEMO" class="demo-note" data-testid="foundation-demo-note">
-      当前展示为示例数据；接入后端契约后显示真实赞助与经费记录。
+      以下为示例数据，不代表真实的赞助与经费记录。
     </div>
 
     <FundingIntro :purposes="FUNDING_PURPOSES" />

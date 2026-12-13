@@ -145,7 +145,7 @@
             TXT（Tab 分隔）
           </button>
         </div>
-        <p class="hint">两种格式都含 UTF-8 BOM 与固定表头；零记录学生也会生成表头文件。</p>
+        <p class="hint">两种格式都能用 Excel 直接打开；没有记录的学生也会生成只有表头的文件。</p>
       </section>
 
       <section class="section">

@@ -114,8 +114,7 @@
         <AppButton size="sm" data-testid="roster-upload-cancel" @click="cancel">取消</AppButton>
       </div>
       <p v-if="busy && slow" class="tips" data-testid="roster-upload-slow">
-        服务端还没返回：同一时刻只能跑一个导入 /
-        清空，可能前面还有一个在排队。可以继续等，或取消后重试。
+        上一次导入还没结束：同一时刻只能跑一个导入 / 清空。可以继续等，或取消后重试。
       </p>
       <p v-if="cancelledText" class="tips" data-testid="roster-upload-cancelled">
         {{ cancelledText }}
@@ -302,7 +301,7 @@ const submit = async (): Promise<void> => {
   busy.value = false
   slow.value = false
   if (result.aborted) {
-    cancelledText.value = "已取消本次导入。服务端可能已经把它执行完，请刷新下方导入日志确认。"
+    cancelledText.value = "已取消本次导入；导入可能已经完成，请刷新下方导入日志确认。"
     emit("cancelled")
     return
   }

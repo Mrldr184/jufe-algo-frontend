@@ -89,7 +89,7 @@
         <div class="card-h">
           <div class="card-t">题项与我的完成状态</div>
           <div class="r">
-            <span class="muted">{{ isArchived ? "归档快照（只读）" : "状态来源见每行标注" }}</span>
+            <span v-if="isArchived" class="muted">归档快照（只读）</span>
           </div>
         </div>
         <div class="card-b">
@@ -138,7 +138,7 @@
     <ConfirmDialog
       :open="archiveOpen"
       title="归档任务"
-      message="归档只是把任务变只读：题项、对象与统计都保留（统计/进度读归档快照），随时可以查看。以后想彻底清掉，请用「永久删除」。确定归档吗？"
+      message="归档只是把任务变只读：题项、对象都在，统计与进度停在归档那一刻，随时可以查看。以后想彻底清掉，请用「永久删除」。确定归档吗？"
       confirm-text="确认归档"
       :busy="archiveBusy"
       @confirm="confirmArchive"

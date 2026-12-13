@@ -2,7 +2,7 @@
   <section class="card" data-testid="roster-student-table">
     <div class="card-h">
       <div class="card-t">学生名单</div>
-      <div class="card-s">名单是学号 / 姓名的唯一来源；这里可以逐行纠正、也可以按班型批量清空</div>
+      <div class="card-s">学号与姓名以这份名单为准；可逐行纠正，也可按班型批量清空</div>
       <div class="r">
         <AppButton
           size="sm"

@@ -2,7 +2,7 @@
   <section class="page">
     <NoPermission
       v-if="forbidden && !authLoading"
-      :description="authError || '当前账号角色不能发起插件授权（教师无 OJ 段）。'"
+      :description="authError || '当前账号角色不能发起插件授权（教师账号不支持绑定 OJ）。'"
     />
 
     <template v-else>
@@ -29,10 +29,10 @@
               data-testid="fallback-toggle"
               @click="manualFallback = true"
             >
-              插件没反应？手动兜底
+              插件没反应？手动粘贴领取码
             </AppButton>
             <p v-else class="blocked-p" data-testid="fallback-open">
-              已展开手动兜底：把下面的领取码粘贴到插件面板（仅兜底用）。
+              把下面的领取码粘贴到插件面板即可完成授权。
             </p>
           </template>
           <p v-else class="blocked-p" data-testid="plugin-idle">

@@ -20,7 +20,7 @@
       />
       <template v-else-if="progress">
         <p class="member-count" data-testid="task-progress-member-count">
-          共 {{ progress.members.length }} 人 · 表头吸顶、成员列吸左，可横向滚动
+          共 {{ progress.members.length }} 人
         </p>
         <div
           class="table-wrap"
@@ -90,9 +90,11 @@
           该任务已归档：成员与确认状态来自归档快照，不可再人工确认或撤销。
         </p>
         <p v-else-if="canManualCheck" class="note">
-          勾选/取消只对「人工题」生效；自动判定题（指定题/计题数）由服务端判定，不能手工修改。
+          只有「人工题」能勾选或取消；指定题与计题数由平台自动判定，不能手工修改。
         </p>
-        <p v-else class="note">自动判定优先展示服务端结果；人工确认由助教/管理员/教师操作。</p>
+        <p v-else class="note">
+          自动判定题以平台同步到的提交为准；人工确认由助教/管理员/教师操作。
+        </p>
       </template>
       <EmptyState v-else title="暂无成员进度" description="任务还没有可解析的成员" compact />
     </div>

@@ -1,6 +1,6 @@
 /**
- * W3e-02：插件授权页（弹窗精简态 / 手动兜底 / 领取成功 / 失败 / 权限）。
- * 只锁行为：是否存在手动兜底、领取码是否展示/隐藏，不锁 DOM 结构与文案措辞。
+ * W3e-02：插件授权页（弹窗精简态 / 手动粘贴领取码 / 领取成功 / 失败 / 权限）。
+ * 只锁行为：是否存在手动粘贴入口、领取码是否展示/隐藏，不锁 DOM 结构与文案措辞。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -128,7 +128,7 @@ describe("插件授权页（W3e-02）", () => {
     wrapper.unmount()
   })
 
-  it("插件弹窗：发起后进入等待态，默认不展示领取码；手动兜底可展开", async () => {
+  it("插件弹窗：发起后进入等待态，默认不展示领取码；手动粘贴入口可展开", async () => {
     server.use(
       http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
       http.post("/api/plugin-authorizations", () =>
@@ -150,7 +150,7 @@ describe("插件授权页（W3e-02）", () => {
     wrapper.unmount()
   })
 
-  it("非弹窗：不阻断，发起后直接展示手动兜底卡", async () => {
+  it("非弹窗：不阻断，发起后直接展示手动粘贴卡", async () => {
     setOpener(null)
     server.use(
       http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
@@ -165,7 +165,7 @@ describe("插件授权页（W3e-02）", () => {
     expect(document.querySelector('[data-testid="context-blocked"]')).toBeNull()
     expect(document.querySelector('[data-testid="plugin-waiting"]')).toBeNull()
 
-    // 兜底提示只给安装页链接，不再让学生手抄脚本地址
+    // 手动粘贴提示只给安装页链接，不再让学生手抄脚本地址
     const installLink = document.querySelector(
       '[data-testid="authorize-install-link"]',
     ) as HTMLAnchorElement | null
@@ -174,7 +174,7 @@ describe("插件授权页（W3e-02）", () => {
     wrapper.unmount()
   })
 
-  it("成功：插件领取后显示已生效，领取码与兜底卡都消失", async () => {
+  it("成功：插件领取后显示已生效，领取码与手动粘贴卡都消失", async () => {
     server.use(
       http.get("/api/plugin-authorizations", () => HttpResponse.json(activeGrantList())),
       http.post("/api/plugin-authorizations", () =>

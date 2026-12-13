@@ -276,7 +276,7 @@ export const parsePluginAuthorizeQuery = (
     return parseFailure(
       state,
       PLUGIN_ERROR_CODES.invalidState,
-      "授权请求缺少有效的 state 参数，请回到插件面板重新点「连接」。",
+      "授权链接不完整，请回到插件面板重新点「连接」。",
     )
   }
 
@@ -286,7 +286,7 @@ export const parsePluginAuthorizeQuery = (
     return parseFailure(
       state,
       PLUGIN_ERROR_CODES.invalidPkceChallenge,
-      "授权请求的校验参数不合法，请更新插件后重试。",
+      "授权校验未通过，请更新插件后重试。",
     )
   }
 
@@ -322,7 +322,7 @@ export const parsePluginAuthorizeQuery = (
     return parseFailure(
       state,
       PLUGIN_ERROR_CODES.invalidClientKind,
-      "授权请求的客户端类型不合法（需要 userscript），请更新插件后重试。",
+      "插件与本站版本不匹配，请更新插件后重试。",
     )
   }
 
@@ -331,7 +331,7 @@ export const parsePluginAuthorizeQuery = (
     return parseFailure(
       state,
       PLUGIN_ERROR_CODES.invalidClientVersion,
-      "授权请求缺少有效的插件版本号，请更新插件后重试。",
+      "插件版本过旧，请更新插件后重试。",
     )
   }
 
@@ -340,7 +340,7 @@ export const parsePluginAuthorizeQuery = (
     return parseFailure(
       state,
       PLUGIN_ERROR_CODES.riskVersionMismatch,
-      "授权请求的风险说明版本缺失，请刷新插件（或重新安装脚本）后重试。",
+      "授权信息不完整，请刷新插件（或重新安装脚本）后重试。",
     )
   }
 
@@ -349,7 +349,7 @@ export const parsePluginAuthorizeQuery = (
     return parseFailure(
       state,
       PLUGIN_ERROR_CODES.invalidScope,
-      "授权请求的同步范围不合法（需要 oj.sync），请更新插件后重试。",
+      "授权范围不完整，请更新插件后重试。",
     )
   }
 

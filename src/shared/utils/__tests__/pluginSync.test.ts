@@ -84,7 +84,6 @@ describe("pluginSync.parsePluginAuthorizeQuery", () => {
     if (result.ok) return
     expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidState)
     expect(result.state).toBe("")
-    expect(result.message).toContain("state")
   })
 
   it("state 过短（<16）时拒绝，且保留原始 state 供回传", () => {

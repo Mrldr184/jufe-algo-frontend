@@ -228,7 +228,7 @@ const excludedText = computed(() => {
   if (!excludedPlatforms.value.length) return ""
   return (
     excludedPlatforms.value.map((item) => platformLabelOf(item)).join("、") +
-    "没有提交流水，已被排除在列表之外（不使用 0 或空数组冒充有数据）。"
+    "没有提交流水，已被排除在列表之外。"
   )
 })
 

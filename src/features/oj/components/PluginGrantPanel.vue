@@ -8,8 +8,8 @@
       <ol class="steps">
         <li>打开浏览器插件（Tampermonkey 里的 JUFE Algo 同步脚本）。</li>
         <li>
-          插件会自动收到<strong>领取码与校验参数</strong>并轮询领取，无需手工粘贴；
-          若插件没有反应，再把下面的领取码粘贴到插件面板（兜底通道）。
+          插件会自动收到<strong>领取码</strong>，无需手工粘贴；
+          若插件没有反应，再把下面的领取码粘贴到插件面板。
         </li>
         <li>回到本页等待状态变为「已生效」。</li>
       </ol>
@@ -17,7 +17,7 @@
       <p v-if="warning" class="warn" data-testid="grant-warning">{{ warning }}</p>
 
       <label class="fld">
-        <span>授权链接（authorization_url）</span>
+        <span>授权链接</span>
         <input
           :value="grant.authorization_url"
           readonly
@@ -27,7 +27,7 @@
       </label>
 
       <label class="fld">
-        <span>领取码（claim_code，仅本次返回）</span>
+        <span>领取码（仅本次返回）</span>
         <input :value="grant.claim_code" readonly data-testid="grant-code" @focus="selectAll" />
       </label>
 

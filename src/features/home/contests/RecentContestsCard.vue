@@ -2,7 +2,7 @@
   <section class="card" data-testid="home-contests">
     <div class="card-h">
       <div class="card-t">平台最近比赛</div>
-      <div class="card-s">最近 3 场 · 点击去平台</div>
+      <div class="card-s">最近 3 场</div>
     </div>
     <div class="card-b">
       <ErrorState v-if="errorText" title="赛程加载失败" :message="errorText" @retry="load" />

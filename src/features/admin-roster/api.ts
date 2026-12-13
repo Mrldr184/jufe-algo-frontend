@@ -75,7 +75,7 @@ export const uploadRoster = async (
   } catch (error) {
     if (signal?.aborted || isAbortError(error)) return aborted()
     // 断网 / 连接被重置：没有响应可解析，给一条可读的网络错误
-    return fail(toProblem({ detail: "请求没有送达服务端（网络中断），请重试。" }, 0))
+    return fail(toProblem({ detail: "网络中断，请求没有发出，请重试。" }, 0))
   }
 }
 

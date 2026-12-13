@@ -27,7 +27,7 @@ export const PLATFORM_META: PlatformMeta[] = [
     label: "CodeForces",
     needsPlugin: false,
     serverSync: true,
-    note: "填 CF handle（区分大小写）。服务端定时抓取公开提交。",
+    note: "填 CF handle（区分大小写）。绑定后自动同步公开提交。",
     usernamePlaceholder: "如 tourist",
   },
   {
@@ -35,7 +35,7 @@ export const PLATFORM_META: PlatformMeta[] = [
     label: "AtCoder",
     needsPlugin: false,
     serverSync: true,
-    note: "填 AtCoder 用户名。服务端定时抓取公开提交。",
+    note: "填 AtCoder 用户名。绑定后自动同步公开提交。",
     usernamePlaceholder: "如 chokudai",
   },
   {
@@ -43,7 +43,7 @@ export const PLATFORM_META: PlatformMeta[] = [
     label: "牛客",
     needsPlugin: false,
     serverSync: true,
-    note: "填牛客数字 ID（个人主页链接里的那串数字，不是昵称），也可以直接粘贴个人主页链接。服务端定时抓取。",
+    note: "填牛客数字 ID（个人主页链接里的那串数字，不是昵称），也可以直接粘贴个人主页链接。绑定后自动同步。",
     usernamePlaceholder: "如 1234567 或主页链接",
   },
   {
@@ -59,7 +59,7 @@ export const PLATFORM_META: PlatformMeta[] = [
     label: "洛谷",
     needsPlugin: true,
     serverSync: false,
-    note: "需安装浏览器插件并在洛谷页面内完成同步（服务端不抓取）。",
+    note: "需安装浏览器插件，在洛谷页面内完成同步。",
     usernamePlaceholder: "洛谷用户名或 UID",
   },
   {
@@ -166,7 +166,7 @@ const SYNC_FAILURE_CODE_TEXT: Record<string, string> = {
   record_limit: "同步记录数超过上限，已保留旧数据。",
   restart_exceeded: "同步多次中断后已停止，请稍后重新发起同步。",
   expired: "同步会话超时结束，请重新发起同步。",
-  FETCHER_UNAVAILABLE: "该平台暂不支持服务端同步。",
+  FETCHER_UNAVAILABLE: "该平台暂不支持自动同步，请用浏览器插件同步。",
   SYNC_MODE_PLUGIN: "该平台需要浏览器插件同步。",
   ACCOUNT_UNBOUND: "同步期间账号已解绑。",
   BINDING_CHANGED: "同步期间账号已换绑，已保留旧数据。",

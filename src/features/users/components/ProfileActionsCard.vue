@@ -2,7 +2,7 @@
   <section class="card">
     <div class="card-h">
       <div class="card-t">退出登录</div>
-      <div class="card-s">退出会删除服务端会话；公共设备上请务必退出</div>
+      <div class="card-s">退出后需要重新登录；公共设备上请务必退出</div>
     </div>
     <div class="card-b">
       <AppButton variant="danger" @click="$emit('logout')">退出登录</AppButton>

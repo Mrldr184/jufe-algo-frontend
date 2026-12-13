@@ -10,13 +10,13 @@
       </PageHeader>
 
       <div v-if="IS_DEMO" class="demo-note" data-testid="foundation-demo-note">
-        当前展示为示例数据；接入后端契约后显示真实赞助与经费记录。
+        以下为示例数据，不代表真实的赞助与经费记录。
       </div>
 
       <div class="card">
         <div class="card-h">
           <div class="card-t">赞助记录</div>
-          <div class="card-s">录入 / 审核 / 撤销待接入后端契约</div>
+          <div class="card-s">录入 / 审核 / 撤销暂未开放</div>
         </div>
         <div class="card-b">
           <AppTable
@@ -26,7 +26,7 @@
             :error="errorText"
             :row-key="rowKey"
             empty-title="暂无赞助记录"
-            empty-description="接入后端契约后，这里显示每笔赞助与确认状态"
+            empty-description="有赞助记录后会显示在这里"
             @retry="load"
           >
             <template #cell-createdAt="{ row }">{{ formatDate(row.createdAt) }}</template>
@@ -52,7 +52,7 @@
             :error="errorText"
             :row-key="rowKey"
             empty-title="暂无支出记录"
-            empty-description="接入后端契约后，这里显示每一笔支出与凭证"
+            empty-description="有支出记录后会显示在这里"
             @retry="load"
           >
             <template #cell-occurredAt="{ row }">{{ formatDate(row.occurredAt) }}</template>

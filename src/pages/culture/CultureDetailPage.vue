@@ -72,7 +72,6 @@
       <div class="card">
         <div class="card-h">
           <div class="card-t">正文</div>
-          <div class="card-s">Markdown 经 marked + DOMPurify 清洗后渲染</div>
         </div>
         <div class="card-b" data-testid="detail-body">
           <MarkdownView :markdown="article.content_md" />

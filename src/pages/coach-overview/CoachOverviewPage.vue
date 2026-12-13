@@ -189,7 +189,7 @@ const statsNote = computed(() => {
   if (!excluded.length) return ""
   return (
     excluded.map((item) => platformLabelOf(item)).join("、") +
-    "没有每日 AC 明细，今日/本周聚合不含这些平台（不以 0 冒充）。"
+    "没有每日 AC 明细，今日/本周聚合不含这些平台。"
   )
 })
 

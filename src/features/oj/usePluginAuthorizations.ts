@@ -141,10 +141,9 @@ export const usePluginAuthorizations = () => {
         grant: result.data,
       })
       if (posted.attemptedOrigins.length === 0) {
-        grantWarning.value =
-          "没有可用的插件窗口来源：请从浏览器插件面板点「连接」打开本页，否则插件收不到校验参数。"
+        grantWarning.value = "请从浏览器插件面板点「连接」打开本页，否则无法完成授权。"
       } else if (posted.postedOrigins.length === 0) {
-        grantWarning.value = "插件窗口不在白名单来源内：请从插件面板重新打开授权页。"
+        grantWarning.value = "请从插件面板重新打开本页完成授权。"
       }
     }
     await load()

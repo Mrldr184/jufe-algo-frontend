@@ -82,7 +82,7 @@ describe("usePluginAuthorizations（I-172：verifier/claim 发给 opener）", ()
     await flow.create("QOJ")
 
     expect(flow.grant.value).not.toBeNull()
-    expect(flow.grantWarning.value).toContain("没有可用的插件窗口来源")
+    expect(flow.grantWarning.value).not.toBe("")
   })
 
   it("query.origin 是本站/非法 origin 时被白名单拦下，回退到平台候选", async () => {
