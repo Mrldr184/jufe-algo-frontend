@@ -19,11 +19,20 @@
         @retry="$emit('retry')"
       />
       <template v-else-if="progress">
-        <div class="table-wrap">
+        <p class="member-count" data-testid="task-progress-member-count">
+          共 {{ progress.members.length }} 人 · 表头吸顶、成员列吸左，可横向滚动
+        </p>
+        <div
+          class="table-wrap"
+          tabindex="0"
+          role="region"
+          aria-label="成员进度矩阵，可横向滚动"
+          data-testid="table-scroll"
+        >
           <table class="progress-table">
             <thead>
               <tr>
-                <th scope="col">成员</th>
+                <th scope="col" class="member-col">成员</th>
                 <th scope="col">班级 / 团队</th>
                 <th scope="col" class="num">完成度</th>
                 <th v-for="item in items" :key="item.id" scope="col" class="item-col">
@@ -35,7 +44,7 @@
             </thead>
             <tbody>
               <tr v-for="member in progress.members" :key="member.user_id">
-                <td>
+                <td class="member-col">
                   <LongText :text="member.name || member.username" />
                 </td>
                 <td>
@@ -146,13 +155,23 @@ const formatRate = (value: unknown): string => {
 </script>
 
 <style scoped>
+/* 限高滚动容器：横向滚动条常驻可视区底部，不用滚到成员表末尾才出现 */
+.member-count {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
 .table-wrap {
   width: 100%;
-  overflow-x: auto;
+  max-height: 60vh;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .progress-table {
   width: 100%;
-  border-collapse: collapse;
+  /* separate：collapse 下 sticky 表头的边框会随滚动消失 */
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
 }
 .progress-table th,
@@ -164,10 +183,35 @@ const formatRate = (value: unknown): string => {
   color: var(--ink-2);
   white-space: nowrap;
 }
-.progress-table th {
+/* 表头吸顶 */
+.progress-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-2);
   font-weight: var(--fw-medium);
   color: var(--ink-3);
   border-bottom-color: var(--line);
+}
+/* 数据格自带不透明底色：粘性单元格滚过内容时不透底，底色全走主题变量 */
+.progress-table tbody td {
+  background: var(--card);
+}
+.progress-table tbody tr:nth-child(even) td {
+  background: var(--bg-2);
+}
+.progress-table tbody tr:hover td {
+  background: var(--card-2);
+}
+/* 成员名首列吸左；左上角同时吸顶 + 吸左 */
+.progress-table .member-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-shadow: inset -1px 0 0 var(--line-soft);
+}
+.progress-table thead .member-col {
+  z-index: 3;
 }
 .progress-table .num {
   text-align: right;

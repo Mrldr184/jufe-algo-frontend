@@ -95,11 +95,12 @@
         <div class="card-b">
           <ul class="item-list">
             <li
-              v-for="view in itemViews"
+              v-for="(view, index) in itemViews"
               :key="view.item.id"
               class="item-row"
               data-testid="task-item"
             >
+              <span class="item-index" aria-hidden="true">{{ index + 1 }}</span>
               <span class="item-type">{{ TASK_ITEM_TYPE_TEXT[view.item.type] }}</span>
               <span class="item-label">
                 <LongText :text="view.label" block />
@@ -360,11 +361,21 @@ onMounted(() => {
   margin: 0;
   padding: 0;
   list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 24px;
+}
+/* 宽屏两列：24 题一屏可见，序号保留题目顺序；窄屏单列 */
+@media (min-width: 1025px) {
+  .item-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .item-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   min-height: 40px;
   border-bottom: 1px solid var(--line-soft);
   font-size: 13px;
@@ -372,6 +383,14 @@ onMounted(() => {
 }
 .item-row:last-child {
   border-bottom: 0;
+}
+.item-index {
+  flex: none;
+  min-width: 18px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-3);
 }
 .item-type {
   flex: none;
@@ -386,15 +405,5 @@ onMounted(() => {
 .muted {
   color: var(--ink-3);
   font-size: 12px;
-}
-@media (max-width: 640px) {
-  .item-row {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    padding: 6px 0;
-  }
-  .item-label {
-    flex-basis: calc(100% - 56px);
-  }
 }
 </style>

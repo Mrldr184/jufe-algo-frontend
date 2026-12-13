@@ -36,6 +36,7 @@ export const MOCK_IDS = {
   teacher: "0192f0c4-0000-7000-8000-000000000003",
   classId: "0192f0c4-0000-7000-8000-000000000101",
   contestId: "0192f0c4-0000-7000-8000-000000000201",
+  taskId: "0192f0c4-0000-7e00-8000-000000000001",
 } as const
 
 export interface VisualRoute {
@@ -193,6 +194,13 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "teacher",
     note: "全组状态：班级列表 + 班级统计 + 班内榜（staff）",
     landmark: byHeading("全组状态"),
+  },
+  {
+    name: "task-detail",
+    path: "/tasks/" + MOCK_IDS.taskId,
+    session: "teacher",
+    note: "任务详情：24 题项两列 + 80 人成员进度矩阵（限高滚动 / 表头与成员列 sticky）",
+    landmark: byTestId("task-progress"),
   },
   {
     name: "dashboard-home",
@@ -1348,6 +1356,193 @@ const tasksPage = (path: string) => ({
   data_synced_at: TS.lastSync,
 })
 
+/* ------------------------------------------------------------------ *
+ * 任务详情：24 个题项 × 80 名成员
+ *
+ * 视觉回归要覆盖两处「一屏可用性」：题项列表在宽屏两列、成员进度矩阵
+ * 限高滚动且表头/成员列 sticky，所以 fixture 必须撑到 24 题、80 人。
+ * ------------------------------------------------------------------ */
+
+const TASK_DETAIL_ID = MOCK_IDS.taskId
+
+interface TaskDetailItem {
+  id: string
+  type: "PROBLEM" | "COUNT" | "MANUAL"
+  sort: number
+  platform?: string | null
+  problem_key?: string | null
+  problem_name?: string | null
+  problem_url?: string | null
+  target_count?: number | null
+  manual_title?: string | null
+  manual_desc?: string | null
+}
+
+/** PROBLEM 只允许无「力扣」的 5 个平台（力扣只能做 COUNT/MANUAL） */
+const TASK_DETAIL_PROBLEM_PLATFORMS = ["CODEFORCES", "ATCODER", "NOWCODER", "LUOGU", "QOJ"]
+
+const TASK_DETAIL_ITEMS: TaskDetailItem[] = Array.from({ length: 24 }, (_, index) => {
+  const id = "0192f0c4-0000-7e10-8000-" + String(index + 1).padStart(12, "0")
+  const sort = index + 1
+  if (index % 3 === 2) {
+    return {
+      id,
+      type: "MANUAL",
+      sort,
+      platform: null,
+      problem_key: null,
+      problem_name: null,
+      problem_url: null,
+      target_count: null,
+      manual_title: "机房上机签到 " + String(index - 1),
+      manual_desc: null,
+    }
+  }
+  if (index % 3 === 1) {
+    return {
+      id,
+      type: "COUNT",
+      sort,
+      platform: null,
+      problem_key: null,
+      problem_name: null,
+      problem_url: null,
+      target_count: 20 + index,
+      manual_title: null,
+      manual_desc: null,
+    }
+  }
+  const platform = TASK_DETAIL_PROBLEM_PLATFORMS[index % TASK_DETAIL_PROBLEM_PLATFORMS.length]
+  const key = "CF" + String(2000 + index) + String.fromCharCode(65 + (index % 5))
+  return {
+    id,
+    type: "PROBLEM",
+    sort,
+    platform,
+    problem_key: key,
+    problem_name:
+      index % 4 === 0
+        ? "一道名字非常非常长的题目：树上的动态规划与虚树优化（加强版）"
+        : "训练题 " + String(index + 1),
+    problem_url: "https://example.com/problem/" + key,
+    target_count: null,
+    manual_title: null,
+    manual_desc: null,
+  }
+})
+
+const taskDetailItemLabel = (item: TaskDetailItem): string => {
+  if (item.type === "COUNT") return "窗口内 AC ≥ " + String(item.target_count ?? 0) + " 题"
+  if (item.type === "MANUAL") return item.manual_title ?? "人工题"
+  return (item.problem_key ?? "") + (item.problem_name ? " " + item.problem_name : "")
+}
+
+/**
+ * 80 名成员：第 0 名是当前 teacher 会话（题项列表据此展示「自动判定 / 未完成 /
+ * 人工确认」三态），第 30–47 名整单完成，让完成人数与完成率不是 0。
+ */
+const TASK_DETAIL_MEMBERS = Array.from({ length: 80 }, (_, index) => {
+  const userId =
+    index === 0
+      ? MOCK_IDS.teacher
+      : "0192f0c4-0000-7e20-8000-" + String(index + 1).padStart(12, "0")
+  const name =
+    index === 0
+      ? "王海燕"
+      : index === 1
+        ? "阿卜杜热合曼·买买提艾力"
+        : "学生 " + String(index + 1).padStart(2, "0")
+  const items = TASK_DETAIL_ITEMS.map((item, itemIndex) => {
+    const checked = item.type === "MANUAL" ? (index + itemIndex) % 5 === 0 : null
+    const done =
+      item.type === "MANUAL"
+        ? checked === true
+        : index >= 30 && index < 48
+          ? true
+          : (index + itemIndex) % 3 !== 0
+    return { item_id: item.id, done, checked }
+  })
+  const done = items.filter((entry) => entry.done).length
+  return {
+    user_id: userId,
+    username: "s" + String(2024001 + index),
+    name,
+    class_name:
+      index % 9 === 0
+        ? "计算机科学与技术 2402 班（卓越工程师方向·算法竞赛专项）"
+        : "计算机科学与技术 2401 班",
+    team_name: index % 3 === 0 ? "AC 自动机（2026 冬季集训一队）" : null,
+    done,
+    total: items.length,
+    percent: Math.round((done / items.length) * 1000) / 10,
+    completed: done === items.length,
+    items,
+  }
+})
+
+const TASK_DETAIL = {
+  id: TASK_DETAIL_ID,
+  title: "冬季集训第 3 周任务：24 道题与上机确认",
+  description: "覆盖动态规划、图论与字符串；人工题需到机房签到。",
+  creator_id: MOCK_IDS.teacher,
+  creator_role: "TEACHER",
+  start_at: at(addDays(FIXED_TODAY, -7), "00:00:00"),
+  due_at: at(addDays(FIXED_TODAY, 7), "23:59:59"),
+  status: "ACTIVE",
+  created_at: at(addDays(FIXED_TODAY, -8), "08:00:00"),
+  updated_at: TS.lastSync,
+  archived_at: null,
+  targets: [
+    {
+      type: "CLASS",
+      target_id: MOCK_IDS.classId,
+      name: "计算机科学与技术 2401 班",
+    },
+  ],
+  items: TASK_DETAIL_ITEMS,
+  item_count: TASK_DETAIL_ITEMS.length,
+  my_completed: false,
+}
+
+const TASK_DETAIL_DONE_MEMBERS = TASK_DETAIL_MEMBERS.filter((member) => member.completed).length
+const TASK_DETAIL_PERCENT =
+  Math.round((TASK_DETAIL_DONE_MEMBERS / TASK_DETAIL_MEMBERS.length) * 1000) / 10
+
+const TASK_DETAIL_PROGRESS = {
+  task_id: TASK_DETAIL_ID,
+  status: "ACTIVE",
+  totals: {
+    done: TASK_DETAIL_DONE_MEMBERS,
+    total: TASK_DETAIL_MEMBERS.length,
+    percent: TASK_DETAIL_PERCENT,
+  },
+  members: TASK_DETAIL_MEMBERS,
+  from_snapshot: false,
+  generated_at: TS.generatedAt,
+}
+
+const TASK_DETAIL_STATISTICS = {
+  task_id: TASK_DETAIL_ID,
+  title: TASK_DETAIL.title,
+  status: "ACTIVE",
+  start_at: TASK_DETAIL.start_at,
+  due_at: TASK_DETAIL.due_at,
+  total_members: TASK_DETAIL_MEMBERS.length,
+  done_members: TASK_DETAIL_DONE_MEMBERS,
+  completion_rate: TASK_DETAIL_PERCENT,
+  items: TASK_DETAIL_ITEMS.map((item) => ({
+    item_id: item.id,
+    type: item.type,
+    sort: item.sort,
+    label: taskDetailItemLabel(item),
+    done_count: TASK_DETAIL_MEMBERS.filter(
+      (member) => member.items.find((entry) => entry.item_id === item.id)?.done === true,
+    ).length,
+  })),
+  from_snapshot: false,
+  generated_at: TS.generatedAt,
+}
+
 const TEAMS_FIXTURE = Array.from({ length: 8 }, (_, index) => ({
   id: "0192f0c4-0000-7d00-8000-0000000000" + String(10 + index),
   name: index === 0 ? "AC 自动机（2026 冬季集训一队·长队名测试）" : "训练队 " + String(index + 1),
@@ -1714,6 +1909,21 @@ export async function installApiMocks(page: Page, session: SessionKind): Promise
       if (bulletinDetail) {
         const found = BULLETINS.find((item) => item.id === bulletinDetail[1]) ?? BULLETINS[0]
         return sendJson(200, { ...found, content_md: "## 公告正文\n\n" + found.title })
+      }
+
+      const taskStatistics = matches(path, /^\/api\/tasks\/([^/]+)\/statistics$/)
+      if (taskStatistics) {
+        return sendJson(200, TASK_DETAIL_STATISTICS)
+      }
+
+      const taskProgress = matches(path, /^\/api\/tasks\/([^/]+)\/progress$/)
+      if (taskProgress) {
+        return sendJson(200, TASK_DETAIL_PROGRESS)
+      }
+
+      const taskDetail = matches(path, /^\/api\/tasks\/([^/]+)$/)
+      if (taskDetail) {
+        return sendJson(200, TASK_DETAIL)
       }
 
       if (path === "/api/tasks") {
