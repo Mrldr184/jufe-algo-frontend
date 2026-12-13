@@ -1,74 +1,85 @@
 <template>
   <section class="page">
-    <PageHeader :crumbs="crumbs" />
+    <NoPermission v-if="!allowed" description="仅管理员可查看枫零基金台账。" />
 
-    <div class="card">
-      <div class="card-h">
-        <div class="card-t">赞助记录</div>
-        <div class="card-s">录入 / 审核 / 撤销待接入后端契约</div>
-      </div>
-      <div class="card-b">
-        <div v-if="sponsors.length" class="table-wrap">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">日期</th>
-                <th scope="col">赞助者</th>
-                <th scope="col">档位</th>
-                <th scope="col" class="num">金额</th>
-                <th scope="col">匿名</th>
-                <th scope="col">状态</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in sponsors" :key="item.id">
-                <td>{{ item.createdAt }}</td>
-                <td>{{ displayName(item) }}</td>
-                <td>{{ tierName(item.tierKey) }}</td>
-                <td class="num">{{ formatAmount(item.amount) }}</td>
-                <td>{{ item.anonymous ? "是" : "否" }}</td>
-                <td>{{ SPONSOR_STATUS_LABEL[item.status] }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <EmptyState v-else title="暂无赞助记录" icon="inbox" compact />
-      </div>
-    </div>
+    <template v-else>
+      <PageHeader :crumbs="crumbs">
+        <AppButton size="sm" :disabled="loading" data-testid="foundation-refresh" @click="load">
+          刷新
+        </AppButton>
+      </PageHeader>
 
-    <div class="card">
-      <div class="card-h">
-        <div class="card-t">支出台账</div>
-        <div class="card-s">合计 {{ formatAmount(summary.expense) }}</div>
+      <div v-if="IS_DEMO" class="demo-note" data-testid="foundation-demo-note">
+        当前展示为示例数据；接入后端契约后显示真实赞助与经费记录。
       </div>
-      <div class="card-b">
-        <div v-if="expenses.length" class="table-wrap">
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">日期</th>
-                <th scope="col">分类</th>
-                <th scope="col" class="num">金额</th>
-                <th scope="col">用途</th>
-                <th scope="col">经办</th>
-                <th scope="col">凭证</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in expenses" :key="item.id">
-                <td>{{ item.occurredAt }}</td>
-                <td>{{ EXPENSE_CATEGORY_LABEL[item.category] }}</td>
-                <td class="num">{{ formatAmount(item.amount) }}</td>
-                <td class="desc">{{ item.description }}</td>
-                <td>{{ item.operator }}</td>
-                <td>{{ item.receiptUrl ? "已上传" : "待补" }}</td>
-              </tr>
-            </tbody>
-          </table>
+
+      <div class="card">
+        <div class="card-h">
+          <div class="card-t">赞助记录</div>
+          <div class="card-s">录入 / 审核 / 撤销待接入后端契约</div>
         </div>
-        <EmptyState v-else title="暂无支出记录" icon="inbox" compact />
+        <div class="card-b">
+          <AppTable
+            :columns="sponsorColumns"
+            :rows="sponsorRows"
+            :loading="loading"
+            :error="errorText"
+            :row-key="rowKey"
+            empty-title="暂无赞助记录"
+            empty-description="接入后端契约后，这里显示每笔赞助与确认状态"
+            @retry="load"
+          >
+            <template #cell-createdAt="{ row }">{{ formatMonthDay(row.createdAt) }}</template>
+            <template #cell-name="{ row }">{{ displayName(asSponsor(row)) }}</template>
+            <template #cell-tier="{ row }">{{ tierName(row.tierKey) }}</template>
+            <template #cell-amount="{ row }">{{ formatAmount(Number(row.amount)) }}</template>
+            <template #cell-anonymous="{ row }">{{ row.anonymous ? "是" : "否" }}</template>
+            <template #cell-status="{ row }">{{ sponsorStatusText(row.status) }}</template>
+          </AppTable>
+        </div>
       </div>
-    </div>
+
+      <div class="card">
+        <div class="card-h">
+          <div class="card-t">支出台账</div>
+          <div class="card-s">合计 {{ formatAmount(summary.expense) }}</div>
+        </div>
+        <div class="card-b">
+          <AppTable
+            :columns="expenseColumns"
+            :rows="expenseRows"
+            :loading="loading"
+            :error="errorText"
+            :row-key="rowKey"
+            empty-title="暂无支出记录"
+            empty-description="接入后端契约后，这里显示每一笔支出与凭证"
+            @retry="load"
+          >
+            <template #cell-occurredAt="{ row }">{{ formatMonthDay(row.occurredAt) }}</template>
+            <template #cell-category="{ row }">
+              {{ EXPENSE_CATEGORY_LABEL[asExpense(row).category] }}
+            </template>
+            <template #cell-amount="{ row }">{{ formatAmount(Number(row.amount)) }}</template>
+            <template #cell-description="{ row }">
+              <LongText :text="String(row.description ?? '')" block />
+            </template>
+            <template #cell-operator="{ row }">{{ row.operator }}</template>
+            <template #cell-receipt="{ row }">
+              <a
+                v-if="row.receiptUrl"
+                class="link"
+                :href="String(row.receiptUrl)"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                查看凭证
+              </a>
+              <span v-else class="muted">待补</span>
+            </template>
+          </AppTable>
+        </div>
+      </div>
+    </template>
   </section>
 </template>
 
@@ -76,27 +87,74 @@
 /**
  * 后台「枫零基金」（/dashboard/foundation，仅管理员）。
  *
- * 本期为只读台账，数据与公开页同源；录入/审核需后端契约，留待后续。
+ * 本期为只读台账，数据与公示页同源（IS_DEMO 示例种子）；录入 / 审核需后端契约，留待后续。
+ * 权限：父路由 meta.requiresRole=admin 已拦截，本页再兜底 NoPermission（入口隐藏 ≠ 权限），
+ * 后端仍二次校验。五态（加载 / 错误 / 空 / 正常 / 无权限）由 AppTable 与本页承担；
+ * 日期按 Asia/Shanghai 格式化，凭证只在外链有效时渲染，空值显示「待补」。
  */
+import { computed, onMounted } from "vue"
+import AppButton from "@/shared/ui/AppButton.vue"
+import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
+import LongText from "@/shared/ui/states/LongText.vue"
+import NoPermission from "@/shared/ui/states/NoPermission.vue"
+import PageHeader from "@/shared/ui/PageHeader.vue"
+import { useAuthStore } from "@/shared/stores/auth"
+import { formatMonthDay } from "@/shared/utils/datetime"
 import {
-  DEMO_EXPENSES,
-  DEMO_SPONSORS,
   EXPENSE_CATEGORY_LABEL,
+  IS_DEMO,
   SPONSOR_STATUS_LABEL,
   TIERS,
   displayName,
   formatAmount,
-  summarizeLedger,
+  useFoundationLedger,
+  type ExpenseEntry,
+  type SponsorEntry,
+  type SponsorStatus,
 } from "@/features/foundation"
-import EmptyState from "@/shared/ui/states/EmptyState.vue"
-import PageHeader from "@/shared/ui/PageHeader.vue"
 
-const crumbs = [{ label: "枫零基金" }]
-const sponsors = DEMO_SPONSORS
-const expenses = DEMO_EXPENSES
-const summary = summarizeLedger(DEMO_SPONSORS, DEMO_EXPENSES)
+const crumbs = [{ label: "后台", to: "/dashboard" }, { label: "枫零基金" }]
 
-const tierName = (key: string): string => TIERS.find((tier) => tier.key === key)?.name ?? key
+const auth = useAuthStore()
+const allowed = computed(() => auth.isAdmin)
+
+const { sponsors, expenses, summary, loading, errorText, load } = useFoundationLedger()
+
+const sponsorColumns: TableColumn[] = [
+  { key: "createdAt", title: "日期" },
+  { key: "name", title: "赞助者" },
+  { key: "tier", title: "档位" },
+  { key: "amount", title: "金额", align: "right" },
+  { key: "anonymous", title: "匿名" },
+  { key: "status", title: "状态" },
+]
+
+const expenseColumns: TableColumn[] = [
+  { key: "occurredAt", title: "日期" },
+  { key: "category", title: "分类" },
+  { key: "amount", title: "金额", align: "right" },
+  { key: "description", title: "用途" },
+  { key: "operator", title: "经办" },
+  { key: "receipt", title: "凭证" },
+]
+
+const sponsorRows = computed(() => sponsors.value as unknown as Record<string, unknown>[])
+const expenseRows = computed(() => expenses.value as unknown as Record<string, unknown>[])
+
+const asSponsor = (row: Record<string, unknown>): SponsorEntry => row as unknown as SponsorEntry
+const asExpense = (row: Record<string, unknown>): ExpenseEntry => row as unknown as ExpenseEntry
+const rowKey = (row: Record<string, unknown>): string => String(row.id ?? "")
+
+const tierName = (key: unknown): string =>
+  TIERS.find((tier) => tier.key === key)?.name ?? String(key ?? "—")
+
+const sponsorStatusText = (status: unknown): string =>
+  SPONSOR_STATUS_LABEL[status as SponsorStatus] ?? String(status ?? "—")
+
+onMounted(() => {
+  // 非管理员直接看 NoPermission；有权限才读台账（入口隐藏 ≠ 权限，后端仍二次校验）
+  if (allowed.value) void load()
+})
 </script>
 
 <style scoped>
@@ -105,38 +163,5 @@ const tierName = (key: string): string => TIERS.find((tier) => tier.key === key)
   flex-direction: column;
   gap: 16px;
   max-width: 1200px;
-}
-.table-wrap {
-  width: 100%;
-  overflow-x: auto;
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.table th,
-.table td {
-  height: 40px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-.table th {
-  font-weight: var(--fw-medium);
-  color: var(--ink-3);
-}
-.table .num {
-  text-align: right;
-  font-weight: var(--fw-num);
-  font-variant-numeric: tabular-nums;
-}
-.desc {
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 </style>

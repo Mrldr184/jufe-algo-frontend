@@ -2,16 +2,10 @@
  * 枫零基金展示数据（MVP 种子）。
  *
  * ⚠️ 档位是产品定义；赞助与支出记录为**示例数据**（虚构化名），只用于前端先把页面跑通。
- * 接入后端契约后，本文件只保留 TIERS / EXPENSE_CATEGORY_LABEL，
- * 记录改由 feature/api.ts 从服务端读取并映射到 types.ts 的模型。
+ * 接入后端契约后，本文件只保留 TIERS / FUNDING_PURPOSES / IS_DEMO，
+ * 记录改由 feature/api.ts 从服务端读取并映射到 types.ts 的模型（枚举文案见 constants.ts）。
  */
-import type {
-  ExpenseCategory,
-  ExpenseEntry,
-  FundingTier,
-  SponsorEntry,
-  SponsorStatus,
-} from "./types"
+import type { ExpenseEntry, FundingTier, SponsorEntry } from "./types"
 
 /** 示例数据标记：页面据此显示「示例数据」提示条。 */
 export const IS_DEMO = true
@@ -57,25 +51,10 @@ export const TIERS: FundingTier[] = [
       "年度经费报告致谢",
       "赞助页特别鸣谢位",
     ],
-    tone: "bad",
+    // 最高档用主文字色强调：bad 是 WA / 危险语义，不能当荣誉色
+    tone: "strong",
   },
 ]
-
-/** 支出分类中文名（唯一来源，页面与后台共用）。 */
-export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
-  SERVER: "服务器",
-  DOMAIN: "域名与证书",
-  PRIZE: "比赛奖品",
-  EVENT: "活动物资",
-  OTHER: "其他",
-}
-
-/** 赞助状态中文名。 */
-export const SPONSOR_STATUS_LABEL: Record<SponsorStatus, string> = {
-  CONFIRMED: "已确认",
-  PENDING: "待确认",
-  REFUNDED: "已退款",
-}
 
 /** 示例赞助记录（虚构化名，非真实学生信息）。 */
 export const DEMO_SPONSORS: SponsorEntry[] = [

@@ -61,14 +61,6 @@ const summary = summarizeLedger(DEMO_SPONSORS, DEMO_EXPENSES)
   gap: 16px;
   max-width: 1200px;
 }
-.demo-note {
-  padding: 12px 16px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--r-ctl);
-  background: var(--card-2);
-  color: var(--ink-2);
-  font-size: 12px;
-}
 .steps {
   margin: 0 0 16px;
   padding-left: 20px;

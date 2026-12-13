@@ -19,6 +19,17 @@ export const formatAmount = (yuan: number): string => {
   return `¥${safe.toLocaleString("zh-CN")}`
 }
 
+/**
+ * 带符号金额（台账余额）：正数同 formatAmount，负数保留「-」。
+ *
+ * formatAmount 只表达金额绝对值（非法 / 负数按 0），余额必须走这里，
+ * 否则 -20 会显示成 ¥0，把「超支」掩盖成「刚好用完」。
+ */
+export const formatSignedAmount = (yuan: number): string => {
+  const rounded = Number.isFinite(yuan) ? Math.round(yuan) : 0
+  return rounded < 0 ? `-${formatAmount(-rounded)}` : formatAmount(rounded)
+}
+
 /** 鸣谢展示名：匿名统一显示「匿名同行者」，避免泄露真名。 */
 export const displayName = (entry: Pick<SponsorEntry, "name" | "anonymous">): string =>
   entry.anonymous ? "匿名同行者" : entry.name

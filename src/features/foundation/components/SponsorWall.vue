@@ -71,16 +71,4 @@ defineProps<{
   color: var(--ink-2);
   font-size: 12px;
 }
-.tone-ok {
-  color: var(--ok);
-}
-.tone-warn {
-  color: var(--warn);
-}
-.tone-accent {
-  color: var(--accent);
-}
-.tone-bad {
-  color: var(--bad);
-}
 </style>

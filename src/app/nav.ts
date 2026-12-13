@@ -66,6 +66,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "culture", label: "文化天地", route: "/culture" },
       { key: "favorites", label: "我的收藏", route: "/me/favorites" },
       { key: "bulletins", label: "公告", route: "/bulletins" },
+      { key: "support", label: "赞助与经费", route: "/support" },
     ],
   },
   {
@@ -78,7 +79,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "achievements", label: "称号与成就", route: "/me/achievements" },
       { key: "submissions", label: "我的提交", route: "/me/submissions" },
       { key: "exports", label: "我的导出", route: "/me/exports" },
-      { key: "support", label: "赞助与经费", route: "/support" },
       // 接入仍是同一件事的上/下游：OJ 绑定紧跟插件安装说明，收在「我的」末尾
       { key: "oj", label: "OJ 绑定", route: "/me/oj", role: "non-teacher" },
       { key: "userscript", label: "插件安装说明", route: "/userscript", role: "non-teacher" },

@@ -6,8 +6,8 @@
     </div>
     <div class="card-b">
       <div class="tiers">
-        <div v-for="tier in tiers" :key="tier.key" class="tier" :class="`tone-${tier.tone}`">
-          <div class="tier-name">{{ tier.name }}</div>
+        <div v-for="tier in tiers" :key="tier.key" class="tier">
+          <div class="tier-name" :class="`tone-${tier.tone}`">{{ tier.name }}</div>
           <div class="tier-amount">≥ {{ formatAmount(tier.threshold) }}</div>
           <ul class="tier-benefits">
             <li v-for="benefit in tier.benefits" :key="benefit">{{ benefit }}</li>
@@ -19,6 +19,9 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * 赞助档位卡：档位名按 tone 上语义色（.tone-* 统一在 design-system.css，组件不写死色值）。
+ */
 import type { FundingTier } from "../types"
 import { formatAmount } from "../tier"
 
@@ -56,18 +59,6 @@ defineProps<{ tiers: FundingTier[] }>()
   color: var(--ink-2);
   font-size: 12px;
   line-height: 20px;
-}
-.tone-ok .tier-name {
-  color: var(--ok);
-}
-.tone-warn .tier-name {
-  color: var(--warn);
-}
-.tone-accent .tier-name {
-  color: var(--accent);
-}
-.tone-bad .tier-name {
-  color: var(--bad);
 }
 @media (max-width: 1024px) {
   .tiers {

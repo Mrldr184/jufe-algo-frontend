@@ -5,8 +5,13 @@
  * 由 feature 的 api.ts 把服务端记录映射到这些类型，页面只消费这里的类型。
  */
 
-/** 档位权益色调：映射到主题语义色，页面不写死色值。 */
-export type Tone = "default" | "ok" | "warn" | "bad" | "accent"
+/**
+ * 档位权益色调：只映射到 theme.css 的语义色，页面不写死色值。
+ * 由 design-system.css 的 .tone-* 统一实现，由低到高：
+ * default（次要文字色）→ ok → warn → accent → strong（主文字色，最高档强调）。
+ * 不用 bad：bad 是 WA / 危险语义，不能当荣誉色。
+ */
+export type Tone = "default" | "ok" | "warn" | "accent" | "strong"
 
 /** 赞助档位（产品定义，不是用户数据）。 */
 export interface FundingTier {
@@ -27,9 +32,13 @@ export interface SponsorEntry {
   id: string
   name: string
   tierKey: string
+  /**
+   * 赞助金额，单位：元（人民币，已四舍五入到整数）。
+   * 后端契约若以「分」返回，在 feature/api.ts 里换算成元，页面与组件不感知单位。
+   */
   amount: number
   anonymous: boolean
-  /** 赞助日期（ISO 8601，仅日期） */
+  /** 赞助日期：RFC3339 或仅日期字符串；展示统一走 shared/utils/datetime，不直出 ISO。 */
   createdAt: string
   status: SponsorStatus
 }
@@ -40,10 +49,12 @@ export type ExpenseCategory = "SERVER" | "DOMAIN" | "PRIZE" | "EVENT" | "OTHER"
 export interface ExpenseEntry {
   id: string
   category: ExpenseCategory
+  /** 支出金额，单位：元（口径同 SponsorEntry.amount）。 */
   amount: number
   description: string
   operator: string
+  /** 支出发生日期：RFC3339 或仅日期字符串；展示按 Asia/Shanghai 格式化，不直出 ISO。 */
   occurredAt: string
-  /** 凭证链接；为空表示凭证已线下核验但未上传 */
+  /** 凭证链接；为空表示凭证已线下核验但未上传（页面显示「待补」）。 */
   receiptUrl?: string | null
 }

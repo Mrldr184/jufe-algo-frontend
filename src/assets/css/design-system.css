@@ -517,6 +517,24 @@ select {
   background: var(--bad-soft);
   color: var(--bad);
 }
+/* ---- 色调强调（档位 / 鸣谢墙）：只映射语义色，不写死色值 ----
+ * 由低到高：default（次要文字色）→ ok → warn → accent → strong（主文字色，最高档强调）。
+ * 不用 bad：bad 是 WA / 危险语义，不能当荣誉色。 */
+.tone-default {
+  color: var(--ink-2);
+}
+.tone-ok {
+  color: var(--ok);
+}
+.tone-warn {
+  color: var(--warn);
+}
+.tone-accent {
+  color: var(--accent);
+}
+.tone-strong {
+  color: var(--ink);
+}
 .ro {
   font-size: 11px;
   color: var(--ink-3);
@@ -654,6 +672,15 @@ select {
   font-size: 12px;
   color: var(--ink-3);
   line-height: 18px;
+}
+/* ---- 示例数据提示条（页面顶部：本期数据是示例，不是真实记录） ---- */
+.demo-note {
+  padding: 12px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-ctl);
+  background: var(--card-2);
+  color: var(--ink-2);
+  font-size: 12px;
 }
 
 /* ---- 战报条 ---- */
