@@ -107,7 +107,7 @@ describe("学生认领流程（页面级 MSW，W6-06）", () => {
     replace.mockClear()
   })
 
-  it("认领 409（学号已被占用）：展示 detail，停在注册页", async () => {
+  it("认领 409（学号/用户名已被占用）：引导登录或联系管理员，停在注册页", async () => {
     server.use(
       http.post("/api/auth/claim-registrations", () =>
         problemResponse(409, "ALREADY_EXISTS", "该学号已被认领，请联系管理员。"),
@@ -116,12 +116,15 @@ describe("学生认领流程（页面级 MSW，W6-06）", () => {
     const wrapper = mountPage(RegisterPage)
     await fill(wrapper, CLAIM)
     await submit(wrapper)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("该学号已被认领，请联系管理员"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("已被占用"))
+    const text = wrapper.text()
+    expect(text).toContain("登录")
+    expect(text).not.toContain("该学号已被认领，请联系管理员")
     expect(replace).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
-  it("认领 422（学号与姓名不匹配）：展示 detail，不进入登录页", async () => {
+  it("认领 422（学号与姓名不匹配）：引导核对姓名，不回显 detail，不进入登录页", async () => {
     server.use(
       http.post("/api/auth/claim-registrations", () =>
         problemResponse(422, "UNPROCESSABLE", "学号与姓名不匹配，请核对教务名单。"),
@@ -130,7 +133,8 @@ describe("学生认领流程（页面级 MSW，W6-06）", () => {
     const wrapper = mountPage(RegisterPage)
     await fill(wrapper, CLAIM)
     await submit(wrapper)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("学号与姓名不匹配"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("核对姓名"))
+    expect(wrapper.text()).not.toContain("学号与姓名不匹配，请核对教务名单")
     expect(replace).not.toHaveBeenCalled()
     wrapper.unmount()
   })

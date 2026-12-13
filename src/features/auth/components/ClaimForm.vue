@@ -78,14 +78,14 @@
  * 学生认领注册（W2-16 / 08 §2.2）。
  *
  * 前端职责：学号归一（7→10，与后端 org 规则逐条一致）+ 表单早校验；
- * 名单匹配/姓名精确比对/唯一性都在后端，失败按 problem.code 给出可读提示：
- *   404 NOT_FOUND（名单无）、409 ALREADY_EXISTS（学号/用户名已用）、422 UNPROCESSABLE（姓名不符）。
+ * 名单匹配/姓名精确比对/唯一性都在后端。失败按 HTTP 状态码分流：
+ *   404 名单无此学号 / 422 学号存在但姓名不符 / 400 字段不合规 / 409 已被占用 / 其它重试。
  * 成功后不自动登录（08 §2.2 #3：不返回会话），提示后跳登录页。
  */
 import { computed, reactive, ref } from "vue"
 import { RouterLink, useRouter } from "vue-router"
 import { claimRegister } from "../api"
-import { problemMessage } from "@/shared/api/problem"
+import type { Problem } from "@/shared/api/problem"
 import { normalizeStudentId10 } from "@/shared/utils/studentId"
 import {
   checkName,
@@ -136,6 +136,29 @@ const validate = (): boolean => {
   return !Object.values(fieldError).some(Boolean)
 }
 
+/**
+ * 认领失败按状态码给出不同的下一步：名单、姓名、参数三类失败的处理方式不同，
+ * 统一按「学号不存在」提示会让姓名填错的学生无从判断。
+ * 不转述后端 detail：名单匹配细节不对外展示，也不把内部措辞当用户指引。
+ */
+const claimFailure = (problem: Problem): { title: string; message: string } => {
+  switch (problem.status) {
+    case 404:
+      return { title: "学号不在名单", message: "请确认班级与批次已导入，或联系班助核对学号。" }
+    case 422:
+      return { title: "姓名与名单不一致", message: "请核对姓名写法，须与教务名单完全一致。" }
+    case 400:
+      return { title: "输入不符合要求", message: "请按各输入框下方的提示修改后再提交。" }
+    case 409:
+      return {
+        title: "学号或用户名已被占用",
+        message: "若已认领过请直接登录，否则联系管理员核对。",
+      }
+    default:
+      return { title: "认领失败", message: "请稍后重试；若多次失败，请联系管理员。" }
+  }
+}
+
 const submit = async (): Promise<void> => {
   if (submitting.value) return
   errorText.value = ""
@@ -150,9 +173,9 @@ const submit = async (): Promise<void> => {
   })
   submitting.value = false
   if (result.problem) {
-    errorTitle.value =
-      result.problem.code === "NOT_FOUND" ? "没在名单里找到，请联系班助核对学号与姓名" : "认领失败"
-    errorText.value = problemMessage(result.problem)
+    const failure = claimFailure(result.problem)
+    errorTitle.value = failure.title
+    errorText.value = failure.message
     return
   }
   successText.value = "认领成功，即将前往登录…"

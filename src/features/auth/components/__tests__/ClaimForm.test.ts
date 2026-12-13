@@ -57,20 +57,56 @@ describe("学生认领表单（W2-16）", () => {
     expect(replace.mock.calls[0]?.[0]).toMatchObject({ path: "/login" })
   })
 
-  it("失败：名单无记录 → 人话提示 + 保留后端 detail（404 NOT_FOUND）", async () => {
+  it("失败 404（学号不在名单）：引导核对名单/联系班助，不回显后端 detail", async () => {
     server.use(
       http.post("/api/auth/claim-registrations", () =>
-        problemResponse(404, "NOT_FOUND", "名单中未找到该学号。"),
+        problemResponse(404, "NOT_FOUND", "名单中未找到该学号的原始报错"),
       ),
     )
     const wrapper = mountForm()
     await fill(wrapper, VALID)
     await wrapper.find("form").trigger("submit")
-    await vi.waitFor(() =>
-      expect(wrapper.text()).toContain("没在名单里找到，请联系班助核对学号与姓名"),
+    await vi.waitFor(() => expect(wrapper.text()).toContain("班助"))
+    const text = wrapper.text()
+    expect(text).toContain("名单")
+    expect(text).not.toContain("名单中未找到该学号的原始报错")
+    expect(text).not.toContain("系统错误")
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("失败 422（姓名与名单不一致）：引导核对姓名写法，不用 404 的名单指引", async () => {
+    server.use(
+      http.post("/api/auth/claim-registrations", () =>
+        problemResponse(422, "UNPROCESSABLE", "姓名与名单不一致的原始报错"),
+      ),
     )
-    expect(wrapper.text()).toContain("名单中未找到该学号")
-    expect(wrapper.text()).not.toContain("名单中没有这条记录")
+    const wrapper = mountForm()
+    await fill(wrapper, VALID)
+    await wrapper.find("form").trigger("submit")
+    await vi.waitFor(() => expect(wrapper.text()).toContain("核对姓名"))
+    const text = wrapper.text()
+    expect(text).toContain("姓名")
+    expect(text).not.toContain("班助")
+    expect(text).not.toContain("姓名与名单不一致的原始报错")
+    expect(text).not.toContain("系统错误")
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("失败 400（参数不合规）：给出字段提示，不落到通用重试文案", async () => {
+    server.use(
+      http.post("/api/auth/claim-registrations", () =>
+        problemResponse(400, "INVALID_ARGUMENT", "学号必须是 10 位数字的原始报错"),
+      ),
+    )
+    const wrapper = mountForm()
+    await fill(wrapper, VALID)
+    await wrapper.find("form").trigger("submit")
+    await vi.waitFor(() => expect(wrapper.text()).toContain("输入不符合要求"))
+    const text = wrapper.text()
+    expect(text).toContain("提示")
+    expect(text).not.toContain("稍后重试")
+    expect(text).not.toContain("学号必须是 10 位数字的原始报错")
+    expect(text).not.toContain("系统错误")
     expect(replace).not.toHaveBeenCalled()
   })
 

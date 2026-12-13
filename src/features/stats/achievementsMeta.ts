@@ -32,7 +32,7 @@ export const RARITY_LABEL: Record<AchievementRarity, string> = {
   legendary: "金叶",
 }
 
-/** 公开成就展示元数据（34 条；13 条隐藏项不在前端包内）。 */
+/** 公开成就展示元数据（34 条；14 条隐藏项不在前端包内，合计 48 条）。 */
 export const PUBLIC_ACHIEVEMENT_META: AchievementMeta[] = [
   /* ---- 总量 6 ---- */
   {
