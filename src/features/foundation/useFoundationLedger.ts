@@ -39,6 +39,7 @@ export const useFoundationLedger = () => {
       sponsors.value = ledger.sponsors
       expenses.value = ledger.expenses
     } catch (error) {
+      // 示例种子不抛错：接入后端契约后 4xx/5xx（以及 403）才能走到这里
       errorText.value = error instanceof Error && error.message ? error.message : "台账读取失败"
     } finally {
       loading.value = false

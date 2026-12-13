@@ -29,7 +29,7 @@
         empty-title="暂无支出记录"
         empty-description="经费公示开通后会展示每一笔支出"
       >
-        <template #cell-occurredAt="{ row }">{{ formatMonthDay(row.occurredAt) }}</template>
+        <template #cell-occurredAt="{ row }">{{ formatDate(row.occurredAt) }}</template>
         <template #cell-category="{ row }">
           {{ EXPENSE_CATEGORY_LABEL[asExpense(row).category] }}
         </template>
@@ -48,13 +48,14 @@
  * 经费公示表（/support）：汇总条 + AppTable 台账。
  *
  * 行高 / 数值列右对齐 / 五态 / 卡内横向滚动都由 AppTable 承担；
- * 日期按 Asia/Shanghai 格式化（MM-DD），不直出 ISO。
- * 余额可为负：formatAmount 只表达金额绝对值，余额走 formatSignedAmount 保留「-」。
+ * 日期按 Asia/Shanghai 格式化（YYYY-MM-DD，跨年不丢年份），不直出 ISO。
+ * 余额可为负：formatAmount 只表达金额绝对值，余额走 formatSignedAmount 保留「-」；
+ * 超支是提示不是错误，用 --warn，--bad 留给真正的错误态。
  */
 import { computed } from "vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
-import { formatMonthDay } from "@/shared/utils/datetime"
+import { formatDate } from "@/shared/utils/datetime"
 import { EXPENSE_CATEGORY_LABEL } from "../constants"
 import { formatAmount, formatSignedAmount, type LedgerSummary } from "../tier"
 import type { ExpenseEntry } from "../types"
@@ -100,6 +101,6 @@ const rowKey = (row: Record<string, unknown>): string => String(row.id ?? "")
   font-variant-numeric: tabular-nums;
 }
 .s-v.negative {
-  color: var(--bad);
+  color: var(--warn);
 }
 </style>

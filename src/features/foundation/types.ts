@@ -38,7 +38,7 @@ export interface SponsorEntry {
    */
   amount: number
   anonymous: boolean
-  /** 赞助日期：RFC3339 或仅日期字符串；展示统一走 shared/utils/datetime，不直出 ISO。 */
+  /** 赞助日期：RFC3339 或仅日期字符串；展示统一走 shared/utils/datetime（YYYY-MM-DD），不直出 ISO。 */
   createdAt: string
   status: SponsorStatus
 }
@@ -53,7 +53,7 @@ export interface ExpenseEntry {
   amount: number
   description: string
   operator: string
-  /** 支出发生日期：RFC3339 或仅日期字符串；展示按 Asia/Shanghai 格式化，不直出 ISO。 */
+  /** 支出发生日期：RFC3339 或仅日期字符串；展示按 Asia/Shanghai 格式化为 YYYY-MM-DD，不直出 ISO。 */
   occurredAt: string
   /** 凭证链接；为空表示凭证已线下核验但未上传（页面显示「待补」）。 */
   receiptUrl?: string | null

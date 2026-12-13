@@ -9,7 +9,7 @@
  * 会全部落到 fallback（表现为时间列恒为「—」）。
  */
 
-import { DAY_MS, shanghaiDateParts } from "@/shared/utils/date"
+import { DAY_MS, formatShanghaiDate, shanghaiDateParts } from "@/shared/utils/date"
 
 const padTwo = (value: number): string => (value < 10 ? `0${value}` : String(value))
 
@@ -52,6 +52,13 @@ export const formatMonthDayTime = (timestamp: unknown, fallback = "—"): string
   if (!date) return fallback
   const parts = shanghaiDateParts(date)
   return `${padTwo(parts.month)}-${padTwo(parts.day)} ${padTwo(parts.hour)}:${padTwo(parts.minute)}`
+}
+
+/** RFC3339 字符串 / 秒级时间戳 → YYYY-MM-DD（Asia/Shanghai）；0 / 非法值 → fallback */
+export const formatDate = (timestamp: unknown, fallback = "—"): string => {
+  const date = toShanghaiDate(timestamp)
+  if (!date) return fallback
+  return formatShanghaiDate(date)
 }
 
 /** RFC3339 字符串 / 秒级时间戳 → MM-DD（Asia/Shanghai）；0 / 非法值 → fallback */

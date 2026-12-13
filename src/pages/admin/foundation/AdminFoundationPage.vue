@@ -29,7 +29,7 @@
             empty-description="接入后端契约后，这里显示每笔赞助与确认状态"
             @retry="load"
           >
-            <template #cell-createdAt="{ row }">{{ formatMonthDay(row.createdAt) }}</template>
+            <template #cell-createdAt="{ row }">{{ formatDate(row.createdAt) }}</template>
             <template #cell-name="{ row }">{{ displayName(asSponsor(row)) }}</template>
             <template #cell-tier="{ row }">{{ tierName(row.tierKey) }}</template>
             <template #cell-amount="{ row }">{{ formatAmount(Number(row.amount)) }}</template>
@@ -55,7 +55,7 @@
             empty-description="接入后端契约后，这里显示每一笔支出与凭证"
             @retry="load"
           >
-            <template #cell-occurredAt="{ row }">{{ formatMonthDay(row.occurredAt) }}</template>
+            <template #cell-occurredAt="{ row }">{{ formatDate(row.occurredAt) }}</template>
             <template #cell-category="{ row }">
               {{ EXPENSE_CATEGORY_LABEL[asExpense(row).category] }}
             </template>
@@ -90,7 +90,8 @@
  * 本期为只读台账，数据与公示页同源（IS_DEMO 示例种子）；录入 / 审核需后端契约，留待后续。
  * 权限：父路由 meta.requiresRole=admin 已拦截，本页再兜底 NoPermission（入口隐藏 ≠ 权限），
  * 后端仍二次校验。五态（加载 / 错误 / 空 / 正常 / 无权限）由 AppTable 与本页承担；
- * 日期按 Asia/Shanghai 格式化，凭证只在外链有效时渲染，空值显示「待补」。
+ * 日期按 Asia/Shanghai 格式化为 YYYY-MM-DD（跨年不丢年份），凭证只在外链有效时渲染，
+ * 空值显示「待补」。错误态现为「就位待后端」：示例种子不抛错，接后端后 4xx/5xx 才会走到。
  */
 import { computed, onMounted } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
@@ -99,7 +100,7 @@ import LongText from "@/shared/ui/states/LongText.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 import { useAuthStore } from "@/shared/stores/auth"
-import { formatMonthDay } from "@/shared/utils/datetime"
+import { formatDate } from "@/shared/utils/datetime"
 import {
   EXPENSE_CATEGORY_LABEL,
   IS_DEMO,
