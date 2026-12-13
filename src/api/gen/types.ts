@@ -3099,6 +3099,11 @@ export interface components {
       last_error?: string | null
       last_fetched_count?: number | null
       consecutive_failure: number
+      /**
+       * @description 是否因永久错误（平台账号不存在/账号格式非法）停用了定时重试。true 时周期扫描跳过该绑定，
+       *     绑定页应提示用户换绑；换绑或成功同步后自动清除。
+       */
+      needs_rebind: boolean
       /** Format: date-time */
       updated_at?: string
     }
@@ -3124,7 +3129,38 @@ export interface components {
       platform?: "CODEFORCES" | "ATCODER" | "NOWCODER" | "LUOGU" | "QOJ" | "LEETCODE" | null
       kind: components["schemas"]["SyncJobKind"]
       status: components["schemas"]["SyncJobStatus"]
-      error_code?: string | null
+      /**
+       * @description 失败原因稳定机器码（成功为 null）。抓取失败按语义分类，不解析文案：
+       *     FETCHER_UNAVAILABLE=抓取器未接入；SYNC_MODE_PLUGIN=该平台只走插件同步；
+       *     ACCOUNT_UNBOUND=绑定已被解绑；BINDING_CHANGED=抓取期间换绑；
+       *     SYNC_JOB_STATE_CHANGED=作业状态已变化；SYNC_JOB_EXPIRED=作业超时被回收；
+       *     SOURCE_STALE=上游数据源停更；FETCH_TIMEOUT=超时/取消；
+       *     FETCH_FORBIDDEN=401/403、登录页或风控拦截；FETCH_RATE_LIMITED=被限流；
+       *     FETCH_HANDLE_NOT_FOUND=平台账号不存在（永久错误，需换绑）；
+       *     FETCH_HANDLE_INVALID=绑定格式不符合平台要求（永久错误，需换绑）；
+       *     FETCH_DATA_UNAVAILABLE=平台暂时给不了数据（风控半响应/降级页/5xx）；
+       *     FETCH_NETWORK=网络层失败（临时）；FETCH_PARSE_FAILED=响应解析失败；
+       *     FETCH_FAILED=其余抓取失败。
+       * @enum {string|null}
+       */
+      error_code?:
+        | "FETCHER_UNAVAILABLE"
+        | "SYNC_MODE_PLUGIN"
+        | "ACCOUNT_UNBOUND"
+        | "BINDING_CHANGED"
+        | "SYNC_JOB_STATE_CHANGED"
+        | "SYNC_JOB_EXPIRED"
+        | "SOURCE_STALE"
+        | "FETCH_TIMEOUT"
+        | "FETCH_FORBIDDEN"
+        | "FETCH_RATE_LIMITED"
+        | "FETCH_HANDLE_NOT_FOUND"
+        | "FETCH_HANDLE_INVALID"
+        | "FETCH_DATA_UNAVAILABLE"
+        | "FETCH_NETWORK"
+        | "FETCH_PARSE_FAILED"
+        | "FETCH_FAILED"
+        | null
       error_message?: string | null
       /** Format: date-time */
       created_at: string
