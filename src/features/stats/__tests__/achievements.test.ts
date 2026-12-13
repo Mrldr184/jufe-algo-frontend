@@ -10,7 +10,7 @@ import {
   sortAchievements,
   type WallAchievement,
 } from "../achievements"
-import { PUBLIC_ACHIEVEMENT_META } from "../achievementsMeta"
+import { PUBLIC_ACHIEVEMENT_META, type AchievementCategory } from "../achievementsMeta"
 import type { AchievementItem, AchievementsResponse } from "../api"
 
 /** 附录 G 中 hidden=true 的 key：绝不进入前端包。 */
@@ -61,20 +61,71 @@ const wall = (over: Partial<WallAchievement>): WallAchievement => ({
   ...over,
 })
 
+/** 每个分类收录的 key：改 key 会红，跨分类互换也会红（只锁数量则看不出来）。 */
+const CATEGORY_KEYS: Record<AchievementCategory, string[]> = {
+  /* 总量 */
+  TOTAL: ["first-ac", "ten-ac", "hundred-ac", "thousand-ac", "oj-wanderer", "cross-server"],
+  /* 时序 */
+  TIME: [
+    "wa-until-dawn",
+    "penalty-sitter",
+    "red-temperature",
+    "rush-wa",
+    "compiler-victim",
+    "hands-on",
+    "sus-opened",
+    "hands-off",
+    "sus-cannot",
+    "seven-day-practice",
+    "monthly-ascetic",
+    "streak-rehab",
+    "retirement-edge",
+    "three-days-fishing",
+    "daily-small-burst",
+    "daily-board-sweep",
+    "daily-redline",
+    "problem-marathon",
+    "high-intensity-training",
+    "midnight-judge",
+  ],
+  /* 全站 */
+  SITE: [
+    "volume-king-trainee",
+    "reckless-submitter",
+    "quiet-master",
+    "site-redest-day",
+    "today-volume-king",
+    "off-peak-master",
+  ],
+  /* 团队 */
+  TEAM: ["solo-carry-double-pit", "little-jail-bro"],
+  /* 账号 */
+  ACCOUNT: [],
+}
+
+/** 公开成就 key 全集（按目录顺序）。 */
+const PUBLIC_KEYS = [
+  ...CATEGORY_KEYS.TOTAL,
+  ...CATEGORY_KEYS.TIME,
+  ...CATEGORY_KEYS.SITE,
+  ...CATEGORY_KEYS.TEAM,
+]
+
 describe("公开成就元数据", () => {
-  it("共 34 条，key 唯一", () => {
-    expect(PUBLIC_ACHIEVEMENT_META).toHaveLength(34)
-    expect(new Set(PUBLIC_ACHIEVEMENT_META.map((meta) => meta.key)).size).toBe(34)
+  it("公开元数据恰好是这 34 个 key，且不重复", () => {
+    const keys = PUBLIC_ACHIEVEMENT_META.map((meta) => meta.key)
+    expect(keys).toEqual(PUBLIC_KEYS)
+    expect(new Set(keys).size).toBe(keys.length)
   })
 
-  it("分类分布为 总量6 / 时序20 / 全站6 / 团队2 / 账号0", () => {
-    const count = (category: string) =>
-      PUBLIC_ACHIEVEMENT_META.filter((meta) => meta.category === category).length
-    expect(count("TOTAL")).toBe(6)
-    expect(count("TIME")).toBe(20)
-    expect(count("SITE")).toBe(6)
-    expect(count("TEAM")).toBe(2)
-    expect(count("ACCOUNT")).toBe(0)
+  it("分类归属逐个锁定：总量 / 时序 / 全站 / 团队，账号分类为空", () => {
+    const keysOf = (category: AchievementCategory) =>
+      PUBLIC_ACHIEVEMENT_META.filter((meta) => meta.category === category).map((meta) => meta.key)
+    expect(keysOf("TOTAL")).toEqual(CATEGORY_KEYS.TOTAL)
+    expect(keysOf("TIME")).toEqual(CATEGORY_KEYS.TIME)
+    expect(keysOf("SITE")).toEqual(CATEGORY_KEYS.SITE)
+    expect(keysOf("TEAM")).toEqual(CATEGORY_KEYS.TEAM)
+    expect(keysOf("ACCOUNT")).toEqual(CATEGORY_KEYS.ACCOUNT)
   })
 
   it("隐藏成就的 key 不进入前端包", () => {
@@ -86,18 +137,52 @@ describe("公开成就元数据", () => {
 })
 
 describe("combineAchievements 防泄露", () => {
-  it("隐藏未解锁只给通用锁卡，不透出 key/名称/分类/稀有度/进度/时间", () => {
-    const [result] = combineAchievements(
-      response([item({ key: "first-try-soul", title: "一发入魂", hidden: true, unlocked: false })]),
+  it("隐藏未解锁只给通用锁卡，不透出 key/名称/描述/分类/稀有度/进度/时间", () => {
+    const [result, other] = combineAchievements(
+      response([
+        item({
+          key: "first-try-soul",
+          title: "一发入魂",
+          description: "同一道题首提交即通过",
+          hidden: true,
+          unlocked: false,
+        }),
+        item({
+          key: "zero-legend",
+          title: "零的传说",
+          description: "另一个隐藏条件",
+          hidden: true,
+        }),
+      ]),
     )
-    expect(result.title).toBe("???")
-    expect(result.description).toBe("解锁后揭晓")
-    expect(result.category).toBeNull()
-    expect(result.rarity).toBeNull()
-    expect(result.progress).toBeNull()
-    expect(result.target).toBeNull()
-    expect(result.unlockedAt).toBeNull()
+
+    /** 占位卡的不透明语义：没有任何可推断字段。 */
+    const opaque = (card: WallAchievement) => {
+      expect(card.hidden).toBe(true)
+      expect(card.unlocked).toBe(false)
+      expect(card.category).toBeNull()
+      expect(card.rarity).toBeNull()
+      expect(card.progress).toBeNull()
+      expect(card.target).toBeNull()
+      expect(card.unlockedAt).toBeNull()
+    }
+    opaque(result)
+    opaque(other)
+
+    // 占位卡有可显示的标题与描述，但都不是后端那一条的原文。
+    expect(result.title.trim()).not.toBe("")
+    expect(result.description.trim()).not.toBe("")
+    expect(result.title).not.toContain("一发入魂")
+    expect(result.description).not.toContain("同一道题首提交即通过")
+    expect(other.title).not.toContain("零的传说")
+    expect(other.description).not.toContain("另一个隐藏条件")
+
+    // 两条不同的隐藏成就拿到同一张卡：文案不随条目变化，无法据此区分。
+    expect(other.title).toBe(result.title)
+    expect(other.description).toBe(result.description)
     expect(result.id).not.toContain("first-try-soul")
+    expect(other.id).not.toContain("zero-legend")
+    expect(result.id).not.toBe(other.id)
   })
 
   it("隐藏已解锁用后端名称展示，分类与稀有度留空", () => {
