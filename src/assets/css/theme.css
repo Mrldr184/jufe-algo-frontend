@@ -95,6 +95,10 @@ html[data-theme="light"] {
   --oj-luogu: #12a3a3;
   --oj-leetcode: #f59e0b;
   --oj-qoj: #7c3aed;
+
+  /* 文创品牌装饰色（枫叶树，跨主题一致） */
+  --store-brand: #b03a2e;
+  --store-trunk: #7a3b1e;
 }
 
 html[data-theme="dark"] {

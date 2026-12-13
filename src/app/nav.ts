@@ -67,6 +67,7 @@ export const NAV_SECTIONS: NavSection[] = [
     defaultOpen: true,
     items: [
       { key: "culture", label: "文化天地", route: "/culture" },
+      { key: "store", label: "文创商店", route: "/store" },
       { key: "favorites", label: "我的收藏", route: "/me/favorites" },
       { key: "bulletins", label: "公告", route: "/bulletins" },
       { key: "messages", label: "私信", route: "/messages", badge: "messages" },
