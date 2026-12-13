@@ -35,6 +35,8 @@
                   data-testid="userscript-edge-link"
                   >Edge 加载项</a
                 >。
+                <br />
+                安装成功后，请跟随篡改猴的指引，开启「允许用户脚本」开关。
               </p>
             </div>
           </li>
