@@ -25,15 +25,6 @@
     </template>
     <template #cell-actions="{ row }">
       <div class="acts">
-        <AppButton
-          v-if="canMessageMember(row)"
-          size="sm"
-          variant="ghost"
-          data-testid="message-member"
-          @click="$emit('message', asMember(row))"
-        >
-          发私信
-        </AppButton>
         <template v-if="canGovern">
           <span v-if="row.role === 'LEADER'" class="muted">组长不可移出</span>
           <template v-else>
@@ -66,7 +57,7 @@
  * 团队成员表（W4-11）：只展示契约字段 username/name/role/joined_at，
  * **不展示学号与邮箱**（08 §0.1；契约本身也不返回）。
  * 组长的行不提供「移出」（后端同样 409，需先转让或解散）。
- * 「发私信」对除自己以外的成员都出现（含组长）；教师视角由页面关闭 canMessage。
+ * 操作列只在有治理能力时出现（普通成员的只读视图没有操作列）。
  */
 import { computed } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
@@ -82,18 +73,12 @@ const props = withDefaults(
     error?: string
     canGovern?: boolean
     allowTransfer?: boolean
-    /** 当前查看者能否发起私信（教师只读时页面传 false） */
-    canMessage?: boolean
-    /** 当前登录用户 id，用于隐藏自己那一行的私信入口 */
-    currentUserId?: string
   }>(),
   {
     loading: false,
     error: "",
     canGovern: false,
     allowTransfer: true,
-    canMessage: false,
-    currentUserId: "",
   },
 )
 
@@ -101,7 +86,6 @@ defineEmits<{
   retry: []
   kick: [member: TeamMember]
   transfer: [member: TeamMember]
-  message: [member: TeamMember]
 }>()
 
 const columns = computed<TableColumn[]>(() => {
@@ -110,20 +94,14 @@ const columns = computed<TableColumn[]>(() => {
     { key: "role", title: "队内角色", width: "96px" },
     { key: "joined", title: "加入时间", width: "120px" },
   ]
-  if (props.canGovern || props.canMessage) {
-    const width = props.canGovern ? "220px" : "96px"
-    base.push({ key: "actions", title: "操作", align: "right", width })
+  if (props.canGovern) {
+    base.push({ key: "actions", title: "操作", align: "right", width: "220px" })
   }
   return base
 })
 
 const tableRows = computed(() => props.rows as unknown as Record<string, unknown>[])
 const asMember = (row: Record<string, unknown>): TeamMember => row as unknown as TeamMember
-/** 只给普通成员行、且不是自己 */
-const canMessageMember = (row: Record<string, unknown>): boolean =>
-  props.canMessage &&
-  (row.role === "MEMBER" || row.role === "LEADER") &&
-  String(row.user_id ?? "") !== props.currentUserId
 </script>
 
 <style scoped>

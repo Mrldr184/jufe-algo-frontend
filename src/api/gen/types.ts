@@ -1887,7 +1887,9 @@ export interface paths {
     }
     /**
      * 我的会话列表
-     * @description 只返回当前用户参与的会话（user_a_id 或 user_b_id = 我），对端投影为 peer_user_id/peer_name。
+     * @deprecated
+     * @description **已下线（deprecated 过渡保留）**：私信整体下线，前端不再调用本接口；为不引入破坏性契约变更，operation 暂以 deprecated 保留，下个版本删除。
+     *     只返回当前用户参与的会话（user_a_id 或 user_b_id = 我），对端投影为 peer_user_id/peer_name。
      *     游标分页，排序 last_message_at DESC NULLS LAST, created_at DESC, id DESC（尚未发消息的新会话排最后），
      *     不返回 total。last_message_preview 为最后一条消息正文的服务端截断（最多 80 个 Unicode 字符，
      *     不追加省略号）；unread_count 为该会话中 receiver=me 且 read_at IS NULL 的消息数。
@@ -1896,7 +1898,9 @@ export interface paths {
     put?: never
     /**
      * 发起会话（get-or-create）
-     * @description 按规范化 pair 取或建会话（DB CHECK user_a_id<user_b_id + UNIQUE(user_a_id,user_b_id)，07 §3.9）：
+     * @deprecated
+     * @description **已下线（deprecated 过渡保留）**：私信整体下线，前端不再调用本接口；为不引入破坏性契约变更，operation 暂以 deprecated 保留，下个版本删除。
+     *     按规范化 pair 取或建会话（DB CHECK user_a_id<user_b_id + UNIQUE(user_a_id,user_b_id)，07 §3.9）：
      *     **已存在返回 200（同一会话 id 不变）；不存在则新建并 201 + Location: /api/conversations/{id}**。
      *     并发重复创建由唯一约束兜底：冲突后回读返回既有会话（200），不返回 409。
      *     校验：peer_user_id = 自己 → 422 UNPROCESSABLE；peer 不存在、已删除或 DISABLED → 404 NOT_FOUND
@@ -1928,7 +1932,9 @@ export interface paths {
     head?: never
     /**
      * 标记会话已读
-     * @description 仅会话参与者可调用；非参与者、会话不存在或已随删号清除一律 404 NOT_FOUND（不返回 403，避免泄露存在性）。
+     * @deprecated
+     * @description **已下线（deprecated 过渡保留）**：私信整体下线，前端不再调用本接口；为不引入破坏性契约变更，operation 暂以 deprecated 保留，下个版本删除。
+     *     仅会话参与者可调用；非参与者、会话不存在或已随删号清除一律 404 NOT_FOUND（不返回 403，避免泄露存在性）。
      *     事务内把该会话中 receiver=me 且 read_at IS NULL 的消息全部置 read_at=now()，返回本次标记条数 read
      *     与操作后剩余未读数 unread_count（正常情况下为 0；并发插入的新消息由后续
      *     GET /api/content/unread-counts 校正）。幂等：无未读时重复调用返回 read=0、unread_count=0。
@@ -1949,14 +1955,18 @@ export interface paths {
     }
     /**
      * 会话消息列表
-     * @description 仅会话参与者可读；非参与者或会话不存在一律 404 NOT_FOUND（不泄露存在性）。游标分页，排序
+     * @deprecated
+     * @description **已下线（deprecated 过渡保留）**：私信整体下线，前端不再调用本接口；为不引入破坏性契约变更，operation 暂以 deprecated 保留，下个版本删除。
+     *     仅会话参与者可读；非参与者或会话不存在一律 404 NOT_FOUND（不泄露存在性）。游标分页，排序
      *     created_at DESC, id DESC，不返回 total。read_at 为对端读取该消息的时间，未读为 null。
      */
     get: operations["getConversationMessages"]
     put?: never
     /**
      * 发送私信
-     * @description 仅会话参与者可发；非参与者或会话不存在一律 404。sender=我、receiver=会话对端（服务端决定，
+     * @deprecated
+     * @description **已下线（deprecated 过渡保留）**：私信整体下线，前端不再调用本接口；为不引入破坏性契约变更，operation 暂以 deprecated 保留，下个版本删除。
+     *     仅会话参与者可发；非参与者或会话不存在一律 404。sender=我、receiver=会话对端（服务端决定，
      *     请求体不接受）；body 先 trim 首尾空白，trim 后必须 1..2000 字符，空白正文 422 UNPROCESSABLE。
      *     同事务内更新 conversations.last_message_at=now()；不会改变我自己的未读数。
      *     成功 201 + Location: /api/conversations/{id}/messages/{message_id}。

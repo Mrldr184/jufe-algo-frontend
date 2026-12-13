@@ -1,5 +1,5 @@
 /**
- * 用户主页（P06）：私信入口可见性（自己 / 他人 / 教师）与 ?peer= 跳转。
+ * 用户主页（P06）：班级空值与团队归属、刷新与错误态。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -125,47 +125,6 @@ describe("他人主页：班级空值与团队归属", () => {
     await card.get("[data-testid='error-retry']").trigger("click")
     await vi.waitFor(() => expect(wrapper.text()).toContain(USER_TEAM.name))
     expect(calls).toBeGreaterThan(1)
-    wrapper.unmount()
-  })
-})
-
-describe("他人主页：发私信入口", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia())
-    routerState.params = { id: USER_DETAIL.id }
-    routerState.push.mockClear()
-  })
-
-  it("看他人：显示「发私信」，点击按 ?peer=<userId> 直达会话", async () => {
-    signIn("STUDENT", "01930000-0000-7000-8000-000000000102")
-    server.use(...userHandlers())
-    const wrapper = mountPage()
-    await waitForProfile(wrapper)
-    const button = wrapper.find('[data-testid="send-message"]')
-    expect(button.exists()).toBe(true)
-    await button.trigger("click")
-    expect(routerState.push).toHaveBeenCalledWith({
-      path: "/messages",
-      query: { peer: USER_DETAIL.id },
-    })
-    wrapper.unmount()
-  })
-
-  it("看自己：不显示「发私信」", async () => {
-    signIn("STUDENT", USER_DETAIL.id)
-    server.use(...userHandlers())
-    const wrapper = mountPage()
-    await waitForProfile(wrapper)
-    expect(wrapper.find('[data-testid="send-message"]').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it("教师看他人主页：入口与本人口径一致（只有「对自己不显示」）", async () => {
-    signIn("TEACHER", "01930000-0000-7000-8000-000000000901")
-    server.use(...userHandlers())
-    const wrapper = mountPage()
-    await waitForProfile(wrapper)
-    expect(wrapper.find('[data-testid="send-message"]').exists()).toBe(true)
     wrapper.unmount()
   })
 })

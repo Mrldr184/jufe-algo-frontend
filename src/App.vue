@@ -31,13 +31,6 @@
             @click="expandSidebar"
           >
             <img class="brand-img" :src="logoUrl" alt="" />
-            <span
-              v-if="totalUnread > 0"
-              class="logo-dot"
-              data-testid="sidebar-logo-dot"
-              :data-count="totalUnread"
-              :title="'共 ' + totalUnread + ' 条未读'"
-            ></span>
           </button>
           <RouterLink v-else class="sb-brand" to="/" data-testid="sidebar-brand">
             <img class="brand-img" :src="logoUrl" alt="" />
@@ -69,13 +62,6 @@
               @click="toggleGroup(section)"
             >
               <span class="nav-group-label">{{ section.label }}</span>
-              <span
-                v-if="section.badge === 'total-unread' && totalBadge"
-                class="nav-badge"
-                data-testid="nav-total-badge"
-                :title="'共 ' + totalUnread + ' 条未读'"
-                >{{ totalBadge }}</span
-              >
               <span class="nav-chev" :class="{ 'is-open': isGroupOpen(section) }" aria-hidden="true"
                 >▾</span
               >
@@ -206,7 +192,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router"
 import { useAuthStore } from "@/shared/stores/auth"
-import { useUnreadCounts } from "@/features/content"
 import { useTaskBadge } from "@/features/task"
 import { onTeamBadgeUpdated, useTeamBadge } from "@/features/team"
 import {
@@ -333,17 +318,10 @@ const navSections = computed(() =>
   }),
 )
 
-/* ---------------- 内容红点（W5-10）：未登录不轮询 ---------------- */
-const unread = useUnreadCounts({ autoStart: false })
-const messagesBadge = computed(() => formatUnreadBadge(unread.messages.value))
-const totalBadge = computed(() => formatUnreadBadge(unread.total.value))
-const totalUnread = computed(() => unread.total.value)
-
 /* 菜单徽标：nav.ts 只声明挂哪个入口，数字与 title 在这里统一取 */
 const BADGE_TESTIDS: Record<NavBadgeKey, string> = {
   task: "task-badge",
   team: "team-badge",
-  messages: "nav-messages-badge",
 }
 const badgeText = (key: NavBadgeKey): string => {
   switch (key) {
@@ -351,8 +329,6 @@ const badgeText = (key: NavBadgeKey): string => {
       return formatUnreadBadge(taskBadge.value)
     case "team":
       return formatUnreadBadge(teamBadge.value)
-    case "messages":
-      return messagesBadge.value
   }
 }
 const badgeTestId = (key: NavBadgeKey): string => BADGE_TESTIDS[key]
@@ -362,20 +338,8 @@ const badgeTitle = (key: NavBadgeKey): string => {
       return taskBadge.value + " 个待办任务"
     case "team":
       return teamBadge.value + " 条团队待办"
-    case "messages":
-      return unread.messages.value + " 条未读私信"
   }
 }
-
-// 只在登录态启动轮询：登录页 / 未登录不发未读请求，退出即停
-watch(
-  () => auth.isLogin,
-  (loggedIn) => {
-    if (loggedIn) unread.start()
-    else unread.stop()
-  },
-  { immediate: true },
-)
 
 /* ---------------- 底部账号区 ---------------- */
 const displayName = computed(
@@ -508,17 +472,6 @@ watch(choice, syncTheme)
 }
 .sb-logo:hover {
   background: var(--card-2);
-}
-.logo-dot {
-  position: absolute;
-  /* 热区是整条 rail，红点仍贴在 30px logo 图标的右上角 */
-  top: 6px;
-  left: calc(50% + 11px);
-  width: 10px;
-  height: 10px;
-  border-radius: var(--r-pill);
-  background: var(--bad);
-  border: 2px solid var(--bg-2);
 }
 .hamb {
   display: none;

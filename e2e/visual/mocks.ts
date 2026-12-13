@@ -195,14 +195,6 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byHeading("全组状态"),
   },
   {
-    name: "message-thread",
-    path: "/messages/0192f0c4-0000-7000-8000-000000000901",
-    session: "student",
-    note: "私信深链 /messages/:conversationId（找不到时给提示，不 404）",
-    // 页面里还有「还没有私信」空态标题，getByRole 的名称是子串匹配，必须 exact 才能唯一
-    landmark: (page) => page.getByRole("heading", { name: "私信", exact: true }),
-  },
-  {
     name: "dashboard-home",
     path: "/dashboard",
     session: "admin",

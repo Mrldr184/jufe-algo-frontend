@@ -266,10 +266,9 @@ export const routes: RouteRecordRaw[] = [
     },
   },
   {
+    // 会话消息已从产品下线：旧列表链接回主页，不留空白页
     path: "/messages",
-    name: "Messages",
-    component: () => import("@/pages/content/messages/MessagesPage.vue"),
-    meta: { title: "私信" },
+    redirect: "/",
   },
   {
     // 群发已从产品下线：旧通知页链接跳到公告页，不留空白页
@@ -277,10 +276,9 @@ export const routes: RouteRecordRaw[] = [
     redirect: "/bulletins",
   },
   {
+    // 会话消息已从产品下线：旧会话深链回主页（peer 无处可去，不保留 query）
     path: "/messages/:conversationId",
-    name: "MessageThread",
-    component: () => import("@/pages/content/messages/MessagesPage.vue"),
-    meta: { title: "私信" },
+    redirect: "/",
   },
   {
     // 群发已下线：旧发布链接跳到发布公告（目标路由仍走 staff 守卫）

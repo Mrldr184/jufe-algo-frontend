@@ -2,7 +2,7 @@
  * 消息中心（群发 / 未读通知页）下线后的用户可见面：
  * 旧路径没有空白页（重定向到公告），侧栏任何角色都没有入口，公告的 staff 守卫不变。
  *
- * 期望来源：产品决定「群发从前端整体下线，公告与私信保留」；路由/菜单以
+ * 期望来源：产品决定「群发从前端整体下线，公告保留」（私信随后也整块下线）；路由/菜单以
  * src/app/router/index.ts 与 src/app/nav.ts 为准（AGENTS §3.2）。不锁 DOM/文案。
  */
 import { beforeEach, describe, expect, it } from "vitest"
@@ -49,22 +49,22 @@ describe("侧栏不再暴露消息中心/群发入口", () => {
     }
   })
 
-  it("未读徽标只剩 task/team/messages（没有 broadcasts）", () => {
+  it("未读徽标只剩 task/team（群发与私信下线后已无未读来源）", () => {
     const badges = new Set<string>()
     for (const section of NAV_SECTIONS) {
       for (const item of section.items) {
         if (item.badge) badges.add(item.badge)
       }
     }
-    expect([...badges].sort()).toEqual(["messages", "task", "team"])
+    expect([...badges].sort()).toEqual(["task", "team"])
   })
 
-  it("私信与公告入口保留（下线只针对群发/通知页）", () => {
+  it("公告入口保留（私信随后也整块下线）", () => {
     const adminContext = NAV_CONTEXTS[4]!
     const sections = visibleNavSections(adminContext)
     const labels = sections.flatMap((section) => section.items.map((item) => item.route))
-    expect(labels).toContain("/messages")
     expect(labels).toContain("/bulletins")
+    expect(labels).not.toContain("/messages")
   })
 })
 

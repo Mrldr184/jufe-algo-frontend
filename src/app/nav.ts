@@ -7,9 +7,9 @@
  *   non-teacher = 登录且非教师（OJ 绑定与插件安装说明对教师隐藏——教师无 OJ 段；
  *   「我的导出」对教师保留：教师可以从班级/团队/任务详情发起导出）。
  * - 徽标（badge）只声明「挂在哪个入口」，具体数字由 App.vue 的 composable 提供；
- *   未读数展示格式见 formatUnreadBadge（0 不显示、>99 显示 99+）。
+ *   展示格式见 formatUnreadBadge（0 不显示、>99 显示 99+）。
  */
-export type NavBadgeKey = "task" | "team" | "messages"
+export type NavBadgeKey = "task" | "team"
 
 /** 菜单可见性角色口径（guest 仅未登录时可见） */
 export type NavRole = "guest" | "authenticated" | "staff" | "admin" | "non-teacher"
@@ -29,8 +29,6 @@ export interface NavSection {
   /** 分组标题（侧栏折叠时做组头，可点击展开 / 收起） */
   label?: string
   role?: NavRole
-  /** 分组级未读合计（社区与内容分组用） */
-  badge?: "total-unread"
   /** 是否默认展开；不填 = 展开（PR1 外壳：6 组默认全部展开） */
   defaultOpen?: boolean
   items: NavItem[]
@@ -63,13 +61,11 @@ export const NAV_SECTIONS: NavSection[] = [
     key: "community",
     label: "社区与内容",
     role: "authenticated",
-    badge: "total-unread",
     defaultOpen: true,
     items: [
       { key: "culture", label: "文化天地", route: "/culture" },
       { key: "favorites", label: "我的收藏", route: "/me/favorites" },
       { key: "bulletins", label: "公告", route: "/bulletins" },
-      { key: "messages", label: "私信", route: "/messages", badge: "messages" },
     ],
   },
   {
@@ -162,7 +158,7 @@ export const navRouteTargets = (ctx: NavContext): string[] =>
   visibleNavSections(ctx).flatMap((section) => section.items.map((item) => item.route))
 
 /**
- * 侧栏未读徽标（W5-10）：0 不显示；1..99 显示原值；超过 99 显示 "99+"。
+ * 侧栏徽标（待办任务 / 团队待办）：0 不显示；1..99 显示原值；超过 99 显示 "99+"。
  */
 export const formatUnreadBadge = (count: number): string => {
   const normalized = Number.isFinite(count) ? Math.trunc(count) : 0

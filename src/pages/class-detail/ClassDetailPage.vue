@@ -47,17 +47,6 @@
               <template #cell-last="{ row }">
                 <span class="muted">{{ formatMonthDayTime(row.last_submit_at) }}</span>
               </template>
-              <template #cell-actions="{ row }">
-                <AppButton
-                  v-if="canMessageRow(row)"
-                  size="sm"
-                  variant="ghost"
-                  data-testid="message-classmate"
-                  @click="openMessage(row)"
-                >
-                  发私信
-                </AppButton>
-              </template>
             </AppTable>
           </div>
         </div>
@@ -134,7 +123,7 @@
  * 本页把该说明直接透出，数值缺失一律「—」。
  */
 import { computed, onMounted, ref } from "vue"
-import { useRoute, useRouter } from "vue-router"
+import { useRoute } from "vue-router"
 import { ExportDialog } from "@/features/exports"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
@@ -162,7 +151,6 @@ import PageHeader from "@/shared/ui/PageHeader.vue"
 const crumbs = computed(() => [{ label: "排行榜", to: "/rank" }, { label: title.value }])
 
 const route = useRoute()
-const router = useRouter()
 const classId = computed(() => String(route.params.id ?? ""))
 const auth = useAuthStore()
 /** 班级导出：助教 / 管理员 / 教师可见（学生无 export.create_class_team_task） */
@@ -184,33 +172,14 @@ const currentYear = computed(() => {
   return last ? Number(last.slice(0, 4)) : new Date().getFullYear()
 })
 
-const myUserId = computed(() => auth.user?.id ?? "")
-/** 教师看学生列表时不显示私信入口（08 §0.1：教师只读） */
-const canMessage = computed(() => !auth.isTeacher)
-const memberColumns = computed<TableColumn[]>(() => {
-  const columns: TableColumn[] = [
-    { key: "rank", title: "班内排名", align: "right" },
-    { key: "name", title: "姓名" },
-    { key: "role", title: "角色" },
-    { key: "total", title: "累计已解决", align: "right" },
-    { key: "week", title: "本周已解决", align: "right" },
-    { key: "last", title: "最近提交" },
-  ]
-  if (canMessage.value) {
-    columns.push({ key: "actions", title: "操作", align: "right", width: "96px" })
-  }
-  return columns
-})
-/** 只给普通学生行、且不是自己 */
-const canMessageRow = (row: Record<string, unknown>): boolean =>
-  canMessage.value &&
-  String(row.role ?? "") === "STUDENT" &&
-  String(row.user_id ?? "") !== myUserId.value
-const openMessage = (row: Record<string, unknown>): void => {
-  const userId = String(row.user_id ?? "")
-  if (!userId) return
-  void router.push({ path: "/messages", query: { peer: userId } })
-}
+const memberColumns: TableColumn[] = [
+  { key: "rank", title: "班内排名", align: "right" },
+  { key: "name", title: "姓名" },
+  { key: "role", title: "角色" },
+  { key: "total", title: "累计已解决", align: "right" },
+  { key: "week", title: "本周已解决", align: "right" },
+  { key: "last", title: "最近提交" },
+]
 
 const teamColumns: TableColumn[] = [
   { key: "name", title: "团队" },

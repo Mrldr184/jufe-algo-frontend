@@ -1,12 +1,10 @@
 /**
- * 壳（App.vue）：侧栏/账号区、未读红点与导航可见性。
- * - 未登录只给访客入口，不显示未读徽标；
- * - 登录后 messages / total 渲染为徽标（群发已下线，不再有 broadcasts 徽标），超过 99 显示 99+；
+ * 壳（App.vue）：侧栏/账号区、待办徽标与导航可见性。
+ * - 未登录只给访客入口，不显示徽标；
+ * - 登录后 task / team 待办徽标渲染，超过 99 显示 99+；
  * - 退出登录后徽标与登录态导航一起消失（回到访客入口）。
- * - 轮询生命周期（登录启动 / 退出停止 / 隐藏暂停）由 useUnreadCounts 自己的单测覆盖，
- *   壳测试只断言用户在界面上看得到的结果。
  * - 侧栏新分组按角色显示（所有人 / staff / admin）；
- * - 折叠 / 展开、折叠态 logo 红点、底部账号菜单。
+ * - 折叠 / 展开、底部账号菜单。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { flushPromises, mount } from "@vue/test-utils"
@@ -18,17 +16,16 @@ import { server } from "@/test/msw/server"
 import App from "@/App.vue"
 import { useAuthStore } from "@/shared/stores/auth"
 
-const unreadState = vi.hoisted(() => ({
-  start: vi.fn(),
-  stop: vi.fn(),
-  messages: { value: 0 },
+const badgeState = vi.hoisted(() => ({
+  task: { value: 0 },
+  team: { value: 0 },
 }))
 
 vi.mock("@/features/task", async () => {
   const { computed } = await import("vue")
   return {
     useTaskBadge: () => ({
-      count: computed(() => 0),
+      count: computed(() => badgeState.task.value),
       loading: { value: false },
       refresh: vi.fn(),
     }),
@@ -40,31 +37,12 @@ vi.mock("@/features/team", async () => {
   return {
     useTeamBadge: () => ({
       counts: { value: null },
-      total: computed(() => 0),
+      total: computed(() => badgeState.team.value),
       loading: { value: false },
       error: { value: "" },
       refresh: vi.fn(),
     }),
     onTeamBadgeUpdated: () => () => {},
-  }
-})
-
-vi.mock("@/features/content", async () => {
-  const { computed } = await import("vue")
-  return {
-    useUnreadCounts: () => ({
-      messages: computed(() => unreadState.messages.value),
-      // 与实现一致：群发下线后社区分组的未读合计 = 私信未读
-      total: computed(() => unreadState.messages.value),
-      hasUnread: computed(() => unreadState.messages.value > 0),
-      loading: { value: false },
-      errorText: { value: "" },
-      started: { value: false },
-      pausedByHidden: { value: false },
-      refresh: vi.fn(),
-      start: unreadState.start,
-      stop: unreadState.stop,
-    }),
   }
 })
 
@@ -106,54 +84,54 @@ const signIn = (role = "STUDENT") => {
   })
 }
 
-describe("壳导航与未读红点（W5）", () => {
+describe("壳导航与待办徽标", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    unreadState.start.mockClear()
-    unreadState.stop.mockClear()
-    unreadState.messages.value = 0
+    badgeState.task.value = 0
+    badgeState.team.value = 0
   })
 
-  it("未登录不显示未读徽标，导航只给访客入口", async () => {
-    unreadState.messages.value = 3
+  it("未登录不显示徽标，导航只给访客入口", async () => {
+    badgeState.task.value = 3
     const wrapper = mountShell()
     await nextTick()
     expect(navHrefs(wrapper)).toEqual(["/login", "/register"])
-    expect(wrapper.find('[data-testid="nav-total-badge"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="nav-messages-badge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="task-badge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="team-badge"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it("登录后启动轮询；messages/total 渲染为徽标（>99 显示 99+）", async () => {
-    unreadState.messages.value = 120
+  it("登录后 task/team 待办徽标渲染（>99 显示 99+）", async () => {
+    badgeState.task.value = 120
+    badgeState.team.value = 5
     signIn()
     const wrapper = mountShell()
     await nextTick()
-    expect(wrapper.find('[data-testid="nav-total-badge"]').text()).toBe("99+")
-    expect(wrapper.find('[data-testid="nav-messages-badge"]').text()).toBe("99+")
+    expect(wrapper.find('[data-testid="task-badge"]').text()).toBe("99+")
+    expect(wrapper.find('[data-testid="team-badge"]').text()).toBe("5")
     wrapper.unmount()
   })
 
-  it("未读为 0 时不渲染徽标", async () => {
+  it("待办为 0 时不渲染徽标", async () => {
     signIn()
     const wrapper = mountShell()
     await nextTick()
-    expect(wrapper.find('[data-testid="nav-total-badge"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="nav-messages-badge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="task-badge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="team-badge"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it("退出登录后未读徽标消失，回到访客入口", async () => {
-    unreadState.messages.value = 7
+  it("退出登录后徽标消失，回到访客入口", async () => {
+    badgeState.task.value = 7
     signIn()
     const wrapper = mountShell()
     await nextTick()
-    expect(wrapper.find('[data-testid="nav-messages-badge"]').text()).toBe("7")
+    expect(wrapper.find('[data-testid="task-badge"]').text()).toBe("7")
 
     useAuthStore().clearSession()
     await nextTick()
     expect(navHrefs(wrapper)).toEqual(["/login", "/register"])
-    expect(wrapper.find('[data-testid="nav-messages-badge"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="task-badge"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -187,7 +165,6 @@ describe("壳导航与未读红点（W5）", () => {
 describe("壳：侧栏折叠（PR1）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    unreadState.messages.value = 0
   })
 
   it("分组标题可折叠：点「社区与内容」收起，再点展开", async () => {
@@ -228,31 +205,11 @@ describe("壳：侧栏折叠（PR1）", () => {
     expect(wrapper.find('[data-testid="sidebar-logo"]').exists()).toBe(false)
     wrapper.unmount()
   })
-
-  it("折叠时未读总数以红点叠在 logo 上；没有未读不显示", async () => {
-    signIn()
-    const wrapper = mountShell()
-    await nextTick()
-    await wrapper.get('[data-testid="sidebar-collapse"]').trigger("click")
-    expect(wrapper.find('[data-testid="sidebar-logo-dot"]').exists()).toBe(false)
-    wrapper.unmount()
-
-    setActivePinia(createPinia())
-    unreadState.messages.value = 7
-    signIn()
-    const withUnread = mountShell()
-    await nextTick()
-    await withUnread.get('[data-testid="sidebar-collapse"]').trigger("click")
-    const dot = withUnread.get('[data-testid="sidebar-logo-dot"]')
-    expect(dot.attributes("data-count")).toBe("7")
-    withUnread.unmount()
-  })
 })
 
 describe("壳：底部账号区（PR1）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    unreadState.messages.value = 0
   })
 
   it("头像 + 昵称 +「…」打开账号菜单（资料 / 主题 / 退出）", async () => {

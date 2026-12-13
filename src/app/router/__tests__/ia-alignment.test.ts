@@ -31,7 +31,6 @@ const LEGACY_REDIRECTS: { from: string; to: string }[] = [
 
 const MATERIALIZED: Record<string, string> = {
   ":id": "01930000-0000-7000-8000-000000000001",
-  ":conversationId": "01930000-0000-7000-8000-000000000501",
   ":pathMatch(.*)*": "definitely-not-a-real-page",
 }
 
@@ -122,9 +121,11 @@ describe("路由表自洽", () => {
     expect(record?.redirect).toEqual({ path: "/contests", query: { tab: "calendar" } })
   })
 
-  it("已下线页面的旧链接保留 redirect（群发 → 公告，不留空白页）", () => {
+  it("已下线页面的旧链接保留 redirect（群发 → 公告、私信 → 主页，不留空白页）", () => {
     expect(byPath.get("/messages/notifications")?.redirect).toBe("/bulletins")
     expect(byPath.get("/broadcasts/new")?.redirect).toBe("/bulletins/new")
+    expect(byPath.get("/messages")?.redirect).toBe("/")
+    expect(byPath.get("/messages/:conversationId")?.redirect).toBe("/")
   })
 
   it("导航菜单的每个目标都能 resolve（无死链）", () => {

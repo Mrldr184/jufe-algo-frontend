@@ -113,14 +113,19 @@ describe("侧栏「我的」分组顺序（接入对收尾）", () => {
   })
 })
 
-describe("群发（broadcast）已下线", () => {
-  it("侧栏不再有未读通知页与发送群发入口；私信与公告保留", () => {
+describe("群发与私信已下线", () => {
+  it("侧栏不再有未读通知页与发送群发入口；公告保留", () => {
     for (const role of ["STUDENT", "ASSISTANT", "TEACHER", "ADMIN"] as const) {
       const routes = routesOf(role)
       expect(routes, role + " 仍能进入未读通知页").not.toContain("/messages/notifications")
       expect(routes, role + " 仍能进入发送群发").not.toContain("/broadcasts/new")
-      expect(routes).toContain("/messages")
       expect(routes).toContain("/bulletins")
+    }
+  })
+
+  it("侧栏不再有私信入口（任何角色）", () => {
+    for (const role of ["STUDENT", "ASSISTANT", "TEACHER", "ADMIN"] as const) {
+      expect(routesOf(role), role + " 仍能进入私信").not.toContain("/messages")
     }
   })
 })

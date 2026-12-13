@@ -113,12 +113,9 @@
             :loading="loading"
             :error="membersError"
             :can-govern="canGovern"
-            :can-message="canMessageMembers"
-            :current-user-id="myUserId"
             @retry="refresh"
             @kick="openKick"
             @transfer="openTransfer"
-            @message="openMessage"
           />
         </div>
       </div>
@@ -319,9 +316,6 @@ const canGovern = computed(() => canGovernTeam(role.value, myRole.value))
 const canReview = computed(() => canReviewApplications(role.value, myRole.value))
 const canLeave = computed(() => canLeaveTeam(myRole.value))
 const memberCount = computed(() => members.value.length || team.value?.member_count || 0)
-const myUserId = computed(() => auth.user?.id ?? "")
-/** 教师只读：成员列表不出现私信入口 */
-const canMessageMembers = computed(() => !teacher.value)
 
 const pendingApplication = computed<TeamApplication | null>(() =>
   myApplication.value && myApplication.value.status === "PENDING" ? myApplication.value : null,
@@ -382,11 +376,6 @@ const openReviewPage = (): void => {
 
 const viewTeam = (id: string): void => {
   if (id) void router.push("/teams/" + id)
-}
-
-const openMessage = (member: TeamMember): void => {
-  if (!member.user_id) return
-  void router.push({ path: "/messages", query: { peer: member.user_id } })
 }
 
 const submitEdit = async (body: TeamPatchRequest): Promise<string> => {

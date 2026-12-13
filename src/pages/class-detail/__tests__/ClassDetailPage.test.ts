@@ -79,25 +79,8 @@ describe("班级详情（W3e-04）", () => {
     wrapper.unmount()
   })
 
-  it("成员榜：只给其他普通学生显示发私信，点击带 peer 直达", async () => {
-    // 以张三（成员榜第一行）身份查看：自己那一行不显示
+  it("成员榜没有操作列（私信入口随私信下线移除）", async () => {
     signIn("STUDENT", "01930000-0000-7000-8000-000000000701")
-    server.use(...classHandlers())
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
-    const buttons = wrapper.findAll('[data-testid="message-classmate"]')
-    expect(buttons.length).toBe(1)
-    await buttons[0].trigger("click")
-    expect(routerState.push).toHaveBeenCalledWith({
-      path: "/messages",
-      query: { peer: "01930000-0000-7000-8000-000000000702" },
-    })
-    await settle()
-    wrapper.unmount()
-  })
-
-  it("教师看学生列表：不出现发私信，也没有操作列", async () => {
-    signIn("TEACHER", "01930000-0000-7000-8000-000000000901")
     server.use(...classHandlers())
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
@@ -107,6 +90,18 @@ describe("班级详情（W3e-04）", () => {
     )
     await settle()
     wrapper.unmount()
+
+    setActivePinia(createPinia())
+    signIn("TEACHER", "01930000-0000-7000-8000-000000000901")
+    server.use(...classHandlers())
+    const teacherWrapper = mountPage()
+    await vi.waitFor(() => expect(teacherWrapper.text()).toContain("张三"))
+    expect(teacherWrapper.findAll('[data-testid="message-classmate"]').length).toBe(0)
+    expect(
+      teacherWrapper.findAll('[data-testid="data-header"]').map((th) => th.text()),
+    ).not.toContain("操作")
+    await settle()
+    teacherWrapper.unmount()
   })
 
   it("null 语义：力扣被排除时给出「今日/本周不含」说明", async () => {
