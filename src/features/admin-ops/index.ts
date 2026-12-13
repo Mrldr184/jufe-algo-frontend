@@ -1,7 +1,7 @@
 /**
  * features/admin-ops 公共出口（pages 只允许 import 本文件）。
  *
- * 域边界：操作日志（审计只读）+ 系统配置（敏感键值）。
+ * 域边界：操作日志（审计只读）+ 系统配置（敏感键值）+ 系统健康快照（只读诊断）。
  */
 export { default as OperationLogsTable } from "./components/OperationLogsTable.vue"
 export { default as OperationLogDetailDrawer } from "./components/OperationLogDetailDrawer.vue"
@@ -15,7 +15,7 @@ export {
   listSystemConfigs,
   getSystemConfig,
   patchSystemConfig,
-  fetchOpsHealth,
+  getSystemHealth,
 } from "./api"
 export type {
   ApiResult,
@@ -26,6 +26,6 @@ export type {
   SystemConfigKey,
   SystemConfigKeyList,
   SystemConfigWriteResult,
-  OpsHealth,
+  SystemHealth,
 } from "./api"
 export type { OperationLogFilters } from "./useOperationLogs"

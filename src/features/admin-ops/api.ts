@@ -11,7 +11,7 @@
  *
  * 本文件只做「调用生成客户端 + 归一成 {data, problem}」；不写展示文案、不解析 JSON 语义。
  */
-import { client, currentCsrfToken, fetchHealthz, problemOf } from "@/shared/api/client"
+import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
 import { toProblem, type Problem } from "@/shared/api/problem"
 import type { components, operations } from "@/api/gen/types"
 
@@ -22,6 +22,7 @@ export type SystemConfigKey = components["schemas"]["SystemConfigKey"]
 export type SystemConfigKeyList = components["schemas"]["SystemConfigKeysResponse"]
 export type SystemConfig = components["schemas"]["SystemConfig"]
 export type SystemConfigWriteResult = components["schemas"]["SystemConfigWriteResult"]
+export type SystemHealth = components["schemas"]["AdminSystemHealth"]
 
 export interface ApiResult<T> {
   data: T | null
@@ -72,20 +73,23 @@ export const patchSystemConfig = async (
   if (problem || !data) return fail(problem ?? toProblem(data, response.status))
   return ok(data)
 }
-/** A11 探活结果（/healthz 非契约端点；json=null 表示没拿到后端 JSON，例如被 SPA 兜底） */
-export interface OpsHealth {
-  ok: boolean
-  status: number
-  /** 后端 /healthz 的 JSON（DB/迁移/队列三态）；解析失败为 null */
-  json: Record<string, unknown> | null
-}
-
-/** 读 /healthz：ok 只在「HTTP 2xx 且能解析出 JSON 对象」时为 true */
-export const fetchOpsHealth = async (): Promise<OpsHealth> => {
-  const result = await fetchHealthz()
-  const json =
-    typeof result.json === "object" && result.json !== null
-      ? (result.json as Record<string, unknown>)
-      : null
-  return { ok: result.ok && json !== null, status: result.status, json }
+/**
+ * 系统健康快照：GET /api/admin/system/health（仅 ADMIN）。
+ *
+ * 与 /healthz 的关系：/healthz 只允许本机（生产 Nginx 对非本机 404），浏览器拿不到，
+ * 所以后台改读本接口。响应体与 /healthz 逐字段一致，但**恒 200**：
+ * 降级写在 body 的 status=degraded / db=down / migration.ok=false 里，不是 503。
+ *
+ * 网络层失败（断网/连接被重置）没有响应可解析，归一成 status=0 的 problem，
+ * 页面据此显示「不可达」，不要和 4xx/5xx 的「异常」混为一谈。
+ */
+export const getSystemHealth = async (): Promise<ApiResult<SystemHealth>> => {
+  try {
+    const { data, response } = await client.GET("/api/admin/system/health")
+    const problem = problemOf(response, data)
+    if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+    return ok(data)
+  } catch {
+    return fail(toProblem({ detail: "无法连接服务。" }, 0))
+  }
 }

@@ -213,7 +213,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "dashboard-system",
     path: "/dashboard/system",
     session: "admin",
-    note: "运维与系统 A11：/healthz 状态 + 日志/配置分区",
+    note: "运维与系统 A11：健康快照（GET /api/admin/system/health）+ 日志/配置分区",
     landmark: byHeading("运维与系统"),
   },
   {
@@ -1173,6 +1173,15 @@ const rosterStudents = [
   },
 ]
 
+/** 服务健康快照（GET /api/admin/system/health）：与 /healthz 逐字段同形，恒 200 */
+const SYSTEM_HEALTH = {
+  status: "ok",
+  db: "ok",
+  migration: { version: 20261201000000, ok: true },
+  river: { queued: 3 },
+  version: "v0.4.0",
+}
+
 /* ------------------------------------------------------------------ *
  * W6 新增页面：文化 / 提交 / 公告 / 任务 fixture
  * ------------------------------------------------------------------ */
@@ -1656,6 +1665,10 @@ export async function installApiMocks(page: Page, session: SessionKind): Promise
         return sendJson(200, pageOf(TEAMS_FIXTURE, path))
       }
 
+      if (path === "/api/admin/system/health") {
+        return sendJson(200, SYSTEM_HEALTH)
+      }
+
       if (path === "/api/operation-logs") {
         return sendJson(200, pageOf([], path))
       }
@@ -1694,18 +1707,6 @@ export async function installApiMocks(page: Page, session: SessionKind): Promise
       }
 
       return sendJson(200, unknownFallback(method, path))
-    },
-  )
-
-  // /healthz 不在 /api/** 下（也不在 OpenAPI 契约内）；单独给 A11 一个确定性探活响应。
-  await page.route(
-    (url) => url.pathname === "/healthz",
-    async (route) => {
-      await route.fulfill({
-        status: 200,
-        headers: { "content-type": "application/json; charset=utf-8" },
-        body: JSON.stringify({ status: "ok", checks: { db: "ok", migration: "ok", river: 0 } }),
-      })
     },
   )
 }

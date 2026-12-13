@@ -2268,6 +2268,34 @@ export interface paths {
     patch: operations["patchSystemConfig"]
     trace?: never
   }
+  "/api/admin/system/health": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 系统健康快照（管理员）
+     * @description **这是给浏览器端的诊断读口**：`/healthz` 仍只允许本机（生产 Nginx 对非本机一律 404），
+     *     远端管理员打不到它，所以后台「运维与系统」页改读本接口。
+     *     响应体与 `/healthz` **完全同形**（同一份采集实现 `platform/httpapi.Snapshot`）：
+     *     `{status, db, migration:{version,ok}, river:{queued}, version}`。
+     *     与 `/healthz` 唯一的差别是状态码：`/healthz` 用 503 表示降级（给探针用），本接口恒 200，
+     *     降级写在 body 的 `status=degraded` / `db=down` / `migration.ok=false` 里，
+     *     因为私有契约的失败响应必须是 problem+json，503 会带走这些字段、页面反而看不到状态。
+     *     权限：仅 ADMIN（08 §0.1 admin.system_health），其它角色 403 PERMISSION_DENIED；未登录 401。
+     *     只读、幂等、无副作用（不写审计：读自己的运行时状态不构成治理动作）。
+     */
+    get: operations["getAdminSystemHealth"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -4915,6 +4943,35 @@ export interface components {
       }
       /** Format: date-time */
       updated_at: string
+    }
+    /**
+     * @description 系统健康快照，字段与 /healthz 的 JSON **逐字段一致**（同一份采集实现），
+     *     只是本接口恒以 200 返回、降级信息在 body 里。
+     */
+    AdminSystemHealth: {
+      /**
+       * @description ok=全部依赖正常；degraded=任一依赖异常（原因见 db / migration.ok / river）。
+       * @enum {string}
+       */
+      status: "ok" | "degraded"
+      /**
+       * @description 数据库探测结果（连接池 Ping）。
+       * @enum {string}
+       */
+      db: "ok" | "down"
+      /** @description 迁移版本（goose 已应用的最大 version_id）与是否达到本二进制期望版本。 */
+      migration: {
+        /** Format: int64 */
+        version: number
+        ok: boolean
+      }
+      /** @description River 队列深度（available/pending/retryable/scheduled/running）。 */
+      river: {
+        /** Format: int64 */
+        queued: number
+      }
+      /** @description 二进制版本（构建时 -ldflags 注入，dev 环境为 dev）。 */
+      version: string
     }
   }
   responses: {
@@ -9082,6 +9139,28 @@ export interface operations {
       401: components["responses"]["Unauthenticated"]
       403: components["responses"]["Forbidden"]
       422: components["responses"]["Unprocessable"]
+    }
+  }
+  getAdminSystemHealth: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 健康快照（`status` 只会是 `ok` 或 `degraded`） */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AdminSystemHealth"]
+        }
+      }
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
     }
   }
 }

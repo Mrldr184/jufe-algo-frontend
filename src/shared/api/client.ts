@@ -110,39 +110,3 @@ client.use(problemMiddleware)
 
 /** 读原始响应头里的 trace id（日志/错误提示用） */
 export const traceIdOfResponse = traceIdOf
-
-/** /healthz 探活结果（非契约端点：状态 + 原始文本 + 解析出的 JSON） */
-export interface HealthzResult {
-  ok: boolean
-  status: number
-  body: string
-  json: unknown
-}
-
-/**
- * GET /healthz（A11 运维页）。
- *
- * 该端点不在 OpenAPI 契约内（W0-14 手写挂载，见 root.yaml 头注），因此生成客户端没有它的路径类型。
- * 这里复用同一个 openapi-fetch 实例（Cookie / trace / problem 中间件一致），只把路径放宽；
- * 注意 Nginx 只反代 /api/*；生产 Nginx 模板对 /healthz 显式 404（仅本机直连 200），
- * 但网关未渲染该规则时可能落到 SPA 兜底返回 index.html（200 + HTML）——
- * 调用方必须结合 JSON 解析结果判断，不能只看 status==200。
- */
-export const fetchHealthz = async (): Promise<HealthzResult> => {
-  const raw = client as unknown as {
-    GET: (path: string, init: { parseAs: "text" }) => Promise<{ data?: string; response: Response }>
-  }
-  try {
-    const { data, response } = await raw.GET("/healthz", { parseAs: "text" })
-    const body = typeof data === "string" ? data : ""
-    let parsed: unknown = null
-    try {
-      parsed = body ? JSON.parse(body) : null
-    } catch {
-      parsed = null
-    }
-    return { ok: response.ok, status: response.status, body, json: parsed }
-  } catch {
-    return { ok: false, status: 0, body: "", json: null }
-  }
-}

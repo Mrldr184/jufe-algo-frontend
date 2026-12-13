@@ -483,38 +483,94 @@ describe("A01 后台首页 /dashboard", () => {
 describe("A11 运维与系统 /dashboard/system", () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  it("探活成功：/healthz JSON → 正常；操作日志分区可渲染", async () => {
+  const HEALTH_LOG_PAGE = { items: [], ...PAGE_LINKS("/api/operation-logs") }
+  const HEALTH_OK = {
+    status: "ok",
+    db: "ok",
+    migration: { version: 20261201000000, ok: true },
+    river: { queued: 3 },
+    version: "v0.4.0",
+  }
+
+  it("健康接口 200 正常态：显示版本与数据库 / 迁移 / 队列三类状态", async () => {
     seed("ADMIN")
     server.use(
-      http.get("/healthz", () =>
-        HttpResponse.json({ status: "ok", checks: { db: "ok", migration: "ok", river: 0 } }),
-      ),
-      http.get("/api/operation-logs", () =>
-        HttpResponse.json({ items: [], ...PAGE_LINKS("/api/operation-logs") }),
-      ),
+      http.get("/api/admin/system/health", () => HttpResponse.json(HEALTH_OK)),
+      http.get("/api/operation-logs", () => HttpResponse.json(HEALTH_LOG_PAGE)),
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("正常"),
     )
+    expect(wrapper.find('[data-testid="system-health-version"]').text()).toContain("v0.4.0")
+    expect(wrapper.find('[data-testid="system-health-db"]').text()).toBe("正常")
+    const migration = wrapper.find('[data-testid="system-health-migration"]').text()
+    expect(migration).toContain("20261201000000")
+    expect(migration).toContain("已到位")
+    expect(wrapper.find('[data-testid="system-health-river"]').text()).toContain("3")
+    // 日志/配置分区照常可用
     expect(wrapper.find('[data-testid="system-tab-logs"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="system-tab-config"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
-  it("探活降级：拿到 HTML（SPA 兜底）→ 提示网关未暴露，不假装正常", async () => {
+  it("健康接口 200 降级态：db 不可用 / 迁移未到位 → 显示降级，但仍能看到版本与三类状态", async () => {
     seed("ADMIN")
     server.use(
-      http.get("/healthz", () => HttpResponse.html("<!doctype html><html><body>spa</body></html>")),
-      http.get("/api/operation-logs", () =>
-        HttpResponse.json({ items: [], ...PAGE_LINKS("/api/operation-logs") }),
+      http.get("/api/admin/system/health", () =>
+        HttpResponse.json({
+          status: "degraded",
+          db: "down",
+          migration: { version: 20261201000000, ok: false },
+          river: { queued: 12 },
+          version: "v0.4.0",
+        }),
       ),
+      http.get("/api/operation-logs", () => HttpResponse.json(HEALTH_LOG_PAGE)),
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="system-health-note"]').exists()).toBe(true),
+      expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("降级"),
     )
-    expect(wrapper.find('[data-testid="system-health-status"]').text()).not.toBe("正常")
+    // 降级原因具体到哪一条依赖，不笼统写「服务降级」
+    const note = wrapper.find('[data-testid="system-health-note"]').text()
+    expect(note).toContain("数据库不可用")
+    expect(note).toContain("迁移版本未到位")
+    expect(wrapper.find('[data-testid="system-health-version"]').text()).toContain("v0.4.0")
+    expect(wrapper.find('[data-testid="system-health-db"]').text()).toBe("不可用")
+    expect(wrapper.find('[data-testid="system-health-river"]').text()).toContain("12")
+    wrapper.unmount()
+  })
+
+  it("健康接口 403：状态卡写「当前账号无权查看服务状态」，不假装正常", async () => {
+    seed("ADMIN")
+    server.use(
+      http.get("/api/admin/system/health", () =>
+        problemResponse(403, "PERMISSION_DENIED", "无权执行该操作。"),
+      ),
+      http.get("/api/operation-logs", () => HttpResponse.json(HEALTH_LOG_PAGE)),
+    )
+    const wrapper = mountPage(AdminSystemPage)
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("无权查看"),
+    )
+    expect(wrapper.find('[data-testid="system-health-note"]').text()).toContain(
+      "当前账号无权查看服务状态",
+    )
+    wrapper.unmount()
+  })
+
+  it("健康接口不可达（网络失败）：显示不可达，不冒充正常也不冒充异常", async () => {
+    seed("ADMIN")
+    server.use(
+      http.get("/api/admin/system/health", () => HttpResponse.error()),
+      http.get("/api/operation-logs", () => HttpResponse.json(HEALTH_LOG_PAGE)),
+    )
+    const wrapper = mountPage(AdminSystemPage)
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("不可达"),
+    )
+    expect(wrapper.find('[data-testid="system-health-note"]').text()).toContain("无法连接服务")
     wrapper.unmount()
   })
 })
