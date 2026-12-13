@@ -2784,7 +2784,11 @@ export interface components {
       /** @description 专业；空串表示未填写。 */
       major?: string
       status: components["schemas"]["ClassStatus"]
-      /** @description 当前引用该班的学生数（含离校/毕业，用于「有成员禁删」）。 */
+      /**
+       * @description 当前引用该班的学生数（用于「有成员禁删」）：按 org.students 的对应班级列统计
+       *     （ADMIN 班按 admin_class_id、ELECTIVE 班按 elective_class_id），含未认领的名单学生与
+       *     离校/毕业学生；不等于 org.memberships 的已认领成员数。0 也会显式返回。
+       */
       member_count?: number
       /** Format: date-time */
       created_at: string
