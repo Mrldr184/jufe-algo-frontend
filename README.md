@@ -6,7 +6,7 @@
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-> **校队算法训练数据平台（JUFE Algo / 枫零社）前端**：Vue 3 + TypeScript + Vite，展示 6 个 OJ 的刷题统计 / 热力图 / 排行榜 / 班级与团队 / 任务 / 比赛 / 文化 / 公告与后台管理，并承载洛谷 / QOJ 插件授权页。**前端不直接抓任何 OJ。**
+> **校队算法训练数据平台（JUFE Algo / 枫零社）前端**：Vue 3 + TypeScript + Vite，展示 6 个 OJ 的刷题统计 / 热力图 / 排行榜 / 班级与团队 / 任务 / 比赛 / 文化 / 赞助与经费 / 公告与后台管理（后台含枫零基金只读台账），并承载洛谷 / QOJ 插件授权页。**前端不直接抓任何 OJ。**
 >
 > 版本记录：[CHANGELOG.md](./CHANGELOG.md)
 
@@ -45,18 +45,18 @@
 
 ## 目录
 
-| 目录                   | 放什么                                                                                                                                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/app/`             | 入口与壳：`router/index.ts`（路由 + 守卫）、`nav.ts`、`layout/`、`ErrorBoundary.vue`                                                                                                                   |
-| `src/pages/`           | 路由级页面（按目录懒加载；只做编排，不写 HTTP）                                                                                                                                                        |
-| `src/features/`        | 目标 13 个域（附录 J）：auth / users / org / team / oj / stats / rank / contest / task / culture / content / exports / admin；后台现拆为 `admin-*`，`org` 能力在 `users` / `admin-classes`（收口过渡） |
-| `src/shared/`          | `api/`（openapi-fetch client + problem/CSRF/401）、`stores/`、`ui/`（AppButton / 五态）、`utils/`                                                                                                      |
-| `src/api/gen/`         | openapi-typescript 生成类型（禁止手改）                                                                                                                                                                |
-| `src/assets/css/`      | `theme.css`（唯一调色板）、`design-system.css`、`table.css`、`navagation.css`、`fontsize.css`                                                                                                          |
-| `packages/userscript/` | 洛谷 / QOJ 油猴脚本源码、构建与模拟（独立 package）                                                                                                                                                    |
-| `e2e/`                 | Playwright：真栈链路 + `visual/` 视觉 / a11y                                                                                                                                                           |
-| `deploy/`              | 前端部署脚本                                                                                                                                                                                           |
-| `docs/screenshots/`    | README 预览截图（不参与打包）                                                                                                                                                                          |
+| 目录                   | 放什么                                                                                                                                                                                                                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app/`             | 入口与壳：`router/index.ts`（路由 + 守卫）、`nav.ts`、`layout/`、`ErrorBoundary.vue`                                                                                                                                                                     |
+| `src/pages/`           | 路由级页面（按目录懒加载；只做编排，不写 HTTP）                                                                                                                                                                                                          |
+| `src/features/`        | 17 个域：auth / home / users / team / oj / stats / rank / contest / task / culture / content / exports / foundation / admin-*（拆为 `admin-classes` / `admin-ops` / `admin-roster` / `admin-users`）；`org` 能力在 `users` / `admin-classes`（收口过渡） |
+| `src/shared/`          | `api/`（openapi-fetch client + problem/CSRF/401）、`stores/`、`ui/`（AppButton / 五态）、`utils/`                                                                                                                                                        |
+| `src/api/gen/`         | openapi-typescript 生成类型（禁止手改）                                                                                                                                                                                                                  |
+| `src/assets/css/`      | `theme.css`（唯一调色板）、`design-system.css`、`table.css`、`navagation.css`、`fontsize.css`                                                                                                                                                            |
+| `packages/userscript/` | 洛谷 / QOJ 油猴脚本源码、构建与模拟（独立 package）                                                                                                                                                                                                      |
+| `e2e/`                 | Playwright：真栈链路 + `visual/` 视觉 / a11y                                                                                                                                                                                                             |
+| `deploy/`              | 前端部署脚本                                                                                                                                                                                                                                             |
+| `docs/screenshots/`    | README 预览截图（不参与打包）                                                                                                                                                                                                                            |
 
 ## 快速开始
 

@@ -154,15 +154,15 @@ OJ 平台品牌色（只用于色点、去刷题菜单图标、平台明细，**
 
 | 组件类                    | 行高                                                            | 说明                                                          |
 | ------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------- |
-| `.tbl` 表头 `.th`         | `34px`                                                          | 11px 弱化文字，右对齐数值列加 `.num`                          |
-| `.ctrow`（比赛列表）      | `48px`                                                          | 桌面 5 列：比赛 / 平台 / 开始时间 / 状态 / 详情               |
-| `.rkrow`（排行榜）        | `40px`                                                          | 桌面 5 列：排名 / 用户 / 组 / AC / 提交                       |
+| `AppTable` 表头 / 数据行  | `40px`                                                          | 全站表格统一用它；数值列 `align="right"` 加 `.num`            |
 | `.ojl`（OJ 绑定）         | `40px`（≤640 两行 `68px`）                                      | 桌面 7 列：色点 / 平台 / 用户名 / AC / 上次同步 / 状态 / 操作 |
 | `.row`（通用列表行）      | `44px`；`.row.tall` `52px`、`.row.s` `40px`、`.row.foot` `40px` | 最近提交 / 平台最近比赛 / 参赛记录                            |
 | `.rank-row`               | `44px`                                                          | 首页排行榜 top3                                               |
 | `.frow`（表单行）         | `40px`                                                          | 资料卡 / 设置                                                 |
 | `.form-row`（局部表单行） | 内容撑开（标签 + 控件一起排版），控件统一 `34px`                | 上传卡片 / 对话框：**不要复用列表行 `.row`**                  |
 | `.fold-h`（折叠卡标题行） | `42px`                                                          | 安全 / 偏好 / 隐私                                            |
+
+> 表格统一用 `AppTable`（`src/shared/ui/AppTable.vue`）：外层 `.table-wrap` 负责卡内横向滚动，带 `role="region"` 与键盘焦点；由 `columns` 生成的表头自带 `scope="col"`；行内空 / 加载 / 错误三态内嵌，配合页面级无权限与长文本规则即第 5.3 节的五态。新页面不要自绘 `<table>` 视觉，也不要再用 `.tbl` 网格类。
 
 > 表单行与列表行是两套东西：列表行 `.row` 固定 `44px` 且自带底部 1px 分隔线，套在「标签 + 控件」的表单行上会被压成两行、标签不在一条基线。上传卡片这类表单用 `.frow`（40px）或组件内的 `.form-row`（内容撑开、控件统一 34px），并把错误 / 提示行移出字段行。
 
@@ -205,23 +205,24 @@ import AppButton from "@/shared/ui/AppButton.vue"
 
 ### 5.2 公共类速查（`design-system.css` 第 2 段已定义）
 
-| 类别        | 类名                                                                                                 | 用途                               |
-| ----------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| 卡片        | `.card .card-h .card-t .card-s .r .card-b`                                                           | 所有卡片                           |
-| 分段切换    | `.seg-tabs > .t(.on)`                                                                                | 周期 / 筛选 / 排序 / 登录注册切换  |
-| 栅格        | `.grid3` / `.grid2` / `.col` / `.stack`                                                              | 首页三列 / 详情两列 / 纵向卡列     |
-| 列表        | `.rows > .row(.tall/.s/.foot)`、`.grow .r1 .r2 .time .pname .pdot`                                   | 最近提交 / 平台最近比赛 / 参赛记录 |
-| 徽章状态    | `.badge(.ac/.wa/.other)`、`.st(.ok/.wait/.none/.bad)`、`.ro`、`.me-tag`                              | 判定徽章 / 状态胶囊 / 只读标记     |
-| 表格        | `.tbl(.th/.top3)` + `.ctrow/.rkrow`、`.who .nm .gp`                                                  | 比赛 / 排行榜 / 全组状态           |
-| 排行榜      | `.rank-row .rank-no .rank-name .rank-ac`                                                             | 首页 top3                          |
-| 热力图      | `.heat-card .heat-scroll .heat-main .months .heat i.l1-l4 .heat-side .hs-row .hs-legend .sq`         | 首页 / 训练页共用                  |
-| 资料 / 设置 | `.settings .subnav .form .frow .lb .val .hint .ojl .ojn .oju .ojv .ojs .oja .oj-input`               | 我的资料                           |
-| 折叠卡      | `.folds .fold .fold-h .fold-b .chev`                                                                 | 安全 / 偏好 / 隐私                 |
-| 战报条      | `.strip .m .sep .strip-seg .gap-cell`                                                                | 首页 / 全组状态汇总条              |
-| 比赛详情    | `.cd-top .cd-head .cd-title .cd-meta .cd-right .cd-count`                                            | 详情页标题区                       |
-| 训练        | `.rate .rate-row .b .v`                                                                              | 训练页进度条                       |
-| 登录注册    | `.auth .auth-box .auth-brand .auth-card .auth-seg .auth-form .fld .inp`                              | 登录 / 注册页                      |
-| 文本工具    | `.num`（tabular-nums 等宽数字）、`.mono`、`.muted`、`.note`、`.foot-note`、`.link`、`.qid`、`.qname` | 排版补充                           |
+| 类别        | 类名                                                                                                 | 用途                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 卡片        | `.card .card-h .card-t .card-s .r .card-b`                                                           | 所有卡片                                                    |
+| 分段切换    | `.seg-tabs > .t(.on)`                                                                                | 周期 / 筛选 / 排序 / 登录注册切换                           |
+| 栅格        | `.grid3` / `.grid2` / `.col` / `.stack`                                                              | 首页三列 / 详情两列 / 纵向卡列                              |
+| 列表        | `.rows > .row(.tall/.s/.foot)`、`.grow .r1 .r2 .time .pname .pdot`                                   | 最近提交 / 平台最近比赛 / 参赛记录                          |
+| 徽章状态    | `.badge(.ac/.wa/.other)`、`.st(.ok/.wait/.none/.bad)`、`.ro`、`.me-tag`                              | 判定徽章 / 状态胶囊 / 只读标记                              |
+| 表格        | `AppTable`（内部 `.table-wrap` + `.table`）                                                          | 后台台账 / 我的提交 / 任务 / 班级                           |
+| 排行榜      | `.rank-row .rank-no .rank-name .rank-ac`                                                             | 首页 top3                                                   |
+| 热力图      | `.heat-card .heat-scroll .heat-main .months .heat i.l1-l4 .heat-side .hs-row .hs-legend .sq`         | 首页 / 训练页共用                                           |
+| 资料 / 设置 | `.settings .subnav .form .frow .lb .val .hint .ojl .ojn .oju .ojv .ojs .oja .oj-input`               | 我的资料                                                    |
+| 折叠卡      | `.folds .fold .fold-h .fold-b .chev`                                                                 | 安全 / 偏好 / 隐私                                          |
+| 战报条      | `.strip .m .sep .strip-seg .gap-cell`                                                                | 首页 / 全组状态汇总条                                       |
+| 比赛详情    | `.cd-top .cd-head .cd-title .cd-meta .cd-right .cd-count`                                            | 详情页标题区                                                |
+| 训练        | `.rate .rate-row .b .v`                                                                              | 训练页进度条                                                |
+| 登录注册    | `.auth .auth-box .auth-brand .auth-card .auth-seg .auth-form .fld .inp`                              | 登录 / 注册页                                               |
+| 文本工具    | `.num`（tabular-nums 等宽数字）、`.mono`、`.muted`、`.note`、`.foot-note`、`.link`、`.qid`、`.qname` | 排版补充                                                    |
+| 示例与档位  | `.demo-note`、`.tone-default/.tone-ok/.tone-warn/.tone-accent/.tone-strong`                          | 示例数据提示条 / 档位与鸣谢等级（五档升序，最高档 `--ink`） |
 
 > 页面 `<style scoped>` 只允许写布局（列宽、栅格、局部间距），**不允许改公共类的颜色、字号、圆角、hover**。
 
@@ -267,7 +268,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 4. 平台中文名全走 `shared/utils/platform.ts`（`getPlatformLabel` / `platformLabelOf`）；角色判断全走 `useAuthStore()` 的 `isAdmin` / `isStaff`（页面里没有 1/2 数字）。
 5. 五态里的空 / 加载 / 错误 / 无权限这四态用 `states/` 组件，不整页遮罩、不弹重复 Toast。
 6. 宽内容（表格 / 热力图 / 长题号）在卡内滚动或换行，卡不写死 `height`。
-7. 不许出现 demo 残留：`grep -rn "data-chg\|demo-bar\|hlChk\|chgPop\|demo-inline" src/` 必须为空。
+7. 不许出现 demo 残留：`grep -rn "data-chg\|demo-bar\|hlChk\|chgPop\|demo-inline" src/` 必须为空（`.demo-note` 是「示例数据」提示条，不在清理清单内）。
 
 ## 八、常见错误（反例）
 
