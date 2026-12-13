@@ -89,6 +89,17 @@
       @cancel="cancelUnbind"
     />
 
+    <ConfirmDialog
+      :open="revokeDialogOpen"
+      :title="REVOKE_AUTH_CONFIRM.title"
+      :message="REVOKE_AUTH_CONFIRM.message"
+      :confirm-text="REVOKE_AUTH_CONFIRM.confirmText"
+      danger
+      :busy="revoking"
+      @confirm="confirmRevoke"
+      @cancel="cancelRevoke"
+    />
+
     <SyncStatePanel
       :open="syncOpen"
       :meta="syncMeta"
@@ -105,7 +116,9 @@
 /**
  * OJ 绑定与同步进度（W3e-01/02，P08 /me/oj）。
  *
- * - 绑定/换绑/解绑都二次确认（解绑会清该平台历史数据，必须显式确认）。
+ * - 绑定/换绑/解绑都二次确认；解绑确认里写明该平台将删除的提交条数（取不到就不报数字），
+ *   并提示插件授权会立即失效、需要重新授权。
+ * - 撤销插件授权与 /plugin/authorize 同一口径：先确认再 DELETE。
  * - 同步进度来自 OJI sync-state 轮询；面板只展示状态、上次成功与失败原因。
  * - 插件授权：在插件内完成（洛谷 / QOJ 页面右侧面板），本页只展示授权列表与撤销，
  *   不再提供「发起授权」入口 —— 从这里发起会把人带到领取码兜底路径。
@@ -117,13 +130,16 @@ import {
   OjBindDialog,
   PLATFORM_META,
   PluginAuthorizationList,
+  REVOKE_AUTH_CONFIRM,
   SyncStatePanel,
+  unbindConfirmMessage,
   useOjAccounts,
   usePluginAuthorizations,
   useSyncState,
   type OJAccount,
   type PlatformMeta,
 } from "@/features/oj"
+import { fetchUserPlatformStats } from "@/features/stats"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
@@ -131,6 +147,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import { toast } from "@/shared/utils/toast"
 import PageHeader from "@/shared/ui/PageHeader.vue"
+import { useAuthStore } from "@/shared/stores/auth"
 
 const crumbs = [{ label: "OJ 绑定与同步" }]
 
@@ -161,13 +178,37 @@ const unbindOpen = ref(false)
 const pendingUnbind = ref<OJAccount | null>(null)
 const unbinding = ref(false)
 
-const unbindMessage = computed(() =>
-  pendingUnbind.value
-    ? "解绑会同时删除该平台在站内的历史数据（提交、AC、平台统计等），且无法恢复。确定解绑 " +
-      pendingUnbind.value.username +
-      " 吗？"
-    : "",
-)
+const auth = useAuthStore()
+
+/**
+ * 分平台提交条数：解绑确认里的 N 来自 /api/users/{id}/statistics/platforms。
+ * 请求失败或该平台没有数字时保持缺省，文案退化为「全部提交记录」，不拿 0 冒充。
+ */
+const platformSubmits = ref<Record<string, number | null>>({})
+
+const loadUnbindCounts = async (): Promise<void> => {
+  const userId = auth.user?.id
+  if (!userId) return
+  const result = await fetchUserPlatformStats(userId)
+  if (result.problem || !result.data) return
+  const next: Record<string, number | null> = {}
+  for (const item of result.data.items) next[item.platform] = item.submits ?? null
+  platformSubmits.value = next
+}
+
+const unbindMessage = computed(() => {
+  const account = pendingUnbind.value
+  if (!account) return ""
+  return unbindConfirmMessage({
+    platform: account.platform,
+    username: account.username,
+    submits: platformSubmits.value[account.platform] ?? null,
+  })
+})
+
+const pendingRevoke = ref<string | null>(null)
+const revoking = ref(false)
+const revokeDialogOpen = computed(() => pendingRevoke.value !== null)
 
 const authorizationRows = computed(
   () => authorizations.value as unknown as Record<string, unknown>[],
@@ -232,8 +273,20 @@ const closeSync = (): void => {
   syncOpen.value = false
 }
 
-const revokeAuthorization = async (auth: { id: string }): Promise<void> => {
-  const message = await revoke(auth.id)
+const revokeAuthorization = (authorization: { id: string }): void => {
+  pendingRevoke.value = authorization.id
+}
+
+const cancelRevoke = (): void => {
+  pendingRevoke.value = null
+}
+
+const confirmRevoke = async (): Promise<void> => {
+  if (!pendingRevoke.value) return
+  revoking.value = true
+  const message = await revoke(pendingRevoke.value)
+  revoking.value = false
+  pendingRevoke.value = null
   if (message) {
     toast.error(message)
     return
@@ -242,7 +295,7 @@ const revokeAuthorization = async (auth: { id: string }): Promise<void> => {
 }
 
 onMounted(async () => {
-  await Promise.all([load(), loadAuthorizations()])
+  await Promise.all([load(), loadAuthorizations(), loadUnbindCounts()])
 })
 </script>
 

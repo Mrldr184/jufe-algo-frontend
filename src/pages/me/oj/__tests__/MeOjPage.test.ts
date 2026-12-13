@@ -9,6 +9,7 @@ import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
 import {
   OJ_ACCOUNT_CF,
+  OJ_ACCOUNT_LUOGU,
   ojAccountsList,
   PLUGIN_AUTHORIZATIONS,
   problemResponse,
@@ -217,6 +218,110 @@ describe("OJ 绑定页（W3e-01）", () => {
     ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
     await flush()
     expect(deletes).toBe(0)
+    wrapper.unmount()
+  })
+
+  it("解绑确认的提交条数来自分平台统计；取消不发 DELETE，确认后按账号 id 删除", async () => {
+    seed()
+    const deleted: string[] = []
+    server.use(
+      http.get("/api/oj-accounts", () => HttpResponse.json(ojAccountsList([OJ_ACCOUNT_LUOGU]))),
+      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
+      http.get("/api/users/:id/statistics/platforms", () =>
+        HttpResponse.json({
+          items: [
+            {
+              platform: "LUOGU",
+              bound: true,
+              solved: 300,
+              ac_submits: 400,
+              submits: 751,
+              submit_history_available: true,
+              daily_ac_available: true,
+              observed_at: null,
+            },
+          ],
+        }),
+      ),
+      http.delete("/api/oj-accounts/:id", ({ params }) => {
+        deleted.push(String(params.id))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="oj-unbind"]').exists()).toBe(true))
+    await wrapper.find('[data-testid="oj-unbind"]').trigger("click")
+    // 数量必须来自接口 mock 的 751，而不是页面自己编一个数
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("751"))
+    expect(deleted).toEqual([])
+
+    ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
+    await flush()
+    expect(deleted).toEqual([])
+
+    await wrapper.find('[data-testid="oj-unbind"]').trigger("click")
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
+    )
+    ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(deleted).toEqual([OJ_ACCOUNT_LUOGU.id]))
+    wrapper.unmount()
+  })
+
+  it("分平台统计取不到时不报数字，确认框仍拦住解绑", async () => {
+    seed()
+    let deletes = 0
+    server.use(
+      http.get("/api/oj-accounts", () => HttpResponse.json(ojAccountsList([OJ_ACCOUNT_LUOGU]))),
+      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
+      http.get("/api/users/:id/statistics/platforms", () =>
+        problemResponse(500, "INTERNAL", "统计暂不可用"),
+      ),
+      http.delete("/api/oj-accounts/:id", () => {
+        deletes += 1
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="oj-unbind"]').exists()).toBe(true))
+    await wrapper.find('[data-testid="oj-unbind"]').trigger("click")
+    await flush()
+    const text = document.body.textContent ?? ""
+    // 取不到数量就不报数字（尤其不能用 0 冒充），但仍要说清会删数据与插件授权会失效
+    expect(text).not.toMatch(/\d+ 条提交记录/)
+    expect(text).toContain("插件授权")
+    ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
+    await flush()
+    expect(deletes).toBe(0)
+    wrapper.unmount()
+  })
+
+  it("撤销插件授权要二次确认：取消不发 DELETE，确认后按授权 id 删除", async () => {
+    seed()
+    const deleted: string[] = []
+    server.use(
+      http.get("/api/oj-accounts", () => HttpResponse.json({ items: [] })),
+      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
+      http.delete("/api/plugin-authorizations/:id", ({ params }) => {
+        deleted.push(String(params.id))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="revoke-auth"]').exists()).toBe(true))
+    await wrapper.find('[data-testid="revoke-auth"]').trigger("click")
+    await flush()
+    expect(deleted).toEqual([])
+    ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
+    await flush()
+    expect(deleted).toEqual([])
+
+    await wrapper.find('[data-testid="revoke-auth"]').trigger("click")
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
+    )
+    ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(deleted).toEqual([PLUGIN_AUTHORIZATIONS.items[0].id]))
     wrapper.unmount()
   })
 

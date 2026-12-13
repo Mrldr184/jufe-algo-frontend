@@ -73,9 +73,9 @@
 
     <ConfirmDialog
       :open="pendingRevoke !== null"
-      title="撤销插件授权"
-      :message="revokeMessage"
-      confirm-text="确认撤销"
+      :title="REVOKE_AUTH_CONFIRM.title"
+      :message="REVOKE_AUTH_CONFIRM.message"
+      :confirm-text="REVOKE_AUTH_CONFIRM.confirmText"
       danger
       :busy="revoking"
       @confirm="confirmRevoke"
@@ -102,6 +102,7 @@ import {
   PluginAuthorizationList,
   PluginAuthorizePanel,
   PluginGrantPanel,
+  REVOKE_AUTH_CONFIRM,
   usePluginAuthorizations,
   type PluginPlatform,
 } from "@/features/oj"
@@ -160,8 +161,6 @@ const authorizationRows = computed(() => items.value as unknown as Record<string
 
 const pendingRevoke = ref<string | null>(null)
 const revoking = ref(false)
-
-const revokeMessage = "撤销后该插件会立即无法同步，需要重新授权才能继续。"
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let fallbackTimer: ReturnType<typeof setTimeout> | null = null
