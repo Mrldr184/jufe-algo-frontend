@@ -106,30 +106,30 @@ const columns: TableColumn[] = [
 }
 /* 名次颜色与称号配色一致。 */
 .rank.tone-gray {
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .rank.tone-green {
-  color: var(--title-green);
+  color: color-mix(in srgb, var(--title-green) 55%, var(--ink));
   text-shadow: 0 0 6px color-mix(in srgb, var(--title-green) 45%, transparent);
 }
 .rank.tone-cyan {
-  color: var(--title-cyan);
+  color: color-mix(in srgb, var(--title-cyan) 55%, var(--ink));
   text-shadow: 0 0 6px color-mix(in srgb, var(--title-cyan) 45%, transparent);
 }
 .rank.tone-blue {
-  color: var(--title-blue);
+  color: color-mix(in srgb, var(--title-blue) 55%, var(--ink));
   text-shadow: 0 0 6px color-mix(in srgb, var(--title-blue) 45%, transparent);
 }
 .rank.tone-violet {
-  color: var(--title-violet);
+  color: color-mix(in srgb, var(--title-violet) 55%, var(--ink));
   text-shadow: 0 0 6px color-mix(in srgb, var(--title-violet) 45%, transparent);
 }
 .rank.tone-orange {
-  color: color-mix(in srgb, var(--title-orange) 72%, var(--ink));
+  color: color-mix(in srgb, var(--title-orange) 55%, var(--ink));
   text-shadow: 0 0 6px color-mix(in srgb, var(--title-orange) 45%, transparent);
 }
 .rank.tone-red {
-  color: var(--title-red);
+  color: color-mix(in srgb, var(--title-red) 55%, var(--ink));
   font-weight: var(--fw-bold);
   text-shadow: 0 0 8px color-mix(in srgb, var(--title-red) 55%, transparent);
 }

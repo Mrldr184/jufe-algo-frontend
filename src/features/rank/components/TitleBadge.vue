@@ -100,7 +100,7 @@ const isElite = computed(() =>
     color-mix(in srgb, var(--title-green) 8%, transparent)
   );
   border-color: color-mix(in srgb, var(--title-green) 52%, transparent);
-  color: var(--title-green);
+  color: color-mix(in srgb, var(--title-green) 55%, var(--ink));
   text-shadow: 0 0 7px color-mix(in srgb, var(--title-green) 30%, transparent);
 }
 .tone-cyan {
@@ -110,7 +110,7 @@ const isElite = computed(() =>
     color-mix(in srgb, var(--title-cyan) 9%, transparent)
   );
   border-color: color-mix(in srgb, var(--title-cyan) 54%, transparent);
-  color: var(--title-cyan);
+  color: color-mix(in srgb, var(--title-cyan) 55%, var(--ink));
   text-shadow: 0 0 7px color-mix(in srgb, var(--title-cyan) 32%, transparent);
 }
 .tone-blue {
@@ -120,7 +120,7 @@ const isElite = computed(() =>
     color-mix(in srgb, var(--title-blue) 9%, transparent)
   );
   border-color: color-mix(in srgb, var(--title-blue) 54%, transparent);
-  color: var(--title-blue);
+  color: color-mix(in srgb, var(--title-blue) 55%, var(--ink));
   text-shadow: 0 0 7px color-mix(in srgb, var(--title-blue) 32%, transparent);
 }
 .tone-violet {
@@ -130,7 +130,7 @@ const isElite = computed(() =>
     color-mix(in srgb, var(--title-violet) 10%, transparent)
   );
   border-color: color-mix(in srgb, var(--title-violet) 56%, transparent);
-  color: var(--title-violet);
+  color: color-mix(in srgb, var(--title-violet) 55%, var(--ink));
   text-shadow: 0 0 7px color-mix(in srgb, var(--title-violet) 34%, transparent);
 }
 .tone-orange {
@@ -140,7 +140,7 @@ const isElite = computed(() =>
     color-mix(in srgb, var(--title-orange) 10%, transparent)
   );
   border-color: color-mix(in srgb, var(--title-orange) 58%, transparent);
-  color: color-mix(in srgb, var(--title-orange) 72%, var(--ink));
+  color: color-mix(in srgb, var(--title-orange) 55%, var(--ink));
   text-shadow: 0 0 7px color-mix(in srgb, var(--title-orange) 36%, transparent);
 }
 .tone-red {
@@ -150,7 +150,7 @@ const isElite = computed(() =>
     color-mix(in srgb, var(--title-red) 10%, transparent)
   );
   border-color: color-mix(in srgb, var(--title-red) 60%, transparent);
-  color: var(--title-red);
+  color: color-mix(in srgb, var(--title-red) 55%, var(--ink));
   text-shadow: 0 0 8px color-mix(in srgb, var(--title-red) 48%, transparent);
   box-shadow: 0 0 10px color-mix(in srgb, var(--title-red) 32%, transparent);
 }
