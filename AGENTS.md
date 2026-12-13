@@ -20,7 +20,7 @@
 ```text
 src/
 ├── app/          router/index.ts、nav.ts、layout/、ErrorBoundary.vue
-├── pages/        路由级页面，按目录懒加载（50 条路由 / 48 个页面组件）
+├── pages/        路由级页面，按目录懒加载（48 条路由 / 47 个页面组件）
 ├── features/     16 个域：auth users home org team oj stats rank contest task culture content exports admin-*
 ├── shared/       api/ stores/ ui/ utils/
 ├── api/gen/      生成物，禁止手改
