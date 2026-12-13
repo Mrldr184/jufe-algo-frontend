@@ -10,7 +10,7 @@
     <section class="card" data-testid="userscript-steps">
       <div class="card-h">
         <div class="card-t">三步装好</div>
-        <div class="card-s">按顺序做完即可，做过的可以跳过</div>
+        <div class="card-s">按顺序做完即可，做过的可以跳过（刷新能解决 90% 的问题）</div>
       </div>
       <div class="card-b">
         <ol class="steps">
@@ -37,6 +37,9 @@
                 >。
                 <br />
                 安装成功后，请跟随篡改猴的指引，开启「允许用户脚本」开关。
+                <br />
+                商店里装不上时，打开 edge://extensions/ 或
+                chrome://extensions，在左下角打开「开发人员模式」再试一次。
               </p>
             </div>
           </li>
