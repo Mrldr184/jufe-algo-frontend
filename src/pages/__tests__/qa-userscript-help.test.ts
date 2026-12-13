@@ -117,7 +117,7 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
     wrapper.unmount()
   })
 
-  it("手动安装兜底：第二个胶囊默认收起，展开后是 6 步并指向脚本编辑器", async () => {
+  it("手动安装兜底：第二个胶囊默认收起，展开后是 6 步，打开编辑器只走界面路径", async () => {
     const wrapper = mountPage()
     const toggle = wrapper.get('[data-testid="userscript-manual-toggle"]')
     expect(toggle.attributes("aria-expanded")).toBe("false")
@@ -127,10 +127,10 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
 
     const body = wrapper.get("#userscript-manual-body")
     expect(body.findAll("li")).toHaveLength(6)
-    const editor = body.get("a[href^='extension://']")
-    expect(editor.attributes("href")).toContain("options.html#nav=new-user-script+editor")
-    // 浏览器可能拦截该协议：地址要另留一份可选中文本
-    expect(body.text()).toContain("extension://iikmkjmpaadaobahmlepeloendndfphd/options.html")
+    // 网页点不开扩展页：第 2 步只写界面路径，不留扩展协议链接
+    expect(body.text()).toContain("管理面板")
+    expect(body.text()).toContain("新建用户脚本")
+    expect(body.findAll('a[href^="extension://"], a[href^="chrome-extension://"]')).toHaveLength(0)
     wrapper.unmount()
   })
 

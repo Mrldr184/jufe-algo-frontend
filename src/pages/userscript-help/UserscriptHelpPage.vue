@@ -146,14 +146,8 @@
               </span>
             </li>
             <li>
-              打开篡改猴的脚本编辑器：
-              <a
-                href="extension://iikmkjmpaadaobahmlepeloendndfphd/options.html#nav=new-user-script+editor"
-                >打开脚本编辑器</a
-              >。浏览器可能拦截这个地址，也可以手动打开：
-              <span class="manual-url"
-                >extension://iikmkjmpaadaobahmlepeloendndfphd/options.html#nav=new-user-script+editor</span
-              >
+              打开篡改猴的脚本编辑器：点浏览器工具栏的篡改猴图标 →「管理面板」→
+              点右上角「+」新建用户脚本。
             </li>
             <li>删掉编辑器里自带的模板代码。</li>
             <li>把刚复制的源代码全部粘贴进去。</li>
