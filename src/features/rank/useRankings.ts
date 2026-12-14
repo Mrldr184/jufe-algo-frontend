@@ -13,26 +13,12 @@ import {
   fetchMyClassScope,
   fetchRankings,
   findMyTeamScope,
-  type RankingsPage,
-  type RankingRow,
+  type RankingPeriod,
   type RankingScope,
   type RankingScopeTarget,
-  type RankingPeriod,
 } from "./api"
 import { RANK_SCOPE_OPTION_TEXT, isInvalidCursorProblem, type RankScopeOption } from "./constants"
-import { problemMessage } from "@/shared/api/problem"
-import {
-  cursorFromLink,
-  hasNextPage,
-  hasPrevPage,
-  nextCursorOf,
-  trailBack,
-  trailDepth,
-  trailForward,
-  trailHasPrev,
-  trailReset,
-  type CursorTrail,
-} from "@/shared/utils/cursor"
+import { useCursorList } from "@/shared/composables/useCursorList"
 
 export const useRankings = () => {
   const auth = useAuthStore()
@@ -43,24 +29,8 @@ export const useRankings = () => {
   const myClass = ref<RankingScopeTarget | null>(null)
   const myTeam = ref<RankingScopeTarget | null>(null)
   const scopeOptionsLoading = ref(false)
-
-  const rows = ref<RankingRow[]>([])
-  const page = ref<RankingsPage | null>(null)
-  const trail = ref<CursorTrail>(trailReset())
-  const loading = ref(false)
-  const errorText = ref("")
   /** 游标失效提示（与普通错误分开，便于页面给「重试」按钮） */
   const cursorError = ref(false)
-
-  /**
-   * 榜单快照的生成时间（契约 required）。抓取与插件同步都有延迟，页面要如实说
-   * 「数据生成于 X」，不能暗示这是实时值。
-   */
-  const generatedAt = computed(() => page.value?.generated_at ?? null)
-
-  const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
-  const depth = computed(() => trailDepth(trail.value))
 
   /** 下拉只列拿得到的范围：全站 → 我的班级 → 我的团队 */
   const scopeOptions = computed<RankScopeOption[]>(() => {
@@ -91,30 +61,26 @@ export const useRankings = () => {
     ...(scope.value === "GLOBAL" ? {} : scopeId.value ? { scope_id: scopeId.value } : {}),
   })
 
-  const load = async (cursor?: string): Promise<void> => {
-    loading.value = true
-    errorText.value = ""
-    cursorError.value = false
-    const result = await fetchRankings({ ...baseQuery(), ...(cursor ? { cursor } : {}) })
-    loading.value = false
-    if (result.problem) {
-      rows.value = []
-      page.value = null
-      errorText.value = problemMessage(result.problem)
-      // 只有「带着游标翻页」时的 400 才算游标失效；
-      // 400 INVALID_ARGUMENT 也可能是 scope/scope_id 组合非法（那是参数错误，不是游标问题）。
-      if (cursor && isInvalidCursorProblem(result.problem)) {
-        cursorError.value = true
-        trail.value = trailReset()
-        errorText.value = "翻页位置已失效（榜单可能已刷新），已回到第一页，请重试。"
-      }
-      return
-    }
-    rows.value = result.data?.items ?? []
-    page.value = result.data
-  }
+  const list = useCursorList({
+    fetchPage: (cursor) => fetchRankings({ ...baseQuery(), ...(cursor ? { cursor } : {}) }),
+    onPage: () => {
+      cursorError.value = false
+    },
+    // 只有「带着游标翻页」时的 400 才算游标失效；
+    // 400 INVALID_ARGUMENT 也可能是 scope/scope_id 组合非法（那是参数错误，不是游标问题）。
+    onProblem: (problem, { cursor, reset }) => {
+      if (!cursor || !isInvalidCursorProblem(problem)) return undefined
+      cursorError.value = true
+      reset()
+      return "翻页位置已失效（榜单可能已刷新），已回到第一页，请重试。"
+    },
+  })
 
-  const refresh = async (): Promise<void> => load(cursorFromLink(trail.value.current))
+  /**
+   * 榜单快照的生成时间（契约 required）。抓取与插件同步都有延迟，页面要如实说
+   * 「数据生成于 X」，不能暗示这是实时值。
+   */
+  const generatedAt = computed(() => list.page.value?.generated_at ?? null)
 
   /**
    * 拉「我」的班级 / 团队候选。任一项取不到就当作没有该项（不报错、不占位）；
@@ -154,27 +120,14 @@ export const useRankings = () => {
     if (next.scope) scope.value = next.scope
     if (next.scopeId !== undefined) scopeId.value = next.scopeId
     if (next.period) period.value = next.period
-    trail.value = trailReset()
-    await load()
-  }
-
-  const goNext = async (): Promise<void> => {
-    const cursor = nextCursorOf(page.value)
-    if (!cursor || !page.value?.next) return
-    trail.value = trailForward(trail.value, page.value.next)
-    await load(cursor)
-  }
-
-  const goPrev = async (): Promise<void> => {
-    trail.value = trailBack(trail.value)
-    await load(cursorFromLink(trail.value.current))
+    await list.reload()
   }
 
   /** 非法游标后的恢复：回第一页 */
   const recover = async (): Promise<void> => {
-    trail.value = trailReset()
     cursorError.value = false
-    await load()
+    list.resetTrail()
+    await list.load()
   }
 
   return {
@@ -185,21 +138,11 @@ export const useRankings = () => {
     myTeam,
     scopeOptions,
     scopeOptionsLoading,
-    rows,
-    page,
-    generatedAt,
-    loading,
-    errorText,
     cursorError,
-    hasNext,
-    hasPrev,
-    depth,
-    load,
-    refresh,
+    generatedAt,
+    ...list,
     loadScopeOptions,
     applyFilters,
-    goNext,
-    goPrev,
     recover,
   }
 }

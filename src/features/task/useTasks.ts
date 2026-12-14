@@ -11,31 +11,20 @@
  * - 我班：GET /api/users/{id} 的 admin_class_id / elective_class_id（本人可读）；
  * - 我队：GET /api/teams 过滤 my_role !== null（一人一队）。
  */
-import { computed, ref } from "vue"
+import { ref } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import { problemMessage, type Problem } from "@/shared/api/problem"
-import {
-  hasNextPage,
-  hasPrevPage,
-  nextCursorOf,
-  trailBack,
-  trailDepth,
-  trailForward,
-  trailHasPrev,
-  trailReset,
-  type CursorTrail,
-} from "@/shared/utils/cursor"
+import { nextCursorOf } from "@/shared/utils/cursor"
+import { useCursorList } from "@/shared/composables/useCursorList"
 import {
   findMyTeams,
   getUserDetail,
   listTasks,
   type Task,
-  type TasksPage,
   type TasksQuery,
   type TaskStatusFilter,
 } from "./api"
 import type { TaskScope } from "./constants"
-import { cursorFromLink } from "@/shared/utils/cursor"
 
 export interface UseTasksOptions {
   initialStatus?: TaskStatusFilter
@@ -48,11 +37,6 @@ export interface UseTasksOptions {
 export interface MyUnfinishedTasksResult {
   data: Task[] | null
   problem: Problem | null
-}
-
-const cursorOfLink = (link: string | undefined): string | undefined => {
-  if (!link) return undefined
-  return cursorFromLink(link)
 }
 
 /** 首页「我的未完成任务」：别人布置给我、ACTIVE、未完成；最多取 limit 条（契约无专有接口） */
@@ -92,22 +76,13 @@ export const useTasks = (options: UseTasksOptions = {}) => {
   const scope = ref<TaskScope>(options.initialScope ?? "all")
   const creatorFilter = ref("")
 
-  const rows = ref<Task[]>([])
-  const page = ref<TasksPage | null>(null)
   const dataSyncedAt = ref<string | null>(null)
-  const trail = ref<CursorTrail>(trailReset())
-  const loading = ref(false)
-  const errorText = ref("")
-  const forbidden = ref(false)
   const scopeHint = ref("")
 
   const myClassId = ref<string | null>(null)
   const myTeamId = ref<string | null>(null)
   const resolvingScope = ref(false)
 
-  const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
-  const depth = computed(() => trailDepth(trail.value))
   const isAdminMode = options.adminMode === true
 
   const resolveClassId = async (): Promise<string | null> => {
@@ -182,90 +157,48 @@ export const useTasks = (options: UseTasksOptions = {}) => {
     return query
   }
 
-  const load = async (cursor?: string): Promise<void> => {
-    loading.value = true
-    errorText.value = ""
-    scopeHint.value = ""
-    const query = await buildQuery()
-    if (!query) {
-      loading.value = false
-      forbidden.value = false
-      rows.value = []
-      page.value = null
-      dataSyncedAt.value = null
-      return
-    }
-    if (cursor) query.cursor = cursor
-    const result = await listTasks(query)
-    loading.value = false
-    if (result.problem) {
-      rows.value = []
-      page.value = null
-      if (result.problem.status === 403) forbidden.value = true
-      errorText.value = problemMessage(result.problem)
-      return
-    }
-    forbidden.value = false
-    rows.value = result.data?.items ?? []
-    page.value = result.data
-    dataSyncedAt.value = result.data?.data_synced_at ?? null
-  }
-
-  const refresh = async (): Promise<void> => load(cursorOfLink(trail.value.current))
+  const list = useCursorList({
+    fetchPage: async (cursor) => {
+      const query = await buildQuery()
+      if (!query) {
+        dataSyncedAt.value = null
+        return { data: null, problem: null }
+      }
+      if (cursor) query.cursor = cursor
+      return listTasks(query)
+    },
+    onPage: (page) => {
+      dataSyncedAt.value = page.data_synced_at ?? null
+    },
+  })
 
   const applyStatus = async (next: TaskStatusFilter): Promise<void> => {
     status.value = next
-    trail.value = trailReset()
-    await load()
+    await list.reload()
   }
 
   const applyScope = async (next: TaskScope): Promise<void> => {
     scope.value = next
-    trail.value = trailReset()
-    await load()
+    await list.reload()
   }
 
   const applyCreatorId = async (next: string): Promise<void> => {
     creatorFilter.value = next
-    trail.value = trailReset()
-    await load()
-  }
-
-  const goNext = async (): Promise<void> => {
-    const cursor = nextCursorOf(page.value)
-    if (!cursor || !page.value?.next) return
-    trail.value = trailForward(trail.value, page.value.next)
-    await load(cursor)
-  }
-
-  const goPrev = async (): Promise<void> => {
-    trail.value = trailBack(trail.value)
-    await load(cursorOfLink(trail.value.current))
+    await list.reload()
   }
 
   return {
     status,
     scope,
     creatorFilter,
-    rows,
-    page,
     dataSyncedAt,
-    loading,
-    errorText,
-    forbidden,
     scopeHint,
     resolvingScope,
-    hasNext,
-    hasPrev,
-    depth,
     isAdminMode,
     pageSize,
-    load,
-    refresh,
+    ...list,
     applyStatus,
     applyScope,
     applyCreatorId,
-    goNext,
-    goPrev,
   }
 }

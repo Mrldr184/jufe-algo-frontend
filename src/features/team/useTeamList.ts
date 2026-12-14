@@ -17,71 +17,39 @@ import {
   type Team,
   type TeamApplication,
   type TeamCreateRequest,
-  type TeamsPage,
 } from "./api"
 import { hasUnreadApplicationResult, teamActionErrorMessage } from "./format"
 import { emitTeamBadgeUpdated } from "./badge"
-import {
-  cursorFromLink,
-  hasNextPage,
-  hasPrevPage,
-  nextCursorOf,
-  trailBack,
-  trailDepth,
-  trailForward,
-  trailHasPrev,
-  trailReset,
-  type CursorTrail,
-} from "@/shared/utils/cursor"
+import { useCursorList } from "@/shared/composables/useCursorList"
 
 export const useTeamList = () => {
   const keyword = ref("")
   const appliedKeyword = ref("")
-  const rows = ref<Team[]>([])
-  const page = ref<TeamsPage | null>(null)
-  const trail = ref<CursorTrail>(trailReset())
-  const loading = ref(false)
-  const errorText = ref("")
-  const forbidden = ref(false)
   const pendingByTeam = ref<Record<string, TeamApplication>>({})
   /** 已处理未读的申请：红点口径，页面据此给「知道了」让申请人自己清掉 */
   const unreadResults = ref<TeamApplication[]>([])
   const applicationsLoading = ref(false)
 
-  const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
-  const depth = computed(() => trailDepth(trail.value))
+  const list = useCursorList({
+    fetchPage: (cursor) =>
+      listTeams({
+        limit: 20,
+        ...(appliedKeyword.value ? { keyword: appliedKeyword.value } : {}),
+        ...(cursor ? { cursor } : {}),
+      }),
+    errorTextOf: (problem) => teamActionErrorMessage(problem, "update"),
+    forbiddenOf: (problem) => problem.status === 403,
+  })
 
   /** 当前页里我的团队（可能不在本页，见文件头说明） */
   const myTeam = computed<Team | null>(
-    () => rows.value.find((team) => team.my_role !== null) ?? null,
+    () => list.rows.value.find((team) => team.my_role !== null) ?? null,
   )
 
   /** 我的团队置顶（其余保持后端顺序；Array.prototype.sort 稳定） */
   const sortedRows = computed(() =>
-    [...rows.value].sort((a, b) => Number(b.my_role !== null) - Number(a.my_role !== null)),
+    [...list.rows.value].sort((a, b) => Number(b.my_role !== null) - Number(a.my_role !== null)),
   )
-
-  const load = async (cursor?: string): Promise<void> => {
-    loading.value = true
-    errorText.value = ""
-    forbidden.value = false
-    const result = await listTeams({
-      limit: 20,
-      ...(appliedKeyword.value ? { keyword: appliedKeyword.value } : {}),
-      ...(cursor ? { cursor } : {}),
-    })
-    loading.value = false
-    if (result.problem) {
-      rows.value = []
-      page.value = null
-      if (result.problem.status === 403) forbidden.value = true
-      errorText.value = teamActionErrorMessage(result.problem, "update")
-      return
-    }
-    rows.value = (result.data?.items ?? []) as Team[]
-    page.value = result.data
-  }
 
   /** 拉 MINE 申请：PENDING 用于「撤回申请」，已处理未读用于清红点提示；失败不阻塞列表 */
   const loadMyApplications = async (): Promise<void> => {
@@ -99,36 +67,21 @@ export const useTeamList = () => {
     unreadResults.value = results
   }
 
+  /** 刷新：回到第一页并重取申请状态（筛选/申请数可能已变） */
   const refresh = async (): Promise<void> => {
-    trail.value = trailReset()
-    await Promise.all([load(), loadMyApplications()])
+    list.resetTrail()
+    await Promise.all([list.load(), loadMyApplications()])
   }
 
   const search = async (): Promise<void> => {
     appliedKeyword.value = keyword.value.trim()
-    trail.value = trailReset()
-    await load()
+    await list.reload()
   }
 
   const clearSearch = async (): Promise<void> => {
     keyword.value = ""
     appliedKeyword.value = ""
-    trail.value = trailReset()
-    await load()
-  }
-
-  const goNext = async (): Promise<void> => {
-    const cursor = nextCursorOf(page.value)
-    const nextLink = page.value?.next
-    if (!cursor || !nextLink) return
-    trail.value = trailForward(trail.value, nextLink)
-    await load(cursor)
-  }
-
-  const goPrev = async (): Promise<void> => {
-    const previous = trailBack(trail.value)
-    trail.value = previous
-    await load(cursorFromLink(previous.current))
+    await list.reload()
   }
 
   const pendingApplicationOf = (teamId: string): TeamApplication | null =>
@@ -193,26 +146,17 @@ export const useTeamList = () => {
   return {
     keyword,
     appliedKeyword,
-    rows,
     sortedRows,
-    page,
-    loading,
-    errorText,
-    forbidden,
     applicationsLoading,
     pendingByTeam,
-    hasNext,
-    hasPrev,
-    depth,
+    unreadResults,
     myTeam,
+    ...list,
     refresh,
     search,
     clearSearch,
-    goNext,
-    goPrev,
     loadMyApplications,
     pendingApplicationOf,
-    unreadResults,
     create,
     apply,
     withdraw,
