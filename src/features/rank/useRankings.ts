@@ -56,6 +56,12 @@ export const useRankings = () => {
   /** 游标失效提示（与普通错误分开，便于页面给「重试」按钮） */
   const cursorError = ref(false)
 
+  /**
+   * 榜单快照的生成时间（契约 required）。抓取与插件同步都有延迟，页面要如实说
+   * 「数据生成于 X」，不能暗示这是实时值。
+   */
+  const generatedAt = computed(() => page.value?.generated_at ?? null)
+
   const hasNext = computed(() => hasNextPage(page.value))
   const hasPrev = computed(() => hasPrevPage(page.value))
   const depth = computed(() => trailDepth(trail.value))
@@ -185,6 +191,7 @@ export const useRankings = () => {
     scopeOptionsLoading,
     rows,
     page,
+    generatedAt,
     loading,
     errorText,
     cursorError,

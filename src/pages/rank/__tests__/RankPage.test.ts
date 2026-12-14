@@ -85,6 +85,20 @@ describe("排行榜页", () => {
     wrapper.unmount()
   })
 
+  it("显示数据生成时间，并说明抓取有延迟（不说成实时）", async () => {
+    server.use(http.get("/api/rankings", () => HttpResponse.json(rankingsPage(true))))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
+    const note = wrapper.get('[data-testid="rank-generated-at"]').text()
+    // generated_at 来自响应（fixture: 2026-12-08T03:00:00Z → 北京时间 12-08 11:00）
+    expect(note).toContain("数据生成于")
+    expect(note).toContain("12-08 11:00")
+    expect(note).toContain("延迟")
+    expect(note).not.toContain("实时")
+    await settle()
+    wrapper.unmount()
+  })
+
   it("翻页用 cursor：点下一页时请求带 cursor，且按钮状态由 next 决定", async () => {
     const queries: string[] = []
     server.use(

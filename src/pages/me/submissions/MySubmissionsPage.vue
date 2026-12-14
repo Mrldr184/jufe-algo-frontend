@@ -47,9 +47,6 @@
             </option>
           </select>
         </label>
-        <span class="muted tips">
-          力扣只聚合生涯汇总；混合筛选时力扣会被排除并显式标注，不用 0 冒充「有数据」。
-        </span>
       </div>
     </div>
 

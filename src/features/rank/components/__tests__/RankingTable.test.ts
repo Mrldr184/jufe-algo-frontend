@@ -25,6 +25,30 @@ describe("排行榜表格（W6-06）", () => {
     wrapper.unmount()
   })
 
+  it("名次 / 已解决题数缺失显示「—」，不兜 0（先判空再转数字）", () => {
+    const wrapper = mount(RankingTable, {
+      props: {
+        rows: [
+          {
+            rank: null,
+            score: null,
+            name: "王五",
+            username: "s20230003",
+            class_name: null,
+            team_name: null,
+            week_score: null,
+            last_submit_at: null,
+            user_id: "01930000-0000-7000-8000-000000000703",
+          },
+        ] as unknown as Record<string, unknown>[],
+      },
+    })
+    const cells = wrapper.findAll('[data-testid="data-cell"]').map((cell) => cell.text())
+    expect(cells).toContain("—")
+    expect(cells).not.toContain("0")
+    wrapper.unmount()
+  })
+
   it("榜单列名按新口径：已解决题数（score 字段语义不变）", () => {
     const wrapper = mount(RankingTable, { props: { rows: [] } })
     const headers = wrapper.findAll('[data-testid="data-header"]').map((node) => node.text())

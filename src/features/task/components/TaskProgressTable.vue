@@ -3,8 +3,13 @@
     <div class="card-h">
       <div class="card-t">成员进度</div>
       <div v-if="progress" class="r">
-        <span class="num">{{ progress.totals.done }}/{{ progress.totals.total }}</span>
-        <span class="muted">· {{ formatRate(progress.totals.percent) }}</span>
+        <template v-if="progress.totals.total === 0">
+          <span class="muted" data-testid="task-progress-no-members">暂无成员</span>
+        </template>
+        <template v-else>
+          <span class="num">{{ progress.totals.done }}/{{ progress.totals.total }}</span>
+          <span class="muted">· {{ nullablePercentText(progress.totals.percent) }}</span>
+        </template>
         <span class="st" :class="fromSnapshot ? 'none' : 'ok'" data-testid="task-progress-source">
           {{ fromSnapshot ? "归档快照（只读）" : "实时判定" }}
         </span>
@@ -52,7 +57,7 @@
                 </td>
                 <td class="num">
                   {{ member.done }}/{{ member.total }}
-                  <span class="muted">· {{ formatRate(member.percent) }}</span>
+                  <span class="muted">· {{ nullablePercentText(member.percent) }}</span>
                 </td>
                 <td v-for="item in items" :key="item.id" class="center">
                   <label v-if="canCheck(item)" class="check">
@@ -111,6 +116,7 @@ import LongText from "@/shared/ui/states/LongText.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
+import { nullablePercentText } from "@/shared/utils/nullable"
 import type { Task, TaskItem, TaskProgress, TaskProgressMember } from "../api"
 import { taskItemLabel } from "../constants"
 
@@ -148,11 +154,6 @@ const onToggle = (userId: string, itemId: string, checked: boolean): void => {
 const orgText = (member: TaskProgressMember): string => {
   const values = [member.class_name, member.team_name].filter(Boolean)
   return values.length ? values.join(" / ") : "—"
-}
-
-const formatRate = (value: unknown): string => {
-  const num = Number(value)
-  return Number.isFinite(num) ? num.toFixed(1) + "%" : "—"
 }
 </script>
 

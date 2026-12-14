@@ -46,6 +46,26 @@ const statistics = (period: string, solved: number, submits: number | null = 12)
   },
 })
 
+/** 字段可能缺失时的响应（后端降级/字段没给 → null） */
+const statisticsWithNulls = (
+  period: string,
+  solved: number | null,
+  submits: number | null,
+): Record<string, unknown> => ({
+  user_id: USER_ID,
+  period,
+  solved_problems: solved,
+  ac_submits: solved,
+  submits,
+  active_days: 0,
+  last_submit_at: null,
+  availability: {
+    submit_history_available: true,
+    ac_detail_available: false,
+    excluded_platforms: [],
+  },
+})
+
 const useStatistics = (
   resolve: (period: string) => { solved: number; submits?: number | null },
 ) => {
@@ -139,6 +159,52 @@ describe("首页仪表盘卡", () => {
       expect(wrapper.find("[data-testid='dashboard-today-solved']").exists()).toBe(true),
     )
     expect(calls).toBeGreaterThanOrEqual(4)
+    wrapper.unmount()
+  })
+
+  it("字段缺失：四项都显示「—」并保留位置，不把「数据不可用」说成「还没刷题」", async () => {
+    seed()
+    server.use(
+      http.get("/api/users/:id/statistics", ({ request }) => {
+        const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
+        return HttpResponse.json(statisticsWithNulls(period, null, null))
+      }),
+    )
+    const wrapper = mount(DashboardCard)
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="home-dashboard-metrics"]').exists()).toBe(true),
+    )
+    // 不是空态：缺失不等于 0，不能给「你还没刷题」的结论
+    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("还没有刷题数据")
+    for (const testId of [
+      "dashboard-today-solved",
+      "dashboard-week-solved",
+      "dashboard-week-submits",
+      "dashboard-career-solved",
+    ]) {
+      expect(wrapper.get("[data-testid='" + testId + "']").text()).toBe("—")
+    }
+    wrapper.unmount()
+  })
+
+  it("真 0 与缺失可区分：0 照常显示「0」，缺的那项才「—」", async () => {
+    seed()
+    server.use(
+      http.get("/api/users/:id/statistics", ({ request }) => {
+        const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
+        const solved = period === "TODAY" ? 0 : period === "WEEK" ? 9 : 420
+        return HttpResponse.json(statisticsWithNulls(period, solved, period === "WEEK" ? 0 : null))
+      }),
+    )
+    const wrapper = mount(DashboardCard)
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="dashboard-career-solved"]').exists()).toBe(true),
+    )
+    expect(wrapper.find('[data-testid="home-dashboard-metrics"]').exists()).toBe(true)
+    expect(wrapper.get("[data-testid='dashboard-today-solved']").text()).toBe("0")
+    expect(wrapper.get("[data-testid='dashboard-week-submits']").text()).toBe("0")
+    expect(wrapper.get("[data-testid='dashboard-career-solved']").text()).toBe("420")
     wrapper.unmount()
   })
 

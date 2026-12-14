@@ -62,6 +62,9 @@ describe("团队展示口径（W4-11）", () => {
   it("成员数 / 统计数字：0 与「不可用」分开", () => {
     expect(teamMemberCountText(3)).toBe("3 / 10")
     expect(teamMemberCountText(0)).toBe("0 / 10")
+    // 缺失不是 0 人：先判空再转数字，Number(null) 会把「没有数据」说成「0 / 10」
+    expect(teamMemberCountText(null)).toBe("—")
+    expect(teamMemberCountText(undefined)).toBe("—")
     expect(teamNumberText(0)).toBe("0")
     expect(teamNumberText(1234)).toBe("1,234")
     expect(teamNumberText(411.3)).toBe("411.3")

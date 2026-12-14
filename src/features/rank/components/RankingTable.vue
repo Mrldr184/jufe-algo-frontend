@@ -13,7 +13,7 @@
       <slot name="empty" />
     </template>
     <template #cell-rank="{ row }">
-      <span class="rank">{{ nullableCountText(Number(row.rank)) }}</span>
+      <span class="rank">{{ nullableCountText(row.rank as number | null | undefined) }}</span>
     </template>
     <template #cell-name="{ row }">
       <LongText :text="String(row.name ?? '') || String(row.username ?? '')" />
@@ -25,7 +25,7 @@
       <LongText :text="String(row.team_name ?? '') || '—'" />
     </template>
     <template #cell-score="{ row }">
-      <span class="num">{{ nullableCountText(Number(row.score)) }}</span>
+      <span class="num">{{ nullableCountText(row.score as number | null | undefined) }}</span>
     </template>
     <template #cell-week="{ row }">
       <!-- 周增量缺失时显示「—」而不是 0（契约：null 表示没有这项数据） -->
@@ -39,7 +39,8 @@
 
 <script setup lang="ts">
 /**
- * 排行榜表格（W3e-04）：数值列 tabular-nums；null 一律「—」，不 fallback 成 0。
+ * 排行榜表格（W3e-04）：数值列 tabular-nums；null/undefined 一律「—」，不 fallback 成 0。
+ * 判空必须发生在转数字之前——Number(null) === 0，先转再判就分辨不出「没有数据」。
  * 空态默认只给标题；页面可传 #empty 插槽放「刷新」等动作（由调用方决定动作与权限）。
  */
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"

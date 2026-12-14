@@ -32,7 +32,6 @@
       <div class="meta">
         <span class="author" :title="article.author_name">{{ article.author_name }}</span>
         <span class="time num">{{ timeText }}</span>
-        <span class="count num" title="阅读数">阅读 {{ viewCount }}</span>
         <span class="count num" title="点赞数" data-testid="card-likes">点赞 {{ likeCount }}</span>
       </div>
     </div>
@@ -40,7 +39,12 @@
 </template>
 
 <script setup lang="ts">
-/** 文化文章卡片（列表页）：标题 / 摘要 / 作者快照 / 发布时间 / 点赞数 / 标签 / 置顶。 */
+/**
+ * 文化文章卡片（列表页）：标题 / 摘要 / 作者快照 / 发布时间 / 点赞数 / 标签 / 置顶。
+ *
+ * 不显示阅读数：契约留了 view_count，但服务端目前没有写入路径（GET 不改状态），
+ * 每篇文章都会是 0——那不是在报告阅读量，是在编一个数字。
+ */
 import { computed } from "vue"
 import { RouterLink } from "vue-router"
 import type { CultureArticle } from "../api"
@@ -62,7 +66,6 @@ const categoryLabel = computed(() => cultureCategoryLabel(props.article.category
 const statusLabel = computed(() => cultureStatusLabel(props.article.status))
 const statusTone = computed(() => cultureStatusTone(props.article.status))
 const timeText = computed(() => formatCultureDateTime(props.article.published_at))
-const viewCount = computed(() => formatCount(props.article.view_count))
 const likeCount = computed(() => formatCount(props.article.like_count))
 </script>
 

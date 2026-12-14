@@ -97,6 +97,15 @@ describe("文化详情页（W5-09）", () => {
     wrapper.unmount()
   })
 
+  it("不渲染阅读数：服务端还没有写入路径，字段恒 0 不给用户看", async () => {
+    server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
+    expect(wrapper.text()).not.toContain("阅读")
+    expect(wrapper.find('[data-testid="detail-like-count"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it("正常：封面/标签/作者/时间/Markdown 正文渲染", async () => {
     server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
     const wrapper = mountPage()

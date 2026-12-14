@@ -98,6 +98,17 @@ describe("荣誉卡片", () => {
     wrapper.unmount()
   })
 
+  it("文章卡片不渲染阅读数：字段恒 0 时给「阅读 0」等于编数字", () => {
+    const wrapper = mount(CultureArticleCard, {
+      props: { article: ARTICLE as never },
+      global: { stubs },
+    })
+    expect(wrapper.text()).not.toContain("阅读")
+    // 点赞数照旧（真实计数）
+    expect(wrapper.find('[data-testid="card-likes"]').text()).toContain("42")
+    wrapper.unmount()
+  })
+
   it("staff 可编辑/删除（事件上抛由页面处理）", async () => {
     const wrapper = mount(HonorCard, {
       props: { honor: HONOR, canManage: true },

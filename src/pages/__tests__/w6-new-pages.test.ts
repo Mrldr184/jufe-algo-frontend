@@ -202,6 +202,61 @@ describe("P05 训练页 /training", () => {
     wrapper.unmount()
   })
 
+  it("0 提交的月份不画柱子：整列高度 0，不做假的最小高度", async () => {
+    seed()
+    server.use(
+      http.get("/api/users/:id/statistics", () => HttpResponse.json(USER_STATISTICS)),
+      http.get("/api/users/:id/statistics/heatmap", () =>
+        HttpResponse.json({
+          ...HEATMAP,
+          days: [
+            { date: "2026-11-05", submits: 0, ac: null },
+            { date: "2026-12-05", submits: 0, ac: null },
+          ],
+        }),
+      ),
+      http.get("/api/users/:id/statistics/platforms", () => HttpResponse.json(PLATFORM_STATS)),
+    )
+    const wrapper = mountPage(TrainingPage)
+    await vi.waitFor(() =>
+      expect(
+        wrapper.find('[data-testid="training-trend-note"]').attributes("data-total-submits"),
+      ).toBe("0"),
+    )
+    const bars = wrapper.findAll('[data-testid="training-trend"] .bar')
+    expect(bars.length).toBe(2)
+    for (const bar of bars) expect(bar.attributes("style")).toContain("height: 0%")
+    wrapper.unmount()
+  })
+
+  it("有提交的月份仍有可见高度（最小高度只兜 >0 的月份）", async () => {
+    seed()
+    server.use(
+      http.get("/api/users/:id/statistics", () => HttpResponse.json(USER_STATISTICS)),
+      http.get("/api/users/:id/statistics/heatmap", () =>
+        HttpResponse.json({
+          ...HEATMAP,
+          days: [
+            { date: "2026-11-05", submits: 0, ac: null },
+            { date: "2026-12-05", submits: 10, ac: null },
+          ],
+        }),
+      ),
+      http.get("/api/users/:id/statistics/platforms", () => HttpResponse.json(PLATFORM_STATS)),
+    )
+    const wrapper = mountPage(TrainingPage)
+    await vi.waitFor(() =>
+      expect(
+        wrapper.find('[data-testid="training-trend-note"]').attributes("data-total-submits"),
+      ).toBe("10"),
+    )
+    const bars = wrapper.findAll('[data-testid="training-trend"] .bar')
+    expect(bars[0]!.attributes("style")).toContain("height: 0%")
+    const tall = bars[1]!.attributes("style") ?? ""
+    expect(tall).not.toContain("height: 0%")
+    wrapper.unmount()
+  })
+
   it("错误：统计 500 → ErrorState + 重试（热力图/趋势/平台不受影响）", async () => {
     seed()
     server.use(

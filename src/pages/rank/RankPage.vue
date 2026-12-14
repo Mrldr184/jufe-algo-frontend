@@ -50,6 +50,9 @@
 
     <div class="card" data-testid="layout-card">
       <div class="card-b">
+        <p v-if="rankGeneratedText" class="snapshot" data-testid="rank-generated-at">
+          {{ rankGeneratedText }}
+        </p>
         <RankingTable
           :rows="rows as unknown as Record<string, unknown>[]"
           :loading="loading"
@@ -96,6 +99,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 import CursorPager from "@/shared/ui/CursorPager.vue"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 import { useAuthStore } from "@/shared/stores/auth"
+import { formatMonthDayTime } from "@/shared/utils/datetime"
 import type { RankingPeriod, RankingScope } from "@/features/rank"
 
 const crumbs = [{ label: "排行榜" }]
@@ -110,6 +114,7 @@ const {
   scopeId,
   period,
   rows,
+  generatedAt,
   loading,
   errorText,
   cursorError,
@@ -125,6 +130,17 @@ const {
   goPrev,
   recover,
 } = useRankings()
+
+/**
+ * 数据新鲜度：抓取与插件同步都有延迟，这里只说「数据生成于 X」，
+ * 不写成「实时」；没有生成时间就整句不显示，不拿当前时间冒充。
+ */
+const rankGeneratedText = computed(() => {
+  if (!generatedAt.value) return ""
+  return (
+    "数据生成于 " + formatMonthDayTime(generatedAt.value) + "（抓取与插件同步有延迟，可能不是最新）"
+  )
+})
 
 /** 切范围：scope_id 从下拉项里取（全站不带 scope_id） */
 const onScope = (value: string): void => {
@@ -180,6 +196,11 @@ select {
   color: var(--ink);
   font-family: var(--font);
   font-size: 13px;
+}
+.snapshot {
+  margin: 0 0 8px;
+  color: var(--ink-3);
+  font-size: 12px;
 }
 .warn-card {
   border-color: var(--warn);

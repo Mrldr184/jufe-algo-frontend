@@ -101,7 +101,12 @@ export const formatContestRelativeTime = (timestamp: unknown, now: Date = new Da
   return `${padTwo(targetParts.month)}-${padTwo(targetParts.day)} ${hhmm}`
 }
 
-/** 计数展示：千分位；非法 / 负数回退 0 */
+/**
+ * 计数展示：千分位；非法 / 负数回退 0。
+ *
+ * 只给「契约必填、一定有值」的计数用（例如点赞数）。可能缺失的字段用
+ * nullableCountText：那边 null → 「—」，与这里的 0 是两件事。
+ */
 export const formatCount = (value: unknown): string => {
   const num = Number(value)
   if (!Number.isFinite(num) || num <= 0) return "0"

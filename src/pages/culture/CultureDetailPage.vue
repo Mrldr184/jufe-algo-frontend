@@ -37,8 +37,6 @@
           <span>·</span>
           <span class="num" data-testid="detail-time">{{ timeText }}</span>
           <span>·</span>
-          <span class="num">阅读 {{ viewCount }}</span>
-          <span>·</span>
           <span class="num" data-testid="detail-like-count">点赞 {{ likeCount }}</span>
         </p>
       </div>
@@ -247,7 +245,7 @@ const statusTone = computed(() => cultureStatusTone(article.value?.status))
 /** ARCHIVED = 历史删除数据：展示为「已删除」，只读、不可编辑 */
 const archived = computed(() => article.value?.status === "ARCHIVED")
 const timeText = computed(() => formatCultureDateTime(article.value?.published_at))
-const viewCount = computed(() => formatCount(article.value?.view_count))
+// 不显示阅读数：服务端还没有写入路径，字段恒 0（见 CultureArticleCard 的说明）
 const likeCount = computed(() => formatCount(article.value?.like_count))
 const coverUrl = computed(() => cultureAssetUrl(article.value?.cover_asset_id))
 

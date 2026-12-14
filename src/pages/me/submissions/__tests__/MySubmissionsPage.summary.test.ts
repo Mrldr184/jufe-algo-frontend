@@ -96,6 +96,23 @@ const mockPlatforms = (row: Record<string, unknown>): void => {
   )
 }
 
+describe("页面文案：只服务使用者", () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it("筛选区不出现维护者自证（「不用 0 冒充」是内部口径，不进界面）", async () => {
+    seed()
+    mockSubmissions()
+    mockPlatforms({})
+    const wrapper = mountPage()
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="submissions-refresh"]').exists()).toBe(true),
+    )
+    expect(wrapper.text()).not.toContain("不用 0 冒充")
+    expect(wrapper.text()).not.toContain("显式标注，不用")
+    wrapper.unmount()
+  })
+})
+
 describe("P10 力扣汇总条", () => {
   beforeEach(() => setActivePinia(createPinia()))
 

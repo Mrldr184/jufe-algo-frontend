@@ -3,6 +3,7 @@ import {
   AGGREGATE_ONLY_TEXT,
   UNAVAILABLE_TEXT,
   nullableCountText,
+  nullablePercentText,
   nullableText,
   officialRankText,
 } from "../nullable"
@@ -50,6 +51,15 @@ describe("null 语义：官方名次 / 周增量不可得 → 「—」而不是
     expect(missing).toBeTruthy()
     expect(nullableCountText(missing!.week_score)).toBe(UNAVAILABLE_TEXT)
     expect(nullableCountText(missing!.week_score)).not.toBe("0")
+  })
+
+  it("计数只有一套口径：真数值加千分位，0 仍是 0，缺失是「—」", () => {
+    expect(nullableCountText(1234)).toBe("1,234")
+    expect(nullableCountText(0)).toBe("0")
+    expect(nullableCountText(null)).toBe(UNAVAILABLE_TEXT)
+    expect(nullablePercentText(null)).toBe(UNAVAILABLE_TEXT)
+    expect(nullablePercentText(0)).toBe("0.0%")
+    expect(nullablePercentText(12.34)).toBe("12.3%")
   })
 
   it("「仅汇总」文案仍由 availability 使用，与「—」是两个不同语义", () => {

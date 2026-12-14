@@ -28,7 +28,9 @@
           </div>
           <div class="metric">
             <span class="lb">完成率</span>
-            <span class="v num">{{ formatRate(statistics.completion_rate) }}</span>
+            <span class="v num" data-testid="task-stats-completion-rate">{{
+              statistics.total_members === 0 ? "—" : nullablePercentText(statistics.completion_rate)
+            }}</span>
           </div>
           <div class="metric">
             <span class="lb">{{ fromSnapshot ? "快照生成" : "统计生成" }}</span>
@@ -62,6 +64,7 @@ import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
+import { nullablePercentText } from "@/shared/utils/nullable"
 import type { TaskStatistics } from "../api"
 import { TASK_ITEM_TYPE_TEXT } from "../constants"
 import { formatTaskDateTime } from "../datetime"
@@ -86,11 +89,6 @@ const columns: TableColumn[] = [
 
 const itemTypeText = (type: unknown): string =>
   TASK_ITEM_TYPE_TEXT[type as keyof typeof TASK_ITEM_TYPE_TEXT] ?? String(type ?? "")
-
-const formatRate = (value: unknown): string => {
-  const num = Number(value)
-  return Number.isFinite(num) ? num.toFixed(1) + "%" : "—"
-}
 </script>
 
 <style scoped>

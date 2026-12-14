@@ -21,11 +21,32 @@ export const nullableText = (value: unknown): string => {
   return String(value)
 }
 
-/** 可空计数 → 展示文本；null/undefined/非有限数 → 「—」（绝不 0） */
+/**
+ * 可空计数 → 展示文本；null/undefined/非有限数 → 「—」（绝不 0）。
+ *
+ * 全站计数只有这一套口径：真数值统一加千分位（1,234），0 显示 "0"；
+ * 可空字段一律用它，别先 Number() 再传进来 —— Number(null) === 0，判空就废了。
+ * teamNumberText（团队统计，允许 1 位小数）与 datetime 的 formatCount（必填计数）
+ * 沿用同一套分隔符。
+ */
 export const nullableCountText = (value: number | null | undefined): string => {
   if (value === null || value === undefined) return UNAVAILABLE_TEXT
   const num = Number(value)
-  return Number.isFinite(num) ? String(num) : UNAVAILABLE_TEXT
+  if (Number.isFinite(num)) return num.toLocaleString("zh-CN")
+  return UNAVAILABLE_TEXT
+}
+
+/**
+ * 可空百分比 → 展示文本（1 位小数 + %）。
+ *
+ * null/undefined/非有限数 → 「—」。传入前先判空：Number(null) === 0 会把
+ * 「没有这项数据」渲染成「0.0%」。分母为 0 由调用方先换成 null（没有可统计对象）。
+ */
+export const nullablePercentText = (value: number | null | undefined): string => {
+  if (value === null || value === undefined) return UNAVAILABLE_TEXT
+  const num = Number(value)
+  if (Number.isFinite(num)) return num.toFixed(1) + "%"
+  return UNAVAILABLE_TEXT
 }
 
 /**

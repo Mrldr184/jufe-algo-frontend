@@ -1,14 +1,15 @@
 /**
  * 首页仪表盘五态：loading / error / empty / data。
  *
- * 空态口径：后端给的今日/本周/生涯已解决题数与本周提交次数全是 0（或字段缺失）——
- * 新号还没有数据；只要有一个真实数字就进入数据态。0 是后端返回值，不是前端兜底。
+ * 空态口径：四个字段**全是真实的 0** 才算「新号还没有数据」。
+ * null 是「这项数据没拿到」（统计服务降级/字段缺失），不是 0：任何一项为 null
+ * 就进数据态，缺失位由卡片渲染「—」，不把「不可用」说成「你还没刷题」。
  */
 import { computed, ref } from "vue"
 import { problemMessage } from "@/shared/api/problem"
 import { fetchDashboardMetrics, type DashboardMetrics } from "./api"
 
-const zeroOrMissing = (value: number | null): boolean => value === null || value === 0
+const isZero = (value: number | null): boolean => value === 0
 
 export const useDashboard = (userId: () => string | null) => {
   const metrics = ref<DashboardMetrics | null>(null)
@@ -19,10 +20,10 @@ export const useDashboard = (userId: () => string | null) => {
   const isEmpty = computed(() => {
     if (loading.value || errorText.value || !metrics.value) return false
     return (
-      zeroOrMissing(metrics.value.todaySolved) &&
-      zeroOrMissing(metrics.value.weekSolved) &&
-      zeroOrMissing(metrics.value.careerSolved) &&
-      zeroOrMissing(metrics.value.weekSubmits)
+      isZero(metrics.value.todaySolved) &&
+      isZero(metrics.value.weekSolved) &&
+      isZero(metrics.value.careerSolved) &&
+      isZero(metrics.value.weekSubmits)
     )
   })
 

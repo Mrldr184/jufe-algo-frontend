@@ -39,7 +39,9 @@
  * 首页仪表盘卡：只渲染后端返回的字段。
  *
  * 四项 = 今日 / 本周 / 生涯已解决题数 + 本周提交次数，全部是 OJD 现算值；
- * 不再有「本周 AC 率」（通过率整条链路已删）。缺失字段显示「—」，不做 0 兜底。
+ * 不再有「本周 AC 率」（通过率整条链路已删）。
+ * 缺失字段显示「—」并保留自己的位置：一项没拿到不能让整行少一块，
+ * 也不能兜底成 0 冒充「这项是 0」。
  */
 import { computed, onMounted } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"
@@ -61,26 +63,14 @@ const { metrics, loading, errorText, isEmpty, load } = useDashboard(() => auth.u
 
 const metricItems = computed<MetricItem[]>(() => {
   const items: MetricItem[] = []
-  const push = (
-    key: string,
-    label: string,
-    value: number | string | null,
-    testId: string,
-    missingText = "",
-  ): void => {
-    if (value !== null) items.push({ key, label, value, testId })
-    else if (missingText) items.push({ key, label, value: missingText, testId })
+  // 缺什么就显示「—」，位置照留：同行四个指标不会因为一项没有数据而少一块
+  const push = (key: string, label: string, value: number | null, testId: string): void => {
+    items.push({ key, label, value: value ?? "—", testId })
   }
   push("today", "今日已解决题数", metrics.value?.todaySolved ?? null, "dashboard-today-solved")
   push("week", "本周已解决题数", metrics.value?.weekSolved ?? null, "dashboard-week-solved")
   // 本周提交次数取 WEEK 响应的 submits；缺失时显示「—」，不当 0
-  push(
-    "week-submits",
-    "本周提交次数",
-    metrics.value?.weekSubmits ?? null,
-    "dashboard-week-submits",
-    "—",
-  )
+  push("week-submits", "本周提交次数", metrics.value?.weekSubmits ?? null, "dashboard-week-submits")
   push("career", "生涯已解决题数", metrics.value?.careerSolved ?? null, "dashboard-career-solved")
   return items
 })

@@ -152,7 +152,9 @@ const trend = computed<TrendMonth[]>(() => {
 })
 
 const maxSubmits = computed(() => Math.max(1, ...trend.value.map((item) => item.submits)))
+/** 0 次提交就是没有柱；最小值只兜住「有提交但太矮」的月份，不能给空月份画一根假柱 */
 const barHeight = (submits: number): string => {
+  if (submits <= 0) return "0%"
   const percent = Math.round((submits / maxSubmits.value) * 100)
   return Math.max(2, percent) + "%"
 }

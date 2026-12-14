@@ -119,14 +119,15 @@ export const teamApplicationStatusClass = (status: unknown): "ok" | "wait" | "no
   return "none"
 }
 
-/** 成员数展示：n / 10（数值列右对齐、tabular-nums；非数字按 0 处理） */
+/** 成员数展示：n / 10（数值列右对齐、tabular-nums）；缺失 → 「—」，不兜 0 */
 export const teamMemberCountText = (count: unknown): string => {
+  if (count === null || count === undefined) return "—"
   const value = Number(count)
-  const safe = Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
-  return safe + " / " + TEAM_MAX_MEMBERS
+  if (!Number.isFinite(value)) return "—"
+  return Math.max(0, Math.floor(value)) + " / " + TEAM_MAX_MEMBERS
 }
 
-/** 统计数字展示：千分位，最多 1 位小数；null/非法 → 「—」（数值 0 仍显示 0） */
+/** 统计数字展示：千分位（与 nullableCountText 同一分隔规则），最多 1 位小数；null/非法 → 「—」（数值 0 仍显示 0） */
 export const teamNumberText = (value: unknown): string => {
   if (value === null || value === undefined) return "—"
   const num = Number(value)
