@@ -28,10 +28,9 @@
 
     <section v-if="canCreateClass" class="group">
       <div class="group-title">班级</div>
-      <p v-if="classHint" class="tips" data-testid="target-class-hint">{{ classHint }}</p>
       <p v-if="loadingClasses" class="tips">正在加载班级…</p>
       <p v-else-if="classesError" class="err">{{ classesError }}</p>
-      <p v-else-if="!classes.length && !classHint" class="tips">
+      <p v-else-if="!classes.length" class="tips">
         没有可布置的班级（需先由管理员建班/导入名单）。
       </p>
       <template v-else-if="classes.length">
@@ -128,8 +127,6 @@ const props = withDefaults(
     canCreateClass?: boolean
     canCreateTeam?: boolean
     teamHint?: string
-    /** 班级候选的口径说明（助教：只能布置本人选课班）；有值时不再显示「没有可布置的班级」 */
-    classHint?: string
     accessError?: string
   }>(),
   {
@@ -142,7 +139,6 @@ const props = withDefaults(
     canCreateClass: false,
     canCreateTeam: false,
     teamHint: "",
-    classHint: "",
     accessError: "",
   },
 )

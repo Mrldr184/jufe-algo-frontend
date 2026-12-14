@@ -194,12 +194,9 @@ describe("任务表单（W4-10）", () => {
     wrapper.unmount()
   })
 
-  it("助教：班级候选只留本人选课班，其余班级不再出现", async () => {
+  it("助教：班级候选与管理员一致，任意班级都能选", async () => {
     seed("ASSISTANT")
     server.use(
-      http.get("/api/users/:id", () =>
-        HttpResponse.json(assistantDetail({ id: ELECTIVE_CLASS.id, name: ELECTIVE_CLASS.name })),
-      ),
       http.get("/api/classes", () =>
         HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
       ),
@@ -210,44 +207,18 @@ describe("任务表单（W4-10）", () => {
         true,
       ),
     )
-    expect(wrapper.find('[data-testid="target-class-' + ADMIN_CLASS.id + '"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="target-class-hint"]').text()).toContain("选课班")
+    expect(wrapper.find('[data-testid="target-class-' + ADMIN_CLASS.id + '"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="target-class-hint"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it("助教没有选课班：班级候选为空并给出提示，不回退成全量", async () => {
+  it("保存仍以后端为准：后端 403 原样提示（前端候选不是权限判据）", async () => {
     seed("ASSISTANT")
     server.use(
-      http.get("/api/users/:id", () => HttpResponse.json(assistantDetail(null))),
       http.get("/api/classes", () =>
         HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
       ),
-    )
-    const wrapper = mountPage()
-    await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="target-class-hint"]').exists()).toBe(true),
-    )
-    expect(wrapper.find('[data-testid="target-class-hint"]').text()).toContain("选课班")
-    expect(wrapper.find('[data-testid="target-class-' + ADMIN_CLASS.id + '"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').exists()).toBe(
-      false,
-    )
-    expect(wrapper.find('[data-testid="target-class-search"]').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it("保存仍以后端为准：后端 403 原样提示（前端过滤不是权限判据）", async () => {
-    seed("ASSISTANT")
-    server.use(
-      http.get("/api/users/:id", () =>
-        HttpResponse.json(assistantDetail({ id: ELECTIVE_CLASS.id, name: ELECTIVE_CLASS.name })),
-      ),
-      http.get("/api/classes", () =>
-        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
-      ),
-      http.post("/api/tasks", () =>
-        problemResponse(403, "PERMISSION_DENIED", "助教只能给本人选课班布置任务。"),
-      ),
+      http.post("/api/tasks", () => problemResponse(403, "PERMISSION_DENIED", "无权给该班级布置任务。")),
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
@@ -260,7 +231,7 @@ describe("任务表单（W4-10）", () => {
     await wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').trigger("change")
     await wrapper.find('[data-testid="task-add-count"]').trigger("click")
     await wrapper.find('[data-testid="task-save"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("助教只能给本人选课班布置任务"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("无权给该班级布置任务"))
     wrapper.unmount()
   })
 
