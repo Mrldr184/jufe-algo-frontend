@@ -1,13 +1,13 @@
 <template>
   <section class="page">
-    <LoadingState v-if="loading && !task" title="任务详情" subtitle="" :height="150" />
+    <LoadingState v-if="loading && !task" title="作业/任务详情" subtitle="" :height="150" />
 
     <NoPermission
       v-else-if="forbidden"
       title="没有访问权限"
       description="只有创建者、staff 或该任务的成员可以查看任务详情。"
     >
-      <AppButton size="sm" @click="goList">返回任务列表</AppButton>
+      <AppButton size="sm" @click="goList">返回作业/任务列表</AppButton>
     </NoPermission>
 
     <EmptyState
@@ -15,7 +15,7 @@
       title="任务不存在"
       description="任务可能已被删除，或链接中的 ID 不正确。"
     >
-      <AppButton size="sm" @click="goList">返回任务列表</AppButton>
+      <AppButton size="sm" @click="goList">返回作业/任务列表</AppButton>
     </EmptyState>
 
     <ErrorState
@@ -137,7 +137,7 @@
 
     <ConfirmDialog
       :open="archiveOpen"
-      title="归档任务"
+      title="归档作业/任务"
       message="归档只是把任务变只读：题项、对象都在，统计与进度停在归档那一刻，随时可以查看。以后想彻底清掉，请用「永久删除」。确定归档吗？"
       confirm-text="确认归档"
       :busy="archiveBusy"
@@ -198,8 +198,8 @@ import {
 import PageHeader from "@/shared/ui/PageHeader.vue"
 
 const crumbs = computed(() => [
-  { label: "任务", to: "/tasks" },
-  { label: task.value?.title || "任务详情" },
+  { label: "作业/任务", to: "/tasks" },
+  { label: task.value?.title || "作业/任务详情" },
 ])
 
 const route = useRoute()
@@ -282,7 +282,7 @@ const confirmArchive = async (): Promise<void> => {
 const onDeleted = (alreadyDeleted: boolean): void => {
   deleteOpen.value = false
   if (alreadyDeleted) toast.info("任务已被删除（可能已在其它页面删过）")
-  else toast.success("任务已永久删除")
+  else toast.success("作业/任务已永久删除")
   void router.push("/tasks")
 }
 

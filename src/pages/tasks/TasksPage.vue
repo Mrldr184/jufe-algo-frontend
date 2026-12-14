@@ -17,7 +17,7 @@
           data-testid="task-new"
           @click="router.push('/tasks/new')"
         >
-          新建任务
+          新建作业/任务
         </AppButton>
       </PageHeader>
 
@@ -127,7 +127,7 @@ import {
 } from "@/features/task"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 
-const crumbs = [{ label: "任务" }]
+const crumbs = [{ label: "作业/任务" }]
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -154,7 +154,7 @@ const {
 } = useTasks()
 
 const emptyTitle = computed(() =>
-  status.value === "ARCHIVED" ? "还没有已归档任务" : "还没有进行中的任务",
+  status.value === "ARCHIVED" ? "还没有已归档的作业/任务" : "还没有进行中的作业/任务",
 )
 const emptyDescription = computed(() =>
   status.value === "ARCHIVED"

@@ -1,7 +1,7 @@
 <template>
   <div class="card" data-testid="task-stats">
     <div class="card-h">
-      <div class="card-t">任务统计</div>
+      <div class="card-t">作业/任务统计</div>
       <div class="r">
         <span class="st" :class="fromSnapshot ? 'none' : 'ok'" data-testid="task-stats-source">
           数据来源：{{ fromSnapshot ? "归档快照（只读）" : "实时判定" }}
@@ -9,7 +9,7 @@
       </div>
     </div>
     <div class="card-b">
-      <LoadingState v-if="loading" title="任务统计" :height="90" />
+      <LoadingState v-if="loading" title="作业/任务统计" :height="90" />
       <ErrorState
         v-else-if="errorText"
         title="统计加载失败"

@@ -56,7 +56,7 @@ const TARGET_TYPE_TEXT: Record<string, string> = {
   user: "用户",
   class: "班级",
   team: "团队",
-  task: "任务",
+  task: "作业/任务",
   export_job: "导出作业",
   system_config: "系统配置",
 }

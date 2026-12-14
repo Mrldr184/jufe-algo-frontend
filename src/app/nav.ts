@@ -52,7 +52,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "home", label: "主页", route: "/" },
       { key: "training", label: "训练", route: "/training" },
       { key: "rank", label: "排行榜", route: "/rank" },
-      { key: "tasks", label: "任务", route: "/tasks", badge: "task" },
+      { key: "tasks", label: "作业/任务", route: "/tasks", badge: "task" },
       { key: "teams", label: "团队", route: "/teams", badge: "team" },
       { key: "contests", label: "比赛", route: "/contests" },
     ],
@@ -108,7 +108,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "admin-classes", label: "班级管理", route: "/dashboard/classes" },
       { key: "admin-teams", label: "团队管理", route: "/dashboard/teams" },
       { key: "admin-culture", label: "文化管理", route: "/dashboard/culture" },
-      { key: "admin-tasks", label: "任务管理", route: "/dashboard/tasks" },
+      { key: "admin-tasks", label: "作业/任务管理", route: "/dashboard/tasks" },
       { key: "admin-bulletins", label: "公告管理", route: "/dashboard/bulletins" },
       { key: "admin-system", label: "运维与系统", route: "/dashboard/system" },
       // 附录 J 未列 A12（W3e-06 已实现同步作业页）；作为 J 缺口扩展入口保留，页头已注明。

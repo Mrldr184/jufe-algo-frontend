@@ -1,8 +1,8 @@
 <template>
-  <LoadingState v-if="loading && !tasks.length" title="我的未完成任务" :height="90" />
+  <LoadingState v-if="loading && !tasks.length" title="我的未完成作业/任务" :height="90" />
   <div v-else class="card" data-testid="my-tasks-card">
     <div class="card-h">
-      <div class="card-t">我的未完成任务</div>
+      <div class="card-t">我的未完成作业/任务</div>
       <div class="r">
         <span class="count num">{{ tasks.length }}</span>
         <RouterLink class="link" to="/tasks">全部</RouterLink>
@@ -12,7 +12,7 @@
       <ErrorState v-if="errorText" title="未完成任务加载失败" :message="errorText" @retry="load" />
       <EmptyState
         v-else-if="!tasks.length"
-        title="没有未完成任务"
+        title="没有未完成的作业/任务"
         description="别人布置给你的任务会出现在这里"
         compact
       />

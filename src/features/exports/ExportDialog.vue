@@ -101,14 +101,14 @@
 
         <template v-else-if="targetType === 'TASK'">
           <label class="fld">
-            <span>选择任务</span>
+            <span>选择作业/任务</span>
             <select
               v-model="targetId"
               class="inp"
               data-testid="export-task"
               :disabled="tasksLoading"
             >
-              <option value="">{{ tasksLoading ? "任务加载中…" : "请选择任务" }}</option>
+              <option value="">{{ tasksLoading ? "作业/任务加载中…" : "请选择作业/任务" }}</option>
               <option v-for="option in taskOptions" :key="option.id" :value="option.id">
                 {{ option.label }}
               </option>
@@ -280,7 +280,7 @@ const targetOptions = computed<TargetOption[]>(() => [
   },
   {
     value: "TASK",
-    label: "任务",
+    label: "作业/任务",
     enabled: canGroup.value,
     hint: "仅助教 / 管理员 / 教师可导出任务",
   },

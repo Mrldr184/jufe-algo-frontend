@@ -161,25 +161,25 @@ export const routes: RouteRecordRaw[] = [
     path: "/tasks",
     name: "Tasks",
     component: () => import("@/pages/tasks/TasksPage.vue"),
-    meta: { title: "任务" },
+    meta: { title: "作业/任务" },
   },
   {
     path: "/tasks/new",
     name: "TaskNew",
     component: () => import("@/pages/tasks/TaskFormPage.vue"),
-    meta: { requiresRole: "staff", title: "新建任务" },
+    meta: { requiresRole: "staff", title: "新建作业/任务" },
   },
   {
     path: "/tasks/:id/edit",
     name: "TaskEdit",
     component: () => import("@/pages/tasks/TaskFormPage.vue"),
-    meta: { requiresRole: "staff", title: "修改任务" },
+    meta: { requiresRole: "staff", title: "修改作业/任务" },
   },
   {
     path: "/tasks/:id",
     name: "TaskDetail",
     component: () => import("@/pages/tasks/TaskDetailPage.vue"),
-    meta: { title: "任务详情" },
+    meta: { title: "作业/任务详情" },
   },
 
   /* ---- 比赛（P20/P21）：赛历已是 /contests 的一个 tab，旧路径保留永久 redirect ---- */
@@ -361,7 +361,7 @@ export const routes: RouteRecordRaw[] = [
     path: "/dashboard/tasks",
     name: "AdminTasks",
     component: () => import("@/pages/admin/tasks/AdminTasksPage.vue"),
-    meta: { requiresRole: "admin", title: "任务管理" },
+    meta: { requiresRole: "admin", title: "作业/任务管理" },
   },
   {
     path: "/dashboard/bulletins",

@@ -1,7 +1,7 @@
 <template>
   <AppModal
     :open="open"
-    title="永久删除任务"
+    title="永久删除作业/任务"
     :width="560"
     :close-on-backdrop="!busy"
     @close="requestClose"

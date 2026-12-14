@@ -92,7 +92,7 @@
           <AppButton size="sm" @click="go('/dashboard/roster')">名单导入</AppButton>
           <AppButton size="sm" @click="go('/dashboard/classes')">班级管理</AppButton>
           <AppButton size="sm" @click="go('/dashboard/teams')">团队管理</AppButton>
-          <AppButton size="sm" @click="go('/dashboard/tasks')">任务管理</AppButton>
+          <AppButton size="sm" @click="go('/dashboard/tasks')">作业/任务管理</AppButton>
           <AppButton size="sm" @click="go('/dashboard/bulletins')">公告管理</AppButton>
           <AppButton size="sm" @click="go('/dashboard/sync-jobs')">同步作业</AppButton>
         </div>

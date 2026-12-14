@@ -126,7 +126,7 @@ const TARGET_TYPES = [
   { value: "user", label: "用户" },
   { value: "class", label: "班级" },
   { value: "team", label: "团队" },
-  { value: "task", label: "任务" },
+  { value: "task", label: "作业/任务" },
   { value: "export_job", label: "导出作业" },
   { value: "system_config", label: "系统配置" },
 ]

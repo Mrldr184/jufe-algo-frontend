@@ -98,7 +98,7 @@ const props = withDefaults(
     loading: false,
     errorText: "",
     admin: false,
-    emptyTitle: "还没有任务",
+    emptyTitle: "还没有作业/任务",
     emptyDescription: "新建任务后，这里会显示任务列表",
   },
 )

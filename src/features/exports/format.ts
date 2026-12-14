@@ -19,7 +19,7 @@ const TARGET_TYPE_TEXT: Record<string, string> = {
   USER: "我的记录",
   CLASS: "班级",
   TEAM: "团队",
-  TASK: "任务",
+  TASK: "作业/任务",
 }
 
 /** 目标类型中文名；未知值原样返回（不吞服务端新枚举） */

@@ -5,7 +5,7 @@
       title="没有修改权限"
       description="只有任务创建者或管理员可以修改任务（修改 = 旧任务归档 + 新建）。"
     >
-      <AppButton size="sm" @click="goBack">返回任务详情</AppButton>
+      <AppButton size="sm" @click="goBack">返回作业/任务详情</AppButton>
     </NoPermission>
 
     <EmptyState
@@ -13,7 +13,7 @@
       title="任务已归档，不能修改"
       description="归档任务只读；如需调整，请新建任务。"
     >
-      <AppButton size="sm" @click="goBack">查看归档任务</AppButton>
+      <AppButton size="sm" @click="goBack">查看归档作业/任务</AppButton>
     </EmptyState>
 
     <LoadingState v-else-if="loadingTask" title="任务表单" subtitle="" :height="150" />
@@ -35,7 +35,7 @@
           data-testid="task-save"
           @click="save"
         >
-          {{ saving ? "保存中…" : isEdit ? "保存（归档旧任务）" : "创建任务" }}
+          {{ saving ? "保存中…" : isEdit ? "保存（归档旧作业/任务）" : "创建作业/任务" }}
         </AppButton>
       </PageHeader>
 
@@ -183,8 +183,8 @@ import {
 import PageHeader from "@/shared/ui/PageHeader.vue"
 
 const crumbs = computed(() => [
-  { label: "任务", to: "/tasks" },
-  { label: isEdit.value ? "修改任务" : "新建任务" },
+  { label: "作业/任务", to: "/tasks" },
+  { label: isEdit.value ? "修改作业/任务" : "新建作业/任务" },
 ])
 
 const route = useRoute()
@@ -379,7 +379,7 @@ const save = async (): Promise<void> => {
     ? (result.data as { task?: { id?: string } } | null)?.task?.id
     : (result.data as { id?: string } | null)?.id
   emitTaskBadgeUpdated()
-  toast.success(isEdit.value ? "已保存（旧任务已归档）" : "任务已创建")
+  toast.success(isEdit.value ? "已保存（旧作业/任务已归档）" : "作业/任务已创建")
   if (newId) void router.push("/tasks/" + newId)
   else void router.push("/tasks")
 }

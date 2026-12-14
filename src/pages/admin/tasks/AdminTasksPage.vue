@@ -73,7 +73,7 @@
             :rows="rows"
             :loading="loading"
             :error-text="errorText"
-            empty-title="没有匹配的任务"
+            empty-title="没有匹配的作业/任务"
             empty-description="调整状态/创建者筛选，或等待任务创建"
             @refresh="refresh"
             @view="goDetail"
@@ -93,7 +93,7 @@
 
     <ConfirmDialog
       :open="archiveOpen"
-      title="归档任务"
+      title="归档作业/任务"
       :message="'确定归档「' + (archiveTarget?.title ?? '') + '」吗？归档后不可再修改。'"
       confirm-text="确认归档"
       danger
@@ -129,7 +129,7 @@ import {
 } from "@/features/task"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 
-const crumbs = [{ label: "后台", to: "/dashboard" }, { label: "任务管理" }]
+const crumbs = [{ label: "后台", to: "/dashboard" }, { label: "作业/任务管理" }]
 
 const router = useRouter()
 const {
