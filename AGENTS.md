@@ -72,7 +72,8 @@ e2e/                  Playwright：真栈链路 + visual/
 
 ### 3.4 状态
 
-- 服务端状态在 feature composable：`ref` / `computed` + 游标分页手写（`nextCursorOf` + 加载更多）。
+- 服务端状态在 feature composable：`ref` / `computed` + 显式轮询。
+- 游标列表统一用 `src/shared/composables/useCursorList.ts`：cursor 只从响应链接取、上一页靠后退栈、换筛选走 `reload()`；不在别处手写 trail 或切 cursor。
 - 轮询用 `setTimeout` 递归：未读 60s、导出 3s（超 2 分钟停止）；`document.hidden` 暂停，卸载清理。
 - 全局客户端状态（用户、主题）放 Pinia；不用事件总线传业务数据。
 - 主题落在 `<html data-theme>`，逻辑在 `shared/utils/theme.ts`。
