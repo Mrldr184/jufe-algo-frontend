@@ -9,7 +9,7 @@
 //   node packages/userscript/build.mjs --check      → 构建到临时文件 + 断言，不碰 public、不留产物
 //
 // 为什么默认不写 public：
-//   public/userscript/ 是已发布产物（当前 0.3.3）；默认构建留在 packages/userscript/dist/，
+//   public/userscript/ 是已发布产物（当前 0.4.1）；默认构建留在 packages/userscript/dist/，
 //   只有显式 --release 才覆盖 public 产物，避免本地构建误发布。
 //
 // 版本与 API 基址的单一配置源是 packages/userscript/package.json：

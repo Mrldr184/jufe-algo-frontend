@@ -3,7 +3,7 @@
 // @name:zh-CN   JUFE Algo 同步插件
 // @name:en      JUFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.4.0
+// @version      0.4.1
 // @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
@@ -27,7 +27,7 @@
 
   // packages/userscript/src/config.ts
   var DEFAULT_API_ORIGIN = "https://47.98.117.254";
-  var USERSCRIPT_VERSION = "0.4.0";
+  var USERSCRIPT_VERSION = "0.4.1";
 
   // packages/userscript/src/protocol.ts
   var PLUGIN_PROTOCOL_VERSION = 1;
@@ -1734,6 +1734,146 @@
     return parseQojCurrentUsername(response.text);
   }
 
+  // packages/userscript/src/autosync.ts
+  var MINUTE_MS = 60 * 1e3;
+  var MIN_AUTO_SYNC_MINUTES = 30;
+  var DEFAULT_AUTO_SYNC_MINUTES = 30;
+  var AUTO_SYNC_DAILY_LIMIT = 24;
+  var AUTO_SYNC_TICK_MS = 30 * MINUTE_MS;
+  var AUTO_SYNC_MINUTE_OPTIONS = [0, 30, 60, 120, 360];
+  function normalizeAutoSyncMinutes(value) {
+    if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_AUTO_SYNC_MINUTES;
+    if (value === 0) return 0;
+    const rounded = Math.round(value);
+    if (rounded < MIN_AUTO_SYNC_MINUTES) return MIN_AUTO_SYNC_MINUTES;
+    let chosen = MIN_AUTO_SYNC_MINUTES;
+    for (const option of AUTO_SYNC_MINUTE_OPTIONS) {
+      if (option > 0 && option <= rounded) chosen = option;
+    }
+    return chosen;
+  }
+  function legacyAutoSyncHoursToMinutes(hours) {
+    if (typeof hours !== "number" || !Number.isFinite(hours)) return void 0;
+    return normalizeAutoSyncMinutes(hours * 60);
+  }
+  function resolveAutoSyncMinutes(storedMinutes, legacyHours) {
+    if (typeof storedMinutes === "number" && Number.isFinite(storedMinutes)) {
+      return normalizeAutoSyncMinutes(storedMinutes);
+    }
+    const migrated = legacyAutoSyncHoursToMinutes(legacyHours);
+    return migrated ?? DEFAULT_AUTO_SYNC_MINUTES;
+  }
+  function autoSyncIntervalLabel(minutes) {
+    if (minutes === 0) return "关闭";
+    if (minutes < 60) return minutes + " 分钟";
+    const hours = minutes / 60;
+    return Number.isInteger(hours) ? hours + " 小时" : minutes + " 分钟";
+  }
+  function shouldAutoSync(input) {
+    if (input.minutes === 0) return false;
+    const effectiveMinutes = Math.max(MIN_AUTO_SYNC_MINUTES, input.minutes);
+    if (input.lastSuccessfulSyncAt === void 0) return true;
+    return input.now - input.lastSuccessfulSyncAt >= effectiveMinutes * MINUTE_MS;
+  }
+  function utcDayKey(now) {
+    return new Date(now).toISOString().slice(0, 10);
+  }
+  function decideAutoSync(input) {
+    if (input.minutes === 0) return "off";
+    if (input.running) return "busy";
+    if (!shouldAutoSync({
+      minutes: input.minutes,
+      lastSuccessfulSyncAt: input.lastSuccessfulSyncAt,
+      now: input.now
+    })) {
+      return "not-due";
+    }
+    const lastAttemptAt = input.throttle.lastAttemptAt;
+    if (lastAttemptAt !== void 0 && Number.isFinite(lastAttemptAt) && input.now - lastAttemptAt < MIN_AUTO_SYNC_MINUTES * MINUTE_MS) {
+      return "interval";
+    }
+    const day = utcDayKey(input.now);
+    const count = input.throttle.day === day ? input.throttle.count : 0;
+    if (count >= AUTO_SYNC_DAILY_LIMIT) return "daily-limit";
+    return "ok";
+  }
+  function autoSyncPausedNotice(decision) {
+    if (decision !== "daily-limit") return "";
+    return "今天已自动同步 " + AUTO_SYNC_DAILY_LIMIT + " 次，达到每日上限：自动同步暂停到明天；现在想同步请手动点「开始同步」。";
+  }
+  function parseThrottleState(raw) {
+    if (!raw || typeof raw !== "object") return { day: "", count: 0 };
+    const record = raw;
+    const lastAttemptAt = record.lastAttemptAt;
+    const day = record.day;
+    const count = record.count;
+    return {
+      lastAttemptAt: typeof lastAttemptAt === "number" && Number.isFinite(lastAttemptAt) ? lastAttemptAt : void 0,
+      day: typeof day === "string" ? day : "",
+      count: typeof count === "number" && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0
+    };
+  }
+  function recordAutoSyncAttempt(throttle, now) {
+    const day = utcDayKey(now);
+    return {
+      lastAttemptAt: now,
+      day,
+      count: (throttle.day === day ? throttle.count : 0) + 1
+    };
+  }
+  function createAutoSyncScheduler(options) {
+    const tickMs = options.tickMs ?? AUTO_SYNC_TICK_MS;
+    let handle;
+    let disposed = false;
+    const tick = () => {
+      if (disposed || options.document.hidden === true) return;
+      options.trigger("开始自动同步…");
+    };
+    const start = () => {
+      if (disposed || handle !== void 0 || options.document.hidden === true) return;
+      handle = options.setInterval(tick, tickMs);
+    };
+    const stop = () => {
+      if (handle === void 0) return;
+      options.clearInterval(handle);
+      handle = void 0;
+    };
+    const onVisibilityChange = () => {
+      if (disposed) return;
+      if (options.document.hidden === true) {
+        stop();
+        options.trigger("页面切到后台，补一次同步…");
+        return;
+      }
+      options.trigger("页面回到前台，检查是否需要同步…");
+      start();
+    };
+    const onPageHide = () => {
+      if (disposed) return;
+      stop();
+      options.trigger("页面即将关闭，补一次同步…");
+    };
+    const onPageShow = () => {
+      if (disposed || options.document.hidden === true) return;
+      start();
+    };
+    options.document.addEventListener("visibilitychange", onVisibilityChange);
+    options.window.addEventListener("pagehide", onPageHide);
+    options.window.addEventListener("pageshow", onPageShow);
+    return {
+      start,
+      stop,
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        stop();
+        options.document.removeEventListener("visibilitychange", onVisibilityChange);
+        options.window.removeEventListener("pagehide", onPageHide);
+        options.window.removeEventListener("pageshow", onPageShow);
+      }
+    };
+  }
+
   // packages/userscript/src/sync.ts
   var SyncRunError = class extends Error {
     constructor(code, message, retryAt) {
@@ -1850,32 +1990,6 @@
       return { message: error.message || toUserMessage(error), errorCode: code, cooldown: false };
     }
     return { message: toUserMessage(error), errorCode: "UNKNOWN", cooldown: false };
-  }
-  var DEFAULT_AUTO_SYNC_HOURS = 6;
-  var MIN_AUTO_SYNC_HOURS = 6;
-  var MAX_AUTO_SYNC_HOURS = 12;
-  var HOUR_MS = 60 * 60 * 1e3;
-  var AUTO_SYNC_HOUR_OPTIONS = [
-    0,
-    MIN_AUTO_SYNC_HOURS,
-    7,
-    8,
-    9,
-    10,
-    11,
-    MAX_AUTO_SYNC_HOURS
-  ];
-  function normalizeAutoSyncHours(value) {
-    if (typeof value !== "number" || !Number.isInteger(value)) return DEFAULT_AUTO_SYNC_HOURS;
-    if (value === 0) return 0;
-    if (value >= MIN_AUTO_SYNC_HOURS && value <= MAX_AUTO_SYNC_HOURS) return value;
-    if (value > 0 && value < MIN_AUTO_SYNC_HOURS) return MIN_AUTO_SYNC_HOURS;
-    return DEFAULT_AUTO_SYNC_HOURS;
-  }
-  function shouldAutoSync(input) {
-    if (input.hours === 0) return false;
-    if (input.lastSuccessfulSyncAt === void 0) return true;
-    return input.now - input.lastSuccessfulSyncAt >= input.hours * HOUR_MS;
   }
   async function runSync(options) {
     const now = options.now ?? (() => Date.now());
@@ -2128,6 +2242,10 @@
   }
 
   // packages/userscript/src/ui.ts
+  function autoSyncNoteText(minutes) {
+    if (minutes === 0) return "已关闭自动同步：只在你点「开始同步」时上传。";
+    return "页面开着时每 " + autoSyncIntervalLabel(minutes) + "检查一次，关闭页面前会补一次；页面没开时不会同步。";
+  }
   var PANEL_STYLES = [
     ":host{all:initial;color-scheme:light dark}",
     ".root{position:fixed;left:0;top:0;z-index:2147483000;font:13px/1.5 ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;color:#18212f;touch-action:none;will-change:transform}",
@@ -2157,6 +2275,8 @@
     ".progress{display:block;width:100%;height:6px;margin:0 0 12px;accent-color:#2563eb}",
     ".progress[hidden]{display:none}",
     ".settings{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:12px;color:#475569}",
+    ".settings-note{margin:0;font-size:11px;line-height:1.5;color:#64748b}",
+    ".settings-note-warn{color:#b45309}",
     ".settings-label{display:flex;align-items:center;justify-content:space-between;gap:12px}",
     ".settings-select{min-width:92px;padding:5px 7px;border:1px solid rgb(148 163 184/45%);border-radius:7px;background:transparent;color:inherit}",
     ".actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}",
@@ -2275,20 +2395,30 @@
     const settingsLabel = createElement(document, "label", "settings-label", "自动同步");
     const autoSync = document.createElement("select");
     autoSync.className = "settings-select";
-    autoSync.dataset.setting = "auto-sync-hours";
+    autoSync.dataset.setting = "auto-sync-minutes";
     autoSync.setAttribute("aria-label", "自动同步间隔");
-    for (const hours of AUTO_SYNC_HOUR_OPTIONS) {
+    for (const minutes of AUTO_SYNC_MINUTE_OPTIONS) {
       const option = document.createElement("option");
-      option.value = String(hours);
-      option.textContent = hours === 0 ? "关闭" : hours + " 小时";
+      option.value = String(minutes);
+      option.textContent = autoSyncIntervalLabel(minutes);
       autoSync.append(option);
     }
-    autoSync.value = String(normalizeAutoSyncHours(options.autoSyncHours ?? DEFAULT_AUTO_SYNC_HOURS));
+    autoSync.value = String(
+      normalizeAutoSyncMinutes(options.autoSyncMinutes ?? DEFAULT_AUTO_SYNC_MINUTES)
+    );
     autoSync.addEventListener("change", () => {
-      options.onAutoSyncChange?.(normalizeAutoSyncHours(Number(autoSync.value)));
+      const minutes = normalizeAutoSyncMinutes(Number(autoSync.value));
+      note.textContent = autoSyncNoteText(minutes);
+      options.onAutoSyncChange?.(minutes);
     });
     settingsLabel.append(autoSync);
-    settings.append(settingsLabel);
+    const note = createElement(document, "p", "settings-note");
+    note.dataset.testid = "auto-sync-note";
+    note.textContent = autoSyncNoteText(Number(autoSync.value));
+    const pauseNote = createElement(document, "p", "settings-note settings-note-warn");
+    pauseNote.dataset.testid = "auto-sync-paused";
+    pauseNote.hidden = true;
+    settings.append(settingsLabel, note, pauseNote);
     const updateNote = createElement(document, "p", "meta");
     updateNote.dataset.testid = "update-note";
     updateNote.hidden = true;
@@ -2527,6 +2657,9 @@
       primary.disabled = action.disabled;
       primary.dataset.intent = action.action;
       forgetButton.hidden = !view.authorized;
+      const autoSyncNotice = view.autoSyncNotice ?? "";
+      pauseNote.hidden = autoSyncNotice === "";
+      pauseNote.textContent = autoSyncNotice;
       renderLastSync();
     };
     relativeTimer = setInterval(renderLastSync, RELATIVE_REFRESH_MS);
@@ -2608,8 +2741,12 @@
   var STORAGE_KEYS = {
     /** API 基址覆盖（部署迁移用；默认用构建注入值）。 */
     apiOrigin: "jufe-algo.api-origin",
-    /** 自动同步间隔（小时，0=关闭）。 */
+    /** 自动同步间隔（分钟，0=关闭）。 */
+    autoSyncMinutes: "jufe-algo.auto-sync-minutes",
+    /** 旧版自动同步间隔（小时，0=关闭）：只读，读到就换算成分钟并迁移。 */
     autoSyncHours: "jufe-algo.auto-sync-hours",
+    /** 自动同步节流状态（上次触发时间 + 当日次数，JSON）。 */
+    autoSyncThrottle: "jufe-algo.auto-sync-throttle",
     /** 上次成功同步时间（毫秒）。 */
     lastSuccessAt: "jufe-algo.last-success-at",
     /** 同步断点 request_id（同 id 重放会恢复服务端会话）。 */
@@ -2716,7 +2853,14 @@
     let disposed = false;
     const lastSuccessKey = STORAGE_KEYS.lastSuccessAt + "." + apiOrigin + "." + platform;
     const requestIdKey = STORAGE_KEYS.requestId + "." + apiOrigin + "." + platform;
-    const autoSyncHours = normalizeAutoSyncHours(store.get(STORAGE_KEYS.autoSyncHours));
+    const throttleKey = STORAGE_KEYS.autoSyncThrottle + "." + apiOrigin + "." + platform;
+    let autoSyncMinutes = resolveAutoSyncMinutes(
+      store.get(STORAGE_KEYS.autoSyncMinutes),
+      store.get(STORAGE_KEYS.autoSyncHours)
+    );
+    if (typeof store.get(STORAGE_KEYS.autoSyncMinutes) !== "number" && typeof store.get(STORAGE_KEYS.autoSyncHours) === "number") {
+      store.set(STORAGE_KEYS.autoSyncMinutes, autoSyncMinutes);
+    }
     const currentToken = () => {
       const stored = tokens.load(platform);
       return stored && !isTokenExpired(stored) ? stored.token : null;
@@ -2729,7 +2873,8 @@
         authorized: valid,
         expiresAt: valid && stored ? stored.expiresAt : void 0,
         platformLabel: PLATFORM_LABEL[platform],
-        lastSuccessAt: readLastSuccess()
+        lastSuccessAt: readLastSuccess(),
+        autoSyncNotice
       });
     };
     const ensureRequestId = () => {
@@ -2750,6 +2895,27 @@
     const readLastSuccess = () => {
       const raw = store.get(lastSuccessKey);
       return typeof raw === "number" && Number.isFinite(raw) ? raw : void 0;
+    };
+    const readThrottle = () => parseThrottleState(store.get(throttleKey));
+    let autoSyncNotice = "";
+    const autoSyncNow = (reason) => {
+      if (disposed || !currentToken()) return;
+      const now = Date.now();
+      const decision = decideAutoSync({
+        minutes: autoSyncMinutes,
+        now,
+        lastSuccessfulSyncAt: readLastSuccess(),
+        running,
+        throttle: readThrottle()
+      });
+      const notice = autoSyncPausedNotice(decision);
+      if (notice !== autoSyncNotice) {
+        autoSyncNotice = notice;
+        render();
+      }
+      if (decision !== "ok") return;
+      store.set(throttleKey, recordAutoSyncAttempt(readThrottle(), now));
+      void startSync(reason);
     };
     async function startSync(reason) {
       if (running || disposed) return;
@@ -2885,8 +3051,11 @@
     panel = mount({
       document,
       onAction: (action) => onAction(action),
-      onAutoSyncChange: (hours) => store.set(STORAGE_KEYS.autoSyncHours, normalizeAutoSyncHours(hours)),
-      autoSyncHours,
+      onAutoSyncChange: (minutes) => {
+        autoSyncMinutes = minutes;
+        store.set(STORAGE_KEYS.autoSyncMinutes, minutes);
+      },
+      autoSyncMinutes,
       version: USERSCRIPT_VERSION,
       onCheckUpdate: checkUpdate,
       position: {
@@ -2895,13 +3064,16 @@
       }
     });
     render();
-    if (currentToken() && shouldAutoSync({
-      hours: autoSyncHours,
-      lastSuccessfulSyncAt: readLastSuccess(),
-      now: Date.now()
-    })) {
-      void startSync("开始自动同步…");
-    }
+    const scheduler = createAutoSyncScheduler({
+      document,
+      window: globalThis,
+      setInterval: (handler, milliseconds) => globalThis.setInterval(handler, milliseconds),
+      clearInterval: (handle) => globalThis.clearInterval(handle),
+      trigger: (reason) => autoSyncNow(reason),
+      tickMs: AUTO_SYNC_TICK_MS
+    });
+    scheduler.start();
+    autoSyncNow("开始自动同步…");
     return {
       platform,
       apiOrigin,
@@ -2919,6 +3091,7 @@
       },
       dispose() {
         disposed = true;
+        scheduler.dispose();
         globalThis.removeEventListener?.("message", onMessage);
         panel?.destroy();
         panel = null;

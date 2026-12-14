@@ -32,8 +32,10 @@ import {
 import { createPluginClient, type PluginClient, type PluginPlatform } from "./protocol"
 import {
   AUTO_SYNC_TICK_MS,
+  autoSyncPausedNotice,
   createAutoSyncScheduler,
   decideAutoSync,
+  parseThrottleState,
   recordAutoSyncAttempt,
   resolveAutoSyncMinutes,
   type AutoSyncEventTarget,
@@ -236,6 +238,7 @@ export async function startUserscript(
       expiresAt: valid && stored ? stored.expiresAt : undefined,
       platformLabel: PLATFORM_LABEL[platform],
       lastSuccessAt: readLastSuccess(),
+      autoSyncNotice,
     })
   }
 
@@ -261,24 +264,11 @@ export async function startUserscript(
     return typeof raw === "number" && Number.isFinite(raw) ? raw : undefined
   }
 
-  const emptyThrottle = (): AutoSyncThrottleState => ({ day: "", count: 0 })
+  /** 节流状态可能被手改/跨版本写坏：解析器把脏值当空，不把异常带进判定。 */
+  const readThrottle = (): AutoSyncThrottleState => parseThrottleState(store.get(throttleKey))
 
-  const readThrottle = (): AutoSyncThrottleState => {
-    const raw = store.get(throttleKey)
-    if (!raw || typeof raw !== "object") return emptyThrottle()
-    const candidate = raw as Partial<AutoSyncThrottleState>
-    return {
-      lastAttemptAt:
-        typeof candidate.lastAttemptAt === "number" && Number.isFinite(candidate.lastAttemptAt)
-          ? candidate.lastAttemptAt
-          : undefined,
-      day: typeof candidate.day === "string" ? candidate.day : "",
-      count:
-        typeof candidate.count === "number" && Number.isFinite(candidate.count)
-          ? candidate.count
-          : 0,
-    }
-  }
+  /** 自动同步为什么停了（面板要能看见）；空字符串=没有需要解释的。 */
+  let autoSyncNotice = ""
 
   /**
    * 自动触发一次（所有自动入口都走这里）：关闭/正在同步/未到间隔/当日超限都不发。
@@ -294,6 +284,11 @@ export async function startUserscript(
       running,
       throttle: readThrottle(),
     })
+    const notice = autoSyncPausedNotice(decision)
+    if (notice !== autoSyncNotice) {
+      autoSyncNotice = notice
+      render()
+    }
     if (decision !== "ok") return
     store.set(throttleKey, recordAutoSyncAttempt(readThrottle(), now))
     void startSync(reason)

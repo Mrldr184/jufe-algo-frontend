@@ -44,6 +44,8 @@ export interface SyncPanelView {
   platformLabel?: string
   /** 上次成功同步时间（epoch ms）；无记录时面板隐藏「上次同步」行。 */
   lastSuccessAt?: number
+  /** 自动同步为什么停了（例如当日次数达上限）；空/缺失=不显示。 */
+  autoSyncNotice?: string
 }
 
 /** 面板位置（胶囊吸附在左侧或右侧，offsetY 为距顶部像素）。 */
@@ -111,6 +113,7 @@ const PANEL_STYLES = [
   ".progress[hidden]{display:none}",
   ".settings{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:12px;color:#475569}",
   ".settings-note{margin:0;font-size:11px;line-height:1.5;color:#64748b}",
+  ".settings-note-warn{color:#b45309}",
   ".settings-label{display:flex;align-items:center;justify-content:space-between;gap:12px}",
   ".settings-select{min-width:92px;padding:5px 7px;border:1px solid rgb(148 163 184/45%);border-radius:7px;background:transparent;color:inherit}",
   ".actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}",
@@ -283,7 +286,11 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
   const note = createElement<HTMLElement>(document, "p", "settings-note")
   note.dataset.testid = "auto-sync-note"
   note.textContent = autoSyncNoteText(Number(autoSync.value))
-  settings.append(settingsLabel, note)
+  // 自动同步停摆的原因要说出来：用户被「每天最多 24 次」限住时得知道为什么。
+  const pauseNote = createElement<HTMLElement>(document, "p", "settings-note settings-note-warn")
+  pauseNote.dataset.testid = "auto-sync-paused"
+  pauseNote.hidden = true
+  settings.append(settingsLabel, note, pauseNote)
 
   const updateNote = createElement<HTMLElement>(document, "p", "meta")
   updateNote.dataset.testid = "update-note"
@@ -562,6 +569,9 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
     primary.disabled = action.disabled
     primary.dataset.intent = action.action
     forgetButton.hidden = !view.authorized
+    const autoSyncNotice = view.autoSyncNotice ?? ""
+    pauseNote.hidden = autoSyncNotice === ""
+    pauseNote.textContent = autoSyncNotice
     renderLastSync()
   }
 

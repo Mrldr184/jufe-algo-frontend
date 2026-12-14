@@ -134,6 +134,27 @@ describe("ui：自动同步间隔选项", () => {
   })
 })
 
+describe("ui：自动同步停摆原因", () => {
+  it("当日达上限：面板上能看见原因；恢复后隐藏", () => {
+    const panel = mountSyncPanel({ document, countdown: false, onAction: vi.fn() })
+    panels.push(panel)
+    panel.update({
+      ...view({ phase: "idle" }),
+      autoSyncNotice:
+        "今天已自动同步 24 次，达到每日上限：自动同步暂停到明天；现在想同步请手动点「开始同步」。",
+    })
+    panel.toggle(true)
+    const note = panel.host.shadowRoot?.querySelector(
+      '[data-testid="auto-sync-paused"]',
+    ) as HTMLElement
+    expect(note.hidden).toBe(false)
+    expect(note.textContent).toContain("24")
+
+    panel.update(view({ phase: "idle" }))
+    expect(note.hidden).toBe(true)
+  })
+})
+
 describe("ui：检查更新入口", () => {
   it("显示当前版本；点击后 busy，完成后展示结果并恢复按钮", async () => {
     let resolveUpdate: (message: string) => void = () => {}

@@ -9,6 +9,7 @@
  *   4. 面板文案：说清「页面没开时不会同步」，不写「每 N 小时自动同步」。
  */
 import { describe, expect, it } from "vitest"
+import { createKeyValueStore } from "../../../packages/userscript/src/gm"
 import {
   AUTO_SYNC_DAILY_LIMIT,
   AUTO_SYNC_MINUTE_OPTIONS,
@@ -17,10 +18,12 @@ import {
   MIN_AUTO_SYNC_MINUTES,
   MINUTE_MS,
   autoSyncIntervalLabel,
+  autoSyncPausedNotice,
   createAutoSyncScheduler,
   decideAutoSync,
   legacyAutoSyncHoursToMinutes,
   normalizeAutoSyncMinutes,
+  parseThrottleState,
   recordAutoSyncAttempt,
   resolveAutoSyncMinutes,
   shouldAutoSync,
@@ -143,6 +146,44 @@ describe("自动同步：间隔与旧存值", () => {
     expect(resolveAutoSyncMinutes(undefined, 6)).toBe(360)
     expect(resolveAutoSyncMinutes(undefined, 0)).toBe(0)
     expect(resolveAutoSyncMinutes(undefined, undefined)).toBe(30)
+  })
+
+  it("存储读失败 / 脏值：回落默认，不崩、不猜", () => {
+    // GM 读抛错时 createKeyValueStore 返回 undefined（真实适配层已兜底）。
+    const throwing = createKeyValueStore({
+      getValue: () => {
+        throw new Error("GM 读失败")
+      },
+      setValue: () => {},
+      deleteValue: () => {},
+    })
+    expect(throwing.get("jufe-algo.auto-sync-minutes")).toBeUndefined()
+    expect(
+      resolveAutoSyncMinutes(
+        throwing.get("jufe-algo.auto-sync-minutes"),
+        throwing.get("jufe-algo.auto-sync-hours"),
+      ),
+    ).toBe(DEFAULT_AUTO_SYNC_MINUTES)
+
+    // 旧键被写坏（字符串/对象/数组/布尔/NaN/负数）同样回落默认。
+    for (const dirty of ["6", {}, [], true, Number.NaN, -1]) {
+      expect(resolveAutoSyncMinutes(dirty, dirty)).toBe(DEFAULT_AUTO_SYNC_MINUTES)
+    }
+  })
+
+  it("节流状态被写坏时当空：类型不对的字段逐个丢弃", () => {
+    expect(parseThrottleState(undefined)).toEqual({ day: "", count: 0 })
+    expect(parseThrottleState("junk")).toEqual({ day: "", count: 0 })
+    expect(parseThrottleState([])).toEqual({ day: "", count: 0 })
+    expect(parseThrottleState({ day: 5, count: "3", lastAttemptAt: Number.NaN })).toEqual({
+      day: "",
+      count: 0,
+    })
+    expect(parseThrottleState({ day: DAY, count: 24.7, lastAttemptAt: noon })).toEqual({
+      day: DAY,
+      count: 24,
+      lastAttemptAt: noon,
+    })
   })
 
   it("文案：0=关闭，其余说分钟/小时", () => {
@@ -328,6 +369,18 @@ describe("自动同步：页面生命周期", () => {
     document.hidden = true
     document.dispatch("visibilitychange")
     expect(reasons).toHaveLength(0)
+  })
+})
+
+describe("自动同步停摆的原因", () => {
+  it("只有当日达上限才需要解释；其它决策不打扰用户", () => {
+    for (const decision of ["ok", "off", "busy", "not-due", "interval"] as const) {
+      expect(autoSyncPausedNotice(decision)).toBe("")
+    }
+    const notice = autoSyncPausedNotice("daily-limit")
+    expect(notice).toContain("24")
+    expect(notice).toContain("明天")
+    expect(notice).toContain("手动")
   })
 })
 

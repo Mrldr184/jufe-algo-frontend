@@ -136,6 +136,36 @@ export function decideAutoSync(input: {
   return "ok"
 }
 
+/** 面板上「自动同步为什么停了」的原因：只在需要解释时返回非空。 */
+export function autoSyncPausedNotice(decision: AutoSyncDecision): string {
+  if (decision !== "daily-limit") return ""
+  return (
+    "今天已自动同步 " +
+    AUTO_SYNC_DAILY_LIMIT +
+    " 次，达到每日上限：自动同步暂停到明天；现在想同步请手动点「开始同步」。"
+  )
+}
+
+/**
+ * 解析 GM 里存的节流状态：坏数据（缺失 / 字符串 / 字段类型不对 / 负数）一律当空，
+ * 不抛错、不把脏值带进判定（存储读失败时 createKeyValueStore 已经返回 undefined）。
+ */
+export function parseThrottleState(raw: unknown): AutoSyncThrottleState {
+  if (!raw || typeof raw !== "object") return { day: "", count: 0 }
+  const record = raw as Record<string, unknown>
+  const lastAttemptAt = record.lastAttemptAt
+  const day = record.day
+  const count = record.count
+  return {
+    lastAttemptAt:
+      typeof lastAttemptAt === "number" && Number.isFinite(lastAttemptAt)
+        ? lastAttemptAt
+        : undefined,
+    day: typeof day === "string" ? day : "",
+    count: typeof count === "number" && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0,
+  }
+}
+
 /** 记一次自动触发：跨天重置计数，同一天累加。 */
 export function recordAutoSyncAttempt(
   throttle: AutoSyncThrottleState,
