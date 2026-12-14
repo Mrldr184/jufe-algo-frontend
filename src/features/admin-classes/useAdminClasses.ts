@@ -1,7 +1,7 @@
 /**
  * 班级列表状态（W2-18）：type/status 筛选 + 游标分页 + 五态。
  */
-import { computed, ref } from "vue"
+import { ref } from "vue"
 import {
   archiveClass,
   createClass,
@@ -9,8 +9,6 @@ import {
   listClasses,
   mergeClasses,
   patchClass,
-  type AdminClass,
-  type AdminClassesPage,
   type ClassCreateRequest,
   type ClassMembersPage,
   type ClassMergeResponse,
@@ -18,79 +16,31 @@ import {
   type ClassMergeRequest,
   type ClassesQuery,
 } from "./api"
-import {
-  cursorFromLink,
-  hasNextPage,
-  hasPrevPage,
-  nextCursorOf,
-  trailBack,
-  trailDepth,
-  trailForward,
-  trailHasPrev,
-  trailReset,
-  type CursorTrail,
-} from "@/shared/utils/cursor"
+import { useCursorList } from "@/shared/composables/useCursorList"
 import { problemMessage } from "@/shared/api/problem"
 
 export const useAdminClasses = () => {
   const query = ref<ClassesQuery>({ limit: 20 })
-  const rows = ref<AdminClass[]>([])
-  const page = ref<AdminClassesPage | null>(null)
-  const trail = ref<CursorTrail>(trailReset())
-  const loading = ref(false)
-  const errorText = ref("")
-
-  const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
-  const depth = computed(() => trailDepth(trail.value))
-
-  const load = async (cursor?: string): Promise<void> => {
-    loading.value = true
-    errorText.value = ""
-    const result = await listClasses({ ...query.value, ...(cursor ? { cursor } : {}) })
-    loading.value = false
-    if (result.problem) {
-      rows.value = []
-      page.value = null
-      errorText.value = problemMessage(result.problem)
-      return
-    }
-    rows.value = (result.data?.items ?? []) as AdminClass[]
-    page.value = result.data
-  }
-
-  const refresh = async (): Promise<void> => load(cursorFromLink(trail.value.current))
+  const list = useCursorList({
+    fetchPage: (cursor) => listClasses({ ...query.value, ...(cursor ? { cursor } : {}) }),
+  })
 
   const applyQuery = async (next: Partial<ClassesQuery>): Promise<void> => {
     query.value = { ...query.value, ...next }
-    trail.value = trailReset()
-    await load()
-  }
-
-  const goNext = async (): Promise<void> => {
-    const cursor = nextCursorOf(page.value)
-    if (!cursor || !page.value?.next) return
-    trail.value = trailForward(trail.value, page.value.next)
-    await load(cursor)
-  }
-
-  const goPrev = async (): Promise<void> => {
-    const previous = trailBack(trail.value)
-    trail.value = previous
-    await load(cursorFromLink(previous.current))
+    await list.reload()
   }
 
   const create = async (body: ClassCreateRequest) => {
     const result = await createClass(body)
     if (result.problem) return { error: problemMessage(result.problem) }
-    await refresh()
+    await list.refresh()
     return { error: "" }
   }
 
   const rename = async (id: string, body: ClassPatchRequest) => {
     const result = await patchClass(id, body)
     if (result.problem) return { error: problemMessage(result.problem) }
-    await refresh()
+    await list.refresh()
     return { error: "" }
   }
 
@@ -98,7 +48,7 @@ export const useAdminClasses = () => {
   const archive = async (id: string) => {
     const result = await archiveClass(id)
     if (result.problem) return { error: problemMessage(result.problem) }
-    await refresh()
+    await list.refresh()
     return { error: "" }
   }
 
@@ -116,23 +66,14 @@ export const useAdminClasses = () => {
   ): Promise<{ result: ClassMergeResponse | null; error: string }> => {
     const response = await mergeClasses(body)
     if (response.problem) return { result: null, error: problemMessage(response.problem) }
-    await refresh()
+    await list.refresh()
     return { result: response.data, error: "" }
   }
 
   return {
     query,
-    rows,
-    page,
-    loading,
-    errorText,
-    hasNext,
-    hasPrev,
-    depth,
-    refresh,
+    ...list,
     applyQuery,
-    goNext,
-    goPrev,
     create,
     rename,
     archive,

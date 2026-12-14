@@ -4,27 +4,14 @@
  * 游标不解析：next/prev 链接原样进 trail，取 cursor= 时复用 shared/utils/cursor.ts。
  * 班级下拉选项一次取全量 ACTIVE 班（后端不分页），筛选与编辑弹窗共用。
  */
-import { computed, ref } from "vue"
+import { ref } from "vue"
 import {
   listRosterClasses,
   listRosterStudents,
   type RosterClassOption,
-  type RosterStudent,
-  type RosterStudentsPage,
   type RosterStudentsQuery,
 } from "./api"
-import {
-  cursorFromLink,
-  hasNextPage,
-  hasPrevPage,
-  nextCursorOf,
-  trailBack,
-  trailDepth,
-  trailForward,
-  trailHasPrev,
-  trailReset,
-  type CursorTrail,
-} from "@/shared/utils/cursor"
+import { useCursorList } from "@/shared/composables/useCursorList"
 import { problemMessage, type Problem } from "@/shared/api/problem"
 
 /** 403 PERMISSION_DENIED 才是无权限；CSRF_FAILED 也是 403，但要提示刷新而不是整页拒绝 */
@@ -33,63 +20,20 @@ const isPermissionDenied = (problem: Problem): boolean =>
 
 export const useRosterStudents = (initial?: Partial<RosterStudentsQuery>) => {
   const query = ref<RosterStudentsQuery>({ limit: 20, ...initial })
-  const rows = ref<RosterStudent[]>([])
-  const page = ref<RosterStudentsPage | null>(null)
-  const trail = ref<CursorTrail>(trailReset())
-  const loading = ref(false)
-  const errorText = ref("")
-  const forbidden = ref(false)
-
   const classes = ref<RosterClassOption[]>([])
   const classesLoading = ref(false)
   const classesError = ref("")
 
-  const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
-  const depth = computed(() => trailDepth(trail.value))
-
-  const load = async (cursor?: string): Promise<void> => {
-    loading.value = true
-    errorText.value = ""
-    forbidden.value = false
-    const result = await listRosterStudents({ ...query.value, ...(cursor ? { cursor } : {}) })
-    loading.value = false
-    if (result.problem) {
-      rows.value = []
-      page.value = null
-      if (isPermissionDenied(result.problem)) {
-        forbidden.value = true
-        return
-      }
-      errorText.value = problemMessage(result.problem)
-      return
-    }
-    rows.value = result.data?.items ?? []
-    page.value = result.data ?? null
-  }
-
-  const refresh = async (): Promise<void> => {
-    await load(cursorFromLink(trail.value.current))
-  }
+  const list = useCursorList({
+    fetchPage: (cursor) => listRosterStudents({ ...query.value, ...(cursor ? { cursor } : {}) }),
+    forbiddenOf: isPermissionDenied,
+    silentForbidden: isPermissionDenied,
+  })
 
   /** 换筛选：重置到第 1 页 */
   const applyQuery = async (next: Partial<RosterStudentsQuery>): Promise<void> => {
     query.value = { ...query.value, ...next }
-    trail.value = trailReset()
-    await load()
-  }
-
-  const goNext = async (): Promise<void> => {
-    const cursor = nextCursorOf(page.value)
-    if (!cursor || !page.value?.next) return
-    trail.value = trailForward(trail.value, page.value.next)
-    await load(cursor)
-  }
-
-  const goPrev = async (): Promise<void> => {
-    const previous = trailBack(trail.value)
-    trail.value = previous
-    await load(cursorFromLink(previous.current))
+    await list.reload()
   }
 
   /** 班级下拉选项：只加载一次；失败不阻塞名单表格（筛选里给提示） */
@@ -108,21 +52,11 @@ export const useRosterStudents = (initial?: Partial<RosterStudentsQuery>) => {
 
   return {
     query,
-    rows,
-    page,
-    loading,
-    errorText,
-    forbidden,
     classes,
     classesLoading,
     classesError,
-    hasNext,
-    hasPrev,
-    depth,
-    refresh,
+    ...list,
     applyQuery,
-    goNext,
-    goPrev,
     loadClasses,
   }
 }

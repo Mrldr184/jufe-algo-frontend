@@ -5,29 +5,17 @@
  * - 触发：POST 202 + Retry-After → 用 Retry-After 轮询该作业直到终态
  * - 轮询：终态（SUCCEEDED/FAILED/EXPIRED）自动停；页面隐藏暂停；失败给人话（error_message 优先）
  */
-import { computed, onBeforeUnmount, ref } from "vue"
+import { getCurrentInstance, onBeforeUnmount, ref } from "vue"
 import {
   createSyncJob,
   getSyncJob,
   listSyncJobs,
   type SyncJob,
-  type SyncJobsPage,
   type SyncJobsQuery,
   type SyncJobStatus,
 } from "./api"
 import { problemMessage } from "@/shared/api/problem"
-import {
-  cursorFromLink,
-  hasNextPage,
-  hasPrevPage,
-  nextCursorOf,
-  trailBack,
-  trailDepth,
-  trailForward,
-  trailHasPrev,
-  trailReset,
-  type CursorTrail,
-} from "@/shared/utils/cursor"
+import { useCursorList } from "@/shared/composables/useCursorList"
 
 /** 终态：不再轮询 */
 export const isTerminalStatus = (status?: SyncJobStatus | string | null): boolean =>
@@ -89,12 +77,9 @@ export const useSyncJobs = (options: { maxPolls?: number } = {}) => {
   const maxPolls = options.maxPolls ?? 60
 
   const query = ref<SyncJobsQuery>({ limit: 20 })
-  const rows = ref<SyncJob[]>([])
-  const page = ref<SyncJobsPage | null>(null)
-  const trail = ref<CursorTrail>(trailReset())
-  const loading = ref(false)
-  const errorText = ref("")
-  const forbidden = ref(false)
+  const list = useCursorList({
+    fetchPage: (cursor) => listSyncJobs({ ...query.value, ...(cursor ? { cursor } : {}) }),
+  })
 
   /** 当前轮询的作业（触发或手点「详情」时设置） */
   const current = ref<SyncJob | null>(null)
@@ -105,10 +90,6 @@ export const useSyncJobs = (options: { maxPolls?: number } = {}) => {
 
   let timer: ReturnType<typeof setTimeout> | null = null
   let visibilityBound = false
-
-  const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
-  const depth = computed(() => trailDepth(trail.value))
 
   const clearTimer = (): void => {
     if (timer !== null) {
@@ -172,7 +153,7 @@ export const useSyncJobs = (options: { maxPolls?: number } = {}) => {
     current.value = result.data
     if (isTerminalStatus(current.value?.status)) {
       stopPolling()
-      void refresh()
+      void list.refresh()
       return
     }
     schedule(intervalMs)
@@ -186,45 +167,13 @@ export const useSyncJobs = (options: { maxPolls?: number } = {}) => {
     pollError.value = ""
     polling.value = true
     bindVisibility()
-    bindVisibility()
     await tick(intervalMs)
   }
 
-  const load = async (cursor?: string): Promise<void> => {
-    loading.value = true
-    errorText.value = ""
-    const result = await listSyncJobs({ ...query.value, ...(cursor ? { cursor } : {}) })
-    loading.value = false
-    if (result.problem) {
-      rows.value = []
-      page.value = null
-      if (result.problem.status === 403) forbidden.value = true
-      errorText.value = problemMessage(result.problem)
-      return
-    }
-    forbidden.value = false
-    rows.value = result.data?.items ?? []
-    page.value = result.data
-  }
-
-  const refresh = async (): Promise<void> => load(cursorFromLink(trail.value.current))
-
+  /** 换筛选：重置到第 1 页 */
   const applyQuery = async (next: Partial<SyncJobsQuery>): Promise<void> => {
     query.value = { ...query.value, ...next }
-    trail.value = trailReset()
-    await load()
-  }
-
-  const goNext = async (): Promise<void> => {
-    const cursor = nextCursorOf(page.value)
-    if (!cursor || !page.value?.next) return
-    trail.value = trailForward(trail.value, page.value.next)
-    await load(cursor)
-  }
-
-  const goPrev = async (): Promise<void> => {
-    trail.value = trailBack(trail.value)
-    await load(cursorFromLink(trail.value.current))
+    await list.reload()
   }
 
   /** 触发作业：202 → 用 Retry-After 轮询 */
@@ -237,44 +186,36 @@ export const useSyncJobs = (options: { maxPolls?: number } = {}) => {
       ...(platform ? { platform: platform as never } : {}),
     })
     if (result.problem) {
-      if (result.problem.status === 403) forbidden.value = true
+      if (result.problem.status === 403) list.forbidden.value = true
       return problemMessage(result.problem)
     }
     if (result.data) {
-      void refresh()
+      void list.refresh()
       await watchJob(result.data, Math.max(1, result.retryAfter) * 1000)
     }
     return ""
   }
 
-  onBeforeUnmount(() => {
-    stopPolling()
-    if (visibilityBound && typeof document !== "undefined") {
-      document.removeEventListener("visibilitychange", onVisibilityChange)
-      visibilityBound = false
-    }
-  })
+  // 组件外调用（单测、脚本）没有生命周期可挂，跳过清理
+  if (getCurrentInstance()) {
+    onBeforeUnmount(() => {
+      stopPolling()
+      if (visibilityBound && typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityChange)
+        visibilityBound = false
+      }
+    })
+  }
 
   return {
     query,
-    rows,
-    page,
-    loading,
-    errorText,
-    forbidden,
+    ...list,
     current,
     polling,
     polls,
     pausedByHidden,
     pollError,
-    hasNext,
-    hasPrev,
-    depth,
-    load,
-    refresh,
     applyQuery,
-    goNext,
-    goPrev,
     trigger,
     watchJob,
     stopPolling,

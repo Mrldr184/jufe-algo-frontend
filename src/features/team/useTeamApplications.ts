@@ -6,7 +6,7 @@
  * - REVIEW：组长=本队、管理员=全部、教师不可（页面不展示该 Tab，避免无意义 403）；
  * - 审批/撤回成功后本地更新行并广播红点事件，不整页重载。
  */
-import { computed, ref } from "vue"
+import { ref } from "vue"
 import {
   decideTeamApplication,
   listTeamApplications,
@@ -16,87 +16,36 @@ import {
   type TeamApplicationDecision,
   type TeamApplicationScope,
   type TeamApplicationStatus,
-  type TeamApplicationsPage,
 } from "./api"
 import { teamActionErrorMessage } from "./format"
 import { emitTeamBadgeUpdated } from "./badge"
-import { problemMessage } from "@/shared/api/problem"
-import {
-  cursorFromLink,
-  hasNextPage,
-  hasPrevPage,
-  nextCursorOf,
-  trailBack,
-  trailDepth,
-  trailForward,
-  trailHasPrev,
-  trailReset,
-  type CursorTrail,
-} from "@/shared/utils/cursor"
+import { useCursorList } from "@/shared/composables/useCursorList"
 
 export const useTeamApplications = () => {
   const scope = ref<TeamApplicationScope>("MINE")
   const status = ref<TeamApplicationStatus | "">("")
-  const rows = ref<TeamApplication[]>([])
-  const page = ref<TeamApplicationsPage | null>(null)
-  const trail = ref<CursorTrail>(trailReset())
-  const loading = ref(false)
-  const errorText = ref("")
-  const forbidden = ref(false)
 
-  const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
-  const depth = computed(() => trailDepth(trail.value))
-
-  const load = async (cursor?: string): Promise<boolean> => {
-    loading.value = true
-    errorText.value = ""
-    forbidden.value = false
-    const result = await listTeamApplications({
-      limit: 20,
-      scope: scope.value,
-      ...(status.value ? { status: status.value } : {}),
-      ...(cursor ? { cursor } : {}),
-    })
-    loading.value = false
-    if (result.problem) {
-      rows.value = []
-      page.value = null
-      if (result.problem.status === 403) forbidden.value = true
-      errorText.value = problemMessage(result.problem)
-      return false
-    }
-    rows.value = (result.data?.items ?? []) as TeamApplication[]
-    page.value = result.data
-    return true
-  }
-
-  const refresh = async (): Promise<boolean> => load(cursorFromLink(trail.value.current))
+  const list = useCursorList({
+    fetchPage: (cursor) =>
+      listTeamApplications({
+        limit: 20,
+        scope: scope.value,
+        ...(status.value ? { status: status.value } : {}),
+        ...(cursor ? { cursor } : {}),
+      }),
+  })
 
   const setScope = async (next: TeamApplicationScope): Promise<boolean> => {
     scope.value = next
     status.value = ""
-    trail.value = trailReset()
-    return load()
+    await list.reload()
+    return list.problem.value === null
   }
 
   const setStatus = async (next: TeamApplicationStatus | ""): Promise<boolean> => {
     status.value = next
-    trail.value = trailReset()
-    return load()
-  }
-
-  const goNext = async (): Promise<void> => {
-    const cursor = nextCursorOf(page.value)
-    if (!cursor || !page.value?.next) return
-    trail.value = trailForward(trail.value, page.value.next)
-    await load(cursor)
-  }
-
-  const goPrev = async (): Promise<void> => {
-    const previous = trailBack(trail.value)
-    trail.value = previous
-    await load(cursorFromLink(previous.current))
+    await list.reload()
+    return list.problem.value === null
   }
 
   /** 撤回我的 PENDING 申请：成功后就地把行改成 CANCELLED */
@@ -105,12 +54,12 @@ export const useTeamApplications = () => {
     if (result.problem) {
       return { error: teamActionErrorMessage(result.problem, "withdraw") }
     }
-    const index = rows.value.findIndex((item) => item.id === application.id)
-    const current = rows.value[index]
+    const index = list.rows.value.findIndex((item) => item.id === application.id)
+    const current = list.rows.value[index]
     if (index >= 0 && current) {
-      const next = [...rows.value]
+      const next = [...list.rows.value]
       next[index] = { ...current, status: "CANCELLED" }
-      rows.value = next
+      list.rows.value = next
     }
     emitTeamBadgeUpdated()
     return { error: "" }
@@ -126,7 +75,7 @@ export const useTeamApplications = () => {
     if (result.problem) {
       return { error: teamActionErrorMessage(result.problem, "decide") }
     }
-    rows.value = rows.value.filter((item) => item.id !== application.id)
+    list.rows.value = list.rows.value.filter((item) => item.id !== application.id)
     emitTeamBadgeUpdated()
     return { error: "" }
   }
@@ -135,11 +84,11 @@ export const useTeamApplications = () => {
   const markViewed = async (application: TeamApplication): Promise<void> => {
     const result = await markTeamApplicationViewed(application.id)
     if (result.problem || !result.data) return
-    const index = rows.value.findIndex((item) => item.id === application.id)
+    const index = list.rows.value.findIndex((item) => item.id === application.id)
     if (index >= 0) {
-      const next = [...rows.value]
+      const next = [...list.rows.value]
       next[index] = result.data
-      rows.value = next
+      list.rows.value = next
     }
     emitTeamBadgeUpdated()
   }
@@ -149,7 +98,7 @@ export const useTeamApplications = () => {
    * 失败静默（红点是增强信息，不打扰用户）。
    */
   const markProcessedViewed = async (): Promise<void> => {
-    const unread = rows.value.filter(
+    const unread = list.rows.value.filter(
       (application) =>
         application.status !== "PENDING" && application.viewed_by_applicant === false,
     )
@@ -158,7 +107,7 @@ export const useTeamApplications = () => {
       unread.map((application) => markTeamApplicationViewed(application.id)),
     )
     let updated = false
-    const next = [...rows.value]
+    const next = [...list.rows.value]
     results.forEach((result, index) => {
       const target = unread[index]
       if (!target || result.problem || !result.data) return
@@ -169,7 +118,7 @@ export const useTeamApplications = () => {
       }
     })
     if (updated) {
-      rows.value = next
+      list.rows.value = next
       emitTeamBadgeUpdated()
     }
   }
@@ -177,20 +126,9 @@ export const useTeamApplications = () => {
   return {
     scope,
     status,
-    rows,
-    page,
-    loading,
-    errorText,
-    forbidden,
-    hasNext,
-    hasPrev,
-    depth,
-    load,
-    refresh,
+    ...list,
     setScope,
     setStatus,
-    goNext,
-    goPrev,
     withdraw,
     decide,
     markViewed,

@@ -37,6 +37,38 @@ describe("班级成员弹窗（W6-06）", () => {
     wrapper.unmount()
   })
 
+  it("翻页：下一页带链接里的游标，上一页回到第一页且不带游标", async () => {
+    const cursors: (string | null)[] = []
+    server.use(
+      http.get("/api/classes/:id/members", ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get("cursor")
+        cursors.push(cursor)
+        const page = classMembersPage()
+        return HttpResponse.json(
+          cursor === "m2"
+            ? { ...page, next: null, prev: null }
+            : { ...page, next: "/api/classes/x/members?cursor=m2&limit=50" },
+        )
+      }),
+    )
+    const wrapper = mountClosed()
+    await wrapper.setProps({ open: true })
+    await vi.waitFor(() => expect(cursors).toEqual([null]))
+
+    document
+      .querySelector<HTMLButtonElement>('[data-testid="cursor-next"]')!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => expect(cursors.at(-1)).toBe("m2"))
+    expect(document.body.textContent).toContain("第 2 页")
+
+    document
+      .querySelector<HTMLButtonElement>('[data-testid="cursor-prev"]')!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await vi.waitFor(() => expect(cursors.at(-1)).toBeNull())
+    expect(document.body.textContent).toContain("第 1 页")
+    wrapper.unmount()
+  })
+
   it("403 时显示错误态 + detail，并可重试", async () => {
     let calls = 0
     server.use(
