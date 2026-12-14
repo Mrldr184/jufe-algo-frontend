@@ -41,8 +41,11 @@ export {
   authStatusText,
   authStatusTone,
   checkOjUsername,
+  isSameOjHandle,
+  rebindConfirmMessage,
   REVOKE_AUTH_CONFIRM,
   unbindConfirmMessage,
+  type RebindConfirmInput,
   type UnbindConfirmInput,
   type PlatformMeta,
 } from "./constants"

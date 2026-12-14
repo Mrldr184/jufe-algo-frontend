@@ -175,6 +175,72 @@ describe("OJ 绑定页（W3e-01）", () => {
     wrapper.unmount()
   })
 
+  it("换绑到另一个账号：先二次确认，取消不发 PATCH，确认后提交新 handle", async () => {
+    seed()
+    const patched: string[] = []
+    server.use(
+      http.get("/api/oj-accounts", () => HttpResponse.json(ojAccountsList())),
+      http.patch("/api/oj-accounts/:id", async ({ request, params }) => {
+        const body = (await request.json()) as { username?: string }
+        patched.push(String(params.id) + "|" + String(body.username))
+        return HttpResponse.json(OJ_ACCOUNT_CF)
+      }),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("tourist"))
+    await wrapper.find('[data-testid="oj-rebind"]').trigger("click")
+    await flush()
+
+    const input = document.querySelector('[data-testid="oj-username"]') as HTMLInputElement
+    input.value = "someone_else"
+    input.dispatchEvent(new Event("input"))
+    await flush()
+    ;(document.querySelector('[data-testid="oj-submit"]') as HTMLButtonElement).click()
+    // 换号后果必须说清（删除旧账号在本站的该平台数据、不可恢复），且确认前不发请求
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("不可恢复"))
+    expect(document.body.textContent ?? "").toContain("删除当前账号")
+    expect(patched).toEqual([])
+
+    ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
+    await flush()
+    expect(patched).toEqual([])
+
+    ;(document.querySelector('[data-testid="oj-submit"]') as HTMLButtonElement).click()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
+    )
+    ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(patched).toEqual([OJ_ACCOUNT_CF.id + "|someone_else"]))
+    // 保存成功后确认框要跟着关闭，不能把用户留在换号警告上
+    await vi.waitFor(() =>
+      expect(document.body.textContent ?? "").not.toContain("换到另一个账号会删除"),
+    )
+    wrapper.unmount()
+  })
+
+  it("换绑同一 handle 是刷新：不弹换号确认，直接保存", async () => {
+    seed()
+    let patches = 0
+    server.use(
+      http.get("/api/oj-accounts", () => HttpResponse.json(ojAccountsList())),
+      http.patch("/api/oj-accounts/:id", () => {
+        patches += 1
+        return HttpResponse.json(OJ_ACCOUNT_CF)
+      }),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="oj-rebind"]').exists()).toBe(true))
+    await wrapper.find('[data-testid="oj-rebind"]').trigger("click")
+    await flush()
+    // 预填的正是当前 handle：同号刷新不该出现换号确认
+    const input = document.querySelector('[data-testid="oj-username"]') as HTMLInputElement
+    expect(input.value).toBe("tourist")
+    ;(document.querySelector('[data-testid="oj-submit"]') as HTMLButtonElement).click()
+    await vi.waitFor(() => expect(patches).toBe(1))
+    expect(document.body.textContent ?? "").not.toContain("换到另一个账号会删除")
+    wrapper.unmount()
+  })
+
   it("校验：用户名为空时就地拦截，不发 POST", async () => {
     seed()
     let posts = 0

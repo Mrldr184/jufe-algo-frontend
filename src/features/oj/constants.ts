@@ -251,6 +251,45 @@ export const unbindConfirmMessage = (input: UnbindConfirmInput): string => {
   return [deleted, plugin, `确定解绑 ${input.username} 吗？`].filter(Boolean).join("\n")
 }
 
+/**
+ * 换绑到**另一个账号**的确认口径：后端会在同一事务删除旧账号在该平台的
+ * 提交/比赛等事实（不可恢复），必须先把后果说清再提交；同一 handle 保存只是刷新。
+ */
+export interface RebindConfirmInput {
+  platform: string
+  currentHandle: string
+  nextHandle: string
+}
+
+export const rebindConfirmMessage = (input: RebindConfirmInput): string => {
+  const meta = platformMetaOf(input.platform)
+  const label = meta?.label ?? (input.platform || "该平台")
+  return [
+    `${label}换到另一个账号会删除当前账号在本站的该平台提交与比赛记录，不可恢复。`,
+    `当前账号 ${input.currentHandle} → 新账号 ${input.nextHandle}，确定继续吗？`,
+  ].join("\n")
+}
+
+/**
+ * 是否仍是同一个 OJ handle（同号保存不弹确认）。
+ *
+ * 与后端 NormalizeUsername 的同号口径对齐：牛客可粘贴个人主页链接，服务端会把它
+ * 归一成链接里的数字 ID；其余平台 trim 后精确比较（CF handle 区分大小写）。
+ * 后端不认识的链接会归一为空串，这里同样返回空串，所以不会被误判成同号。
+ */
+const NOWCODER_PROFILE_ID_RE = /\/(?:profile|users)\/([0-9]+)/i
+
+const canonicalOjHandle = (platform: string, raw: string): string => {
+  const value = raw.trim()
+  if (platform.toUpperCase() !== "NOWCODER") return value
+  if (/^[0-9]+$/.test(value)) return value
+  if (!value.toLowerCase().includes("nowcoder.com") && !value.startsWith("/")) return ""
+  return NOWCODER_PROFILE_ID_RE.exec(value)?.[1] ?? ""
+}
+
+export const isSameOjHandle = (platform: string, current: string, next: string): boolean =>
+  canonicalOjHandle(platform, current) === canonicalOjHandle(platform, next)
+
 /** 绑定用户名前端早校验（真实唯一性/归属由后端判定） */
 export const checkOjUsername = (username: unknown): { ok: boolean; error: string } => {
   const value = typeof username === "string" ? username.trim() : String(username ?? "").trim()

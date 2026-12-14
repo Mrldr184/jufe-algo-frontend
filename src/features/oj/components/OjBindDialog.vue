@@ -21,9 +21,7 @@
       <p v-if="meta?.needsPlugin" class="warn" data-testid="plugin-hint">
         该平台只能通过浏览器插件同步：绑定后请在插件里完成授权与同步。
       </p>
-      <p v-if="isRebind" class="warn">
-        换绑会重新校验并重跑该平台的全量同步（历史数据不会重复计数）。
-      </p>
+      <p v-if="isRebind" class="warn">{{ rebindHint }}</p>
     </div>
     <template #footer>
       <AppButton size="sm" :disabled="submitting" @click="close">取消</AppButton>
@@ -38,6 +36,17 @@
       </AppButton>
     </template>
   </AppModal>
+
+  <ConfirmDialog
+    :open="confirmOpen"
+    title="换绑到另一个账号"
+    :message="confirmMessage"
+    confirm-text="确认换号"
+    danger
+    :busy="submitting"
+    @confirm="confirmRebind"
+    @cancel="cancelRebind"
+  />
 </template>
 
 <script setup lang="ts">
@@ -50,8 +59,14 @@
 import { computed, ref, watch } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppModal from "@/shared/ui/AppModal.vue"
+import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
-import { checkOjUsername, type PlatformMeta } from "../constants"
+import {
+  checkOjUsername,
+  isSameOjHandle,
+  rebindConfirmMessage,
+  type PlatformMeta,
+} from "../constants"
 import type { OJAccount } from "../api"
 
 const props = defineProps<{
@@ -69,8 +84,33 @@ const username = ref("")
 const submitting = ref(false)
 const errorText = ref("")
 const fieldError = ref("")
+/** 换到另一个账号的二次确认（同号保存不弹） */
+const confirmOpen = ref(false)
+const pendingUsername = ref("")
 
 const isRebind = computed(() => props.account !== null)
+
+const willPurge = computed(
+  () =>
+    props.account !== null &&
+    !isSameOjHandle(props.account.platform, props.account.username, username.value),
+)
+
+const rebindHint = computed(() =>
+  willPurge.value
+    ? "换到另一个账号会删除旧账号在本站的提交与比赛记录，保存前需要二次确认。"
+    : "同号保存只重新校验并重跑该平台的全量同步。",
+)
+
+const confirmMessage = computed(() =>
+  props.account && pendingUsername.value
+    ? rebindConfirmMessage({
+        platform: props.account.platform,
+        currentHandle: props.account.username,
+        nextHandle: pendingUsername.value,
+      })
+    : "",
+)
 const title = computed(() => (isRebind.value ? "换绑 OJ 账号" : "绑定 OJ 账号"))
 const confirmText = computed(() => (isRebind.value ? "确认换绑" : "确认绑定"))
 
@@ -82,6 +122,8 @@ watch(
     errorText.value = ""
     fieldError.value = ""
     submitting.value = false
+    confirmOpen.value = false
+    pendingUsername.value = ""
   },
 )
 
@@ -95,15 +137,38 @@ const submit = async (): Promise<void> => {
   const check = checkOjUsername(username.value)
   fieldError.value = check.error
   if (!check.ok) return
+  const account = props.account
+  if (account && !isSameOjHandle(account.platform, account.username, username.value)) {
+    pendingUsername.value = username.value
+    confirmOpen.value = true
+    return
+  }
+  await send()
+}
+
+/** send performs the real request; the confirm step only gates it. */
+const send = async (): Promise<void> => {
+  if (submitting.value) return
   submitting.value = true
   errorText.value = ""
   const message = await props.submitHandler(username.value)
   submitting.value = false
+  confirmOpen.value = false
+  pendingUsername.value = ""
   if (message) {
     errorText.value = message
     return
   }
   emit("done")
+}
+
+const confirmRebind = (): void => {
+  void send()
+}
+
+const cancelRebind = (): void => {
+  confirmOpen.value = false
+  pendingUsername.value = ""
 }
 </script>
 
