@@ -2,9 +2,11 @@
  * 团队列表页（W4-11）：列表/我的团队置顶/搜索/申请错误映射/撤回/教师隐藏入口。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { defineComponent, onMounted, onUnmounted } from "vue"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
+import { onTeamBadgeUpdated, useTeamBadge } from "@/features/team"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
 import {
@@ -43,6 +45,32 @@ const stubs = {
 
 const mountPage = () => mount(TeamsPage, { attachTo: document.body, global: { stubs } })
 
+/** 侧栏红点契约的替身：App.vue 同样是「挂载即拉一次，收到红点事件再拉一次」 */
+const BadgeProbe = defineComponent({
+  setup() {
+    const { total, refresh } = useTeamBadge()
+    let off = (): void => {}
+    onMounted(() => {
+      void refresh()
+      off = onTeamBadgeUpdated(() => {
+        void refresh()
+      })
+    })
+    onUnmounted(() => off())
+    return { total }
+  },
+  template: '<span data-testid="badge-probe">{{ total }}</span>',
+})
+
+const mountPageWithBadge = () =>
+  mount(
+    defineComponent({
+      components: { TeamsPage, BadgeProbe },
+      template: "<div><BadgeProbe /><TeamsPage /></div>",
+    }),
+    { attachTo: document.body, global: { stubs } },
+  )
+
 const signIn = (role: "STUDENT" | "TEACHER" | "ADMIN" | "ASSISTANT") => {
   useAuthStore().setSession({
     user: {
@@ -69,12 +97,10 @@ describe("团队列表页（W4-11）", () => {
     mocks.replace.mockClear()
   })
 
-  it("学生：列出团队、我的团队置顶并标记、非成员可申请、已有团队隐藏建队", async () => {
+  it("学生：我的团队置顶并标记、已在队里时其他队不给申请按钮、隐藏建队", async () => {
     server.use(
       listHandler([TEAM_B, teamWithRole(TEAM_A, "MEMBER")]),
-      http.get("/api/team-applications", () =>
-        HttpResponse.json(teamApplicationsPage([APPLICATION_MINE_APPROVED])),
-      ),
+      http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
     )
     signIn("STUDENT")
     const wrapper = mountPage()
@@ -84,7 +110,20 @@ describe("团队列表页（W4-11）", () => {
     expect(wrapper.text().indexOf("算法一队")).toBeLessThan(wrapper.text().indexOf("算法二队"))
     expect(wrapper.text()).toContain("我的团队")
     expect(wrapper.find('[data-testid="create-team"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-testid="apply-team"]').length).toBe(1)
+    // 一人一队：已在算法一队，算法二队的「申请加入」点了必然 409，不给
+    expect(wrapper.findAll('[data-testid="apply-team"]').length).toBe(0)
+    wrapper.unmount()
+  })
+
+  it("未入队：非成员团队都出现「申请加入」", async () => {
+    server.use(
+      listHandler([TEAM_A, TEAM_B]),
+      http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
+    )
+    signIn("STUDENT")
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    expect(wrapper.findAll('[data-testid="apply-team"]').length).toBe(2)
     wrapper.unmount()
   })
 
@@ -157,6 +196,52 @@ describe("团队列表页（W4-11）", () => {
     ;(document.querySelector('[data-testid="apply-submit"]') as HTMLButtonElement).click()
     await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("已满员/已解散"))
     wrapper.unmount()
+  })
+
+  it("已处理未读：点「知道了」把申请标已读、侧栏红点归零，再次进入不再提示", async () => {
+    const viewed: string[] = []
+    let updates = 1
+    server.use(
+      listHandler([TEAM_A, teamWithRole(TEAM_B, "MEMBER")]),
+      http.get("/api/team-applications", () =>
+        HttpResponse.json(
+          teamApplicationsPage([
+            { ...APPLICATION_MINE_APPROVED, viewed_by_applicant: viewed.length > 0 },
+          ]),
+        ),
+      ),
+      http.post("/api/team-applications/:id/viewed", ({ params }) => {
+        viewed.push(String(params.id))
+        updates = 0
+        return HttpResponse.json({ ...APPLICATION_MINE_APPROVED, viewed_by_applicant: true })
+      }),
+      http.get("/api/team-badge-counts", () =>
+        HttpResponse.json({ pending_applications: 0, application_updates: updates }),
+      ),
+    )
+    signIn("STUDENT")
+    const wrapper = mountPageWithBadge()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("算法二队"))
+    await vi.waitFor(() => expect(wrapper.get('[data-testid="badge-probe"]').text()).toBe("1"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="application-result"]').exists()).toBe(true),
+    )
+
+    await wrapper.find('[data-testid="ack-application-result"]').trigger("click")
+
+    await vi.waitFor(() => expect(viewed).toEqual([APPLICATION_MINE_APPROVED.id]))
+    await vi.waitFor(() => expect(wrapper.get('[data-testid="badge-probe"]').text()).toBe("0"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="application-result"]').exists()).toBe(false),
+    )
+    wrapper.unmount()
+
+    // 再次进入：接口已返回 viewed_by_applicant=true，提示与红点都不该再出现
+    const again = mountPageWithBadge()
+    await vi.waitFor(() => expect(again.text()).toContain("算法二队"))
+    expect(again.find('[data-testid="application-result"]').exists()).toBe(false)
+    expect(again.get('[data-testid="badge-probe"]').text()).toBe("0")
+    again.unmount()
   })
 
   it("撤回申请：二次确认后 DELETE 并提示", async () => {

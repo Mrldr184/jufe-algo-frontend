@@ -20,6 +20,17 @@
 
       <p v-if="myTeam && !teacher" class="notice">你已加入「{{ myTeam.name }}」。</p>
 
+      <div v-if="unreadResults.length" class="notice result" data-testid="application-result">
+        <div class="result-lines">
+          <p v-for="application in unreadResults" :key="application.id" class="result-line">
+            {{ teamApplicationResultText(application) }}
+          </p>
+        </div>
+        <AppButton size="sm" data-testid="ack-application-result" @click="acknowledgeResults">
+          知道了
+        </AppButton>
+      </div>
+
       <div class="card">
         <div class="card-h">
           <div class="card-t">全部团队</div>
@@ -123,6 +134,7 @@ import {
   canApplyToTeam,
   canCreateTeam,
   isTeacherReadOnly,
+  teamApplicationResultText,
   useTeamList,
   type Team,
   type TeamPatchRequest,
@@ -143,6 +155,7 @@ const {
   forbidden,
   myTeam,
   pendingByTeam,
+  unreadResults,
   hasNext,
   hasPrev,
   depth,
@@ -154,11 +167,13 @@ const {
   create,
   apply,
   withdraw,
+  acknowledgeResults,
 } = useTeamList()
 
 const role = computed(() => auth.role)
 const teacher = computed(() => isTeacherReadOnly(role.value))
-const canApply = computed(() => canApplyToTeam(role.value))
+// 一人一队：已在队里时其他队的「申请加入」必然 409，入口直接不给
+const canApply = computed(() => canApplyToTeam(role.value) && myTeam.value === null)
 const canCreate = computed(() => canCreateTeam(role.value) && myTeam.value === null)
 
 const createOpen = ref(false)
@@ -240,6 +255,21 @@ onMounted(() => {
   font-size: 12px;
   line-height: 1.7;
 }
+.result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.result-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.result-line {
+  margin: 0;
+}
 .search {
   height: 32px;
   width: 180px;
@@ -252,6 +282,10 @@ onMounted(() => {
   font-size: 12px;
 }
 @media (max-width: 640px) {
+  .result {
+    flex-direction: column;
+    align-items: flex-start;
+  }
   .search {
     width: 120px;
   }

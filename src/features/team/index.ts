@@ -41,6 +41,7 @@ export {
   hasUnreadApplicationResult,
   parseTeamDateTime,
   teamActionErrorMessage,
+  teamApplicationResultText,
   teamApplicationStatusClass,
   teamApplicationStatusLabel,
   teamBadgeText,

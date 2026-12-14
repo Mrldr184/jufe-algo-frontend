@@ -12,13 +12,14 @@ import {
   createTeamApplication,
   listTeamApplications,
   listTeams,
+  markTeamApplicationViewed,
   withdrawTeamApplication,
   type Team,
   type TeamApplication,
   type TeamCreateRequest,
   type TeamsPage,
 } from "./api"
-import { teamActionErrorMessage } from "./format"
+import { hasUnreadApplicationResult, teamActionErrorMessage } from "./format"
 import { emitTeamBadgeUpdated } from "./badge"
 import {
   cursorFromLink,
@@ -42,6 +43,8 @@ export const useTeamList = () => {
   const errorText = ref("")
   const forbidden = ref(false)
   const pendingByTeam = ref<Record<string, TeamApplication>>({})
+  /** 已处理未读的申请：红点口径，页面据此给「知道了」让申请人自己清掉 */
+  const unreadResults = ref<TeamApplication[]>([])
   const applicationsLoading = ref(false)
 
   const hasNext = computed(() => hasNextPage(page.value))
@@ -79,17 +82,20 @@ export const useTeamList = () => {
     page.value = result.data
   }
 
-  /** 拉 MINE 申请，刷新「我是否已申请」；失败不阻塞列表 */
+  /** 拉 MINE 申请：PENDING 用于「撤回申请」，已处理未读用于清红点提示；失败不阻塞列表 */
   const loadMyApplications = async (): Promise<void> => {
     applicationsLoading.value = true
     const result = await listTeamApplications({ scope: "MINE", limit: 100 })
     applicationsLoading.value = false
     if (result.problem) return
     const pending: Record<string, TeamApplication> = {}
+    const results: TeamApplication[] = []
     for (const application of result.data?.items ?? []) {
       if (application.status === "PENDING") pending[application.team_id] = application
+      else if (hasUnreadApplicationResult(application)) results.push(application)
     }
     pendingByTeam.value = pending
+    unreadResults.value = results
   }
 
   const refresh = async (): Promise<void> => {
@@ -168,6 +174,21 @@ export const useTeamList = () => {
     return { error: "" }
   }
 
+  /**
+   * 申请人清红点：把「已处理未读」的申请逐条标记已读（接口幂等、仅本人可标），
+   * 只要有一条标成功就广播红点变化，壳层据此重拉计数。标失败的那条留在提示里。
+   */
+  const acknowledgeResults = async (): Promise<void> => {
+    const targets = unreadResults.value
+    if (!targets.length) return
+    const results = await Promise.all(
+      targets.map((application) => markTeamApplicationViewed(application.id)),
+    )
+    const remaining = targets.filter((_, index) => results[index]?.problem)
+    unreadResults.value = remaining
+    if (remaining.length < targets.length) emitTeamBadgeUpdated()
+  }
+
   return {
     keyword,
     appliedKeyword,
@@ -190,8 +211,10 @@ export const useTeamList = () => {
     goPrev,
     loadMyApplications,
     pendingApplicationOf,
+    unreadResults,
     create,
     apply,
     withdraw,
+    acknowledgeResults,
   }
 }

@@ -138,6 +138,22 @@ export const teamNumberText = (value: unknown): string => {
 export const hasUnreadApplicationResult = (application: TeamApplication): boolean =>
   application.status !== "PENDING" && application.viewed_by_applicant === false
 
+/** 我的申请结果一句话：申请人在团队列表页清红点时看到的那句（含后果与下一步） */
+export const teamApplicationResultText = (application: TeamApplication): string => {
+  const team = "「" + (application.team_name || "该团队") + "」"
+  if (application.status === "APPROVED") {
+    return "你加入" + team + "的申请已通过，现在可以查看团队详情。"
+  }
+  if (application.status === "REJECTED") {
+    const reason = (application.reason ?? "").trim()
+    return "你加入" + team + "的申请被拒绝。" + (reason ? "理由：" + reason : "")
+  }
+  if (application.status === "CANCELLED") {
+    return "你对" + team + "的入队申请已撤回。"
+  }
+  return ""
+}
+
 /* ---------------- 红点口径 ---------------- */
 
 /** 团队红点总数：组长看待审批数，非组长看我的申请未读数；两者互斥但求和更稳 */
