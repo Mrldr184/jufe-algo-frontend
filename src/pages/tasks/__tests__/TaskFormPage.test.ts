@@ -218,7 +218,9 @@ describe("任务表单（W4-10）", () => {
       http.get("/api/classes", () =>
         HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
       ),
-      http.post("/api/tasks", () => problemResponse(403, "PERMISSION_DENIED", "无权给该班级布置任务。")),
+      http.post("/api/tasks", () =>
+        problemResponse(403, "PERMISSION_DENIED", "无权给该班级布置任务。"),
+      ),
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
