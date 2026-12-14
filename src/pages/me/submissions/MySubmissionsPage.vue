@@ -9,7 +9,12 @@
       >
         导出
       </AppButton>
-      <AppButton size="sm" :disabled="loading" data-testid="submissions-refresh" @click="refresh">
+      <AppButton
+        size="sm"
+        :disabled="loading"
+        data-testid="submissions-refresh"
+        @click="refreshAll"
+      >
         刷新
       </AppButton>
     </PageHeader>
@@ -47,6 +52,8 @@
         </span>
       </div>
     </div>
+
+    <LeetCodeSummaryBar v-if="leetcodeSummary" :summary="leetcodeSummary" />
 
     <p v-if="excludedText" class="note" data-testid="submissions-availability">
       {{ excludedText }}
@@ -148,11 +155,20 @@
  * - 长文本列用 LongText，数值/时间列 tabular-nums 且不省略。
  * - 页头「导出」复用导出弹窗（异步作业），默认本人、平台/仅 AC 跟随当前筛选；
  *   教师无 OJ 流水且 USER 导出会 403，所以对教师隐藏该按钮（两页不合并）。
+ * - 筛选卡下方的力扣汇总条读 /statistics/platforms：未绑定或没有快照时整条不出现，
+ *   没有 24h 基线时只显示生涯 AC 与上次汇总时间（不把 null 画成 +0）。
  */
 import { computed, onMounted, ref } from "vue"
 import { PLATFORM_META } from "@/features/oj"
 import { ExportDialog, type ExportDialogDefaults } from "@/features/exports"
-import { normalizeVerdict, useSubmissions, type Platform, type Verdict } from "@/features/stats"
+import {
+  LeetCodeSummaryBar,
+  normalizeVerdict,
+  useLeetCodeSummary,
+  useSubmissions,
+  type Platform,
+  type Verdict,
+} from "@/features/stats"
 import { useAuthStore } from "@/shared/stores/auth"
 import { platformLabelOf } from "@/shared/utils/platform"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
@@ -236,6 +252,14 @@ const auth = useAuthStore()
 /** 教师没有本人流水，USER 导出固定 403：入口直接不给 */
 const canExport = computed(() => !auth.isTeacher)
 
+/** 力扣汇总条与提交列表并行加载；刷新按钮要同时刷新两处数据。 */
+const { summary: leetcodeSummary, load: loadLeetCodeSummary } = useLeetCodeSummary(
+  () => auth.user?.id ?? null,
+)
+const refreshAll = async (): Promise<void> => {
+  await Promise.all([refresh(), loadLeetCodeSummary()])
+}
+
 const exportOpen = ref(false)
 /** 把当前筛选映射到导出选项：平台直接对应；「仅 AC」对应 only_ac；WA 等判定没有契约字段，不映射 */
 const exportDefaults = computed<ExportDialogDefaults>(() => ({
@@ -254,7 +278,7 @@ const resetFilters = (): void => {
 }
 
 onMounted(() => {
-  void load()
+  void Promise.all([load(), loadLeetCodeSummary()])
 })
 </script>
 

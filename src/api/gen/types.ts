@@ -856,6 +856,8 @@ export interface paths {
      * @description 每平台一行。**能力差异显式表达**：力扣没有提交流水与当日 AC 明细，其行 submit_history_available=false、
      *     daily_ac_available=false，数量来自平台快照（observed_at 为最近一次观测时间）。
      *     bound 由绑定关系判定：未绑定平台 bound=false 且三数为 null（不是 0）；已绑定但尚无数据时 bound=true 且三数为 0。
+     *     快照平台（力扣）另外给出近 24h 增量：previous_observed_at/previous_solved 是最近一次至少 24h 前的快照，
+     *     delta_24h = solved − previous_solved。没有基线快照时三者都是 null（不是 0），客户端不得用 0 冒充「没有变化」。
      */
     get: operations["getUserStatisticsPlatforms"]
     put?: never
@@ -3361,6 +3363,19 @@ export interface components {
        * @description 最近一次平台快照的观测时间；只有快照平台（力扣）有值，其余为 null。
        */
       observed_at?: string | null
+      /**
+       * Format: date-time
+       * @description 近 24h 增量的基线：最近一次观测时间不晚于「现在 − 24h」的快照（即最近一次至少 24h 前的汇总）。
+       *     没有基线、平台未绑定或不是快照平台时为 null。
+       */
+      previous_observed_at?: string | null
+      /** @description 基线快照的生涯已解决题数；没有基线时为 null（不是 0）。 */
+      previous_solved?: number | null
+      /**
+       * @description 近 24h 增量 = solved − previous_solved。没有基线时为 null（不是 0）：客户端只有在它非 null 时才显示「+K」。
+       *     视图按列取 max，因此该值不会为负。
+       */
+      delta_24h?: number | null
     }
     /** @description 分平台统计。 */
     PlatformStatisticsList: {

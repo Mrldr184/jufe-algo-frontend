@@ -263,6 +263,9 @@ export const PLATFORM_STATS = {
       submit_history_available: true,
       daily_ac_available: true,
       observed_at: null,
+      previous_observed_at: null,
+      previous_solved: null,
+      delta_24h: null,
     },
     {
       platform: "LEETCODE",
@@ -273,6 +276,9 @@ export const PLATFORM_STATS = {
       submit_history_available: false,
       daily_ac_available: false,
       observed_at: "2026-12-08T02:00:00Z",
+      previous_observed_at: "2026-12-07T02:00:00Z",
+      previous_solved: 114,
+      delta_24h: 6,
     },
     {
       platform: "LUOGU",
@@ -283,6 +289,9 @@ export const PLATFORM_STATS = {
       submit_history_available: false,
       daily_ac_available: false,
       observed_at: null,
+      previous_observed_at: null,
+      previous_solved: null,
+      delta_24h: null,
     },
   ],
 }

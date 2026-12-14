@@ -3,11 +3,14 @@
  * 纯展示组件留在本域；无域逻辑的热力图/日期/verdict 纯函数在 shared/utils。
  */
 export { default as HeatmapCard } from "./components/HeatmapCard.vue"
+export { default as LeetCodeSummaryBar } from "./components/LeetCodeSummaryBar.vue"
 export { default as StatsSummaryCard } from "./components/StatsSummaryCard.vue"
 export { default as PlatformStatsCard } from "./components/PlatformStatsCard.vue"
 export { default as StatsHeatmapCard } from "./components/StatsHeatmapCard.vue"
 export { default as AchievementCard } from "./components/AchievementCard.vue"
 export { useUserStats, defaultHeatmapRange } from "./useUserStats"
+export { useLeetCodeSummary } from "./useLeetCodeSummary"
+export { LEETCODE_PLATFORM, leetcodeSummaryOf, type LeetCodeSummary } from "./leetcodeSummary"
 export { useSubmissions } from "./useSubmissions"
 export { useAchievements } from "./useAchievements"
 export {

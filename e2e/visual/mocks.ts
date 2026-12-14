@@ -562,6 +562,9 @@ const platforms = {
       submit_history_available: true,
       daily_ac_available: true,
       observed_at: null,
+      previous_observed_at: null,
+      previous_solved: null,
+      delta_24h: null,
     },
     {
       platform: "ATCODER",
@@ -572,6 +575,9 @@ const platforms = {
       submit_history_available: true,
       daily_ac_available: true,
       observed_at: null,
+      previous_observed_at: null,
+      previous_solved: null,
+      delta_24h: null,
     },
     {
       platform: "NOWCODER",
@@ -582,6 +588,9 @@ const platforms = {
       submit_history_available: true,
       daily_ac_available: true,
       observed_at: null,
+      previous_observed_at: null,
+      previous_solved: null,
+      delta_24h: null,
     },
     {
       platform: "LUOGU",
@@ -592,6 +601,9 @@ const platforms = {
       submit_history_available: true,
       daily_ac_available: true,
       observed_at: null,
+      previous_observed_at: null,
+      previous_solved: null,
+      delta_24h: null,
     },
     {
       platform: "LEETCODE",
@@ -602,6 +614,9 @@ const platforms = {
       submit_history_available: false,
       daily_ac_available: false,
       observed_at: TS.lastSync,
+      previous_observed_at: "2026-12-08T01:20:00Z",
+      previous_solved: 75,
+      delta_24h: 12,
     },
     {
       platform: "QOJ",
@@ -612,6 +627,9 @@ const platforms = {
       submit_history_available: true,
       daily_ac_available: true,
       observed_at: null,
+      previous_observed_at: null,
+      previous_solved: null,
+      delta_24h: null,
     },
   ],
 }
