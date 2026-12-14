@@ -21,6 +21,7 @@ import {
   trailBack,
   trailDepth,
   trailForward,
+  trailHasPrev,
   trailReset,
   type CursorTrail,
 } from "@/shared/utils/cursor"
@@ -105,7 +106,7 @@ export const useTasks = (options: UseTasksOptions = {}) => {
   const resolvingScope = ref(false)
 
   const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => hasPrevPage(page.value))
+  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
   const depth = computed(() => trailDepth(trail.value))
   const isAdminMode = options.adminMode === true
 

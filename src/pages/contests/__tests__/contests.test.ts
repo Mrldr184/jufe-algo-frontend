@@ -150,6 +150,64 @@ describe("比赛单页 tab（我参加过的 / 全部比赛 / 赛历）", () => 
   })
 })
 
+describe("游标翻页：点过「下一页」后「上一页」可用（后端只回 next，prev 靠前端栈）", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    mocks.push.mockClear()
+    mocks.replace.mockClear()
+    mocks.route.query = {}
+  })
+
+  /** 后端真实行为：只给 next，prev 恒 null */
+  const serveContestPages = (requested: (string | null)[]) => {
+    const linkOf = (cursor: string): string => "/api/contests?limit=20&cursor=" + cursor
+    const nextOf: Record<string, string | null> = { "": "page2", page2: "page3", page3: null }
+    return http.get("/api/contests", ({ request }) => {
+      const cursor = new URL(request.url).searchParams.get("cursor")
+      requested.push(cursor)
+      const next = nextOf[cursor ?? ""] ?? null
+      return HttpResponse.json({
+        ...contestsPage(),
+        prev: null,
+        next: next ? linkOf(next) : null,
+      })
+    })
+  }
+
+  it("翻两页后逐页退回第一页：请求带对游标，页码与可用性跟着变", async () => {
+    const requested: (string | null)[] = []
+    server.use(serveContestPages(requested))
+    const wrapper = mountWith(ContestsPage)
+
+    await vi.waitFor(() => expect(requested.length).toBeGreaterThan(0))
+    expect(wrapper.text()).toContain("第 1 页")
+    expect(wrapper.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeDefined()
+
+    await wrapper.get('[data-testid="cursor-next"]').trigger("click")
+    await vi.waitFor(() => expect(requested).toContain("page2"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("第 2 页"))
+    expect(wrapper.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeUndefined()
+
+    await wrapper.get('[data-testid="cursor-next"]').trigger("click")
+    await vi.waitFor(() => expect(requested).toContain("page3"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("第 3 页"))
+    expect(wrapper.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeUndefined()
+
+    await wrapper.get('[data-testid="cursor-prev"]').trigger("click")
+    await vi.waitFor(() => expect(requested.filter((c) => c === "page2")).toHaveLength(2))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("第 2 页"))
+
+    await wrapper.get('[data-testid="cursor-prev"]').trigger("click")
+    await vi.waitFor(() => expect(requested.filter((c) => c === null)).toHaveLength(2))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("第 1 页"))
+    expect(wrapper.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeDefined()
+    // 回到第一页不带 cursor（空串也不行）
+    expect(requested).not.toContain("")
+    await settle()
+    wrapper.unmount()
+  })
+})
+
 describe("比赛页赛历 tab", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -191,6 +249,37 @@ describe("比赛页赛历 tab", () => {
         queries.some((q) => q.includes("platform=CODEFORCES") && q.includes("phase=UPCOMING")),
       ).toBe(true),
     )
+    await settle()
+    wrapper.unmount()
+  })
+
+  it("赛历的「上一页」同样由前端栈决定：翻过去能退回第一页且不带游标", async () => {
+    const requested: (string | null)[] = []
+    server.use(
+      http.get("/api/contest-calendar", ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get("cursor")
+        requested.push(cursor)
+        return HttpResponse.json({
+          ...contestCalendarPage(),
+          prev: null,
+          next: cursor ? null : "/api/contest-calendar?limit=20&cursor=cal2",
+        })
+      }),
+    )
+    const wrapper = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(requested.length).toBeGreaterThan(0))
+    expect(wrapper.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeDefined()
+
+    await wrapper.get('[data-testid="cursor-next"]').trigger("click")
+    await vi.waitFor(() => expect(requested).toContain("cal2"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("第 2 页"))
+    expect(wrapper.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeUndefined()
+
+    await wrapper.get('[data-testid="cursor-prev"]').trigger("click")
+    await vi.waitFor(() => expect(requested.filter((c) => c === null)).toHaveLength(2))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("第 1 页"))
+    expect(wrapper.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeDefined()
+    expect(requested).not.toContain("")
     await settle()
     wrapper.unmount()
   })

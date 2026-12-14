@@ -8,6 +8,8 @@ import {
   trailBack,
   trailDepth,
   trailForward,
+  trailHasPrev,
+  trailReset,
 } from "../cursor"
 
 describe("游标分页工具（00 §5.1 #5）", () => {
@@ -41,5 +43,27 @@ describe("游标分页工具（00 §5.1 #5）", () => {
     expect(trailDepth(trail)).toBe(1)
     // 第一页再后退保持原地
     expect(trailBack(trail)).toEqual(trail)
+  })
+
+  it("上一页可用性由后退栈决定（服务端 prev 只有排行榜会回）", () => {
+    // 空栈 / 未翻过 = 第一页
+    expect(trailHasPrev(null)).toBe(false)
+    expect(trailHasPrev(undefined)).toBe(false)
+    expect(trailHasPrev(trailReset())).toBe(false)
+
+    // 单页列表：没有下一页可翻，栈保持空
+    const single = trailReset()
+    expect(trailHasPrev(single)).toBe(false)
+
+    // 翻一页后可用，回退后再次禁用
+    let trail = trailForward(trailReset(), "/api/contests?limit=20&cursor=page2")
+    expect(trailHasPrev(trail)).toBe(true)
+    trail = trailForward(trail, "/api/contests?limit=20&cursor=page3")
+    expect(trailHasPrev(trail)).toBe(true)
+    trail = trailBack(trail)
+    expect(trailHasPrev(trail)).toBe(true)
+    trail = trailBack(trail)
+    expect(trailHasPrev(trail)).toBe(false)
+    expect(trail.current).toBeUndefined()
   })
 })

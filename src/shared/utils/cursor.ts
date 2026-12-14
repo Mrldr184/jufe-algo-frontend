@@ -29,7 +29,12 @@ export const nextCursorOf = (
 export const hasNextPage = (page: { next?: string | null } | null | undefined): boolean =>
   typeof page?.next === "string" && page.next.length > 0
 
-/** 是否有上一页（prev 为 null 表示第一页） */
+/**
+ * 是否有上一页（只看服务端 prev；prev 为 null 表示第一页）。
+ *
+ * 除排行榜外的分页接口只回 next、不回 prev，所以列表页的可用性判断必须再 OR 上
+ * trailHasPrev，否则「上一页」永远是禁用的。
+ */
 export const hasPrevPage = (page: { prev?: string | null } | null | undefined): boolean =>
   typeof page?.prev === "string" && page.prev.length > 0
 
@@ -61,6 +66,10 @@ export const trailBack = (trail: CursorTrail): CursorTrail => {
   const previous = trail.history[trail.history.length - 1]
   return { history, current: previous || undefined }
 }
+
+/** 后退栈里还有上一页：翻过至少一次就为真（第一页为假） */
+export const trailHasPrev = (trail: CursorTrail | null | undefined): boolean =>
+  (trail?.history.length ?? 0) > 0
 
 /** 重置到第一页（换筛选条件时用） */
 export const trailReset = (): CursorTrail => emptyTrail()

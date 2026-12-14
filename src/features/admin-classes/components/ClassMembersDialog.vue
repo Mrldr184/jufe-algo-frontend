@@ -60,6 +60,7 @@ import {
   trailBack,
   trailDepth,
   trailForward,
+  trailHasPrev,
   trailReset,
   type CursorTrail,
 } from "@/shared/utils/cursor"
@@ -83,7 +84,7 @@ const loading = ref(false)
 const errorText = ref("")
 
 const hasNext = computed(() => hasNextPage(page.value))
-const hasPrev = computed(() => hasPrevPage(page.value))
+const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
 const depth = computed(() => trailDepth(trail.value))
 
 const fetchPage = async (cursor?: string): Promise<void> => {

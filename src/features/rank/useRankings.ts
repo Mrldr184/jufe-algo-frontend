@@ -28,6 +28,7 @@ import {
   trailBack,
   trailDepth,
   trailForward,
+  trailHasPrev,
   trailReset,
   type CursorTrail,
 } from "@/shared/utils/cursor"
@@ -57,7 +58,7 @@ export const useRankings = () => {
   const cursorError = ref(false)
 
   const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => hasPrevPage(page.value))
+  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
   const depth = computed(() => trailDepth(trail.value))
 
   /** 下拉只列拿得到的范围：全站 → 我的班级 → 我的团队 */

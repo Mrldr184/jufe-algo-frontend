@@ -22,6 +22,7 @@ import {
   trailBack,
   trailDepth,
   trailForward,
+  trailHasPrev,
   trailReset,
   type CursorTrail,
 } from "@/shared/utils/cursor"
@@ -81,7 +82,7 @@ export const useOperationLogs = () => {
   const forbidden = ref(false)
 
   const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => hasPrevPage(page.value))
+  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
   const depth = computed(() => trailDepth(trail.value))
 
   const load = async (cursor?: string): Promise<void> => {

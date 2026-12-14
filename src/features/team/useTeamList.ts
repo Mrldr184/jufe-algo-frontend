@@ -28,6 +28,7 @@ import {
   trailBack,
   trailDepth,
   trailForward,
+  trailHasPrev,
   trailReset,
   type CursorTrail,
 } from "@/shared/utils/cursor"
@@ -45,7 +46,7 @@ export const useTeamList = () => {
   const applicationsLoading = ref(false)
 
   const hasNext = computed(() => hasNextPage(page.value))
-  const hasPrev = computed(() => hasPrevPage(page.value))
+  const hasPrev = computed(() => trailHasPrev(trail.value) || hasPrevPage(page.value))
   const depth = computed(() => trailDepth(trail.value))
 
   /** 当前页里我的团队（可能不在本页，见文件头说明） */
