@@ -31,13 +31,15 @@ import {
 } from "./ojpages"
 import { createPluginClient, type PluginClient, type PluginPlatform } from "./protocol"
 import {
-  createInitialProgress,
-  normalizeAutoSyncHours,
-  runSync,
-  shouldAutoSync,
-  type SyncContinuation,
-  type SyncProgress,
-} from "./sync"
+  AUTO_SYNC_TICK_MS,
+  createAutoSyncScheduler,
+  decideAutoSync,
+  recordAutoSyncAttempt,
+  resolveAutoSyncMinutes,
+  type AutoSyncEventTarget,
+  type AutoSyncThrottleState,
+} from "./autosync"
+import { createInitialProgress, runSync, type SyncContinuation, type SyncProgress } from "./sync"
 import { mountSyncPanel, type SyncPanelHandle } from "./ui"
 import { checkUserscriptUpdate } from "./update"
 
@@ -48,8 +50,12 @@ export { DEFAULT_API_ORIGIN, USERSCRIPT_VERSION }
 export const STORAGE_KEYS = {
   /** API 基址覆盖（部署迁移用；默认用构建注入值）。 */
   apiOrigin: "jufe-algo.api-origin",
-  /** 自动同步间隔（小时，0=关闭）。 */
+  /** 自动同步间隔（分钟，0=关闭）。 */
+  autoSyncMinutes: "jufe-algo.auto-sync-minutes",
+  /** 旧版自动同步间隔（小时，0=关闭）：只读，读到就换算成分钟并迁移。 */
   autoSyncHours: "jufe-algo.auto-sync-hours",
+  /** 自动同步节流状态（上次触发时间 + 当日次数，JSON）。 */
+  autoSyncThrottle: "jufe-algo.auto-sync-throttle",
   /** 上次成功同步时间（毫秒）。 */
   lastSuccessAt: "jufe-algo.last-success-at",
   /** 同步断点 request_id（同 id 重放会恢复服务端会话）。 */
@@ -203,7 +209,18 @@ export async function startUserscript(
 
   const lastSuccessKey = STORAGE_KEYS.lastSuccessAt + "." + apiOrigin + "." + platform
   const requestIdKey = STORAGE_KEYS.requestId + "." + apiOrigin + "." + platform
-  const autoSyncHours = normalizeAutoSyncHours(store.get(STORAGE_KEYS.autoSyncHours))
+  const throttleKey = STORAGE_KEYS.autoSyncThrottle + "." + apiOrigin + "." + platform
+  // 间隔存「分钟」；旧版的「小时」存值（0 或 6~12）读到就换算并迁移，0 仍是关闭。
+  let autoSyncMinutes = resolveAutoSyncMinutes(
+    store.get(STORAGE_KEYS.autoSyncMinutes),
+    store.get(STORAGE_KEYS.autoSyncHours),
+  )
+  if (
+    typeof store.get(STORAGE_KEYS.autoSyncMinutes) !== "number" &&
+    typeof store.get(STORAGE_KEYS.autoSyncHours) === "number"
+  ) {
+    store.set(STORAGE_KEYS.autoSyncMinutes, autoSyncMinutes)
+  }
 
   const currentToken = (): string | null => {
     const stored = tokens.load(platform)
@@ -242,6 +259,44 @@ export async function startUserscript(
   const readLastSuccess = (): number | undefined => {
     const raw = store.get(lastSuccessKey)
     return typeof raw === "number" && Number.isFinite(raw) ? raw : undefined
+  }
+
+  const emptyThrottle = (): AutoSyncThrottleState => ({ day: "", count: 0 })
+
+  const readThrottle = (): AutoSyncThrottleState => {
+    const raw = store.get(throttleKey)
+    if (!raw || typeof raw !== "object") return emptyThrottle()
+    const candidate = raw as Partial<AutoSyncThrottleState>
+    return {
+      lastAttemptAt:
+        typeof candidate.lastAttemptAt === "number" && Number.isFinite(candidate.lastAttemptAt)
+          ? candidate.lastAttemptAt
+          : undefined,
+      day: typeof candidate.day === "string" ? candidate.day : "",
+      count:
+        typeof candidate.count === "number" && Number.isFinite(candidate.count)
+          ? candidate.count
+          : 0,
+    }
+  }
+
+  /**
+   * 自动触发一次（所有自动入口都走这里）：关闭/正在同步/未到间隔/当日超限都不发。
+   * 手动点「开始同步」不经过这里，所以手动永远可用。
+   */
+  const autoSyncNow = (reason: string): void => {
+    if (disposed || !currentToken()) return
+    const now = Date.now()
+    const decision = decideAutoSync({
+      minutes: autoSyncMinutes,
+      now,
+      lastSuccessfulSyncAt: readLastSuccess(),
+      running,
+      throttle: readThrottle(),
+    })
+    if (decision !== "ok") return
+    store.set(throttleKey, recordAutoSyncAttempt(readThrottle(), now))
+    void startSync(reason)
   }
 
   async function startSync(reason?: string): Promise<void> {
@@ -387,9 +442,12 @@ export async function startUserscript(
   panel = mount({
     document,
     onAction: (action) => onAction(action),
-    onAutoSyncChange: (hours) =>
-      store.set(STORAGE_KEYS.autoSyncHours, normalizeAutoSyncHours(hours)),
-    autoSyncHours,
+    onAutoSyncChange: (minutes) => {
+      // 面板里改完立即生效（周期复查用新间隔），并落新键；旧键不再写。
+      autoSyncMinutes = minutes
+      store.set(STORAGE_KEYS.autoSyncMinutes, minutes)
+    },
+    autoSyncMinutes,
     version: USERSCRIPT_VERSION,
     onCheckUpdate: checkUpdate,
     position: {
@@ -399,17 +457,18 @@ export async function startUserscript(
   })
   render()
 
-  // 已连接且到自动同步间隔：只在平台页面打开时触发一次（08 §2.9-6）。
-  if (
-    currentToken() &&
-    shouldAutoSync({
-      hours: autoSyncHours,
-      lastSuccessfulSyncAt: readLastSuccess(),
-      now: Date.now(),
-    })
-  ) {
-    void startSync("开始自动同步…")
-  }
+  // 自动同步的三个触发点（08 §2.9-6）：打开页面判一次、可见期间每 30 分钟复查、
+  // 隐藏/关闭前补一次。全部走 autoSyncNow 的同一道闸（关闭/节流/正在同步/授权）。
+  const scheduler = createAutoSyncScheduler({
+    document,
+    window: globalThis as unknown as AutoSyncEventTarget,
+    setInterval: (handler, milliseconds) => globalThis.setInterval(handler, milliseconds),
+    clearInterval: (handle) => globalThis.clearInterval(handle as number),
+    trigger: (reason) => autoSyncNow(reason),
+    tickMs: AUTO_SYNC_TICK_MS,
+  })
+  scheduler.start()
+  autoSyncNow("开始自动同步…")
 
   return {
     platform,
@@ -428,6 +487,7 @@ export async function startUserscript(
     },
     dispose() {
       disposed = true
+      scheduler.dispose()
       globalThis.removeEventListener?.("message", onMessage)
       panel?.destroy()
       panel = null

@@ -1,89 +1,348 @@
 /**
- * 插件自动同步选项（08 §2.9-6 / 附录 J）：0=关闭，可选 6..12 小时，旧存值 1..5 钳到 6。
+ * 插件自动同步（08 §2.9-6）：间隔/旧存值兼容/节流/页面生命周期。
  *
- * 独立用例：只读 packages/userscript 的公开导出，不连后端、不依赖 UI。
+ * 口径：服务端不存 OJ 密码，没有后台定时抓——自动同步只发生在洛谷/QOJ 页面开着
+ * （或关闭前）的时候。所以这里覆盖四件事：
+ *   1. 间隔：0=关闭、最短 30 分钟、旧「小时」存值可读；
+ *   2. 触媒：可见期间每 30 分钟复查、隐藏/关闭前补一次、回到前台立刻补判；
+ *   3. 客户端节流：30 分钟一次、每天 ≤24 次、正在同步不重入；
+ *   4. 面板文案：说清「页面没开时不会同步」，不写「每 N 小时自动同步」。
  */
 import { describe, expect, it } from "vitest"
 import {
-  AUTO_SYNC_HOUR_OPTIONS,
-  DEFAULT_AUTO_SYNC_HOURS,
-  HOUR_MS,
-  MAX_AUTO_SYNC_HOURS,
-  MIN_AUTO_SYNC_HOURS,
-  normalizeAutoSyncHours,
+  AUTO_SYNC_DAILY_LIMIT,
+  AUTO_SYNC_MINUTE_OPTIONS,
+  AUTO_SYNC_TICK_MS,
+  DEFAULT_AUTO_SYNC_MINUTES,
+  MIN_AUTO_SYNC_MINUTES,
+  MINUTE_MS,
+  autoSyncIntervalLabel,
+  createAutoSyncScheduler,
+  decideAutoSync,
+  legacyAutoSyncHoursToMinutes,
+  normalizeAutoSyncMinutes,
+  recordAutoSyncAttempt,
+  resolveAutoSyncMinutes,
   shouldAutoSync,
-} from "../../../packages/userscript/src/sync"
+  utcDayKey,
+  type AutoSyncEventTarget,
+  type AutoSyncThrottleState,
+} from "../../../packages/userscript/src/autosync"
+import { autoSyncNoteText } from "../../../packages/userscript/src/ui"
 
-describe("自动同步间隔的可选集合", () => {
-  it("下拉只有 0 与 6..12：不含 1..5，也不含 13+", () => {
-    expect([...AUTO_SYNC_HOUR_OPTIONS]).toEqual([0, 6, 7, 8, 9, 10, 11, 12])
-    expect(new Set(AUTO_SYNC_HOUR_OPTIONS).size).toBe(AUTO_SYNC_HOUR_OPTIONS.length)
-    expect(MIN_AUTO_SYNC_HOURS).toBe(6)
-    expect(MAX_AUTO_SYNC_HOURS).toBe(12)
-    expect(DEFAULT_AUTO_SYNC_HOURS).toBe(6)
+const DAY = "2026-12-14"
+const noon = Date.parse(DAY + "T12:00:00.000Z")
+
+/** 假定时器：只记录注册的回调与周期，测试自己 tick。 */
+const createFakeTimers = () => {
+  let nextId = 1
+  const jobs = new Map<number, () => void>()
+  const periods: number[] = []
+  return {
+    setInterval(handler: () => void, milliseconds: number): unknown {
+      periods.push(milliseconds)
+      const id = nextId++
+      jobs.set(id, handler)
+      return id
+    },
+    clearInterval(handle: unknown): void {
+      jobs.delete(handle as number)
+    },
+    tick(): void {
+      for (const handler of [...jobs.values()]) handler()
+    },
+    active(): number {
+      return jobs.size
+    },
+    periods,
+  }
+}
+
+/** 假页面：hidden 可改，事件自己派发。 */
+const createFakePage = (hidden = false) => {
+  const listeners = new Map<string, Set<() => void>>()
+  const page: AutoSyncEventTarget & {
+    hidden: boolean
+    dispatch(type: string): void
+    listenersOf(type: string): number
+  } = {
+    hidden,
+    addEventListener(type: string, listener: () => void) {
+      const set = listeners.get(type) ?? new Set<() => void>()
+      set.add(listener)
+      listeners.set(type, set)
+    },
+    removeEventListener(type: string, listener: () => void) {
+      listeners.get(type)?.delete(listener)
+    },
+    dispatch(type: string) {
+      for (const listener of [...(listeners.get(type) ?? [])]) listener()
+    },
+    listenersOf(type: string) {
+      return listeners.get(type)?.size ?? 0
+    },
+  }
+  return page
+}
+
+const createScheduler = (document = createFakePage()) => {
+  const timers = createFakeTimers()
+  const reasons: string[] = []
+  const window = createFakePage()
+  const scheduler = createAutoSyncScheduler({
+    document,
+    window,
+    setInterval: timers.setInterval,
+    clearInterval: timers.clearInterval,
+    trigger: (reason) => reasons.push(reason),
+  })
+  return { document, window, timers, reasons, scheduler }
+}
+
+describe("自动同步：间隔与旧存值", () => {
+  it("默认 30 分钟；档位是 0 / 30 分钟 / 1 / 2 / 6 小时", () => {
+    expect(DEFAULT_AUTO_SYNC_MINUTES).toBe(30)
+    expect(MIN_AUTO_SYNC_MINUTES).toBe(30)
+    expect([...AUTO_SYNC_MINUTE_OPTIONS]).toEqual([0, 30, 60, 120, 360])
+    expect(new Set(AUTO_SYNC_MINUTE_OPTIONS).size).toBe(AUTO_SYNC_MINUTE_OPTIONS.length)
   })
 
-  it("0 保持「关闭」，不会被下限钳成 6", () => {
-    expect(normalizeAutoSyncHours(0)).toBe(0)
-  })
-
-  it("6..12 原值保留（含边界）", () => {
-    for (let hours = MIN_AUTO_SYNC_HOURS; hours <= MAX_AUTO_SYNC_HOURS; hours += 1) {
-      expect(normalizeAutoSyncHours(hours)).toBe(hours)
+  it("归一：0 保持关闭，1~29 分钟按 30 算，档位原值，其它回落默认", () => {
+    expect(normalizeAutoSyncMinutes(0)).toBe(0)
+    for (const minutes of [1, 29]) expect(normalizeAutoSyncMinutes(minutes)).toBe(30)
+    for (const minutes of [30, 60, 120, 360]) {
+      expect(normalizeAutoSyncMinutes(minutes)).toBe(minutes)
     }
-  })
-
-  it("旧存值 1..5 一律钳到下限 6", () => {
-    for (let hours = 1; hours < MIN_AUTO_SYNC_HOURS; hours += 1) {
-      expect(normalizeAutoSyncHours(hours)).toBe(MIN_AUTO_SYNC_HOURS)
-    }
-  })
-
-  it("越界、负数、小数与非数字回落默认 6（不猜用户意图）", () => {
-    const rejected: unknown[] = [
+    // 没有对应档位的正数就近向下落（例如 90 分钟 → 1 小时）
+    expect(normalizeAutoSyncMinutes(90)).toBe(60)
+    for (const rejected of [
       -1,
-      -6,
-      MAX_AUTO_SYNC_HOURS + 1,
-      24,
-      6.5,
       Number.NaN,
       Number.POSITIVE_INFINITY,
-      "8",
+      "60",
       null,
       undefined,
       true,
-      {},
-    ]
-    for (const value of rejected) {
-      expect(normalizeAutoSyncHours(value)).toBe(DEFAULT_AUTO_SYNC_HOURS)
+    ]) {
+      expect(normalizeAutoSyncMinutes(rejected)).toBe(DEFAULT_AUTO_SYNC_MINUTES)
     }
+  })
+
+  it("旧存值单位是「小时」：0 仍是关闭，6 小时读成 360 分钟", () => {
+    expect(legacyAutoSyncHoursToMinutes(0)).toBe(0)
+    expect(legacyAutoSyncHoursToMinutes(6)).toBe(360)
+    // 7~12 小时没有对应档位：就近落到 6 小时档（不崩，面板显示实际生效值）
+    for (const hours of [7, 8, 9, 10, 11, 12]) {
+      expect(legacyAutoSyncHoursToMinutes(hours)).toBe(360)
+    }
+    expect(legacyAutoSyncHoursToMinutes("6")).toBeUndefined()
+  })
+
+  it("读设置：新键优先；没有新键时翻译旧键；都没有用默认", () => {
+    expect(resolveAutoSyncMinutes(60, 12)).toBe(60)
+    expect(resolveAutoSyncMinutes(undefined, 6)).toBe(360)
+    expect(resolveAutoSyncMinutes(undefined, 0)).toBe(0)
+    expect(resolveAutoSyncMinutes(undefined, undefined)).toBe(30)
+  })
+
+  it("文案：0=关闭，其余说分钟/小时", () => {
+    expect(autoSyncIntervalLabel(0)).toBe("关闭")
+    expect(autoSyncIntervalLabel(30)).toBe("30 分钟")
+    expect(autoSyncIntervalLabel(60)).toBe("1 小时")
+    expect(autoSyncIntervalLabel(360)).toBe("6 小时")
   })
 })
 
-describe("自动同步到期判定", () => {
-  const now = Date.UTC(2026, 11, 13, 0, 0, 0)
-
-  it("关闭（0 小时）时永不同步，即使很久没成功", () => {
-    expect(shouldAutoSync({ hours: 0, lastSuccessfulSyncAt: 0, now })).toBe(false)
-    expect(shouldAutoSync({ hours: 0, now })).toBe(false)
+describe("自动同步：到期判定", () => {
+  it("关闭（0）永不同步；从未成功过则允许", () => {
+    expect(
+      shouldAutoSync({ minutes: 0, lastSuccessfulSyncAt: noon - 10 * MINUTE_MS, now: noon }),
+    ).toBe(false)
+    expect(shouldAutoSync({ minutes: 30, now: noon })).toBe(true)
   })
 
-  it("从未成功同步过：立即允许同步", () => {
-    expect(shouldAutoSync({ hours: 6, now })).toBe(true)
+  it("29 分钟不同步、30 分钟同步（边界按最短间隔算）", () => {
+    expect(
+      shouldAutoSync({ minutes: 30, lastSuccessfulSyncAt: noon - 30 * MINUTE_MS + 1, now: noon }),
+    ).toBe(false)
+    expect(
+      shouldAutoSync({ minutes: 30, lastSuccessfulSyncAt: noon - 30 * MINUTE_MS, now: noon }),
+    ).toBe(true)
   })
 
-  it("未到间隔不触发；达到或超过间隔触发", () => {
-    const last = now - 6 * HOUR_MS
-    expect(shouldAutoSync({ hours: 6, lastSuccessfulSyncAt: last + 1, now })).toBe(false)
-    expect(shouldAutoSync({ hours: 6, lastSuccessfulSyncAt: last, now })).toBe(true)
-    expect(shouldAutoSync({ hours: 6, lastSuccessfulSyncAt: last - 1, now })).toBe(true)
+  it("配置比最短间隔还小时，仍按 30 分钟算（手改存值也不越线）", () => {
+    expect(
+      shouldAutoSync({ minutes: 5, lastSuccessfulSyncAt: noon - 10 * MINUTE_MS, now: noon }),
+    ).toBe(false)
+    expect(
+      shouldAutoSync({ minutes: 5, lastSuccessfulSyncAt: noon - 30 * MINUTE_MS, now: noon }),
+    ).toBe(true)
+  })
+})
+
+describe("自动同步：客户端节流", () => {
+  const empty: AutoSyncThrottleState = { day: "", count: 0 }
+  const throttleOf = (overrides: Partial<AutoSyncThrottleState>): AutoSyncThrottleState => ({
+    ...empty,
+    ...overrides,
   })
 
-  it("按小时换算（12 小时边界同样成立）", () => {
-    expect(shouldAutoSync({ hours: 12, lastSuccessfulSyncAt: now - 12 * HOUR_MS + 1, now })).toBe(
-      false,
-    )
-    expect(shouldAutoSync({ hours: 12, lastSuccessfulSyncAt: now - 12 * HOUR_MS, now })).toBe(true)
-    expect(HOUR_MS).toBe(60 * 60 * 1000)
+  it("关闭、正在同步、未到间隔都拒绝", () => {
+    expect(decideAutoSync({ minutes: 0, now: noon, running: false, throttle: empty })).toBe("off")
+    expect(
+      decideAutoSync({
+        minutes: 30,
+        now: noon,
+        lastSuccessfulSyncAt: noon - MINUTE_MS,
+        running: false,
+        throttle: empty,
+      }),
+    ).toBe("not-due")
+    expect(
+      decideAutoSync({
+        minutes: 30,
+        now: noon,
+        lastSuccessfulSyncAt: noon - 30 * MINUTE_MS,
+        running: true,
+        throttle: empty,
+      }),
+    ).toBe("busy")
+  })
+
+  it("距上次自动触发不足 30 分钟不再触发（失败也不会连点）", () => {
+    expect(
+      decideAutoSync({
+        minutes: 30,
+        now: noon,
+        lastSuccessfulSyncAt: noon - 30 * MINUTE_MS,
+        running: false,
+        throttle: throttleOf({ lastAttemptAt: noon - 10 * MINUTE_MS, day: DAY, count: 1 }),
+      }),
+    ).toBe("interval")
+    expect(
+      decideAutoSync({
+        minutes: 30,
+        now: noon,
+        lastSuccessfulSyncAt: noon - 30 * MINUTE_MS,
+        running: false,
+        throttle: throttleOf({ lastAttemptAt: noon - 30 * MINUTE_MS, day: DAY, count: 1 }),
+      }),
+    ).toBe("ok")
+  })
+
+  it("当天已达 24 次就不再自动触发；换一天重新计数", () => {
+    expect(
+      decideAutoSync({
+        minutes: 30,
+        now: noon,
+        lastSuccessfulSyncAt: noon - 30 * MINUTE_MS,
+        running: false,
+        throttle: throttleOf({ day: DAY, count: AUTO_SYNC_DAILY_LIMIT }),
+      }),
+    ).toBe("daily-limit")
+    expect(
+      decideAutoSync({
+        minutes: 30,
+        now: noon,
+        lastSuccessfulSyncAt: noon - 30 * MINUTE_MS,
+        running: false,
+        throttle: throttleOf({ day: "2026-12-13", count: AUTO_SYNC_DAILY_LIMIT }),
+      }),
+    ).toBe("ok")
+  })
+
+  it("记账：同一天累加、跨天重置（按 UTC 天切）", () => {
+    const first = recordAutoSyncAttempt(empty, noon)
+    expect(first).toEqual({ lastAttemptAt: noon, day: utcDayKey(noon), count: 1 })
+    const second = recordAutoSyncAttempt(first, noon + MINUTE_MS)
+    expect(second.count).toBe(2)
+    const nextDay = recordAutoSyncAttempt(second, noon + 24 * 60 * MINUTE_MS)
+    expect(nextDay.count).toBe(1)
+    expect(nextDay.day).not.toBe(second.day)
+  })
+})
+
+describe("自动同步：页面生命周期", () => {
+  it("可见时每 30 分钟复查一次；隐藏期间不触发", () => {
+    const { document, timers, reasons, scheduler } = createScheduler()
+    scheduler.start()
+    expect(timers.periods).toEqual([AUTO_SYNC_TICK_MS])
+    expect(AUTO_SYNC_TICK_MS).toBe(30 * 60 * 1000)
+
+    timers.tick()
+    expect(reasons).toHaveLength(1)
+    expect(reasons[0]).not.toBe("")
+
+    // 没派发事件、只是页面变隐藏：tick 也不能触发
+    document.hidden = true
+    timers.tick()
+    expect(reasons).toHaveLength(1)
+    scheduler.dispose()
+  })
+
+  it("隐藏时停掉复查并补一次；回到前台立刻补判并恢复复查", () => {
+    const { document, timers, reasons, scheduler } = createScheduler()
+    scheduler.start()
+    expect(timers.active()).toBe(1)
+
+    document.hidden = true
+    document.dispatch("visibilitychange")
+    expect(timers.active()).toBe(0) // 后台不空转
+    expect(reasons).toHaveLength(1) // 切走前补一次
+
+    document.hidden = false
+    document.dispatch("visibilitychange")
+    expect(reasons).toHaveLength(2) // 回前台立刻补判
+    expect(timers.active()).toBe(1)
+
+    timers.tick()
+    expect(reasons).toHaveLength(3)
+    scheduler.dispose()
+  })
+
+  it("pagehide 补一次并停表；pageshow（bfcache 恢复）重新起表", () => {
+    const { document, window, timers, reasons, scheduler } = createScheduler()
+    scheduler.start()
+
+    window.dispatch("pagehide")
+    expect(reasons).toHaveLength(1)
+    expect(timers.active()).toBe(0)
+
+    document.hidden = false
+    window.dispatch("pageshow")
+    expect(timers.active()).toBe(1)
+    scheduler.dispose()
+  })
+
+  it("dispose 之后不再触发、也不再挂监听", () => {
+    const { document, window, timers, reasons, scheduler } = createScheduler()
+    scheduler.start()
+    scheduler.dispose()
+
+    expect(timers.active()).toBe(0)
+    expect(document.listenersOf("visibilitychange")).toBe(0)
+    expect(window.listenersOf("pagehide")).toBe(0)
+    expect(window.listenersOf("pageshow")).toBe(0)
+
+    timers.tick()
+    document.hidden = true
+    document.dispatch("visibilitychange")
+    expect(reasons).toHaveLength(0)
+  })
+})
+
+describe("面板文案：说清什么时候同步", () => {
+  it("开着页面时每 N 分钟检查、关闭前补一次、没开页面时不会同步", () => {
+    const text = autoSyncNoteText(30)
+    expect(text).toContain("30 分钟")
+    expect(text).toContain("关闭页面前")
+    expect(text).toContain("页面没开时不会同步")
+    // 不允许出现「每 6 小时自动同步」这类会让人以为后台在跑的句式
+    expect(text).not.toContain("自动同步中")
+    expect(autoSyncNoteText(60)).toContain("1 小时")
+  })
+
+  it("关闭时只说明可以手动同步", () => {
+    expect(autoSyncNoteText(0)).toContain("只在你点「开始同步」时上传")
   })
 })

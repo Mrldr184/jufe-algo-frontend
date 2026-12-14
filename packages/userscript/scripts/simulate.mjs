@@ -1418,26 +1418,55 @@ async function main() {
       fastBurst.records + " 条 / 在途峰值 " + fastBurst.net.peakInFlight,
     )
 
-    /* ------------------------- 11) 自动同步节流 -------------------------- */
-    section("policy: auto-sync interval (0=off, 6..12h, default 6h)")
-    check(mod.normalizeAutoSyncHours(0) === 0, "0 hours keeps auto-sync off")
-    check(mod.normalizeAutoSyncHours(99) === 6, "invalid interval falls back to 6h")
+    /* ------------------------- 11) 自动同步间隔与节流 -------------------------- */
+    section("policy: auto-sync interval (0=off, minutes, default 30m)")
+    const minuteMs = 60 * 1000
+    check(mod.normalizeAutoSyncMinutes(0) === 0, "0 minutes keeps auto-sync off")
+    check(mod.normalizeAutoSyncMinutes(99) === 60, "off-grid interval floors to the lower option")
     check(
-      [6, 7, 8, 9, 10, 11, 12].every((hours) => mod.normalizeAutoSyncHours(hours) === hours),
-      "6..12 hours are kept as-is",
+      [30, 60, 120, 360].every((minutes) => mod.normalizeAutoSyncMinutes(minutes) === minutes),
+      "allowed minute options are kept as-is",
+    )
+    check(mod.normalizeAutoSyncMinutes(10) === 30, "below-minimum values are clamped to 30m")
+    check(
+      mod.resolveAutoSyncMinutes(undefined, 6) === 360,
+      "legacy 6h stored value resolves to 360m",
     )
     check(
-      [1, 2, 3, 4, 5].every((hours) => mod.normalizeAutoSyncHours(hours) === 6),
-      "legacy 1..5 hours are clamped to 6 (never used again)",
+      mod.resolveAutoSyncMinutes(undefined, 0) === 0,
+      "legacy 0h (off) stays off after migration",
     )
     check(
-      mod.shouldAutoSync({ hours: 6, lastSuccessfulSyncAt: 0, now: 6 * 60 * 60 * 1000 }) === true,
-      "6h elapsed triggers auto-sync",
+      mod.shouldAutoSync({ minutes: 30, lastSuccessfulSyncAt: 0, now: 30 * minuteMs }) === true,
+      "30m elapsed triggers auto-sync",
     )
-    const hourMs = 60 * 60 * 1000
     check(
-      mod.shouldAutoSync({ hours: 6, lastSuccessfulSyncAt: 10, now: 10 + hourMs }) === false,
-      "1h elapsed does not trigger auto-sync",
+      mod.shouldAutoSync({ minutes: 30, lastSuccessfulSyncAt: 10, now: 10 + minuteMs }) === false,
+      "1m elapsed does not trigger auto-sync",
+    )
+    const emptyThrottle = { day: "", count: 0 }
+    check(
+      mod.decideAutoSync({
+        minutes: 30,
+        now: 30 * minuteMs,
+        lastSuccessfulSyncAt: 0,
+        running: true,
+        throttle: emptyThrottle,
+      }) === "busy",
+      "running sync is never re-entered",
+    )
+    check(
+      mod.decideAutoSync({
+        minutes: 30,
+        now: 30 * minuteMs,
+        lastSuccessfulSyncAt: 0,
+        running: false,
+        throttle: {
+          day: new Date(30 * minuteMs).toISOString().slice(0, 10),
+          count: mod.AUTO_SYNC_DAILY_LIMIT,
+        },
+      }) === "daily-limit",
+      "24 auto syncs per day is the cap",
     )
   } finally {
     await fake.close()

@@ -23,11 +23,21 @@ export {
   type AuthorizationFlow,
 } from "../src/auth"
 export {
+  AUTO_SYNC_DAILY_LIMIT,
+  AUTO_SYNC_MINUTE_OPTIONS,
+  DEFAULT_AUTO_SYNC_MINUTES,
+  MIN_AUTO_SYNC_MINUTES,
+  decideAutoSync,
+  legacyAutoSyncHoursToMinutes,
+  normalizeAutoSyncMinutes,
+  recordAutoSyncAttempt,
+  resolveAutoSyncMinutes,
+  shouldAutoSync,
+} from "../src/autosync"
+export {
   createInitialProgress,
   describeSyncError,
-  normalizeAutoSyncHours,
   runSync,
-  shouldAutoSync,
   type SyncContinuation,
   type SyncProgress,
 } from "../src/sync"

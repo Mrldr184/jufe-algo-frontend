@@ -4,12 +4,31 @@
 // 职责：把 SyncProgress + 授权状态渲染成右下角胶囊 + 展开卡片；把用户点击转成
 // SyncPanelAction 交给 index.ts。面板不联网、不读存储、不碰凭据。
 //
-// 与旧脚本（public/userscript 0.1.5）对齐的交互：胶囊状态点、进度条、状态文案、
-// 自动同步间隔（0=关闭，可选 6~12 小时，默认 6）、连接/暂停/继续/重试。
+// 交互：胶囊状态点、进度条、状态文案、自动同步间隔（0=关闭 / 30 分钟 ~ 6 小时，
+// 默认 30 分钟）、连接/暂停/继续/重试。自动同步只在页面开着时发生，面板里用一句
+// 话讲清「没开页面时不会同步」，不写「每 N 小时自动同步」这种会让人以为后台在跑的话。
 // =============================================================================
 
+import {
+  AUTO_SYNC_MINUTE_OPTIONS,
+  DEFAULT_AUTO_SYNC_MINUTES,
+  autoSyncIntervalLabel,
+  normalizeAutoSyncMinutes,
+} from "./autosync"
 import type { SyncProgress } from "./sync"
-import { AUTO_SYNC_HOUR_OPTIONS, DEFAULT_AUTO_SYNC_HOURS, normalizeAutoSyncHours } from "./sync"
+
+/**
+ * 面板里那句「自动同步什么时候发生」：必须诚实——页面关掉就不会同步。
+ * 0=关闭时直接说明只有手动。
+ */
+export function autoSyncNoteText(minutes: number): string {
+  if (minutes === 0) return "已关闭自动同步：只在你点「开始同步」时上传。"
+  return (
+    "页面开着时每 " +
+    autoSyncIntervalLabel(minutes) +
+    "检查一次，关闭页面前会补一次；页面没开时不会同步。"
+  )
+}
 
 /** 面板动作：index.ts 负责执行（面板只发意图）。 */
 export type SyncPanelAction =
@@ -36,8 +55,8 @@ export interface PanelPosition {
 export interface SyncPanelOptions {
   document: Document
   onAction: (action: SyncPanelAction) => void
-  onAutoSyncChange?: (hours: number) => void
-  autoSyncHours?: number
+  onAutoSyncChange?: (minutes: number) => void
+  autoSyncMinutes?: number
   /** 检查更新（可注入；返回给用户看的结果文案，抛错=检查失败）。 */
   onCheckUpdate?: () => Promise<string>
   /** 面板标题里的脚本版本（排障用）。 */
@@ -91,6 +110,7 @@ const PANEL_STYLES = [
   ".progress{display:block;width:100%;height:6px;margin:0 0 12px;accent-color:#2563eb}",
   ".progress[hidden]{display:none}",
   ".settings{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:12px;color:#475569}",
+  ".settings-note{margin:0;font-size:11px;line-height:1.5;color:#64748b}",
   ".settings-label{display:flex;align-items:center;justify-content:space-between;gap:12px}",
   ".settings-select{min-width:92px;padding:5px 7px;border:1px solid rgb(148 163 184/45%);border-radius:7px;background:transparent;color:inherit}",
   ".actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}",
@@ -242,21 +262,28 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
   const settingsLabel = createElement<HTMLElement>(document, "label", "settings-label", "自动同步")
   const autoSync = document.createElement("select") as HTMLSelectElement
   autoSync.className = "settings-select"
-  autoSync.dataset.setting = "auto-sync-hours"
+  autoSync.dataset.setting = "auto-sync-minutes"
   autoSync.setAttribute("aria-label", "自动同步间隔")
-  // 0=关闭，其后 6~12 小时（不再提供 1~5 小时：间隔太短会显著提高封号风险）。
-  for (const hours of AUTO_SYNC_HOUR_OPTIONS) {
+  // 0=关闭；最短 30 分钟（服务端没有按小时配额，请求速率由页间隔兜底）。
+  for (const minutes of AUTO_SYNC_MINUTE_OPTIONS) {
     const option = document.createElement("option") as HTMLOptionElement
-    option.value = String(hours)
-    option.textContent = hours === 0 ? "关闭" : hours + " 小时"
+    option.value = String(minutes)
+    option.textContent = autoSyncIntervalLabel(minutes)
     autoSync.append(option)
   }
-  autoSync.value = String(normalizeAutoSyncHours(options.autoSyncHours ?? DEFAULT_AUTO_SYNC_HOURS))
+  autoSync.value = String(
+    normalizeAutoSyncMinutes(options.autoSyncMinutes ?? DEFAULT_AUTO_SYNC_MINUTES),
+  )
   autoSync.addEventListener("change", () => {
-    options.onAutoSyncChange?.(normalizeAutoSyncHours(Number(autoSync.value)))
+    const minutes = normalizeAutoSyncMinutes(Number(autoSync.value))
+    note.textContent = autoSyncNoteText(minutes)
+    options.onAutoSyncChange?.(minutes)
   })
   settingsLabel.append(autoSync)
-  settings.append(settingsLabel)
+  const note = createElement<HTMLElement>(document, "p", "settings-note")
+  note.dataset.testid = "auto-sync-note"
+  note.textContent = autoSyncNoteText(Number(autoSync.value))
+  settings.append(settingsLabel, note)
 
   const updateNote = createElement<HTMLElement>(document, "p", "meta")
   updateNote.dataset.testid = "update-note"

@@ -88,38 +88,49 @@ describe("ui：面板动作回传", () => {
 })
 
 describe("ui：自动同步间隔选项", () => {
-  it("只给 0（关闭）与 6~12；旧存值 1~5 显示为 6 小时", () => {
+  it("档位是 0/30 分钟/1/2/6 小时；默认 30 分钟；旧分钟值归一到档位", () => {
     const onAutoSyncChange = vi.fn()
     const panel = mountSyncPanel({
       document,
       countdown: false,
       onAction: vi.fn(),
-      autoSyncHours: 3,
+      autoSyncMinutes: 10,
       onAutoSyncChange,
     })
     panels.push(panel)
     panel.update(view({ phase: "idle" }))
     const select = panel.host.shadowRoot?.querySelector(
-      'select[data-setting="auto-sync-hours"]',
+      'select[data-setting="auto-sync-minutes"]',
     ) as HTMLSelectElement
     expect([...select.options].map((option) => option.value)).toEqual([
       "0",
-      "6",
-      "7",
-      "8",
-      "9",
-      "10",
-      "11",
-      "12",
+      "30",
+      "60",
+      "120",
+      "360",
     ])
-    expect(select.value).toBe("6")
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      "关闭",
+      "30 分钟",
+      "1 小时",
+      "2 小时",
+      "6 小时",
+    ])
+    // 10 分钟低于最短间隔：落到 30 分钟
+    expect(select.value).toBe("30")
+
+    const note = panel.host.shadowRoot?.querySelector('[data-testid="auto-sync-note"]')
+    expect(note?.textContent).toContain("页面没开时不会同步")
 
     select.value = "0"
     select.dispatchEvent(new Event("change"))
     expect(onAutoSyncChange).toHaveBeenLastCalledWith(0)
-    select.value = "12"
+    expect(note?.textContent).toContain("只在你点「开始同步」时上传")
+
+    select.value = "360"
     select.dispatchEvent(new Event("change"))
-    expect(onAutoSyncChange).toHaveBeenLastCalledWith(12)
+    expect(onAutoSyncChange).toHaveBeenLastCalledWith(360)
+    expect(note?.textContent).toContain("6 小时")
   })
 })
 

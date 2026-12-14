@@ -24,11 +24,13 @@ import {
   evaluateAuthorizeMessage,
 } from "../../../../packages/userscript/src/auth"
 import {
-  AUTO_SYNC_HOUR_OPTIONS,
-  describeSyncError,
-  normalizeAutoSyncHours,
-  runSync,
+  AUTO_SYNC_MINUTE_OPTIONS,
+  normalizeAutoSyncMinutes,
   shouldAutoSync,
+} from "../../../../packages/userscript/src/autosync"
+import {
+  describeSyncError,
+  runSync,
   SyncRunError,
   type PluginPageSource,
   type SyncProgress,
@@ -631,29 +633,29 @@ describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
     expect(network.errorCode).toBe("NETWORK_ERROR")
   })
 
-  it("自动同步：0=关闭、默认 6h、12h 达到触发", () => {
-    const hour = 60 * 60 * 1000
-    expect(normalizeAutoSyncHours(0)).toBe(0)
-    expect(normalizeAutoSyncHours(99)).toBe(6)
-    expect(shouldAutoSync({ hours: 0, lastSuccessfulSyncAt: 1, now: 10 * hour })).toBe(false)
-    expect(shouldAutoSync({ hours: 6, lastSuccessfulSyncAt: 1, now: 1 + 6 * hour })).toBe(true)
-    expect(shouldAutoSync({ hours: 6, lastSuccessfulSyncAt: 1, now: 1 + hour })).toBe(false)
+  it("自动同步：0=关闭、默认 30 分钟、到点触发（分钟口径）", () => {
+    const minute = 60 * 1000
+    expect(normalizeAutoSyncMinutes(0)).toBe(0)
+    expect(normalizeAutoSyncMinutes(99)).toBe(60)
+    expect(shouldAutoSync({ minutes: 0, lastSuccessfulSyncAt: 1, now: 10 * minute })).toBe(false)
+    expect(shouldAutoSync({ minutes: 30, lastSuccessfulSyncAt: 1, now: 1 + 30 * minute })).toBe(
+      true,
+    )
+    expect(shouldAutoSync({ minutes: 30, lastSuccessfulSyncAt: 1, now: 1 + minute })).toBe(false)
   })
 
-  it("自动同步间隔只认 0 与 6~12：旧存值 1~5 钳到 6，0 仍是关闭", () => {
-    expect(AUTO_SYNC_HOUR_OPTIONS).toEqual([0, 6, 7, 8, 9, 10, 11, 12])
-    expect(normalizeAutoSyncHours(0)).toBe(0)
-    for (const hours of [6, 7, 8, 9, 10, 11, 12]) {
-      expect(normalizeAutoSyncHours(hours)).toBe(hours)
+  it("自动同步间隔只认 0/30/60/120/360：低于 30 钳到 30，无档位就近向下，0 仍是关闭", () => {
+    expect(AUTO_SYNC_MINUTE_OPTIONS).toEqual([0, 30, 60, 120, 360])
+    expect(normalizeAutoSyncMinutes(0)).toBe(0)
+    for (const minutes of [30, 60, 120, 360]) {
+      expect(normalizeAutoSyncMinutes(minutes)).toBe(minutes)
     }
-    for (const legacy of [1, 2, 3, 4, 5]) {
-      expect(normalizeAutoSyncHours(legacy)).toBe(6)
-    }
-    expect(normalizeAutoSyncHours(13)).toBe(6)
-    expect(normalizeAutoSyncHours(-1)).toBe(6)
-    expect(normalizeAutoSyncHours(6.5)).toBe(6)
-    expect(normalizeAutoSyncHours("8")).toBe(6)
-    expect(normalizeAutoSyncHours(undefined)).toBe(6)
+    expect(normalizeAutoSyncMinutes(10)).toBe(30)
+    expect(normalizeAutoSyncMinutes(90)).toBe(60)
+    expect(normalizeAutoSyncMinutes(-1)).toBe(30)
+    expect(normalizeAutoSyncMinutes(30.5)).toBe(30)
+    expect(normalizeAutoSyncMinutes("60")).toBe(30)
+    expect(normalizeAutoSyncMinutes(undefined)).toBe(30)
   })
 
   it("页间节流：两次上报起点间隔 ≥ page_delay_seconds，抓取与等待重叠", async () => {

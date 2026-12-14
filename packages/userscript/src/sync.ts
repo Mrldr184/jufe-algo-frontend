@@ -275,46 +275,7 @@ export function describeSyncError(error: unknown, nowMs: number = Date.now()): S
   return { message: toUserMessage(error), errorCode: "UNKNOWN", cooldown: false }
 }
 
-/** 自动同步：0=关闭；可选 6~12 小时；只在平台页面打开时生效（由 index 调用时机保证）。 */
-export const DEFAULT_AUTO_SYNC_HOURS = 6
-/** 自动同步的最短间隔（小时）：低于它一律按 6 小时算（旧存值 1..5 保留兼容）。 */
-export const MIN_AUTO_SYNC_HOURS = 6
-export const MAX_AUTO_SYNC_HOURS = 12
-export const HOUR_MS = 60 * 60 * 1000
-
-/** 面板下拉的可选间隔（0=关闭，其后 6~12；顺序即展示顺序）。 */
-export const AUTO_SYNC_HOUR_OPTIONS: readonly number[] = [
-  0,
-  MIN_AUTO_SYNC_HOURS,
-  7,
-  8,
-  9,
-  10,
-  11,
-  MAX_AUTO_SYNC_HOURS,
-]
-
-/**
- * 归一自动同步间隔：0=关闭（必须先判，否则会被下限钳成 6）；6~12 原值；
- * 旧存值 1~5 钳到 6；其它（负数/小数/超上限/非数字）回落默认 6。
- */
-export function normalizeAutoSyncHours(value: unknown): number {
-  if (typeof value !== "number" || !Number.isInteger(value)) return DEFAULT_AUTO_SYNC_HOURS
-  if (value === 0) return 0
-  if (value >= MIN_AUTO_SYNC_HOURS && value <= MAX_AUTO_SYNC_HOURS) return value
-  if (value > 0 && value < MIN_AUTO_SYNC_HOURS) return MIN_AUTO_SYNC_HOURS
-  return DEFAULT_AUTO_SYNC_HOURS
-}
-
-export function shouldAutoSync(input: {
-  hours: number
-  lastSuccessfulSyncAt?: number
-  now: number
-}): boolean {
-  if (input.hours === 0) return false
-  if (input.lastSuccessfulSyncAt === undefined) return true
-  return input.now - input.lastSuccessfulSyncAt >= input.hours * HOUR_MS
-}
+// 自动同步的间隔/节流/触发时机在 autosync.ts（与 DOM、网络解耦，便于假时钟单测）。
 
 /**
  * 跑完一次同步（start → pages → status）。
