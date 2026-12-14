@@ -19,6 +19,7 @@ import {
   type ClassesQuery,
 } from "./api"
 import {
+  cursorFromLink,
   hasNextPage,
   hasPrevPage,
   nextCursorOf,
@@ -30,12 +31,6 @@ import {
   type CursorTrail,
 } from "@/shared/utils/cursor"
 import { problemMessage } from "@/shared/api/problem"
-
-const cursorOfLink = (link: string | undefined): string | undefined => {
-  if (!link) return undefined
-  const index = link.indexOf("cursor=")
-  return index < 0 ? undefined : link.slice(index + "cursor=".length)
-}
 
 export const useAdminClasses = () => {
   const query = ref<ClassesQuery>({ limit: 20 })
@@ -64,7 +59,7 @@ export const useAdminClasses = () => {
     page.value = result.data
   }
 
-  const refresh = async (): Promise<void> => load(cursorOfLink(trail.value.current))
+  const refresh = async (): Promise<void> => load(cursorFromLink(trail.value.current))
 
   const applyQuery = async (next: Partial<ClassesQuery>): Promise<void> => {
     query.value = { ...query.value, ...next }
@@ -82,7 +77,7 @@ export const useAdminClasses = () => {
   const goPrev = async (): Promise<void> => {
     const previous = trailBack(trail.value)
     trail.value = previous
-    await load(cursorOfLink(previous.current))
+    await load(cursorFromLink(previous.current))
   }
 
   const create = async (body: ClassCreateRequest) => {

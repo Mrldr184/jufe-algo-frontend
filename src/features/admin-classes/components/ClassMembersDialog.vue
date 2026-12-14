@@ -54,6 +54,7 @@ import LongText from "@/shared/ui/states/LongText.vue"
 import { statusText, statusTone } from "@/shared/utils/adminLabels"
 import { userRoleLabel } from "@/shared/utils/role"
 import {
+  cursorFromLink,
   hasNextPage,
   hasPrevPage,
   nextCursorOf,
@@ -119,10 +120,8 @@ const goNext = async (): Promise<void> => {
 }
 
 const goPrev = async (): Promise<void> => {
-  const previous = trailBack(trail.value)
-  trail.value = previous
-  const index = previous.current?.indexOf("cursor=") ?? -1
-  await fetchPage(index >= 0 ? previous.current?.slice(index + "cursor=".length) : undefined)
+  trail.value = trailBack(trail.value)
+  await fetchPage(cursorFromLink(trail.value.current))
 }
 
 watch(

@@ -10,6 +10,7 @@ import {
 } from "./api"
 import { problemMessage } from "@/shared/api/problem"
 import {
+  cursorFromLink,
   hasNextPage,
   hasPrevPage,
   nextCursorOf,
@@ -20,12 +21,6 @@ import {
   trailReset,
   type CursorTrail,
 } from "@/shared/utils/cursor"
-
-const cursorOfLink = (link: string | undefined): string | undefined => {
-  if (!link) return undefined
-  const index = link.indexOf("cursor=")
-  return index < 0 ? undefined : link.slice(index + "cursor=".length)
-}
 
 /** 默认区间：now-7d .. now+30d（契约缺省值，显式传便于展示） */
 export const defaultCalendarRange = (now: Date = new Date()): { from: string; to: string } => ({
@@ -61,7 +56,7 @@ export const useContestCalendar = () => {
     page.value = result.data
   }
 
-  const refresh = async (): Promise<void> => load(cursorOfLink(trail.value.current))
+  const refresh = async (): Promise<void> => load(cursorFromLink(trail.value.current))
 
   const applyQuery = async (next: Partial<CalendarQuery>): Promise<void> => {
     query.value = { ...query.value, ...next }
@@ -78,7 +73,7 @@ export const useContestCalendar = () => {
 
   const goPrev = async (): Promise<void> => {
     trail.value = trailBack(trail.value)
-    await load(cursorOfLink(trail.value.current))
+    await load(cursorFromLink(trail.value.current))
   }
 
   return {

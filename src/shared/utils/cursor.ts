@@ -2,22 +2,18 @@
  * 游标分页工具（00 §5.1 #5/#6、ADR-012）。
  *
  * 契约规定：游标是不透明字符串，下一页从响应 next 链接「原样取用」，
- * **客户端不得解码或自行构造**。所以这里只做一件事：把 next/prev 链接里
- * `cursor=` 后面那段字符串原样切出来（不做 decodeURIComponent，避免二次解码）。
+ * **客户端不得解码游标内容或自行构造**。这里只按 URL query 语义取 `cursor` 参数：
+ * 返回百分号解码后的值（HTTP 层会再编码回去），因此与参数顺序无关，
+ * 也不受后端是否编码影响。全仓只应有这一处把链接切成 cursor。
  */
 
-/** 从页对象链接（如 /api/users?limit=20&cursor=abc）里原样取出 cursor 值；没有则 undefined */
+/** 从页对象链接（如 /api/users?cursor=abc&limit=20）里取出 cursor 参数；没有则 undefined */
 export const cursorFromLink = (link: unknown): string | undefined => {
   if (typeof link !== "string" || !link) return undefined
   const queryIndex = link.indexOf("?")
   if (queryIndex < 0) return undefined
-  const query = link.slice(queryIndex + 1)
-  for (const pair of query.split("&")) {
-    if (!pair.startsWith("cursor=")) continue
-    const raw = pair.slice("cursor=".length)
-    return raw || undefined
-  }
-  return undefined
+  const cursor = new URLSearchParams(link.slice(queryIndex + 1)).get("cursor")
+  return cursor || undefined
 }
 
 /** 下一页游标（末页为 undefined） */

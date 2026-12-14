@@ -22,6 +22,7 @@ import {
 import { RANK_SCOPE_OPTION_TEXT, isInvalidCursorProblem, type RankScopeOption } from "./constants"
 import { problemMessage } from "@/shared/api/problem"
 import {
+  cursorFromLink,
   hasNextPage,
   hasPrevPage,
   nextCursorOf,
@@ -32,12 +33,6 @@ import {
   trailReset,
   type CursorTrail,
 } from "@/shared/utils/cursor"
-
-const cursorOfLink = (link: string | undefined): string | undefined => {
-  if (!link) return undefined
-  const index = link.indexOf("cursor=")
-  return index < 0 ? undefined : link.slice(index + "cursor=".length)
-}
 
 export const useRankings = () => {
   const auth = useAuthStore()
@@ -119,7 +114,7 @@ export const useRankings = () => {
     page.value = result.data
   }
 
-  const refresh = async (): Promise<void> => load(cursorOfLink(trail.value.current))
+  const refresh = async (): Promise<void> => load(cursorFromLink(trail.value.current))
 
   /**
    * 拉「我」的班级 / 团队候选。任一项取不到就当作没有该项（不报错、不占位）；
@@ -172,7 +167,7 @@ export const useRankings = () => {
 
   const goPrev = async (): Promise<void> => {
     trail.value = trailBack(trail.value)
-    await load(cursorOfLink(trail.value.current))
+    await load(cursorFromLink(trail.value.current))
   }
 
   /** 非法游标后的恢复：回第一页 */

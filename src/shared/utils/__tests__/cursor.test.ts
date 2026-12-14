@@ -13,12 +13,23 @@ import {
 } from "../cursor"
 
 describe("游标分页工具（00 §5.1 #5）", () => {
-  it("从 next 链接原样取 cursor（不解码）", () => {
+  it("从链接里取 cursor：与参数顺序、百分号编码无关（后端链接按参数名字典序拼）", () => {
+    // 真实形状：base64url 的 V2 游标（128 字符，无 padding）；后端把 cursor 排在 limit 前面
+    const cursor =
+      "eyJ2IjoxLCJlIjoxNzk3MzM2MDAwLCJrIjoiMjAyNi0xMi0wOFQxMDozMDowMC4xMjM0NTY3ODlafDAxOTJmMGM0LTdhM2ItN2M0ZC04ZTlmLTAwMDAwMDAwYzAwMSJ9"
+    expect(cursorFromLink(`/api/contests?cursor=${cursor}&limit=20`)).toBe(cursor)
+    expect(cursorFromLink(`/api/contests?limit=20&cursor=${cursor}`)).toBe(cursor)
+    expect(
+      cursorFromLink(`/api/rankings?cursor=${cursor}&limit=20&period=CAREER&scope=GLOBAL`),
+    ).toBe(cursor)
     expect(cursorFromLink("/api/users?limit=20&cursor=eyJpZCI6MX0")).toBe("eyJpZCI6MX0")
-    expect(cursorFromLink("/api/users?cursor=abc%3D%3D")).toBe("abc%3D%3D")
+    expect(cursorFromLink("/api/x?cursor=a%2Bb&limit=20")).toBe("a+b")
+    expect(cursorFromLink("/api/x?limit=20&cursor=")).toBeUndefined()
     expect(cursorFromLink("/api/users?limit=20")).toBeUndefined()
     expect(cursorFromLink("")).toBeUndefined()
     expect(cursorFromLink(null)).toBeUndefined()
+    // 旧实现按 indexOf("cursor=") 切片，会把 &limit=20 吞进游标（t26 的 400 根因）
+    expect(cursorFromLink(`/api/contests?cursor=${cursor}&limit=20`)).not.toContain("&")
   })
 
   it("next/prev 是否为空决定翻页可用性", () => {

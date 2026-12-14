@@ -15,6 +15,7 @@ import {
   type UserStatus,
 } from "./api"
 import {
+  cursorFromLink,
   hasNextPage,
   hasPrevPage,
   nextCursorOf,
@@ -69,13 +70,7 @@ export const useAdminUsers = (fixedRole?: UserRole) => {
   }
 
   /** 首次加载 / 刷新当前页 */
-  const refresh = async (): Promise<void> => {
-    if (!trail.value.current) {
-      await load()
-      return
-    }
-    await load(trail.value.current)
-  }
+  const refresh = async (): Promise<void> => load(cursorFromLink(trail.value.current))
 
   /**
    * 换筛选：回到第一页。
@@ -109,14 +104,8 @@ export const useAdminUsers = (fixedRole?: UserRole) => {
   }
 
   const goPrev = async (): Promise<void> => {
-    const previous = trailBack(trail.value)
-    trail.value = previous
-    if (!previous.current) {
-      await load()
-      return
-    }
-    const cursor = previous.current.slice(previous.current.indexOf("cursor=") + "cursor=".length)
-    await load(cursor)
+    trail.value = trailBack(trail.value)
+    await load(cursorFromLink(trail.value.current))
   }
 
   /** 重置密码：成功返回一次性临时密码（由页面放进只读弹窗，用完即弃） */
