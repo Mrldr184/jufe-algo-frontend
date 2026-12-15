@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-mid">
     <NoPermission
       v-if="forbidden"
       title="没有修改权限"
@@ -39,7 +39,7 @@
         </AppButton>
       </PageHeader>
 
-      <p v-if="saveError" class="form-error" data-testid="task-form-error">{{ saveError }}</p>
+      <p v-if="saveError" class="note-bad" data-testid="task-form-error">{{ saveError }}</p>
 
       <div class="card">
         <div class="card-h"><div class="card-t">基本信息</div></div>
@@ -48,35 +48,39 @@
             <span>标题（必填，≤200）</span>
             <input
               v-model="title"
+              class="inp"
               maxlength="200"
               data-testid="task-title"
               placeholder="例如：第 12 周训练任务"
             />
-            <em v-if="fieldErrors.title" class="err">{{ fieldErrors.title }}</em>
+            <span v-if="fieldErrors.title" class="note-bad">{{ fieldErrors.title }}</span>
           </label>
 
           <label class="fld full">
             <span>说明（可选，≤2000）</span>
             <textarea
               v-model="description"
+              class="inp textarea"
               maxlength="2000"
               rows="3"
               data-testid="task-description"
               placeholder="任务说明 / 提交要求"
             ></textarea>
-            <em v-if="fieldErrors.description" class="err">{{ fieldErrors.description }}</em>
+            <span v-if="fieldErrors.description" class="note-bad">{{
+              fieldErrors.description
+            }}</span>
           </label>
 
           <label class="fld">
             <span>开始时间（Asia/Shanghai）</span>
-            <input v-model="startAt" type="datetime-local" data-testid="task-start" />
-            <em v-if="fieldErrors.startAt" class="err">{{ fieldErrors.startAt }}</em>
+            <input v-model="startAt" class="inp" type="datetime-local" data-testid="task-start" />
+            <span v-if="fieldErrors.startAt" class="note-bad">{{ fieldErrors.startAt }}</span>
           </label>
 
           <label class="fld">
             <span>截止时间（须晚于开始，跨度 ≤366 天）</span>
-            <input v-model="dueAt" type="datetime-local" data-testid="task-due" />
-            <em v-if="fieldErrors.dueAt" class="err">{{ fieldErrors.dueAt }}</em>
+            <input v-model="dueAt" class="inp" type="datetime-local" data-testid="task-due" />
+            <span v-if="fieldErrors.dueAt" class="note-bad">{{ fieldErrors.dueAt }}</span>
           </label>
         </div>
       </div>
@@ -97,7 +101,7 @@
             :can-create-team="canCreateTeam"
             :team-hint="teamHint"
           />
-          <em v-if="fieldErrors.targets" class="err">{{ fieldErrors.targets }}</em>
+          <span v-if="fieldErrors.targets" class="note-bad">{{ fieldErrors.targets }}</span>
         </div>
       </div>
 
@@ -123,8 +127,12 @@
             @remove="removeItem"
             @move="moveItem"
           />
-          <em v-if="fieldErrors.items" class="err">{{ fieldErrors.items }}</em>
-          <ul v-if="itemErrorList.length" class="item-errors" data-testid="task-item-errors">
+          <span v-if="fieldErrors.items" class="note-bad">{{ fieldErrors.items }}</span>
+          <ul
+            v-if="itemErrorList.length"
+            class="item-errors note-bad"
+            data-testid="task-item-errors"
+          >
             <li v-for="entry in itemErrorList" :key="entry.index">{{ entry.message }}</li>
           </ul>
         </div>
@@ -397,72 +405,30 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1100px;
-}
-.form-error {
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--bad);
-  border-radius: var(--r-ctl);
-  background: var(--bad-soft);
-  color: var(--bad);
-  font-size: 12px;
-}
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-b {
-  padding: 16px;
-}
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 16px;
 }
-.fld {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--ink-2);
-  min-width: 0;
-}
 .fld.full {
   grid-column: 1 / -1;
 }
-input,
-textarea {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-  min-width: 0;
+.fld .inp {
+  max-width: 560px;
 }
-textarea {
+.fld .textarea {
   height: auto;
-  padding: 8px 10px;
+  min-height: 96px;
+  max-width: 720px;
+  padding: 8px 12px;
   resize: vertical;
 }
-.err {
-  color: var(--bad);
-  font-size: 12px;
-  font-style: normal;
+.fld:not(.full) .inp {
+  max-width: 320px;
 }
 .item-errors {
   margin: 8px 0 0;
   padding-left: 18px;
-  color: var(--bad);
-  font-size: 12px;
 }
 @media (max-width: 640px) {
   .form-grid {

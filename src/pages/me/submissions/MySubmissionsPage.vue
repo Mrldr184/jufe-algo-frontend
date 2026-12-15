@@ -19,35 +19,33 @@
       </AppButton>
     </PageHeader>
 
-    <div class="card">
-      <div class="card-b filters">
-        <label class="fld">
-          <span>平台</span>
-          <select
-            :value="platform"
-            data-testid="submissions-platform"
-            @change="onPlatform(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="">全部平台</option>
-            <option v-for="item in PLATFORM_META" :key="item.platform" :value="item.platform">
-              {{ item.label }}
-            </option>
-          </select>
-        </label>
-        <label class="fld">
-          <span>判题</span>
-          <select
-            :value="verdict"
-            data-testid="submissions-verdict"
-            @change="onVerdict(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="">全部结果</option>
-            <option v-for="item in VERDICT_OPTIONS" :key="item.value" :value="item.value">
-              {{ item.label }}
-            </option>
-          </select>
-        </label>
-      </div>
+    <div class="toolbar">
+      <label class="field">
+        <span class="stat-label">平台</span>
+        <select
+          :value="platform"
+          data-testid="submissions-platform"
+          @change="onPlatform(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">全部平台</option>
+          <option v-for="item in PLATFORM_META" :key="item.platform" :value="item.platform">
+            {{ item.label }}
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="stat-label">判题</span>
+        <select
+          :value="verdict"
+          data-testid="submissions-verdict"
+          @change="onVerdict(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">全部结果</option>
+          <option v-for="item in VERDICT_OPTIONS" :key="item.value" :value="item.value">
+            {{ item.label }}
+          </option>
+        </select>
+      </label>
     </div>
 
     <LeetCodeSummaryBar v-if="leetcodeSummary" :summary="leetcodeSummary" />
@@ -85,37 +83,45 @@
 
     <template v-else>
       <div class="card">
-        <div class="card-b">
-          <AppTable
-            :columns="columns"
-            :rows="tableRows"
-            :row-key="(row) => String(row.id ?? '')"
-            empty-title="没有匹配的提交记录"
-            empty-description="换个平台或判题筛选看看"
-          >
-            <template #cell-problem="{ row }">
-              <span class="mono" :title="String(row.problem_key ?? '')">{{
-                row.problem_key || "—"
-              }}</span>
-            </template>
-            <template #cell-name="{ row }">
-              <LongText :text="String(row.problem_name || '—')" />
-            </template>
-            <template #cell-verdict="{ row }">
-              <span
-                class="badge"
-                :class="String(row.verdictTone)"
-                :title="String(row.verdictFull)"
-                data-testid="submission-verdict"
-                >{{ row.verdictLabel }}</span
-              >
-            </template>
-            <template #cell-submitted="{ row }">
-              <span class="num">{{ row.submittedText }}</span>
-            </template>
-          </AppTable>
-
-          <p v-if="moreError" class="bad" data-testid="submissions-more-error">{{ moreError }}</p>
+        <div class="card-h">
+          <div class="card-t">提交记录</div>
+        </div>
+        <AppTable
+          :columns="columns"
+          :rows="tableRows"
+          :row-key="(row) => String(row.id ?? '')"
+          empty-title="没有匹配的提交记录"
+          empty-description="换个平台或判题筛选看看"
+        >
+          <template #cell-problem="{ row }">
+            <span class="mono" :title="String(row.problem_key ?? '')">{{
+              row.problem_key || "—"
+            }}</span>
+          </template>
+          <template #cell-name="{ row }">
+            <LongText :text="String(row.problem_name || '—')" />
+            <span class="cell-sub only-640">
+              <i class="pdot" :data-platform="String(row.platformKey ?? '')" aria-hidden="true"></i>
+              {{ row.platform }} · {{ row.submittedText }}
+            </span>
+          </template>
+          <template #cell-verdict="{ row }">
+            <span
+              class="badge"
+              :class="String(row.verdictTone)"
+              :title="String(row.verdictFull)"
+              data-testid="submission-verdict"
+              >{{ row.verdictLabel }}</span
+            >
+          </template>
+          <template #cell-submitted="{ row }">
+            <span class="num">{{ row.submittedText }}</span>
+          </template>
+        </AppTable>
+        <div class="card-foot">
+          <p v-if="moreError" class="note-bad" data-testid="submissions-more-error">
+            {{ moreError }}
+          </p>
           <div class="more">
             <AppButton
               v-if="hasMore"
@@ -193,12 +199,12 @@ const VERDICT_OPTIONS: { value: Verdict; label: string }[] = [
 ]
 
 const columns: TableColumn[] = [
-  { key: "platform", title: "平台" },
-  { key: "problem", title: "题号" },
-  { key: "name", title: "题名" },
-  { key: "verdict", title: "判定" },
-  { key: "language", title: "语言" },
-  { key: "submitted", title: "提交时间", align: "right" },
+  { key: "platform", title: "平台", hide: "640" },
+  { key: "problem", title: "题号", width: "96px" },
+  { key: "name", title: "题名", primary: true },
+  { key: "verdict", title: "判定", width: "76px" },
+  { key: "language", title: "语言", hide: "640" },
+  { key: "submitted", title: "提交时间", align: "right", hide: "640", width: "140px" },
 ]
 
 const {
@@ -226,6 +232,7 @@ const tableRows = computed<Record<string, unknown>[]>(() =>
     return {
       id: row.id,
       platform: platformLabelOf(row.platform),
+      platformKey: row.platform,
       problem_key: row.problem_key,
       problem_name: row.problem_name || "",
       verdictLabel: display.label,
@@ -280,75 +287,22 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1200px;
-}
-.filters {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 150px;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-select {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-.tips {
-  font-size: 12px;
-  color: var(--ink-3);
-  max-width: 520px;
-}
-.note {
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink-2);
-  font-size: 12px;
-  overflow-wrap: anywhere;
+.toolbar .field {
+  min-width: 160px;
 }
 .more {
   display: flex;
   justify-content: center;
   align-items: center;
   min-height: 40px;
-  padding-top: 8px;
-}
-.bad {
-  margin: 8px 0 0;
-  color: var(--bad);
-  font-size: 12px;
-}
-.muted {
-  color: var(--ink-3);
-  font-size: 12px;
-}
-.mono {
-  font-family: var(--mono);
-  font-size: 12px;
 }
 @media (max-width: 640px) {
-  .fld {
-    min-width: 120px;
+  .toolbar .field {
     flex: 1;
+    min-width: 120px;
+  }
+  :deep(.table) {
+    table-layout: fixed;
   }
 }
 </style>

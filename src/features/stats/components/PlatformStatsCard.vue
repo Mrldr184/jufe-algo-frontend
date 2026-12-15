@@ -37,7 +37,11 @@
       >
         <template #cell-platform="{ row }">
           <span class="pf">
-            <i class="pdot" :data-platform="String(row.platform)" aria-hidden="true"></i>
+            <i
+              class="pdot"
+              :style="{ background: platformColorVarOf(String(row.platform)) }"
+              aria-hidden="true"
+            ></i>
             {{ platformLabelOf(String(row.platform)) }}
           </span>
         </template>
@@ -75,7 +79,7 @@ import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
-import { platformLabelOf } from "@/shared/utils/platform"
+import { platformColorVarOf, platformLabelOf } from "@/shared/utils/platform"
 import { nullableCountText } from "../availability"
 import type { PlatformStatisticsList } from "../api"
 
@@ -110,60 +114,9 @@ const rows = computed<Record<string, unknown>[]>(() =>
 </script>
 
 <style scoped>
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.card-t {
-  font-size: 14px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.card-b {
-  padding: 16px;
-}
 .pf {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.pdot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
-  background: var(--ink-3);
-}
-.pdot[data-platform="CODEFORCES"] {
-  background: var(--oj-codeforces);
-}
-.pdot[data-platform="ATCODER"] {
-  background: var(--oj-atcoder);
-}
-.pdot[data-platform="NOWCODER"] {
-  background: var(--oj-nowcoder);
-}
-.pdot[data-platform="LUOGU"] {
-  background: var(--oj-luogu);
-}
-.pdot[data-platform="LEETCODE"] {
-  background: var(--oj-leetcode);
-}
-.pdot[data-platform="QOJ"] {
-  background: var(--oj-qoj);
-}
-.num {
-  font-variant-numeric: tabular-nums;
+  gap: 8px;
 }
 </style>

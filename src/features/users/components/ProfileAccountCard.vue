@@ -4,28 +4,28 @@
       <div class="card-t">账号信息</div>
       <div class="card-s">用户名可自行修改；姓名来自教务处名单，不可修改</div>
     </div>
-    <div class="card-b">
+    <div class="card-b section">
       <ErrorState v-if="errorText" :title="errorTitle" :message="errorText" @retry="save" />
 
-      <dl class="rows">
-        <div class="row">
-          <dt>用户名</dt>
-          <dd>@{{ user?.username ?? "—" }}</dd>
+      <dl class="frows">
+        <div class="frow">
+          <dt class="lb">用户名</dt>
+          <dd class="val">@{{ user?.username ?? "—" }}</dd>
         </div>
-        <div class="row">
-          <dt>姓名</dt>
-          <dd>
-            {{ user?.name ?? "—" }}
+        <div class="frow">
+          <dt class="lb">姓名</dt>
+          <dd class="val">
+            <span class="name-value">{{ user?.name ?? "—" }}</span>
             <span class="muted">（只读，来自教务处名单）</span>
           </dd>
         </div>
-        <div class="row">
-          <dt>角色</dt>
-          <dd>{{ roleLabel }}</dd>
+        <div class="frow">
+          <dt class="lb">角色</dt>
+          <dd class="val">{{ roleLabel }}</dd>
         </div>
-        <div class="row">
-          <dt>学号</dt>
-          <dd>{{ studentIdLabel }}</dd>
+        <div class="frow">
+          <dt class="lb">学号</dt>
+          <dd class="val">{{ studentIdLabel }}</dd>
         </div>
       </dl>
 
@@ -34,12 +34,13 @@
           <span>新用户名</span>
           <input
             v-model.trim="usernameInput"
+            class="inp"
             name="username"
             autocomplete="username"
             :disabled="saving"
             maxlength="32"
           />
-          <em v-if="usernameError" class="err">{{ usernameError }}</em>
+          <span v-if="usernameError" class="note-bad">{{ usernameError }}</span>
         </label>
         <div class="actions">
           <AppButton
@@ -52,7 +53,7 @@
           </AppButton>
         </div>
       </form>
-      <p class="tips">用户名 3..32 位，只能使用字母、数字或下划线；保存后下次登录请用新用户名。</p>
+      <p class="note">用户名 3..32 位，只能使用字母、数字或下划线；保存后下次登录请用新用户名。</p>
     </div>
   </section>
 </template>
@@ -125,90 +126,27 @@ const save = async (): Promise<void> => {
 </script>
 
 <style scoped>
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.card-t {
-  font-size: 14px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.card-b {
-  padding: 16px;
+.section {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-.rows {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px 16px;
-}
-.row {
-  display: flex;
-  gap: 8px;
-  font-size: 13px;
-}
-.row dt {
-  color: var(--ink-3);
-  min-width: 56px;
-}
-.row dd {
-  margin: 0;
-  color: var(--ink);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.muted {
-  font-size: 12px;
-  color: var(--ink-3);
+  gap: 12px;
 }
 .form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-  align-items: end;
-}
-.fld {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
 }
-.fld input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-.err {
-  color: var(--bad);
-  font-size: 12px;
-  font-style: normal;
+.form .fld {
+  flex: 1;
+  max-width: 560px;
+  min-width: 0;
 }
 .actions {
   display: flex;
   justify-content: flex-end;
 }
-.tips {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink-3);
+.name-value {
+  white-space: nowrap;
 }
 </style>

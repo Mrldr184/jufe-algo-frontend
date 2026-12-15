@@ -15,34 +15,37 @@
       <LoadingState v-else-if="loading" title="正在统计" subtitle="" :height="90" />
 
       <template v-else-if="statistics">
-        <div class="grid">
+        <div class="grid grid-even4">
           <div class="metric">
-            <div class="m-t">{{ periodMetricLabel("已解决题数") }}</div>
-            <div class="m-v num" data-testid="stat-solved">
+            <div class="stat-label">{{ periodMetricLabel("已解决题数") }}</div>
+            <div class="stat-value stat-value-lg num" data-testid="stat-solved">
               {{ nullableCountText(statistics.solved_problems) }}
             </div>
           </div>
           <div class="metric">
-            <div class="m-t">{{ periodMetricLabel("AC 次数") }}</div>
-            <div class="m-v num" data-testid="stat-ac-submits">
+            <div class="stat-label">{{ periodMetricLabel("AC 次数") }}</div>
+            <div class="stat-value stat-value-lg num" data-testid="stat-ac-submits">
               {{ nullableCountText(statistics.ac_submits) }}
             </div>
           </div>
           <div class="metric">
-            <div class="m-t">{{ periodMetricLabel("提交次数") }}</div>
-            <div class="m-v num" data-testid="stat-submits">
+            <div class="stat-label">{{ periodMetricLabel("提交次数") }}</div>
+            <div class="stat-value stat-value-lg num" data-testid="stat-submits">
               {{ nullableCountText(statistics.submits) }}
             </div>
           </div>
           <div class="metric">
-            <div class="m-t">活跃天数</div>
-            <div class="m-v num">{{ nullableCountText(statistics.active_days) }}</div>
-          </div>
-          <div class="metric">
-            <div class="m-t">最近提交</div>
-            <div class="m-v small">{{ formatMonthDayTime(statistics.last_submit_at) }}</div>
+            <div class="stat-label">活跃天数</div>
+            <div class="stat-value stat-value-lg num">
+              {{ nullableCountText(statistics.active_days) }}
+            </div>
           </div>
         </div>
+
+        <p class="meta">
+          <span class="stat-label">最近提交</span>
+          <span class="muted num">{{ formatMonthDayTime(statistics.last_submit_at) }}</span>
+        </p>
 
         <!-- 力扣「无流水」只在时间窗/明细处说明，不能把 null 显示成 0 -->
         <p v-if="note" class="note" data-testid="availability-note">{{ note }}</p>
@@ -109,59 +112,16 @@ const note = computed(() => availabilityNote(props.statistics?.availability, pla
 </script>
 
 <style scoped>
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.card-t {
-  font-size: 14px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.card-b {
-  padding: 16px;
+.metric {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 12px 16px;
-}
-.metric {
+  gap: 4px;
   min-width: 0;
 }
-.m-t {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.m-v {
-  margin-top: 4px;
-  font-size: 20px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.m-v.num {
-  font-variant-numeric: tabular-nums;
-}
-.m-v.small {
-  font-size: 13px;
-  font-weight: var(--fw-body);
-  color: var(--ink-2);
-}
-.note {
+.meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin: 0;
-  font-size: 12px;
-  color: var(--warn);
 }
 </style>

@@ -15,7 +15,7 @@
       <i class="sep" aria-hidden="true"></i>
       <span class="gap-cell" data-testid="leetcode-summary-delta" :data-delta="summary.delta">
         <span class="lb">近 24h</span>
-        <b class="up">{{ summary.deltaText }}</b>
+        <b class="up tone-ok">{{ summary.deltaText }}</b>
       </span>
     </template>
     <i class="sep" aria-hidden="true"></i>
@@ -57,10 +57,7 @@ defineProps<{ summary: LeetCodeSummary }>()
 .num {
   font-variant-numeric: tabular-nums;
 }
-.up {
-  color: var(--ok);
-  font-variant-numeric: tabular-nums;
-}
+
 .gap-cell {
   min-width: 0;
 }

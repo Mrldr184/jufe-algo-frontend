@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-mid">
     <NoPermission v-if="forbidden" description="当前账号无权查看该团队。" />
 
     <div v-else-if="notFound" class="card notfound">
@@ -14,10 +14,22 @@
 
     <template v-else-if="team">
       <PageHeader :crumbs="crumbs">
-        <AppButton v-if="canGovern" size="sm" data-testid="edit-team" @click="formOpen = true">
+        <AppButton
+          v-if="canGovern"
+          size="sm"
+          variant="primary"
+          data-testid="edit-team"
+          @click="formOpen = true"
+        >
           编辑资料
         </AppButton>
-        <AppButton v-if="canReview" size="sm" data-testid="review-link" @click="openReviewPage">
+        <AppButton
+          v-if="canReview"
+          size="sm"
+          variant="ghost"
+          data-testid="review-link"
+          @click="openReviewPage"
+        >
           审批申请<template v-if="reviewApplications.length"
             >（{{ reviewApplications.length }}）</template
           >
@@ -25,6 +37,7 @@
         <AppButton
           v-if="canGovern && memberCount > 1"
           size="sm"
+          variant="ghost"
           data-testid="transfer-team"
           @click="openTransfer()"
         >
@@ -33,13 +46,20 @@
         <AppButton
           v-if="canGovern"
           size="sm"
-          variant="danger"
+          variant="ghost"
+          class="text-danger"
           data-testid="disband-team"
           @click="disbandOpen = true"
         >
           解散团队
         </AppButton>
-        <AppButton v-if="canLeave" size="sm" data-testid="leave-team" @click="leaveOpen = true">
+        <AppButton
+          v-if="canLeave"
+          size="sm"
+          variant="ghost"
+          data-testid="leave-team"
+          @click="leaveOpen = true"
+        >
           退出团队
         </AppButton>
         <AppButton
@@ -61,6 +81,7 @@
         </AppButton>
         <AppButton
           size="sm"
+          variant="ghost"
           :disabled="loading || statsLoading"
           data-testid="refresh-team"
           @click="refresh"
@@ -74,7 +95,7 @@
         }}</span>
       </div>
 
-      <p v-if="pendingApplication && !teacher" class="notice">
+      <p v-if="pendingApplication && !teacher" class="note">
         入队申请待组长审批；申请中不占名额，通过后才正式入队。
       </p>
 
@@ -83,15 +104,23 @@
           <div class="card-t">团队概况</div>
           <div class="card-s">简介与队内公告由组长维护</div>
         </div>
-        <div class="card-b overview">
-          <div class="ov-block">
-            <div class="ov-k">简介</div>
-            <p class="ov-v" data-testid="team-intro">{{ team.intro || "未填写" }}</p>
-          </div>
-          <div class="ov-block">
-            <div class="ov-k">队内公告</div>
-            <p class="ov-v" data-testid="team-announcement">{{ team.announcement || "未填写" }}</p>
-          </div>
+        <div class="card-b">
+          <dl class="frows">
+            <div class="frow">
+              <dt class="lb">简介</dt>
+              <dd class="val">
+                <p class="ov-v" data-testid="team-intro">{{ team.intro || "未填写" }}</p>
+              </dd>
+            </div>
+            <div class="frow">
+              <dt class="lb">队内公告</dt>
+              <dd class="val">
+                <p class="ov-v" data-testid="team-announcement">
+                  {{ team.announcement || "未填写" }}
+                </p>
+              </dd>
+            </div>
+          </dl>
         </div>
       </div>
 
@@ -107,17 +136,15 @@
           <div class="card-t">成员</div>
           <div class="card-s">含队长最多 10 人 · 不展示学号与邮箱</div>
         </div>
-        <div class="card-b">
-          <TeamMemberTable
-            :rows="members"
-            :loading="loading"
-            :error="membersError"
-            :can-govern="canGovern"
-            @retry="refresh"
-            @kick="openKick"
-            @transfer="openTransfer"
-          />
-        </div>
+        <TeamMemberTable
+          :rows="members"
+          :loading="loading"
+          :error="membersError"
+          :can-govern="canGovern"
+          @retry="refresh"
+          @kick="openKick"
+          @transfer="openTransfer"
+        />
       </div>
 
       <div v-if="canReview" class="card">
@@ -125,18 +152,16 @@
           <div class="card-t">待审批申请</div>
           <div class="card-s">队伍满员时无法再通过申请</div>
         </div>
-        <div class="card-b">
-          <TeamApplicationsTable
-            mode="review"
-            :rows="reviewApplications"
-            :loading="reviewLoading"
-            :error="reviewError"
-            @retry="loadReview"
-            @approve="openApprove"
-            @reject="openReject"
-            @view-team="viewTeam"
-          />
-        </div>
+        <TeamApplicationsTable
+          mode="review"
+          :rows="reviewApplications"
+          :loading="reviewLoading"
+          :error="reviewError"
+          @retry="loadReview"
+          @approve="openApprove"
+          @reject="openReject"
+          @view-team="viewTeam"
+        />
       </div>
     </template>
 
@@ -504,12 +529,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1080px;
-}
 .notfound {
   padding: 24px 0;
 }
@@ -519,33 +538,8 @@ onMounted(() => {
   gap: 8px;
   flex-wrap: wrap;
 }
-.notice {
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card-2);
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.7;
-}
-.overview {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 12px;
-}
-.ov-k {
-  font-size: 12px;
-  font-weight: var(--fw-medium);
-  color: var(--ink-3);
-  margin-bottom: 4px;
-}
 .ov-v {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.8;
-  color: var(--ink-2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

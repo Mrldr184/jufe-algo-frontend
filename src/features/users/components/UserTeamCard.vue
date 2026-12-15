@@ -13,22 +13,22 @@
         @retry="reload"
       />
       <p v-else-if="!team" class="muted" data-testid="user-team-empty">暂无团队</p>
-      <dl v-else class="kv">
-        <div class="row">
-          <dt>团队</dt>
-          <dd>
+      <dl v-else class="frows">
+        <div class="frow">
+          <dt class="lb">团队</dt>
+          <dd class="val">
             <RouterLink :to="'/teams/' + team.id" data-testid="user-team-link">
               {{ team.name }}
             </RouterLink>
           </dd>
         </div>
-        <div class="row">
-          <dt>角色</dt>
-          <dd>{{ userTeamRoleLabel(team.role) }}</dd>
+        <div class="frow">
+          <dt class="lb">角色</dt>
+          <dd class="val">{{ userTeamRoleLabel(team.role) }}</dd>
         </div>
-        <div class="row">
-          <dt>加入时间</dt>
-          <dd>{{ formatMonthDayTime(team.joined_at) }}</dd>
+        <div class="frow">
+          <dt class="lb">加入时间</dt>
+          <dd class="val">{{ formatMonthDayTime(team.joined_at) }}</dd>
         </div>
       </dl>
     </div>
@@ -67,56 +67,3 @@ watch(
 
 onMounted(reload)
 </script>
-
-<style scoped>
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.card-t {
-  font-size: 14px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.card-b {
-  padding: 16px;
-}
-.kv {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 8px 16px;
-  font-size: 13px;
-}
-.row {
-  display: flex;
-  gap: 8px;
-}
-.row dt {
-  color: var(--ink-3);
-  min-width: 56px;
-}
-.row dd {
-  margin: 0;
-  color: var(--ink);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.kv a {
-  color: var(--accent);
-}
-.muted {
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink-3);
-}
-</style>

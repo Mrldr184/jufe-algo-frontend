@@ -12,37 +12,42 @@
           <span>当前密码</span>
           <input
             v-model="currentPassword"
+            class="inp"
             name="current_password"
             type="password"
             autocomplete="current-password"
             data-testid="password-current"
             :disabled="submitting"
           />
-          <em v-if="fieldError.currentPassword" class="err">{{ fieldError.currentPassword }}</em>
+          <span v-if="fieldError.currentPassword" class="note-bad">{{
+            fieldError.currentPassword
+          }}</span>
         </label>
         <label class="fld">
           <span>新密码（10..128 位）</span>
           <input
             v-model="newPassword"
+            class="inp"
             name="new_password"
             type="password"
             autocomplete="new-password"
             data-testid="password-new"
             :disabled="submitting"
           />
-          <em v-if="fieldError.newPassword" class="err">{{ fieldError.newPassword }}</em>
+          <span v-if="fieldError.newPassword" class="note-bad">{{ fieldError.newPassword }}</span>
         </label>
         <label class="fld">
           <span>确认新密码</span>
           <input
             v-model="confirm"
+            class="inp"
             name="confirm_password"
             type="password"
             autocomplete="new-password"
             data-testid="password-confirm"
             :disabled="submitting"
           />
-          <em v-if="fieldError.confirm" class="err">{{ fieldError.confirm }}</em>
+          <span v-if="fieldError.confirm" class="note-bad">{{ fieldError.confirm }}</span>
         </label>
         <div class="actions">
           <AppButton variant="primary" type="submit" :disabled="submitting">
@@ -109,54 +114,16 @@ const submit = async (): Promise<void> => {
 </script>
 
 <style scoped>
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.card-t {
-  font-size: 14px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.card-b {
-  padding: 16px;
-}
 .form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-  align-items: end;
-}
-.fld {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
 }
-.fld input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-.err {
-  color: var(--bad);
-  font-size: 12px;
-  font-style: normal;
+.form .fld {
+  flex: 1 1 240px;
+  max-width: 320px;
+  min-width: 0;
 }
 .actions {
   display: flex;

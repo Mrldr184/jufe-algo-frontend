@@ -11,6 +11,9 @@
   >
     <template #cell-title="{ row }">
       <LongText :text="String(row.title ?? '')" block />
+      <span class="cell-sub only-640">
+        {{ taskStatusText(asTask(row).status) }} · {{ targetsText(asTask(row)) }}
+      </span>
     </template>
     <template v-if="admin" #cell-creator="{ row }">
       <LongText :text="creatorText(asTask(row))" block />
@@ -112,15 +115,15 @@ defineEmits<{
 const auth = useAuthStore()
 
 const columns = computed<TableColumn[]>(() => {
-  const list: TableColumn[] = [{ key: "title", title: "标题" }]
-  if (props.admin) list.push({ key: "creator", title: "创建者" })
+  const list: TableColumn[] = [{ key: "title", title: "标题", primary: true }]
+  if (props.admin) list.push({ key: "creator", title: "创建者", width: "140px", hide: "640" })
   list.push(
-    { key: "targets", title: "布置对象" },
-    { key: "itemCount", title: "题项", align: "right" },
-    { key: "due", title: "截止时间" },
-    { key: "status", title: "状态" },
-    { key: "mine", title: "我的完成" },
-    { key: "actions", title: "操作", align: "right" },
+    { key: "targets", title: "布置对象", width: "196px", hide: "640" },
+    { key: "itemCount", title: "题项", align: "right", width: "64px", hide: "640" },
+    { key: "due", title: "截止时间", width: "144px", hide: "640" },
+    { key: "status", title: "状态", width: "88px", hide: "640" },
+    { key: "mine", title: "我的完成", width: "92px" },
+    { key: "actions", title: "操作", align: "right", width: "72px" },
   )
   return list
 })
@@ -159,5 +162,8 @@ const creatorText = (task: Task): string => {
 }
 .due.expired {
   color: var(--warn);
+}
+:deep(.table) {
+  table-layout: fixed;
 }
 </style>

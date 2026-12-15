@@ -24,42 +24,56 @@
     <LoadingState v-else-if="userLoading && !user" title="正在读取用户资料" />
 
     <template v-else-if="user">
-      <div class="grid">
+      <div class="grid-even2">
         <section class="card" data-testid="user-profile-card">
           <div class="card-h">
             <div class="card-t">资料</div>
             <div class="card-s">公开资料</div>
           </div>
           <div class="card-b">
-            <dl class="kv">
-              <dt>用户名</dt>
-              <dd><LongText :text="user.username" /></dd>
-              <dt>姓名</dt>
-              <dd><LongText :text="user.name" /></dd>
-              <dt>角色</dt>
-              <dd>{{ roleText }}</dd>
-              <dt>状态</dt>
-              <dd>{{ statusText }}</dd>
-              <dt>行政班</dt>
-              <dd>
-                <RouterLink v-if="user.admin_class" :to="'/classes/' + user.admin_class.id">
-                  {{ user.admin_class.name }}
-                </RouterLink>
-                <span v-else class="muted">暂无信息</span>
-              </dd>
-              <dt>选课班</dt>
-              <dd>
-                <RouterLink v-if="user.elective_class" :to="'/classes/' + user.elective_class.id">
-                  {{ user.elective_class.name }}
-                </RouterLink>
-                <span v-else class="muted">暂无信息</span>
-              </dd>
-              <template v-if="showStudentId">
-                <dt>学号</dt>
-                <dd class="num">{{ user.student_id || "—" }}</dd>
-              </template>
-              <dt>加入时间</dt>
-              <dd class="num">{{ createdText }}</dd>
+            <dl class="frows">
+              <div class="frow">
+                <dt class="lb">用户名</dt>
+                <dd class="val"><LongText :text="user.username" /></dd>
+              </div>
+              <div class="frow">
+                <dt class="lb">姓名</dt>
+                <dd class="val"><LongText :text="user.name" /></dd>
+              </div>
+              <div class="frow">
+                <dt class="lb">角色</dt>
+                <dd class="val">{{ roleText }}</dd>
+              </div>
+              <div class="frow">
+                <dt class="lb">状态</dt>
+                <dd class="val">{{ statusText }}</dd>
+              </div>
+              <div class="frow">
+                <dt class="lb">行政班</dt>
+                <dd class="val">
+                  <RouterLink v-if="user.admin_class" :to="'/classes/' + user.admin_class.id">
+                    {{ user.admin_class.name }}
+                  </RouterLink>
+                  <span v-else class="muted">暂无信息</span>
+                </dd>
+              </div>
+              <div class="frow">
+                <dt class="lb">选课班</dt>
+                <dd class="val">
+                  <RouterLink v-if="user.elective_class" :to="'/classes/' + user.elective_class.id">
+                    {{ user.elective_class.name }}
+                  </RouterLink>
+                  <span v-else class="muted">暂无信息</span>
+                </dd>
+              </div>
+              <div v-if="showStudentId" class="frow">
+                <dt class="lb">学号</dt>
+                <dd class="val num">{{ user.student_id || "—" }}</dd>
+              </div>
+              <div class="frow">
+                <dt class="lb">加入时间</dt>
+                <dd class="val num">{{ createdText }}</dd>
+              </div>
             </dl>
           </div>
         </section>
@@ -101,30 +115,30 @@
             :height="90"
           />
           <dl v-else-if="classStats" class="kpis">
-            <div class="kpi">
-              <dt>成员</dt>
-              <dd class="num">{{ classStats.member_count }}</dd>
+            <div class="kpi stat-tile">
+              <dt class="stat-label">成员</dt>
+              <dd class="stat-value stat-value-lg num">{{ classStats.member_count }}</dd>
             </div>
-            <div class="kpi">
-              <dt>已解决题数</dt>
-              <dd class="num">{{ classStats.total_ac }}</dd>
+            <div class="kpi stat-tile">
+              <dt class="stat-label">已解决题数</dt>
+              <dd class="stat-value stat-value-lg num">{{ classStats.total_ac }}</dd>
             </div>
-            <div class="kpi">
-              <dt>本周已解决</dt>
-              <dd class="num">{{ classStats.week_ac }}</dd>
+            <div class="kpi stat-tile">
+              <dt class="stat-label">本周已解决</dt>
+              <dd class="stat-value stat-value-lg num">{{ classStats.week_ac }}</dd>
             </div>
-            <div class="kpi">
-              <dt>人均已解决</dt>
-              <dd class="num">{{ classAvgText }}</dd>
+            <div class="kpi stat-tile">
+              <dt class="stat-label">人均已解决</dt>
+              <dd class="stat-value stat-value-lg num">{{ classAvgText }}</dd>
             </div>
-            <div class="kpi">
-              <dt>本周活跃</dt>
-              <dd class="num">{{ classStats.active_members ?? "—" }}</dd>
+            <div class="kpi stat-tile">
+              <dt class="stat-label">本周活跃</dt>
+              <dd class="stat-value stat-value-lg num">{{ classStats.active_members ?? "—" }}</dd>
             </div>
           </dl>
           <RouterLink
             v-if="user.admin_class"
-            class="more-link"
+            class="link more-link"
             :to="'/classes/' + user.admin_class.id"
           >
             查看班级成员榜与每日 AC →
@@ -270,73 +284,30 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1200px;
-}
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-.kv {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  gap: 8px 12px;
-  margin: 0;
-  font-size: 13px;
-}
-.kv dt {
-  color: var(--ink-3);
-}
-.kv dd {
-  margin: 0;
-  min-width: 0;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-.kv a {
-  color: var(--accent);
-}
 .kpis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
   margin: 0;
 }
-.kpi dt {
-  font-size: 12px;
-  color: var(--ink-3);
+.kpi {
+  margin: 0;
 }
 .kpi dd {
   margin: 4px 0 0;
-  font-size: 18px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
 }
 .more-link {
   display: inline-block;
   margin-top: 12px;
-  font-size: 12px;
-  color: var(--accent);
-}
-.muted {
-  margin: 0 0 12px;
-  font-size: 12px;
-  color: var(--ink-3);
-  overflow-wrap: anywhere;
 }
 @media (max-width: 1024px) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
+  .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 640px) {
-  .kv {
-    grid-template-columns: 72px minmax(0, 1fr);
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

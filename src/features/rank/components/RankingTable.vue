@@ -13,10 +13,11 @@
       <slot name="empty" />
     </template>
     <template #cell-rank="{ row }">
-      <span class="rank">{{ nullableCountText(row.rank as number | null | undefined) }}</span>
+      <span>{{ nullableCountText(row.rank as number | null | undefined) }}</span>
     </template>
     <template #cell-name="{ row }">
       <LongText :text="String(row.name ?? '') || String(row.username ?? '')" />
+      <span class="cell-sub only-640">{{ nameSubOf(row) }}</span>
     </template>
     <template #cell-class="{ row }">
       <LongText :text="String(row.class_name ?? '') || '—'" />
@@ -61,27 +62,26 @@ withDefaults(
 defineEmits<{ retry: [] }>()
 
 const columns: TableColumn[] = [
-  { key: "rank", title: "名次", align: "right" },
-  { key: "name", title: "姓名" },
-  { key: "class", title: "班级" },
-  { key: "team", title: "团队" },
-  { key: "score", title: RANK_SCORE_TITLE, align: "right" },
-  { key: "week", title: "本周", align: "right" },
-  { key: "last", title: "最近提交" },
+  { key: "rank", title: "名次", align: "right", width: "48px" },
+  { key: "name", title: "姓名", primary: true },
+  { key: "class", title: "班级", hide: "640" },
+  { key: "team", title: "团队", hide: "640" },
+  { key: "score", title: RANK_SCORE_TITLE, align: "right", width: "120px" },
+  { key: "week", title: "本周", align: "right", hide: "640" },
+  { key: "last", title: "最近提交", hide: "640" },
 ]
+
+/** 窄屏主列次行：班级 / 团队（桌面仍是独立列） */
+const nameSubOf = (row: Record<string, unknown>): string => {
+  const values = [row.class_name, row.team_name].filter(Boolean).join(" · ")
+  return values || "—"
+}
 </script>
 
 <style scoped>
-.rank {
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--fw-num);
-  color: var(--ink);
-}
-.num {
-  font-variant-numeric: tabular-nums;
-}
-.muted {
-  color: var(--ink-3);
-  font-size: 12px;
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

@@ -12,7 +12,10 @@
           <th
             v-for="col in columns"
             :key="col.key"
-            :class="{ num: col.align === 'right', 'cell-num': col.align === 'right' }"
+            :class="[
+              { num: col.align === 'right', 'cell-num': col.align === 'right' },
+              col.hide ? 'hide-' + col.hide : undefined,
+            ]"
             :style="col.width ? { width: col.width } : undefined"
             scope="col"
             data-testid="data-header"
@@ -49,11 +52,14 @@
           <td
             v-for="col in columns"
             :key="col.key"
-            :class="{
-              num: col.align === 'right',
-              'cell-num': col.align === 'right',
-              'cell-main': col.primary,
-            }"
+            :class="[
+              {
+                num: col.align === 'right',
+                'cell-num': col.align === 'right',
+                'cell-main': col.primary,
+              },
+              col.hide ? 'hide-' + col.hide : undefined,
+            ]"
             data-testid="data-cell"
           >
             <slot :name="'cell-' + col.key" :row="row" :value="row[col.key]" :index="index">
@@ -86,6 +92,8 @@ export interface TableColumn {
   align?: "left" | "right"
   /** 主标识列（姓名 / 队名 / 题名）：15px --ink，移动端优先保留 */
   primary?: boolean
+  /** 视口以下隐藏该列（配合主列内的次行保留关键信息） */
+  hide?: "1200" | "1024" | "860" | "640" | "480"
   width?: string
 }
 

@@ -161,8 +161,9 @@ const orgText = (member: TaskProgressMember): string => {
 /* 限高滚动容器：横向滚动条常驻可视区底部，不用滚到成员表末尾才出现 */
 .member-count {
   margin: 4px 0 8px;
-  font-size: 12px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
 }
 .table-wrap {
   width: 100%;
@@ -175,33 +176,37 @@ const orgText = (member: TaskProgressMember): string => {
   /* separate：collapse 下 sticky 表头的边框会随滚动消失 */
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .progress-table th,
 .progress-table td {
-  height: 40px;
   padding: 0 12px;
   border-bottom: 1px solid var(--line-soft);
   text-align: left;
   color: var(--ink-2);
   white-space: nowrap;
 }
+.progress-table th {
+  height: var(--th-h);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
+  background: var(--card-2);
+  border-bottom-color: var(--line);
+}
+.progress-table td {
+  height: var(--row-h);
+  line-height: var(--lh-sm);
+}
 /* 表头吸顶 */
 .progress-table thead th {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--bg-2);
-  font-weight: var(--fw-medium);
-  color: var(--ink-3);
-  border-bottom-color: var(--line);
 }
 /* 数据格自带不透明底色：粘性单元格滚过内容时不透底，底色全走主题变量 */
 .progress-table tbody td {
   background: var(--card);
-}
-.progress-table tbody tr:nth-child(even) td {
-  background: var(--bg-2);
 }
 .progress-table tbody tr:hover td {
   background: var(--card-2);
@@ -237,8 +242,7 @@ const orgText = (member: TaskProgressMember): string => {
   vertical-align: bottom;
 }
 .muted {
-  color: var(--ink-3);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .mark {
   display: inline-block;
@@ -264,7 +268,5 @@ const orgText = (member: TaskProgressMember): string => {
 }
 .note {
   margin: 12px 0 0;
-  font-size: 12px;
-  color: var(--ink-3);
 }
 </style>

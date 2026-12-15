@@ -336,6 +336,68 @@ select {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.cell-sub {
+  display: block;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: 18px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-foot {
+  padding: 12px var(--pad-card-x);
+  min-width: 0;
+}
+.stat-tile {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-ctl);
+  background: var(--card-2);
+}
+.progress {
+  display: block;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+  overflow: hidden;
+}
+.progress-bar {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+}
+.stat-label {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+}
+.stat-value {
+  font-size: var(--fs-xl);
+  line-height: var(--lh-xl);
+  font-weight: var(--fw-bold);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.stat-value-lg {
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-3xl);
+}
+.row-link {
+  color: inherit;
+  text-decoration: none;
+}
+.text-danger {
+  color: var(--bad) !important;
+}
+.app-button.text-danger:hover:not(:disabled) {
+  color: var(--bad) !important;
+  background: var(--bad-soft);
+  border-color: transparent;
+}
 
 /* ---- 卡片 ---- */
 .card {
@@ -498,10 +560,12 @@ select {
   color: var(--ink-2);
 }
 .pdot {
+  display: inline-block;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   flex: none;
+  vertical-align: middle;
   background: var(--ink-3);
 }
 .pdot[data-platform="AtCoder"] {
@@ -766,6 +830,22 @@ select {
   color: var(--ink-2);
   line-height: var(--lh-xs);
   padding: 8px 0 0;
+}
+.note-bad {
+  font-size: var(--fs-xs);
+  color: var(--bad);
+  line-height: var(--lh-xs);
+}
+.banner-warn {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--warn);
+  border-radius: var(--r-card);
+  background: var(--card);
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-medium);
 }
 .foot-note {
   font-size: var(--fs-xs);
@@ -1074,12 +1154,17 @@ select {
 .form {
   padding: 0 16px 12px;
 }
+.frows {
+  margin: 0;
+}
 .frow {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
   align-items: center;
   gap: 16px;
-  height: 48px;
+  min-height: 48px;
+  height: auto;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line-soft);
   font-size: var(--fs-base);
   line-height: 22px;
@@ -1096,8 +1181,9 @@ select {
 }
 .frow .val {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-width: 0;
 }
 .hint {
@@ -1320,6 +1406,75 @@ select {
   line-height: var(--lh-xl);
 }
 
+/* ---- 月度趋势图（训练页 / 只用 --accent 单色） ---- */
+.chart {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.chart-axis {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 40px;
+  height: 140px;
+  padding-top: 20px;
+  text-align: right;
+  font-size: var(--fs-2xs);
+  line-height: 16px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.chart-body {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  padding-bottom: 4px;
+  overflow-x: auto;
+}
+.chart-col {
+  flex: 1 1 0;
+  min-width: 32px;
+  max-width: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.chart-value {
+  font-size: var(--fs-2xs);
+  line-height: 16px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.chart-track {
+  width: 100%;
+  max-width: 32px;
+  height: 120px;
+  display: flex;
+  align-items: flex-end;
+  border-radius: var(--r-ctl);
+  background: var(--card-2);
+  overflow: hidden;
+}
+.chart-bar {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: var(--r-ctl) var(--r-ctl) 0 0;
+  background: var(--accent);
+}
+.chart-label {
+  font-size: var(--fs-2xs);
+  line-height: 16px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
 /* ---- 训练页 ---- */
 .rate {
   padding: 4px 16px 12px;
@@ -1408,6 +1563,23 @@ select {
 }
 .inp::placeholder {
   color: var(--ink-3);
+}
+select {
+  height: var(--ctl-h-md);
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: var(--lh-sm);
+  outline: 0;
+}
+select:focus {
+  border-color: var(--accent);
 }
 .inp:focus {
   border-color: var(--accent);
@@ -1552,7 +1724,8 @@ select {
     padding: 0 var(--pad-card-x) 12px;
   }
   .inp,
-  .oj-input {
+  .oj-input,
+  select {
     font-size: 16px;
   }
   .heat-card {

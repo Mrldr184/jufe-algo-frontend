@@ -27,13 +27,22 @@
 
     <template v-else-if="task">
       <PageHeader :crumbs="crumbs">
-        <AppButton size="sm" data-testid="task-back" @click="goList">返回列表</AppButton>
-        <AppButton v-if="canEdit" size="sm" data-testid="task-edit" @click="goEdit">
+        <AppButton size="sm" variant="ghost" data-testid="task-back" @click="goList">
+          返回列表
+        </AppButton>
+        <AppButton
+          v-if="canEdit"
+          size="sm"
+          variant="primary"
+          data-testid="task-edit"
+          @click="goEdit"
+        >
           编辑（归档后新建）
         </AppButton>
         <AppButton
           v-if="canArchive"
           size="sm"
+          variant="ghost"
           data-testid="task-archive"
           @click="archiveOpen = true"
         >
@@ -42,7 +51,8 @@
         <AppButton
           v-if="canDelete"
           size="sm"
-          variant="danger"
+          variant="ghost"
+          class="text-danger"
           data-testid="task-delete"
           @click="deleteOpen = true"
         >
@@ -56,10 +66,41 @@
         <span v-if="isTaskExpired(task)" class="st bad">已过期（可补操作）</span>
       </div>
 
-      <p v-if="isArchived" class="archived-note" data-testid="task-archived-note">
+      <div class="card" data-testid="task-summary">
+        <div class="card-b">
+          <div class="summary">
+            <div class="summary-metric">
+              <span class="stat-label">我的完成</span>
+              <span class="stat-value num" data-testid="task-my-completion">
+                {{ myDoneCount }} / {{ task.item_count }}
+              </span>
+            </div>
+            <div class="summary-metric">
+              <span class="stat-label">布置对象</span>
+              <span class="stat-value num">{{ task.targets.length }} 个</span>
+            </div>
+            <div class="summary-metric">
+              <span class="stat-label">截止时间</span>
+              <span class="cell-sub num">{{ formatTaskDateTime(task.due_at) }}</span>
+            </div>
+          </div>
+          <span
+            class="progress summary-progress"
+            role="progressbar"
+            aria-label="我的完成进度"
+            :aria-valuenow="myDoneCount"
+            aria-valuemin="0"
+            :aria-valuemax="task.items.length"
+          >
+            <span class="progress-bar" :style="{ width: myDonePercent + '%' }"></span>
+          </span>
+        </div>
+      </div>
+
+      <p v-if="isArchived" class="demo-note" data-testid="task-archived-note">
         任务已归档：以下数据来自归档快照（只读），不可再修改、人工确认或撤销。
       </p>
-      <p v-else-if="isTaskExpired(task)" class="expired-note" data-testid="task-expired-note">
+      <p v-else-if="isTaskExpired(task)" class="note" data-testid="task-expired-note">
         已过期但可补操作：指定题仍按是否已解决判定；计题数窗口固定为 [开始时间, 截止时间)， 过期后新
         AC 不再计入；人工题仍可由 staff 补确认。
       </p>
@@ -76,7 +117,7 @@
             <span
               v-for="target in task.targets"
               :key="target.type + ':' + target.target_id"
-              class="chip"
+              class="me-tag"
             >
               {{ TASK_TARGET_TYPE_TEXT[target.type] }}·{{ targetLabel(target) }}
             </span>
@@ -93,23 +134,29 @@
           </div>
         </div>
         <div class="card-b">
-          <ul class="item-list">
-            <li
-              v-for="(view, index) in itemViews"
-              :key="view.item.id"
-              class="item-row"
-              data-testid="task-item"
-            >
-              <span class="item-index" aria-hidden="true">{{ index + 1 }}</span>
-              <span class="item-type">{{ TASK_ITEM_TYPE_TEXT[view.item.type] }}</span>
-              <span class="item-label">
-                <LongText :text="view.label" block />
-              </span>
-              <span class="st" :class="sourceTone(view.source)" data-testid="task-item-source">
-                {{ TASK_SOURCE_TEXT[view.source] }}
-              </span>
-            </li>
-          </ul>
+          <div v-for="group in groupedItemViews" :key="group.type" class="item-group">
+            <h3 class="item-group-title card-t">{{ group.label }}</h3>
+            <ul class="item-list">
+              <li
+                v-for="entry in group.rows"
+                :key="entry.view.item.id"
+                class="item-row"
+                data-testid="task-item"
+              >
+                <span class="item-index muted num" aria-hidden="true">{{ entry.index + 1 }}</span>
+                <span class="item-label">
+                  <LongText :text="entry.view.label" block />
+                </span>
+                <span
+                  class="st"
+                  :class="sourceTone(entry.view.source)"
+                  data-testid="task-item-source"
+                >
+                  {{ TASK_SOURCE_TEXT[entry.view.source] }}
+                </span>
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
 
@@ -240,6 +287,24 @@ const archiveOpen = ref(false)
 const archiveBusy = ref(false)
 const deleteOpen = ref(false)
 
+/** 首屏概要：我已完成题项数 / 进度条（只用既有 itemViews，不新增请求） */
+const myDoneCount = computed(() => itemViews.value.filter((view) => view.done).length)
+const myDonePercent = computed(() =>
+  itemViews.value.length === 0 ? 0 : Math.round((myDoneCount.value / itemViews.value.length) * 100),
+)
+
+/** 题项按类型分组：指定题 / 计题数 / 人工题；组内保持原顺序，序号仍按全局顺序 */
+const groupedItemViews = computed(() => {
+  const indexed = itemViews.value.map((view, index) => ({ view, index }))
+  return (["PROBLEM", "COUNT", "MANUAL"] as const)
+    .map((type) => ({
+      type,
+      label: TASK_ITEM_TYPE_TEXT[type],
+      rows: indexed.filter((entry) => entry.view.item.type === type),
+    }))
+    .filter((group) => group.rows.length > 0)
+})
+
 const creatorText = computed(() => {
   const current = task.value
   if (!current) return "—"
@@ -301,61 +366,41 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
 .title-row {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
 }
-.card-b {
-  padding: 16px;
+.summary-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
-.archived-note,
-.expired-note {
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card-2);
-  color: var(--ink-3);
-  font-size: 12px;
-}
-.expired-note {
-  border-color: color-mix(in srgb, var(--warn) 35%, var(--line));
-  color: var(--warn);
+.summary-progress {
+  margin-top: 12px;
 }
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.chip {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: var(--r-pill);
-  background: var(--card-2);
-  color: var(--ink-2);
-  font-size: 12px;
-}
 .desc {
   margin: 12px 0 0;
-  color: var(--ink-2);
-  font-size: 13px;
-  line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.item-group + .item-group {
+  margin-top: 16px;
+}
+.item-group-title {
+  margin: 0 0 4px;
 }
 .item-list {
   margin: 0;
@@ -365,7 +410,6 @@ onMounted(() => {
   grid-template-columns: minmax(0, 1fr);
   column-gap: 24px;
 }
-/* 宽屏两列：24 题一屏可见，序号保留题目顺序；窄屏单列 */
 @media (min-width: 1025px) {
   .item-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -376,10 +420,8 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
   border-bottom: 1px solid var(--line-soft);
-  font-size: 13px;
-  color: var(--ink-2);
 }
 .item-row:last-child {
   border-bottom: 0;
@@ -387,23 +429,10 @@ onMounted(() => {
 .item-index {
   flex: none;
   min-width: 18px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
   text-align: right;
-  color: var(--ink-3);
-}
-.item-type {
-  flex: none;
-  min-width: 48px;
-  font-size: 12px;
-  color: var(--ink-3);
 }
 .item-label {
   flex: 1 1 auto;
   min-width: 0;
-}
-.muted {
-  color: var(--ink-3);
-  font-size: 12px;
 }
 </style>

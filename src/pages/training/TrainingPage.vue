@@ -41,17 +41,25 @@
           icon="inbox"
         />
         <template v-else>
-          <div class="bars" role="group" tabindex="0" :aria-label="'月度提交趋势（可横向滚动）'">
-            <div v-for="month in trend" :key="month.key" class="bar-col">
-              <div class="bar-track">
-                <span
-                  class="bar"
-                  :style="{ height: barHeight(month.submits) }"
-                  :title="month.label + '：' + month.submits + ' 次提交'"
-                  aria-hidden="true"
-                ></span>
+          <div class="chart">
+            <div class="chart-axis" aria-hidden="true">
+              <span>{{ maxSubmits }}</span>
+              <span>{{ axisMid }}</span>
+              <span>0</span>
+            </div>
+            <div class="chart-body" role="group" tabindex="0" aria-label="月度提交趋势">
+              <div v-for="month in trend" :key="month.key" class="chart-col">
+                <span class="chart-value">{{ month.submits }}</span>
+                <div class="chart-track">
+                  <span
+                    class="chart-bar bar"
+                    :style="{ height: barHeight(month.submits) }"
+                    :title="month.label + '：' + month.submits + ' 次提交'"
+                    aria-hidden="true"
+                  ></span>
+                </div>
+                <span class="chart-label" :title="month.label">{{ month.short }}</span>
               </div>
-              <span class="bar-label" :title="month.label">{{ month.short }}</span>
             </div>
           </div>
           <p class="note" data-testid="training-trend-note" :data-total-submits="totalSubmits">
@@ -152,6 +160,8 @@ const trend = computed<TrendMonth[]>(() => {
 })
 
 const maxSubmits = computed(() => Math.max(1, ...trend.value.map((item) => item.submits)))
+/** y 轴中点刻度：向上取整，刻度值不出现小数 */
+const axisMid = computed(() => Math.ceil(maxSubmits.value / 2))
 /** 0 次提交就是没有柱；最小值只兜住「有提交但太矮」的月份，不能给空月份画一根假柱 */
 const barHeight = (submits: number): string => {
   if (submits <= 0) return "0%"
@@ -173,65 +183,12 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1200px;
-}
-.bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  min-height: 160px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-.bar-col {
-  flex: 1 0 40px;
-  min-width: 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-.bar-track {
-  width: 100%;
-  height: 132px;
-  display: flex;
-  align-items: flex-end;
-  border-radius: var(--r-ctl);
-  background: var(--card-2);
-  overflow: hidden;
-}
-.bar {
-  display: block;
-  width: 100%;
-  min-height: 2px;
-  border-radius: var(--r-ctl) var(--r-ctl) 0 0;
-  background: var(--accent);
-}
-.bar-label {
-  font-size: 12px;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-.note {
-  margin: 12px 0 0;
-  font-size: 12px;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
+.chart {
+  margin-top: 4px;
 }
 @media (max-width: 640px) {
-  .bars {
+  .chart-body {
     gap: 4px;
-  }
-  .bar-col {
-    flex-basis: 32px;
-    min-width: 32px;
-  }
-  .bar-track {
-    height: 104px;
   }
 }
 </style>

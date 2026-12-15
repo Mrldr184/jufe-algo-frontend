@@ -25,14 +25,18 @@
         <span v-if="row.my_role" class="me-tag">我的团队</span>
         <span v-if="row.status === 'DISBANDED'" class="st none">已解散</span>
       </div>
-      <div class="leader-line muted">
+      <div class="leader-line cell-sub">
         组长 {{ leaderNameOf(row) }}
         <template v-if="row.my_role"> · {{ teamMyRoleLabel(row.my_role) }}</template>
         <template v-else-if="pendingOf(row)"> · 申请待审批</template>
+        <span class="member-mobile"> · 成员 {{ teamMemberCountText(row.member_count) }}</span>
       </div>
     </template>
     <template #cell-members="{ row }">
       <span class="num">{{ teamMemberCountText(row.member_count) }}</span>
+      <span class="progress member-progress">
+        <span class="progress-bar" :style="{ width: memberPercent(row.member_count) + '%' }"></span>
+      </span>
     </template>
     <template #cell-status="{ row }">
       <span class="st" :class="teamStatusClass(row.status)">{{ teamStatusLabel(row.status) }}</span>
@@ -62,6 +66,7 @@
         <AppButton
           v-if="pendingOf(row)"
           size="sm"
+          variant="ghost"
           data-testid="withdraw-application"
           @click="$emit('withdraw', asTeam(row))"
         >
@@ -122,12 +127,18 @@ defineEmits<{
 }>()
 
 const columns: TableColumn[] = [
-  { key: "name", title: "团队" },
-  { key: "members", title: "成员", align: "right", width: "96px" },
-  { key: "status", title: "状态", width: "88px" },
-  { key: "created", title: "创建时间", width: "120px" },
-  { key: "actions", title: "操作", align: "right", width: "200px" },
+  { key: "name", title: "团队", primary: true },
+  { key: "members", title: "成员", align: "right", width: "88px", hide: "640" },
+  { key: "status", title: "状态", width: "88px", hide: "640" },
+  { key: "created", title: "创建时间", width: "120px", hide: "640" },
+  { key: "actions", title: "操作", align: "right", width: "156px" },
 ]
+
+const memberPercent = (value: unknown): number => {
+  const count = Number(value)
+  if (!Number.isFinite(count)) return 0
+  return Math.min(100, Math.max(0, Math.round((count / 10) * 100)))
+}
 
 const leaderNameOf = (row: Record<string, unknown>): string => {
   const leader = row.leader as { name?: string } | null | undefined
@@ -149,13 +160,24 @@ const tableRows = computed(() => props.rows as unknown as Record<string, unknown
   gap: 6px;
   min-width: 0;
 }
-.leader-line {
-  font-size: var(--fs-xs);
-  line-height: 18px;
-}
 .acts {
   display: flex;
   justify-content: flex-end;
   gap: 4px;
+}
+.member-progress {
+  width: 56px;
+  margin-top: 4px;
+}
+.member-mobile {
+  display: none;
+}
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
+  .member-mobile {
+    display: inline;
+  }
 }
 </style>

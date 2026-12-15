@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-mid">
     <PageHeader :crumbs="crumbs">
       <AppButton size="sm" :disabled="loading" data-testid="refresh-applications" @click="refresh">
         刷新
@@ -27,10 +27,10 @@
       </button>
     </div>
 
-    <p v-if="scope === 'REVIEW' && !teacher" class="notice">
+    <p v-if="scope === 'REVIEW' && !teacher" class="note">
       仅展示待你审批的申请：组长看本队，管理员看全部。队伍满员时无法再通过申请。
     </p>
-    <p v-else class="notice">
+    <p v-else class="note">
       申请被通过 / 拒绝后，红点按「已处理未读」计数；打开本页会自动标记已读。
     </p>
 
@@ -41,19 +41,19 @@
         <div class="card-t">{{ scope === "REVIEW" ? "待我审批" : "我的申请" }}</div>
         <div class="card-s">按申请时间倒序</div>
       </div>
-      <div class="card-b">
-        <TeamApplicationsTable
-          :rows="rows"
-          :mode="scope === 'REVIEW' ? 'review' : 'mine'"
-          :loading="loading"
-          :error="errorText"
-          @retry="refresh"
-          @withdraw="openWithdraw"
-          @approve="openApprove"
-          @reject="openReject"
-          @mark-viewed="markViewed"
-          @view-team="viewTeam"
-        />
+      <TeamApplicationsTable
+        :rows="rows"
+        :mode="scope === 'REVIEW' ? 'review' : 'mine'"
+        :loading="loading"
+        :error="errorText"
+        @retry="refresh"
+        @withdraw="openWithdraw"
+        @approve="openApprove"
+        @reject="openReject"
+        @mark-viewed="markViewed"
+        @view-team="viewTeam"
+      />
+      <div class="card-foot">
         <CursorPager
           :has-prev="hasPrev"
           :has-next="hasNext"
@@ -238,22 +238,3 @@ onMounted(async () => {
   if (ok && initialScope === "MINE") void markProcessedViewed()
 })
 </script>
-
-<style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1080px;
-}
-.notice {
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card-2);
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.7;
-}
-</style>

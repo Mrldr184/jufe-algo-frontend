@@ -17,27 +17,27 @@
         @retry="$emit('retry')"
       />
       <template v-else-if="statistics">
-        <div class="summary">
+        <div class="summary grid-even4">
           <div class="metric">
-            <span class="lb">完成人数</span>
-            <span class="v num">{{ statistics.done_members }}</span>
+            <span class="stat-label">完成人数</span>
+            <span class="stat-value stat-value-lg num">{{ statistics.done_members }}</span>
           </div>
           <div class="metric">
-            <span class="lb">成员总数</span>
-            <span class="v num">{{ statistics.total_members }}</span>
+            <span class="stat-label">成员总数</span>
+            <span class="stat-value stat-value-lg num">{{ statistics.total_members }}</span>
           </div>
           <div class="metric">
-            <span class="lb">完成率</span>
-            <span class="v num" data-testid="task-stats-completion-rate">{{
+            <span class="stat-label">完成率</span>
+            <span class="stat-value stat-value-lg num" data-testid="task-stats-completion-rate">{{
               statistics.total_members === 0 ? "—" : nullablePercentText(statistics.completion_rate)
             }}</span>
           </div>
           <div class="metric">
-            <span class="lb">{{ fromSnapshot ? "快照生成" : "统计生成" }}</span>
-            <span class="v time">{{ formatTaskDateTime(statistics.generated_at) }}</span>
+            <span class="stat-label">{{ fromSnapshot ? "快照生成" : "统计生成" }}</span>
+            <span class="cell-sub num">{{ formatTaskDateTime(statistics.generated_at) }}</span>
           </div>
         </div>
-        <p v-if="fromSnapshot" class="snapshot-note">
+        <p v-if="fromSnapshot" class="note">
           该任务已归档：统计来自归档快照，成员与完成状态已冻结，不再实时判定。
         </p>
         <AppTable
@@ -49,7 +49,7 @@
         >
           <template #cell-type="{ row }">{{ itemTypeText(row.type) }}</template>
           <template #cell-doneCount="{ row }">
-            <span class="num-value">{{ row.done_count ?? 0 }}</span>
+            <span class="num">{{ row.done_count ?? 0 }}</span>
           </template>
         </AppTable>
       </template>
@@ -92,49 +92,13 @@ const itemTypeText = (type: unknown): string =>
 </script>
 
 <style scoped>
-.summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 32px;
-  padding: 8px 0 12px;
-}
 .metric {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 96px;
+  gap: 4px;
+  min-width: 0;
 }
-.lb {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.v {
-  font-size: 18px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-  line-height: 1.2;
-}
-.v.time {
-  font-size: 13px;
-  font-weight: var(--fw-body);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
-}
-.num {
-  font-variant-numeric: tabular-nums;
-}
-.num-value {
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--fw-num);
-  color: var(--ink-2);
-}
-.snapshot-note {
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card-2);
-  color: var(--ink-3);
-  font-size: 12px;
+.summary {
+  margin-bottom: 12px;
 }
 </style>

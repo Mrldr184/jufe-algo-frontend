@@ -40,6 +40,7 @@
             <AppButton
               size="sm"
               variant="ghost"
+              class="text-danger"
               data-testid="kick-member"
               @click="$emit('kick', asMember(row))"
             >
@@ -90,12 +91,12 @@ defineEmits<{
 
 const columns = computed<TableColumn[]>(() => {
   const base: TableColumn[] = [
-    { key: "member", title: "成员" },
+    { key: "member", title: "成员", primary: true },
     { key: "role", title: "队内角色", width: "96px" },
-    { key: "joined", title: "加入时间", width: "120px" },
+    { key: "joined", title: "加入时间", width: "120px", hide: "640" },
   ]
   if (props.canGovern) {
-    base.push({ key: "actions", title: "操作", align: "right", width: "220px" })
+    base.push({ key: "actions", title: "操作", align: "right", width: "200px" })
   }
   return base
 })
@@ -113,6 +114,7 @@ const asMember = (row: Record<string, unknown>): TeamMember => row as unknown as
 }
 .acts {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
 }

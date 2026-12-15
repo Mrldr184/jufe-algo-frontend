@@ -5,22 +5,22 @@
       <div class="card-s">来自教务处名单导入，如需调整请联系管理员</div>
     </div>
     <div class="card-b">
-      <dl class="rows">
-        <div class="row">
-          <dt>行政班</dt>
-          <dd>{{ displayClass(adminClass) }}</dd>
+      <dl class="frows">
+        <div class="frow">
+          <dt class="lb">行政班</dt>
+          <dd class="val">{{ displayClass(adminClass) }}</dd>
         </div>
-        <div class="row">
-          <dt>选课班</dt>
-          <dd>{{ displayClass(electiveClass) }}</dd>
+        <div class="frow">
+          <dt class="lb">选课班</dt>
+          <dd class="val">{{ displayClass(electiveClass) }}</dd>
         </div>
-        <div class="row">
-          <dt>学号</dt>
-          <dd>{{ studentId || "未绑定" }}</dd>
+        <div class="frow">
+          <dt class="lb">学号</dt>
+          <dd class="val">{{ studentId || "未绑定" }}</dd>
         </div>
-        <div class="row">
-          <dt>状态</dt>
-          <dd>{{ statusLabel }}</dd>
+        <div class="frow">
+          <dt class="lb">状态</dt>
+          <dd class="val">{{ statusLabel }}</dd>
         </div>
       </dl>
     </div>
@@ -42,46 +42,3 @@ const props = defineProps<{
 
 const statusLabel = computed(() => (props.status ? userStatusLabel(props.status) : "—"))
 </script>
-
-<style scoped>
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.card-t {
-  font-size: 14px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.card-b {
-  padding: 16px;
-}
-.rows {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px 16px;
-}
-.row {
-  display: flex;
-  gap: 8px;
-  font-size: 13px;
-}
-.row dt {
-  color: var(--ink-3);
-  min-width: 56px;
-}
-.row dd {
-  margin: 0;
-  color: var(--ink);
-}
-</style>

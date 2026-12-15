@@ -30,7 +30,7 @@
           :is="item.url ? 'a' : 'div'"
           v-for="item in items"
           :key="item.id"
-          class="row contest"
+          class="row row-link"
           data-testid="home-contest-row"
           :href="item.url || undefined"
           :target="item.url ? '_blank' : undefined"
@@ -86,10 +86,3 @@ onMounted(() => {
   void load()
 })
 </script>
-
-<style scoped>
-.contest {
-  text-decoration: none;
-  color: inherit;
-}
-</style>

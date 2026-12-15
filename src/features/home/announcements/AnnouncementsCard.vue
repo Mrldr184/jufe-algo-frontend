@@ -20,12 +20,12 @@
         <RouterLink
           v-for="item in items"
           :key="item.id"
-          class="row"
+          class="row row-link"
           :to="'/bulletins/' + item.id"
           data-testid="home-announcement-row"
         >
           <span v-if="item.is_pinned" class="badge other">置顶</span>
-          <LongText class="grow" :text="item.title" />
+          <LongText class="grow r1" :text="item.title" />
           <span class="muted num hide-480">{{ formatShortDateTime(item.created_at) }}</span>
         </RouterLink>
       </div>
@@ -53,10 +53,3 @@ onMounted(() => {
   void load()
 })
 </script>
-
-<style scoped>
-.row {
-  text-decoration: none;
-  color: inherit;
-}
-</style>

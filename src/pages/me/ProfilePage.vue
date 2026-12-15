@@ -1,12 +1,13 @@
 <template>
-  <section class="page">
+  <section class="page page-narrow">
+    <PageHeader :crumbs="crumbs" />
     <!--
       强制改密引导（P0 防锁死）：must_change_password=true 时后端网关会让除
       「查会话 / 改密 / 登出」外的私有接口返回 403 FAILED_PRECONDITION，
       资料接口必然失败。改密只需要旧密码 + 新密码，不依赖资料数据，
       所以它必须在本页任何加载态下都可见可用。
     -->
-    <p v-if="mustChange" class="guide-banner" data-testid="must-change-guide">
+    <p v-if="mustChange" class="banner-warn" data-testid="must-change-guide">
       首次登录或密码被重置，请先修改密码后再使用其它功能。
     </p>
 
@@ -66,7 +67,9 @@ import { StatsSummaryCard, useUserStats } from "@/features/stats"
 import { toast } from "@/shared/utils/toast"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
+import PageHeader from "@/shared/ui/PageHeader.vue"
 
+const crumbs = [{ label: "我的资料" }]
 const auth = useAuthStore()
 const router = useRouter()
 const { statistics, statisticsLoading, statisticsError, loadStatistics } = useUserStats(
@@ -137,22 +140,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.page {
-  max-width: 860px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.guide-banner {
-  margin: 0;
-  padding: 12px 16px;
-  border: 1px solid var(--warn);
-  border-radius: var(--r-card);
-  background: var(--card);
-  color: var(--warn);
-  font-size: 13px;
-  font-weight: var(--fw-medium);
-}
 .profile-section {
   display: flex;
   flex-direction: column;

@@ -29,9 +29,9 @@
         compact
       />
       <div v-else class="stats" data-testid="team-stats">
-        <div v-for="item in items" :key="item.key" class="stat">
-          <div class="k">{{ item.label }}</div>
-          <div class="v num">{{ item.value }}</div>
+        <div v-for="item in items" :key="item.key" class="stat stat-tile">
+          <div class="stat-label">{{ item.label }}</div>
+          <div class="stat-value stat-value-lg num">{{ item.value }}</div>
         </div>
       </div>
     </div>
@@ -85,33 +85,13 @@ const items = computed(() => [
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
-  padding: 4px 0 8px;
 }
-.stat {
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line-soft);
-  border-radius: 10px;
-  background: var(--card-2);
-}
-.k {
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
-  color: var(--ink-2);
-}
-.v {
-  margin-top: 2px;
-  font-size: 18px;
-  line-height: 26px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-@media (max-width: 860px) {
+@media (max-width: 1024px) {
   .stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

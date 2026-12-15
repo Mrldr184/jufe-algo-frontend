@@ -18,9 +18,9 @@
         </AppButton>
       </PageHeader>
 
-      <p v-if="myTeam && !teacher" class="notice">你已加入「{{ myTeam.name }}」。</p>
+      <p v-if="myTeam && !teacher" class="note">你已加入「{{ myTeam.name }}」。</p>
 
-      <div v-if="unreadResults.length" class="notice result" data-testid="application-result">
+      <div v-if="unreadResults.length" class="demo-note result" data-testid="application-result">
         <div class="result-lines">
           <p v-for="application in unreadResults" :key="application.id" class="result-line">
             {{ teamApplicationResultText(application) }}
@@ -38,7 +38,7 @@
           <div class="r">
             <input
               v-model="keyword"
-              class="search"
+              class="inp search"
               data-testid="team-keyword"
               maxlength="32"
               placeholder="搜索队名"
@@ -58,20 +58,20 @@
             </AppButton>
           </div>
         </div>
-        <div class="card-b">
-          <TeamTable
-            :rows="sortedRows"
-            :loading="loading"
-            :error="errorText"
-            :pending-by-team="pendingByTeam"
-            :can-apply="canApply"
-            :can-create="canCreate"
-            @refresh="refresh"
-            @view="viewTeam"
-            @apply="openApply"
-            @withdraw="openWithdraw"
-            @create="createOpen = true"
-          />
+        <TeamTable
+          :rows="sortedRows"
+          :loading="loading"
+          :error="errorText"
+          :pending-by-team="pendingByTeam"
+          :can-apply="canApply"
+          :can-create="canCreate"
+          @refresh="refresh"
+          @view="viewTeam"
+          @apply="openApply"
+          @withdraw="openWithdraw"
+          @create="createOpen = true"
+        />
+        <div class="card-foot">
           <CursorPager
             :has-prev="hasPrev"
             :has-next="hasNext"
@@ -239,22 +239,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1080px;
-}
-.notice {
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card-2);
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.7;
-}
 .result {
   display: flex;
   align-items: center;
@@ -271,15 +255,7 @@ onMounted(() => {
   margin: 0;
 }
 .search {
-  height: 32px;
   width: 180px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 12px;
 }
 @media (max-width: 640px) {
   .result {

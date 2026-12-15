@@ -5,7 +5,12 @@
     <HomeOnboarding />
 
     <div class="home-cards" data-testid="home-cards">
-      <component :is="card.component" v-for="card in cards" :key="card.key" />
+      <component
+        :is="card.component"
+        v-for="card in cards"
+        :key="card.key"
+        :class="'home-card-' + card.key"
+      />
     </div>
   </section>
 </template>
@@ -43,21 +48,46 @@ const cards: HomeCard[] = [
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1200px;
-}
 .home-cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--gap);
   align-items: start;
+  min-width: 0;
+}
+.home-card-dashboard {
+  grid-area: dash;
+  min-width: 0;
+}
+.home-card-announcements {
+  grid-area: ann;
+  min-width: 0;
+}
+.home-card-submissions {
+  grid-area: subs;
+  min-width: 0;
+}
+.home-card-contests {
+  grid-area: contests;
+  min-width: 0;
+}
+@media (min-width: 861px) {
+  .home-cards {
+    grid-template-areas:
+      "dash dash"
+      "subs ann"
+      "subs contests";
+  }
 }
 @media (max-width: 860px) {
   .home-cards {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .home-card-dashboard,
+  .home-card-announcements,
+  .home-card-submissions,
+  .home-card-contests {
+    grid-area: auto;
   }
 }
 </style>

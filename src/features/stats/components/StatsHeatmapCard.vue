@@ -6,7 +6,7 @@
         {{ mode === "AC" ? "按每日 AC 题数" : "按每日提交次数" }}
         <template v-if="acUnavailable"> · 每日 AC 明细不可用（力扣采样）</template>
       </div>
-      <div class="card-h-actions">
+      <div class="r">
         <AppButton
           size="sm"
           :variant="mode === 'SUBMIT' ? 'primary' : 'default'"
@@ -115,44 +115,3 @@ const totalsText = computed(() => {
   )
 })
 </script>
-
-<style scoped>
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.card-t {
-  font-size: 14px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.card-h-actions {
-  display: flex;
-  gap: 6px;
-}
-.card-b {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.note {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink-3);
-}
-</style>

@@ -17,14 +17,11 @@
       />
 
       <template v-else>
-        <div class="metrics" data-testid="home-dashboard-metrics">
-          <template v-for="(item, index) in metricItems" :key="item.key">
-            <span v-if="index > 0" class="sep" aria-hidden="true"></span>
-            <div class="m">
-              <span>{{ item.label }}</span>
-              <b class="num" :data-testid="item.testId">{{ item.value }}</b>
-            </div>
-          </template>
+        <div class="metrics grid-even4" data-testid="home-dashboard-metrics">
+          <div v-for="item in metricItems" :key="item.key" class="metric">
+            <span class="stat-label">{{ item.label }}</span>
+            <b class="stat-value stat-value-lg num" :data-testid="item.testId">{{ item.value }}</b>
+          </div>
         </div>
         <p v-if="excludedNote" class="note" data-testid="dashboard-availability-note">
           {{ excludedNote }}
@@ -90,28 +87,10 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.metrics {
+.metric {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  min-height: 56px;
-}
-.sep {
-  width: 1px;
-  height: 28px;
-  background: var(--line-soft);
-  flex: none;
-}
-@media (max-width: 640px) {
-  .metrics {
-    gap: 8px 12px;
-  }
-  .m {
-    flex: 1 1 auto;
-  }
-  .sep {
-    display: none;
-  }
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 </style>

@@ -9,39 +9,37 @@
       >
     </PageHeader>
 
-    <div class="card">
-      <div class="card-b filters">
-        <label class="fld">
-          <span>范围</span>
-          <select
-            :value="scope"
-            data-testid="rank-scope"
-            @change="onScope(($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="option in scopeOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-        </label>
+    <div class="toolbar">
+      <label class="field">
+        <span class="stat-label">范围</span>
+        <select
+          :value="scope"
+          data-testid="rank-scope"
+          @change="onScope(($event.target as HTMLSelectElement).value)"
+        >
+          <option v-for="option in scopeOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </select>
+      </label>
 
-        <label class="fld">
-          <span>周期</span>
-          <select
-            :value="period"
-            data-testid="rank-period"
-            @change="onPeriod(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="CAREER">生涯</option>
-            <option value="WEEK">本周</option>
-          </select>
-        </label>
-      </div>
+      <label class="field">
+        <span class="stat-label">周期</span>
+        <select
+          :value="period"
+          data-testid="rank-period"
+          @change="onPeriod(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="CAREER">生涯</option>
+          <option value="WEEK">本周</option>
+        </select>
+      </label>
     </div>
 
     <!-- 游标失效是「可恢复」错误：给人话 + 明确的重试按钮 -->
-    <div v-if="cursorError" class="card warn-card" data-testid="cursor-error">
-      <div class="card-b">
-        <p class="warn">{{ errorText }}</p>
+    <div v-if="cursorError" class="card" data-testid="cursor-error">
+      <div class="card-foot">
+        <p class="note-bad">{{ errorText }}</p>
         <AppButton size="sm" variant="primary" data-testid="cursor-retry" @click="recover">
           回到第一页重试
         </AppButton>
@@ -49,20 +47,20 @@
     </div>
 
     <div class="card" data-testid="layout-card">
-      <div class="card-b">
-        <p v-if="rankGeneratedText" class="snapshot" data-testid="rank-generated-at">
+      <RankingTable
+        :rows="rows as unknown as Record<string, unknown>[]"
+        :loading="loading"
+        :error-text="cursorError ? '' : errorText"
+        @retry="refresh"
+      >
+        <template #empty>
+          <AppButton size="sm" data-testid="empty-refresh-rank" @click="refresh">刷新</AppButton>
+        </template>
+      </RankingTable>
+      <div class="card-foot">
+        <p v-if="rankGeneratedText" class="note" data-testid="rank-generated-at">
           {{ rankGeneratedText }}
         </p>
-        <RankingTable
-          :rows="rows as unknown as Record<string, unknown>[]"
-          :loading="loading"
-          :error-text="cursorError ? '' : errorText"
-          @retry="refresh"
-        >
-          <template #empty>
-            <AppButton size="sm" data-testid="empty-refresh-rank" @click="refresh">刷新</AppButton>
-          </template>
-        </RankingTable>
         <CursorPager
           :has-prev="hasPrev"
           :has-next="hasNext"
@@ -159,55 +157,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1040px;
-}
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-b {
-  padding: 16px;
-}
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
-.fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
-  min-width: 140px;
-}
-select {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-.snapshot {
-  margin: 0 0 8px;
-  color: var(--ink-3);
-  font-size: 12px;
-}
-.warn-card {
-  border-color: var(--warn);
-}
-.warn {
-  margin: 0 0 10px;
-  color: var(--warn);
-  font-size: 13px;
+.toolbar .field {
+  min-width: 160px;
 }
 </style>

@@ -11,6 +11,11 @@
     "
     @retry="$emit('retry')"
   >
+    <template #empty>
+      <AppButton size="sm" data-testid="empty-refresh-applications" @click="$emit('retry')">
+        刷新
+      </AppButton>
+    </template>
     <template #cell-applicant="{ row }">
       <div class="applicant">
         <LongText :text="applicantNameOf(row)" />
@@ -57,7 +62,8 @@
           </AppButton>
           <AppButton
             size="sm"
-            variant="danger"
+            variant="ghost"
+            class="text-danger"
             data-testid="reject-application"
             @click="$emit('reject', asApplication(row))"
           >
@@ -131,19 +137,19 @@ defineEmits<{
 const columns = computed<TableColumn[]>(() => {
   if (props.mode === "review") {
     return [
-      { key: "applicant", title: "申请人" },
+      { key: "applicant", title: "申请人", primary: true },
       { key: "team", title: "团队" },
-      { key: "reason", title: "申请理由" },
-      { key: "created", title: "申请时间", width: "120px" },
+      { key: "reason", title: "申请理由", hide: "640" },
+      { key: "created", title: "申请时间", width: "120px", hide: "640" },
       { key: "actions", title: "操作", align: "right", width: "152px" },
     ]
   }
   return [
-    { key: "team", title: "团队" },
+    { key: "team", title: "团队", primary: true },
     { key: "status", title: "状态", width: "120px" },
-    { key: "reason", title: "申请理由" },
-    { key: "created", title: "申请时间", width: "120px" },
-    { key: "reviewed", title: "审批时间", width: "120px" },
+    { key: "reason", title: "申请理由", hide: "640" },
+    { key: "created", title: "申请时间", width: "120px", hide: "640" },
+    { key: "reviewed", title: "审批时间", width: "120px", hide: "640" },
     { key: "actions", title: "操作", align: "right", width: "152px" },
   ]
 })
@@ -182,5 +188,10 @@ const isUnread = (row: Record<string, unknown>): boolean =>
   display: flex;
   justify-content: flex-end;
   gap: 4px;
+}
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

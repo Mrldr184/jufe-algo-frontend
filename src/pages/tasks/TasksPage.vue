@@ -21,72 +21,66 @@
         </AppButton>
       </PageHeader>
 
-      <div class="card">
-        <div class="card-b toolbar">
-          <div class="seg-tabs" role="tablist" aria-label="任务状态">
-            <button
-              class="t"
-              :class="{ on: status === 'ACTIVE' }"
-              type="button"
-              role="tab"
-              :aria-selected="status === 'ACTIVE'"
-              data-testid="tab-active"
-              @click="setStatus('ACTIVE')"
-            >
-              进行中
-            </button>
-            <button
-              class="t"
-              :class="{ on: status === 'ARCHIVED' }"
-              type="button"
-              role="tab"
-              :aria-selected="status === 'ARCHIVED'"
-              data-testid="tab-archived"
-              @click="setStatus('ARCHIVED')"
-            >
-              已归档
-            </button>
-          </div>
-
-          <label class="fld">
-            <span>对象筛选</span>
-            <select
-              :value="scope"
-              data-testid="task-scope"
-              @change="setScope(($event.target as HTMLSelectElement).value)"
-            >
-              <option
-                v-for="option in TASK_SCOPE_OPTIONS"
-                :key="option.value"
-                :value="option.value"
-              >
-                {{ option.label }}
-              </option>
-            </select>
-          </label>
-
-          <span v-if="scopeHint" class="scope-hint" data-testid="task-scope-hint">{{
-            scopeHint
-          }}</span>
-
-          <span class="sync" data-testid="task-sync-at">
-            数据同步至
-            {{ dataSyncedAt ? formatTaskDateTime(dataSyncedAt) : "——（暂无成功同步）" }}
-          </span>
+      <div class="toolbar">
+        <div class="seg-tabs" role="tablist" aria-label="任务状态">
+          <button
+            class="t"
+            :class="{ on: status === 'ACTIVE' }"
+            type="button"
+            role="tab"
+            :aria-selected="status === 'ACTIVE'"
+            data-testid="tab-active"
+            @click="setStatus('ACTIVE')"
+          >
+            进行中
+          </button>
+          <button
+            class="t"
+            :class="{ on: status === 'ARCHIVED' }"
+            type="button"
+            role="tab"
+            :aria-selected="status === 'ARCHIVED'"
+            data-testid="tab-archived"
+            @click="setStatus('ARCHIVED')"
+          >
+            已归档
+          </button>
         </div>
+
+        <label class="field">
+          <span class="stat-label">对象筛选</span>
+          <select
+            :value="scope"
+            data-testid="task-scope"
+            @change="setScope(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="option in TASK_SCOPE_OPTIONS" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
+
+        <span v-if="scopeHint" class="note scope-hint" data-testid="task-scope-hint">{{
+          scopeHint
+        }}</span>
+
+        <span class="muted num sync" data-testid="task-sync-at">
+          数据同步至
+          {{ dataSyncedAt ? formatTaskDateTime(dataSyncedAt) : "——（暂无成功同步）" }}
+        </span>
       </div>
 
       <div class="card">
-        <div class="card-b">
-          <TaskTable
-            :rows="rows"
-            :loading="loading"
-            :error-text="errorText"
-            :empty-title="emptyTitle"
-            :empty-description="emptyDescription"
-            @refresh="refresh"
-            @view="goDetail"
-          />
+        <TaskTable
+          :rows="rows"
+          :loading="loading"
+          :error-text="errorText"
+          :empty-title="emptyTitle"
+          :empty-description="emptyDescription"
+          @refresh="refresh"
+          @view="goDetail"
+        />
+        <div class="card-foot">
           <CursorPager
             :has-prev="hasPrev"
             :has-next="hasNext"
@@ -181,50 +175,13 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.toolbar .field {
+  min-width: 160px;
 }
 .sync {
-  margin-left: 8px;
-  font-variant-numeric: tabular-nums;
-}
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-b {
-  padding: 16px;
-}
-.toolbar {
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-.fld {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--ink-2);
-  min-width: 150px;
-}
-select {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
+  margin-left: auto;
 }
 .scope-hint {
-  font-size: 12px;
-  color: var(--warn);
   padding-bottom: 8px;
 }
 </style>
