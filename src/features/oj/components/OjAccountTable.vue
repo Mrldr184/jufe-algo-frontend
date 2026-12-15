@@ -3,25 +3,29 @@
     <div
       v-for="row in rows"
       :key="row.meta.platform"
-      class="oj-row"
+      class="oj-row list-divider"
       data-testid="oj-row"
       :data-platform="row.meta.platform"
     >
       <div class="oj-main">
         <div class="oj-title">
-          <i class="pdot" :data-platform="row.meta.platform"></i>
-          <span class="oj-name">{{ row.meta.label }}</span>
+          <i
+            class="pdot"
+            :style="{ background: platformColorVarOf(row.meta.platform) }"
+            aria-hidden="true"
+          ></i>
+          <span class="oj-name cell-main">{{ row.meta.label }}</span>
           <span v-if="row.meta.needsPlugin" class="st wait" data-testid="needs-plugin">需插件</span>
           <span v-if="row.account" class="st" :class="syncStatusTone(row.account.status)">
             {{ syncStatusText(row.account.status) }}
           </span>
         </div>
-        <div class="oj-sub">
+        <div class="oj-sub meta-text">
           <template v-if="row.account">
             <span class="mono">{{ row.account.username }}</span>
-            <span class="sep">·</span>
+            <span class="sep muted">·</span>
             <span>{{ syncModeText(row.account.mode) }}</span>
-            <span class="sep">·</span>
+            <span class="sep muted">·</span>
             <span>{{ lastSyncText(row.account) }}</span>
           </template>
           <span
@@ -33,7 +37,7 @@
           </span>
           <span v-else class="muted">未绑定</span>
         </div>
-        <p class="oj-note">{{ row.meta.note }}</p>
+        <p class="oj-note meta-text">{{ row.meta.note }}</p>
       </div>
 
       <div class="oj-acts">
@@ -54,7 +58,8 @@
           >
           <AppButton
             size="sm"
-            variant="danger"
+            variant="ghost"
+            class="text-danger"
             data-testid="oj-unbind"
             @click="$emit('unbind', row.account)"
             >解绑</AppButton
@@ -111,8 +116,6 @@ const lastSyncText = (account: OJAccount): string => {
 }
 
 /** 品牌色只在 theme.css 定义；这里把 CSS 变量通过 data-platform 交给样式表 */
-const colorOf = platformColorVarOf
-void colorOf
 </script>
 
 <style scoped>
@@ -126,10 +129,6 @@ void colorOf
   justify-content: space-between;
   gap: 16px;
   padding: 14px 0;
-  border-bottom: 1px solid var(--line);
-}
-.oj-row:last-child {
-  border-bottom: 0;
 }
 .oj-main {
   min-width: 0;
@@ -141,60 +140,20 @@ void colorOf
   gap: 8px;
   flex-wrap: wrap;
 }
-.oj-name {
-  font-size: 14px;
-  font-weight: var(--fw-medium);
-  color: var(--ink);
-}
 .oj-sub {
   margin-top: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
-.oj-sub .mono {
-  font-family: var(--mono);
-}
-.sep {
-  color: var(--ink-3);
-}
 .oj-note {
   margin: 6px 0 0;
-  font-size: 12px;
-  color: var(--ink-3);
 }
 .oj-acts {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
-}
-.pdot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
-  background: var(--ink-3);
-}
-.pdot[data-platform="CODEFORCES"] {
-  background: var(--oj-codeforces);
-}
-.pdot[data-platform="ATCODER"] {
-  background: var(--oj-atcoder);
-}
-.pdot[data-platform="NOWCODER"] {
-  background: var(--oj-nowcoder);
-}
-.pdot[data-platform="LUOGU"] {
-  background: var(--oj-luogu);
-}
-.pdot[data-platform="LEETCODE"] {
-  background: var(--oj-leetcode);
-}
-.pdot[data-platform="QOJ"] {
-  background: var(--oj-qoj);
 }
 @media (max-width: 640px) {
   .oj-row {

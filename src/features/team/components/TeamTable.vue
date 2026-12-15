@@ -10,12 +10,7 @@
     @retry="$emit('refresh')"
   >
     <template v-if="canCreate" #empty>
-      <AppButton
-        size="sm"
-        variant="primary"
-        data-testid="empty-create-team"
-        @click="$emit('create')"
-      >
+      <AppButton size="sm" data-testid="empty-create-team" @click="$emit('create')">
         创建团队
       </AppButton>
     </template>

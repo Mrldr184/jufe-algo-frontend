@@ -19,14 +19,14 @@
         </AppButton>
       </PageHeader>
 
-      <div v-if="pollHint" class="card hint-card" data-testid="poll-hint">
+      <div v-if="pollHint" class="card" data-testid="poll-hint">
         <div class="card-b hint-row">
           <span
             class="pulse"
             :class="{ paused: pausedByHidden || pollTimedOut }"
             aria-hidden="true"
           ></span>
-          <span>{{ pollHint }}</span>
+          <span class="meta-text">{{ pollHint }}</span>
         </div>
       </div>
 
@@ -62,12 +62,7 @@
             description="在班级详情或排行榜点「导出」，也可以在这里新建一次导出"
             icon="inbox"
           >
-            <AppButton
-              size="sm"
-              variant="primary"
-              data-testid="empty-new"
-              @click="dialogOpen = true"
-            >
+            <AppButton size="sm" data-testid="empty-new" @click="dialogOpen = true">
               新建导出
             </AppButton>
           </EmptyState>
@@ -81,9 +76,11 @@
             >
               <template #cell-target="{ row }">
                 <div class="target">
-                  <span class="target-type">{{ exportTargetTypeText(row.target_type) }}</span>
+                  <span class="target-type cell-main">{{
+                    exportTargetTypeText(row.target_type)
+                  }}</span>
                   <LongText
-                    class="target-name mono"
+                    class="target-name cell-sub mono"
                     :text="exportTargetDetail(row.target_type, row.target_id)"
                     :title="String(row.target_id ?? '')"
                   />
@@ -99,8 +96,8 @@
                   <span class="st" :class="statusInfo(row).tone">{{ statusInfo(row).text }}</span>
                   <p
                     v-if="noticeOf(row)"
-                    class="row-note"
-                    :class="noticeOf(row)?.tone"
+                    class="row-note meta-text"
+                    :class="noticeOf(row)?.tone === 'bad' ? 'text-danger' : 'tone-warn'"
                     data-testid="row-notice"
                   >
                     {{ noticeOf(row)?.text }}
@@ -313,31 +310,12 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.hint-card {
-  border-color: var(--line);
-}
-
 .hint-row {
   display: flex;
   align-items: center;
   gap: 8px;
   padding-top: 12px;
-  font-size: 12px;
-  color: var(--ink-2);
 }
-
-.pulse {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--ok);
-}
-
-.pulse.paused {
-  background: var(--warn);
-}
-
 .target {
   display: flex;
   align-items: center;
@@ -345,19 +323,9 @@ onMounted(() => {
   max-width: 260px;
   min-width: 0;
 }
-
 .target-type {
   flex: none;
-  color: var(--ink);
-  font-weight: var(--fw-medium);
 }
-
-.target-name {
-  min-width: 0;
-  color: var(--ink-3);
-  font-size: 12px;
-}
-
 .status-cell {
   display: flex;
   flex-direction: column;
@@ -365,40 +333,18 @@ onMounted(() => {
   gap: 4px;
   padding: 4px 0;
 }
-
 .row-note {
   margin: 0;
-  font-size: 12px;
-  line-height: 16px;
   white-space: normal;
 }
-
-.row-note.warn {
-  color: var(--warn);
-}
-
-.row-note.bad {
-  color: var(--bad);
-}
-
 .row-acts {
   display: flex;
   justify-content: flex-end;
   gap: 4px;
 }
-
 .more {
   display: flex;
   justify-content: center;
   padding-top: 12px;
-}
-
-.num {
-  font-variant-numeric: tabular-nums;
-}
-
-.muted {
-  color: var(--ink-3);
-  font-size: 12px;
 }
 </style>

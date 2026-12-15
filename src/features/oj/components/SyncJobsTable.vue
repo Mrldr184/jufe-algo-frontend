@@ -91,23 +91,16 @@ const columns: TableColumn[] = [
   { key: "created", title: "创建时间", width: "132px", hide: "640" },
   { key: "duration", title: "耗时", align: "right", width: "88px", hide: "640" },
   { key: "error", title: "失败原因", hide: "640" },
-  { key: "actions", title: "操作", align: "right", width: "116px" },
+  { key: "actions", title: "操作", align: "right", width: "152px" },
 ]
 
 const asJob = (row: Record<string, unknown>): SyncJob => row as unknown as SyncJob
 </script>
 
 <style scoped>
-.muted {
-  color: var(--ink-3);
-  font-size: 12px;
-}
-.num {
-  font-variant-numeric: tabular-nums;
-}
 .acts {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 4px;
 }

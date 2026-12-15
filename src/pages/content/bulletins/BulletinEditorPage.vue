@@ -6,17 +6,7 @@
     </NoPermission>
 
     <template v-else>
-      <PageHeader :crumbs="crumbs">
-        <AppButton size="sm" :disabled="saving" @click="goList">取消</AppButton>
-        <AppButton
-          variant="primary"
-          size="sm"
-          :disabled="saving"
-          data-testid="bulletin-save"
-          @click="submit"
-          >{{ saving ? "保存中…" : "保存" }}</AppButton
-        >
-      </PageHeader>
+      <PageHeader :crumbs="crumbs" />
 
       <div v-if="notFound" class="card">
         <EmptyState
@@ -36,7 +26,7 @@
           <div class="card-s">标题 1..200 字 · 正文 1..200000 字</div>
         </div>
         <div class="card-b editor">
-          <p v-if="errorText" class="bad" data-testid="editor-error">{{ errorText }}</p>
+          <p v-if="errorText" class="note-bad" data-testid="editor-error">{{ errorText }}</p>
 
           <label class="fld">
             <span>标题</span>
@@ -49,7 +39,9 @@
               data-testid="bulletin-title"
               @input="onTitle"
             />
-            <span v-if="titleError" class="bad" data-testid="title-error">{{ titleError }}</span>
+            <span v-if="titleError" class="note-bad" data-testid="title-error">{{
+              titleError
+            }}</span>
           </label>
 
           <div class="fld">
@@ -60,12 +52,12 @@
               placeholder="支持 Markdown（GFM）：标题 / 列表 / 代码块 / 链接 / 图片…"
               @update:model-value="onContent"
             />
-            <span v-if="contentError" class="bad" data-testid="content-error">{{
+            <span v-if="contentError" class="note-bad" data-testid="content-error">{{
               contentError
             }}</span>
           </div>
 
-          <label class="chk">
+          <label class="check">
             <input
               type="checkbox"
               :checked="isPinned"
@@ -75,19 +67,19 @@
             <span>置顶（列表按置顶优先排序；公告置顶没有篇数上限）</span>
           </label>
         </div>
-        <div class="card-b foot">
-          <span class="muted">保存后自动跳到公告详情</span>
-          <div class="acts">
+        <div class="sticky-actions">
+          <div class="sticky-left">
             <AppButton size="sm" :disabled="saving" @click="goList">取消</AppButton>
-            <AppButton
-              variant="primary"
-              size="sm"
-              :disabled="saving"
-              data-testid="bulletin-save-bottom"
-              @click="submit"
-              >{{ saving ? "保存中…" : "保存" }}</AppButton
-            >
+            <span class="muted">保存后自动跳到公告详情</span>
           </div>
+          <AppButton
+            variant="primary"
+            size="sm"
+            :disabled="saving"
+            data-testid="bulletin-save"
+            @click="submit"
+            >{{ saving ? "保存中…" : "保存" }}</AppButton
+          >
         </div>
       </div>
     </template>
@@ -182,43 +174,20 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.acts {
-  display: flex;
-  gap: 8px;
-}
 .editor {
   display: flex;
   flex-direction: column;
   gap: 16px;
   padding-top: 12px;
 }
-.fld {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--ink-2);
-  min-width: 0;
+.editor .fld .inp {
+  max-width: 560px;
 }
-.chk {
+.sticky-left {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  color: var(--ink-2);
-}
-.bad {
-  margin: 0;
-  color: var(--bad);
-  font-size: 12px;
-}
-.foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   flex-wrap: wrap;
-  border-top: 1px solid var(--line-soft);
-  padding-top: 12px;
+  min-width: 0;
 }
 </style>

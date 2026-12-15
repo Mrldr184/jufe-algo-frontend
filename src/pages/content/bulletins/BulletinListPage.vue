@@ -44,30 +44,30 @@
           description="助教、管理员或教师发布公告后会出现在这里"
           icon="inbox"
         >
-          <AppButton
-            v-if="auth.isStaff"
-            variant="primary"
-            size="sm"
-            data-testid="bulletin-empty-new"
-            @click="goNew"
+          <AppButton v-if="auth.isStaff" size="sm" data-testid="bulletin-empty-new" @click="goNew"
             >发布第一条公告</AppButton
           >
         </EmptyState>
         <template v-else>
           <ul class="blist">
-            <li v-for="item in items" :key="item.id" class="bitem" data-testid="bulletin-row">
+            <li
+              v-for="item in items"
+              :key="item.id"
+              class="bitem list-divider-soft"
+              data-testid="bulletin-row"
+            >
               <div class="bmain">
                 <div class="btop">
                   <span v-if="item.is_pinned" class="st wait" data-testid="bulletin-pinned"
                     >置顶</span
                   >
-                  <RouterLink class="btitle" :to="'/bulletins/' + item.id">
+                  <RouterLink class="btitle item-title row-link" :to="'/bulletins/' + item.id">
                     <LongText :text="item.title" />
                   </RouterLink>
                 </div>
-                <div class="bmeta">
-                  <span class="author">{{ item.author_name }}</span>
-                  <span class="sep" aria-hidden="true">·</span>
+                <div class="bmeta meta-text">
+                  <span class="author truncate">{{ item.author_name }}</span>
+                  <span class="sep muted" aria-hidden="true">·</span>
                   <span class="num">{{ formatDateTime(item.created_at) }}</span>
                 </div>
               </div>
@@ -87,7 +87,7 @@
             </li>
           </ul>
           <div class="more">
-            <p v-if="moreError" class="bad">{{ moreError }}</p>
+            <p v-if="moreError" class="note-bad">{{ moreError }}</p>
             <AppButton
               v-if="hasNext"
               size="sm"
@@ -213,11 +213,7 @@ onMounted(() => {
   gap: 12px;
   min-height: 52px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--line-soft);
   min-width: 0;
-}
-.bitem:last-child {
-  border-bottom: 0;
 }
 .bmain {
   flex: 1;
@@ -234,34 +230,17 @@ onMounted(() => {
 }
 .btitle {
   min-width: 0;
-  color: var(--ink);
-  font-size: var(--fs-md);
-  line-height: var(--lh-md);
-  font-weight: var(--fw-medium);
-  text-decoration: none;
-}
-.btitle:hover {
-  color: var(--accent);
 }
 .bmeta {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
   gap: 8px;
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
-  color: var(--ink-2);
   min-width: 0;
   white-space: nowrap;
 }
 .author {
   max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sep {
-  color: var(--ink-3);
 }
 .bacts {
   display: flex;
@@ -274,10 +253,5 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   padding-top: 12px;
-}
-.bad {
-  margin: 0;
-  color: var(--bad);
-  font-size: 12px;
 }
 </style>

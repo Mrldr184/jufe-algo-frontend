@@ -27,9 +27,8 @@
         title="还没有荣誉记录"
         description="比赛获奖后，由管理员或教师登记到荣誉墙"
       >
-        <AppButton v-if="canManage" size="sm" variant="primary" @click="openCreate">
-          新增荣誉
-        </AppButton>
+        <AppButton size="sm" :disabled="loading" @click="refresh">刷新</AppButton>
+        <AppButton v-if="canManage" size="sm" @click="openCreate">新增荣誉</AppButton>
       </EmptyState>
     </div>
 
@@ -45,7 +44,7 @@
         />
       </div>
 
-      <p v-if="moreError" class="bad" data-testid="honor-more-error">{{ moreError }}</p>
+      <p v-if="moreError" class="note-bad" data-testid="honor-more-error">{{ moreError }}</p>
       <div class="more">
         <AppButton
           v-if="hasMore"
@@ -80,7 +79,7 @@
           pendingDelete?.contest_name
         }}》这条荣誉记录？删除后不可恢复；关联长文与证书图片不会被删除。
       </p>
-      <p v-if="deleteError" class="bad" data-testid="honor-delete-error">{{ deleteError }}</p>
+      <p v-if="deleteError" class="note-bad" data-testid="honor-delete-error">{{ deleteError }}</p>
       <template #footer>
         <AppButton size="sm" :disabled="deleting" @click="closeDelete">取消</AppButton>
         <AppButton
@@ -232,25 +231,12 @@ onMounted(() => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
-
 .more {
   display: flex;
   justify-content: center;
   align-items: center;
   min-height: 40px;
 }
-
-.bad {
-  margin: 0;
-  color: var(--bad);
-  font-size: 12px;
-}
-
-.muted {
-  color: var(--ink-3);
-  font-size: 12px;
-}
-
 @media (max-width: 1024px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);

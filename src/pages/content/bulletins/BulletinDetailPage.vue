@@ -57,7 +57,8 @@
               <AppButton size="sm" data-testid="bulletin-edit" @click="goEdit">编辑</AppButton>
               <AppButton
                 size="sm"
-                variant="danger"
+                variant="ghost"
+                class="text-danger"
                 data-testid="bulletin-delete"
                 @click="deleteOpen = true"
                 >删除</AppButton

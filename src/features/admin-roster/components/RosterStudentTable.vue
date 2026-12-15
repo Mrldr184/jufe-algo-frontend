@@ -70,7 +70,8 @@
           </AppButton>
           <AppButton
             size="sm"
-            variant="danger"
+            variant="ghost"
+            class="text-danger"
             data-testid="roster-clear-open"
             @click="$emit('clear')"
           >
@@ -79,7 +80,9 @@
         </div>
       </div>
 
-      <p v-if="classesError" class="err" data-testid="roster-classes-error">{{ classesError }}</p>
+      <p v-if="classesError" class="note-bad" data-testid="roster-classes-error">
+        {{ classesError }}
+      </p>
 
       <AppTable
         :columns="columns"
@@ -109,7 +112,7 @@
         <template #cell-account="{ row }">
           <span
             v-if="student(row).claimed"
-            class="claimed"
+            class="claimed meta-text"
             :data-testid="'roster-student-claim-' + student(row).student_id"
             :data-claimed="true"
           >
@@ -135,7 +138,8 @@
             </AppButton>
             <AppButton
               size="sm"
-              variant="danger"
+              variant="ghost"
+              class="text-danger"
               :data-testid="'roster-student-delete-' + student(row).student_id"
               @click="$emit('remove', student(row))"
             >
@@ -260,51 +264,22 @@ const applyKeyword = (event: Event): void => {
   align-items: flex-end;
   gap: 12px;
 }
-.fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
+.filters .fld {
   min-width: 150px;
 }
 .fld.grow {
   flex: 1;
   min-width: 200px;
 }
-select,
-input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
 .acts {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .row-acts {
   display: flex;
-  gap: 6px;
+  gap: 4px;
 }
-.muted {
-  color: var(--ink-3);
-  font-size: 12px;
-}
-.claimed {
-  color: var(--ink-2);
-  font-size: 12px;
-}
-.err {
-  margin: 0;
-  font-size: 12px;
-  color: var(--bad);
-}
-
 @media (max-width: 640px) {
   :deep(.table) {
     table-layout: fixed;

@@ -24,8 +24,10 @@
             />
             <LoadingState v-else-if="cultureLoading" title="正在统计" subtitle="" :height="80" />
             <template v-else>
-              <div class="big num" data-testid="admin-home-pending-count">{{ pendingText }}</div>
-              <p class="hint">
+              <div class="stat-value stat-value-lg num" data-testid="admin-home-pending-count">
+                {{ pendingText }}
+              </div>
+              <p class="meta-text">
                 {{ pendingCount === 0 ? "没有待审投稿" : "篇待审核，点进去通过或驳回" }}
               </p>
               <AppButton
@@ -53,8 +55,10 @@
             />
             <LoadingState v-else-if="rosterLoading" title="正在统计" subtitle="" :height="80" />
             <template v-else>
-              <div class="big num" data-testid="admin-home-failed-count">{{ failedText }}</div>
-              <p class="hint">
+              <div class="stat-value stat-value-lg num" data-testid="admin-home-failed-count">
+                {{ failedText }}
+              </div>
+              <p class="meta-text">
                 {{ failedCount === 0 ? "没有失败的导入" : "次导入失败，需重新上传" }}
               </p>
               <AppButton size="sm" data-testid="admin-home-failed-link" @click="goRoster">
@@ -70,7 +74,7 @@
             <div class="card-s">服务状态 · 操作日志 · 系统配置</div>
           </div>
           <div class="card-b">
-            <p class="hint">查看服务状态、操作日志与系统配置（敏感值不回显）。</p>
+            <p class="meta-text">查看服务状态、操作日志与系统配置（敏感值不回显）。</p>
             <AppButton
               size="sm"
               data-testid="admin-home-system-link"
@@ -201,19 +205,6 @@ onMounted(() => {
 }
 .kpi-card :deep(.app-button) {
   margin-top: auto;
-}
-.big {
-  font-size: var(--fs-3xl);
-  line-height: var(--lh-3xl);
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.hint {
-  margin: 0;
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
 }
 .shortcuts {
   display: grid;

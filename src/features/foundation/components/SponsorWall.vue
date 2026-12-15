@@ -14,11 +14,13 @@
       <div v-else class="wall">
         <div v-for="group in groups" :key="group.tier.key" class="wall-group">
           <div class="wg-title">
-            <span class="wg-name" :class="`tone-${group.tier.tone}`">{{ group.tier.name }}</span>
-            <span class="wg-count">{{ group.sponsors.length }} 位</span>
+            <span class="wg-name item-title" :class="`tone-${group.tier.tone}`">
+              {{ group.tier.name }}
+            </span>
+            <span class="wg-count meta-text">{{ group.sponsors.length }} 位</span>
           </div>
           <div class="wg-list">
-            <span v-for="item in group.sponsors" :key="item.id" class="chip">
+            <span v-for="item in group.sponsors" :key="item.id" class="chip me-tag">
               {{ displayName(item) }}
             </span>
           </div>
@@ -50,26 +52,9 @@ defineProps<{
   gap: 8px;
   margin-bottom: 8px;
 }
-.wg-name {
-  font-size: var(--fs-base);
-  line-height: 22px;
-  font-weight: var(--fw-medium);
-}
-.wg-count {
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
-}
 .wg-list {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-.chip {
-  padding: 4px 12px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--r-pill);
-  background: var(--card-2);
-  color: var(--ink-2);
-  font-size: var(--fs-xs);
 }
 </style>

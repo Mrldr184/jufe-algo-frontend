@@ -140,7 +140,7 @@
               <li
                 v-for="entry in group.rows"
                 :key="entry.view.item.id"
-                class="item-row"
+                class="item-row list-divider-soft"
                 data-testid="task-item"
               >
                 <span class="item-index muted num" aria-hidden="true">{{ entry.index + 1 }}</span>
@@ -386,6 +386,18 @@ onMounted(() => {
 .summary-progress {
   margin-top: 12px;
 }
+.summary-metric:last-child .cell-sub {
+  overflow: visible;
+  text-overflow: clip;
+}
+@media (max-width: 640px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .summary-metric:last-child {
+    grid-column: 1 / -1;
+  }
+}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -421,10 +433,6 @@ onMounted(() => {
   gap: 8px;
   min-width: 0;
   min-height: 44px;
-  border-bottom: 1px solid var(--line-soft);
-}
-.item-row:last-child {
-  border-bottom: 0;
 }
 .item-index {
   flex: none;

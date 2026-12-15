@@ -108,7 +108,8 @@
             </AppButton>
             <AppButton
               size="sm"
-              variant="danger"
+              variant="ghost"
+              class="text-danger"
               :disabled="mutating"
               data-testid="detail-review-reject"
               @click="openReview('reject')"
@@ -130,7 +131,8 @@
           <AppButton
             v-if="canDelete"
             size="sm"
-            variant="danger"
+            variant="ghost"
+            class="text-danger"
             :disabled="mutating"
             data-testid="detail-delete"
             @click="deleteOpen = true"

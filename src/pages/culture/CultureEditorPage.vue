@@ -17,13 +17,9 @@
     </div>
 
     <template v-else>
-      <div
-        v-if="existing?.status === 'REJECTED'"
-        class="card reject-card"
-        data-testid="editor-reject"
-      >
+      <div v-if="existing?.status === 'REJECTED'" class="card" data-testid="editor-reject">
         <div class="card-b">
-          <p class="bad">
+          <p class="note-bad">
             上次审核被驳回：{{
               existing?.reject_reason || "（审核未填写理由）"
             }}。修改并保存后会重新进入待审核。
@@ -49,7 +45,7 @@
                 {{ option.label }}
               </option>
             </select>
-            <span class="hint-text">{{ categoryDescription }}</span>
+            <span class="meta-text">{{ categoryDescription }}</span>
           </label>
 
           <label class="fld">
@@ -63,7 +59,7 @@
               placeholder="一句话说清主题"
               data-testid="editor-title"
             />
-            <span v-if="fieldErrors.title" class="err-text" data-testid="editor-title-error">
+            <span v-if="fieldErrors.title" class="note-bad" data-testid="editor-title-error">
               {{ fieldErrors.title }}
             </span>
           </label>
@@ -80,7 +76,7 @@
               data-testid="editor-summary"
             ></textarea>
             <span class="counter muted num">{{ form.summary.length }} / 500</span>
-            <span v-if="fieldErrors.summary" class="err-text" data-testid="editor-summary-error">
+            <span v-if="fieldErrors.summary" class="note-bad" data-testid="editor-summary-error">
               {{ fieldErrors.summary }}
             </span>
           </label>
@@ -93,7 +89,7 @@
               :max-runes="CULTURE_TAG_MAX_RUNES"
               :disabled="saving"
             />
-            <span v-if="fieldErrors.tags" class="err-text" data-testid="editor-tags-error">
+            <span v-if="fieldErrors.tags" class="note-bad" data-testid="editor-tags-error">
               {{ fieldErrors.tags }}
             </span>
           </div>
@@ -110,25 +106,31 @@
         </div>
         <div class="card-b">
           <MarkdownEditor v-model="form.content" :disabled="saving" />
-          <span v-if="fieldErrors.content" class="err-text" data-testid="editor-content-error">
+          <span v-if="fieldErrors.content" class="note-bad" data-testid="editor-content-error">
             {{ fieldErrors.content }}
           </span>
         </div>
 
-        <div class="footer">
-          <p v-if="submitError" class="err-text" data-testid="editor-error">{{ submitError }}</p>
-          <p v-if="successText" class="ok-text" data-testid="editor-success">{{ successText }}</p>
-          <span class="muted">{{ statusHint }}</span>
-          <AppButton size="sm" :disabled="saving" @click="goBack">取消</AppButton>
-          <AppButton
-            variant="primary"
-            size="sm"
-            type="submit"
-            :disabled="saving"
-            data-testid="editor-submit"
-          >
-            {{ saving ? "提交中…" : isEdit ? "保存修改" : "提交投稿" }}
-          </AppButton>
+        <div class="sticky-actions">
+          <div class="sticky-info">
+            <p v-if="submitError" class="note-bad" data-testid="editor-error">{{ submitError }}</p>
+            <p v-if="successText" class="note tone-ok" data-testid="editor-success">
+              {{ successText }}
+            </p>
+            <span class="muted">{{ statusHint }}</span>
+          </div>
+          <div class="sticky-buttons">
+            <AppButton size="sm" :disabled="saving" @click="goBack">取消</AppButton>
+            <AppButton
+              variant="primary"
+              size="sm"
+              type="submit"
+              :disabled="saving"
+              data-testid="editor-submit"
+            >
+              {{ saving ? "提交中…" : isEdit ? "保存修改" : "提交投稿" }}
+            </AppButton>
+          </div>
         </div>
       </form>
     </template>
@@ -246,102 +248,24 @@ onMounted(() => {
   gap: 16px;
   padding-top: 12px;
 }
-
-.fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
-  min-width: 0;
+.form-body .fld select {
+  max-width: 320px;
 }
-
-.select,
-.textarea {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-  min-width: 0;
+.form-body .fld .inp {
+  max-width: 560px;
 }
-
-.select {
-  height: 36px;
-  padding: 0 12px;
+.form-body .fld .textarea {
+  max-width: 720px;
 }
-
-.textarea {
-  padding: 8px 12px;
-  line-height: 1.7;
-  resize: vertical;
-}
-
-.select:focus,
-.textarea:focus {
-  border-color: var(--accent);
-}
-
-.hint-text {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
 .counter {
   text-align: right;
 }
-
-.err-text {
-  margin: 0;
-  color: var(--bad);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.ok-text {
-  margin: 0;
-  color: var(--ok);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.footer {
+.sticky-info,
+.sticky-buttons {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 12px 16px 16px;
-  border-top: 1px solid var(--line-soft);
-}
-
-.footer .err-text,
-.footer .ok-text {
-  margin-right: auto;
-}
-
-.reject-card {
-  border-color: var(--bad);
-}
-
-.reject-card .card-b {
-  padding-top: 12px;
-}
-
-.reject-card .bad {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.bad {
-  color: var(--bad);
-}
-
-.muted {
-  color: var(--ink-3);
-  font-size: 12px;
+  min-width: 0;
 }
 </style>

@@ -26,18 +26,7 @@
     />
 
     <template v-else>
-      <PageHeader :crumbs="crumbs">
-        <AppButton size="sm" data-testid="task-cancel" @click="goBack">取消</AppButton>
-        <AppButton
-          size="sm"
-          variant="primary"
-          :disabled="saving"
-          data-testid="task-save"
-          @click="save"
-        >
-          {{ saving ? "保存中…" : isEdit ? "保存（归档旧作业/任务）" : "创建作业/任务" }}
-        </AppButton>
-      </PageHeader>
+      <PageHeader :crumbs="crumbs" />
 
       <p v-if="saveError" class="note-bad" data-testid="task-form-error">{{ saveError }}</p>
 
@@ -145,6 +134,19 @@
         <div class="card-b">
           <TaskPasteResolver @add="onPasteAdd" />
         </div>
+      </div>
+
+      <div class="sticky-actions" data-testid="task-actions">
+        <AppButton size="sm" data-testid="task-cancel" @click="goBack">取消</AppButton>
+        <AppButton
+          size="sm"
+          variant="primary"
+          :disabled="saving"
+          data-testid="task-save"
+          @click="save"
+        >
+          {{ saving ? "保存中…" : isEdit ? "保存（归档旧作业/任务）" : "创建作业/任务" }}
+        </AppButton>
       </div>
     </template>
   </section>

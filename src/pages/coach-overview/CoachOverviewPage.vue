@@ -39,14 +39,14 @@
               v-for="item in classes"
               :key="item.id"
               type="button"
-              class="class-btn"
+              class="select-item"
               :class="{ on: item.id === selectedId }"
               :aria-pressed="item.id === selectedId"
               :data-testid="'coach-class-' + item.id"
               @click="select(item.id)"
             >
-              <LongText :text="item.name" />
-              <span class="meta">
+              <span class="class-name">{{ item.name }}</span>
+              <span class="meta meta-text">
                 <span class="badge other">{{ classTypeLabel(item.type) }}</span>
                 <span class="num">{{ item.member_count ?? 0 }} 人</span>
               </span>
@@ -78,25 +78,25 @@
                 :height="90"
               />
               <dl v-else-if="stats" class="kpis">
-                <div class="kpi">
-                  <dt>成员</dt>
-                  <dd class="num">{{ stats.member_count }}</dd>
+                <div class="kpi stat-tile">
+                  <dt class="stat-label">成员</dt>
+                  <dd class="stat-value stat-value-lg num">{{ stats.member_count }}</dd>
                 </div>
-                <div class="kpi">
-                  <dt>已解决题数</dt>
-                  <dd class="num">{{ stats.total_ac }}</dd>
+                <div class="kpi stat-tile">
+                  <dt class="stat-label">已解决题数</dt>
+                  <dd class="stat-value stat-value-lg num">{{ stats.total_ac }}</dd>
                 </div>
-                <div class="kpi">
-                  <dt>本周已解决</dt>
-                  <dd class="num">{{ stats.week_ac }}</dd>
+                <div class="kpi stat-tile">
+                  <dt class="stat-label">本周已解决</dt>
+                  <dd class="stat-value stat-value-lg num">{{ stats.week_ac }}</dd>
                 </div>
-                <div class="kpi">
-                  <dt>人均已解决</dt>
-                  <dd class="num">{{ stats.avg_ac.toFixed(1) }}</dd>
+                <div class="kpi stat-tile">
+                  <dt class="stat-label">人均已解决</dt>
+                  <dd class="stat-value stat-value-lg num">{{ stats.avg_ac.toFixed(1) }}</dd>
                 </div>
-                <div class="kpi">
-                  <dt>本周活跃</dt>
-                  <dd class="num">{{ stats.active_members ?? "—" }}</dd>
+                <div class="kpi stat-tile">
+                  <dt class="stat-label">本周活跃</dt>
+                  <dd class="stat-value stat-value-lg num">{{ stats.active_members ?? "—" }}</dd>
                 </div>
               </dl>
               <EmptyState v-else title="暂无班级统计" description="同步一次 OJ 数据后再看看" />
@@ -152,7 +152,6 @@ import CursorPager from "@/shared/ui/CursorPager.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
-import LongText from "@/shared/ui/states/LongText.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 import { platformLabelOf } from "@/shared/utils/platform"
 import PageHeader from "@/shared/ui/PageHeader.vue"
@@ -277,63 +276,31 @@ onMounted(() => {
   max-height: 520px;
   overflow-y: auto;
 }
-.class-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--r-ctl);
-  background: transparent;
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: var(--fs-sm);
-  text-align: left;
-  cursor: pointer;
-}
-.class-btn:hover {
-  background: var(--card-2);
-}
-.class-btn.on {
-  border-color: var(--line);
-  background: var(--card-2);
-}
-.class-btn:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+.class-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .meta {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--fs-xs);
-  color: var(--ink-2);
+  flex-wrap: wrap;
 }
 .kpis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
   margin: 0;
 }
-.kpi dt {
-  font-size: var(--fs-xs);
-  color: var(--ink-2);
+.kpi {
+  margin: 0;
 }
 .kpi dd {
   margin: 4px 0 0;
-  font-size: var(--fs-3xl);
-  line-height: var(--lh-3xl);
-  font-weight: var(--fw-bold);
-  color: var(--ink);
 }
 .note {
   margin: 12px 0 0;
   overflow-wrap: anywhere;
-}
-.link {
-  font-size: var(--fs-xs);
 }
 @media (max-width: 1024px) {
   .grid {
@@ -344,10 +311,18 @@ onMounted(() => {
     flex-wrap: wrap;
     max-height: none;
   }
-  .class-btn {
+  .select-item {
     width: auto;
     min-width: 200px;
-    flex: 1 1 200px;
+    flex: 1 0 200px;
+  }
+  .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

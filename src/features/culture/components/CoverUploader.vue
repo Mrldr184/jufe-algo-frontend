@@ -35,7 +35,8 @@
       <AppButton
         v-if="modelValue"
         size="sm"
-        variant="danger"
+        variant="ghost"
+        class="text-danger"
         :disabled="disabled || uploading"
         data-testid="cover-remove"
         @click="clear"

@@ -61,7 +61,13 @@
 
       <div v-if="canManage" class="acts">
         <AppButton size="sm" data-testid="honor-edit" @click="$emit('edit')">编辑</AppButton>
-        <AppButton size="sm" variant="danger" data-testid="honor-delete" @click="$emit('remove')">
+        <AppButton
+          size="sm"
+          variant="ghost"
+          class="text-danger"
+          data-testid="honor-delete"
+          @click="$emit('remove')"
+        >
           删除
         </AppButton>
       </div>

@@ -105,12 +105,14 @@ withDefaults(
 
 .app-button-danger {
   color: var(--bad);
+  border-color: transparent;
+  background: transparent;
 }
 
 .app-button-danger:hover:not(:disabled) {
-  border-color: var(--bad);
-  background: var(--bad);
-  color: var(--on-bad);
+  border-color: transparent;
+  background: var(--bad-soft);
+  color: var(--bad);
 }
 
 .app-button-ghost {

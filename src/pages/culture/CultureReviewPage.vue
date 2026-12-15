@@ -5,7 +5,7 @@
       <AppButton size="sm" @click="goList">文化天地</AppButton>
     </PageHeader>
 
-    <p v-if="notice" class="notice" data-testid="review-notice">{{ notice }}</p>
+    <p v-if="notice" class="note tone-ok" data-testid="review-notice">{{ notice }}</p>
 
     <div v-if="adminMode" class="card">
       <div class="card-b toolbar">
@@ -49,7 +49,12 @@
           <div class="card-s">共 {{ items.length }} 篇</div>
         </div>
         <div class="list" data-testid="review-list">
-          <article v-for="item in items" :key="item.id" class="review-row" data-testid="review-row">
+          <article
+            v-for="item in items"
+            :key="item.id"
+            class="review-row list-divider-soft"
+            data-testid="review-row"
+          >
             <div class="main">
               <div class="tops">
                 <span class="st none">{{ cultureCategoryLabel(item.category) }}</span>
@@ -61,19 +66,21 @@
                   {{ cultureStatusLabel(item.status) }}
                 </span>
               </div>
-              <h3 class="title">
-                <RouterLink class="title-link" :to="cultureArticlePath(item.id)">
+              <h3 class="title item-title">
+                <RouterLink class="title-link row-link" :to="cultureArticlePath(item.id)">
                   {{ item.title }}
                 </RouterLink>
               </h3>
-              <p class="summary">{{ cultureArticleSummary(item.summary) }}</p>
-              <p class="meta">
-                <span class="author" :title="item.author_name">{{ item.author_name }}</span>
+              <p class="summary meta-text clamp-2">{{ cultureArticleSummary(item.summary) }}</p>
+              <p class="meta meta-text">
+                <span class="author meta-text truncate" :title="item.author_name">{{
+                  item.author_name
+                }}</span>
                 <span>·</span>
                 <span class="num">{{ updatedText(item) }}</span>
                 <template v-if="item.tags.length > 0">
                   <span>·</span>
-                  <span class="tags-text">{{ item.tags.join(" / ") }}</span>
+                  <span class="tags-text meta-text">{{ item.tags.join(" / ") }}</span>
                 </template>
               </p>
             </div>
@@ -90,7 +97,8 @@
                 </AppButton>
                 <AppButton
                   size="sm"
-                  variant="danger"
+                  variant="ghost"
+                  class="text-danger"
                   :disabled="submittingId === item.id"
                   :data-testid="'review-reject-' + item.id"
                   @click="openReview(item, 'reject')"
@@ -100,7 +108,8 @@
               </template>
               <AppButton
                 size="sm"
-                variant="danger"
+                variant="ghost"
+                class="text-danger"
                 :disabled="deleting"
                 :data-testid="'review-delete-' + item.id"
                 @click="openDelete(item)"
@@ -112,7 +121,7 @@
         </div>
       </div>
 
-      <p v-if="moreError" class="bad" data-testid="review-more-error">{{ moreError }}</p>
+      <p v-if="moreError" class="note-bad" data-testid="review-more-error">{{ moreError }}</p>
       <div class="more">
         <AppButton
           v-if="hasMore"
@@ -336,16 +345,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.notice {
-  margin: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ok);
-  font-size: 12px;
-}
-
 .toolbar {
   display: flex;
   align-items: center;
@@ -365,12 +364,7 @@ onMounted(() => {
   justify-content: space-between;
   gap: 16px;
   padding: 12px 16px;
-  border-top: 1px solid var(--line-soft);
   min-width: 0;
-}
-
-.review-row:first-child {
-  border-top: 0;
 }
 
 .main {
@@ -390,32 +384,15 @@ onMounted(() => {
 
 .title {
   margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: var(--fw-bold);
   min-width: 0;
 }
 
 .title-link {
-  color: var(--ink);
-  text-decoration: none;
   overflow-wrap: anywhere;
-}
-
-.title-link:hover {
-  color: var(--accent);
 }
 
 .summary {
   margin: 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--ink-3);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
 }
 
 .meta {
@@ -424,20 +401,14 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 12px;
-  color: var(--ink-3);
 }
 
 .author {
   max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink-2);
+  min-width: 0;
 }
 
 .tags-text {
-  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
@@ -453,17 +424,6 @@ onMounted(() => {
   justify-content: center;
   align-items: center;
   min-height: 40px;
-}
-
-.bad {
-  margin: 0;
-  color: var(--bad);
-  font-size: 12px;
-}
-
-.muted {
-  color: var(--ink-3);
-  font-size: 12px;
 }
 
 @media (max-width: 640px) {

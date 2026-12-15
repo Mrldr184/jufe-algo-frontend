@@ -39,7 +39,8 @@
           <AppButton
             v-if="row.status !== 'REVOKED'"
             size="sm"
-            variant="danger"
+            variant="ghost"
+            class="text-danger"
             data-testid="revoke-auth"
             @click="$emit('revoke', asAuth(row))"
             >撤销</AppButton
@@ -83,10 +84,3 @@ const columns: TableColumn[] = [
 const asAuth = (row: Record<string, unknown>): PluginAuthorization =>
   row as unknown as PluginAuthorization
 </script>
-
-<style scoped>
-.muted {
-  color: var(--ink-3);
-  font-size: 12px;
-}
-</style>
