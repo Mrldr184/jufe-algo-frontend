@@ -1,7 +1,7 @@
 <template>
   <nav v-if="totalPages > 1" class="pager" aria-label="分页">
     <AppButton
-      size="sm"
+      size="md"
       data-testid="page-prev"
       :disabled="page <= 1 || disabled"
       @click="go(page - 1)"
@@ -9,7 +9,7 @@
     >
     <span class="info">{{ page }} / {{ totalPages }}</span>
     <AppButton
-      size="sm"
+      size="md"
       data-testid="page-next"
       :disabled="page >= totalPages || disabled"
       @click="go(page + 1)"
@@ -55,8 +55,9 @@ const go = (next: number): void => {
   margin-top: 12px;
 }
 .info {
-  font-size: 12px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 </style>

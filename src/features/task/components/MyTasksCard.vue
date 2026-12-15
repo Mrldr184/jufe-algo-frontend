@@ -139,14 +139,14 @@ onBeforeUnmount(() => {
   line-height: 20px;
 }
 .targets {
-  font-size: 11px;
-  color: var(--ink-3);
-  line-height: 16px;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  line-height: 18px;
 }
 .due {
   flex: none;
-  font-size: 11px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 .due.expired {

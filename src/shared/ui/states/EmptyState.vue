@@ -53,7 +53,7 @@ const iconName = computed(() => ICON_MAP[props.icon])
 }
 
 .empty.compact .ic :deep(.fa-solid) {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .empty.compact h3 {

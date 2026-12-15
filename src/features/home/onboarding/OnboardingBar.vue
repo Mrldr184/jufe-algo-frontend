@@ -74,7 +74,7 @@ onMounted(() => {
   color: var(--accent);
   display: inline-grid;
   place-items: center;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: var(--fw-bold);
   flex: none;
 }

@@ -256,8 +256,8 @@ const orgText = (member: TaskProgressMember): string => {
   cursor: pointer;
 }
 .mark-text {
-  font-size: 11px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
 }
 .mark-text.done {
   color: var(--ok);

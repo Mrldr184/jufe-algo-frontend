@@ -35,7 +35,15 @@ defineEmits<{ retry: [] }>()
 <style scoped>
 .msg {
   min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
   overflow-wrap: anywhere;
+}
+
+.msg b {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: var(--fw-medium);
 }
 
 .retry {

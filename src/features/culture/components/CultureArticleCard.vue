@@ -159,7 +159,7 @@ const likeCount = computed(() => formatCount(props.article.like_count))
   border-radius: var(--r-pill);
   background: var(--card-2);
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
 }
 
 .meta {

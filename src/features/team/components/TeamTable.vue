@@ -150,8 +150,8 @@ const tableRows = computed(() => props.rows as unknown as Record<string, unknown
   min-width: 0;
 }
 .leader-line {
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--fs-xs);
+  line-height: 18px;
 }
 .acts {
   display: flex;

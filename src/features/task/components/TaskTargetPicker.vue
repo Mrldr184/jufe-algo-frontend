@@ -272,8 +272,8 @@ const classGroups = computed<Array<{ key: string; title: string; classes: TaskCl
 .opt-meta {
   margin-left: auto;
   flex: none;
-  font-size: 11px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
 }
 .chips {
   display: flex;

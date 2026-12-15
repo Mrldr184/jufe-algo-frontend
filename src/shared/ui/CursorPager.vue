@@ -1,7 +1,7 @@
 <template>
   <nav v-if="hasPrev || hasNext" class="cursor-pager" aria-label="分页">
     <AppButton
-      size="sm"
+      size="md"
       data-testid="cursor-prev"
       :disabled="!hasPrev || disabled"
       @click="$emit('prev')"
@@ -9,7 +9,7 @@
     >
     <span class="info">第 {{ depth }} 页</span>
     <AppButton
-      size="sm"
+      size="md"
       data-testid="cursor-next"
       :disabled="!hasNext || disabled"
       @click="$emit('next')"
@@ -49,7 +49,8 @@ defineEmits<{ prev: []; next: [] }>()
   margin-top: 12px;
 }
 .info {
-  font-size: 12px;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }

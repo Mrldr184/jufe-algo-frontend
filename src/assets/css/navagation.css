@@ -5,7 +5,6 @@
   justify-content: center;
   align-items: center;
   width: 100%;
-  font-size: var(--text-sm);
   color: var(--text-default-color);
   gap: 10px;
 }
@@ -26,7 +25,6 @@
 
 .pageInput input {
   width: 50px;
-  font-size: var(--text-sm);
   text-align: center;
   border: 1px solid var(--divider-color);
   border-radius: var(--control-radius);
@@ -49,7 +47,6 @@
 .pageInput button,
 .pageButtons button {
   width: max-content;
-  font-size: var(--text-sm);
   font-weight: 800;
   text-align: center;
   border: 1px solid var(--divider-color);
@@ -78,7 +75,6 @@
 }
 
 .page-nav-btn {
-  font-size: var(--text-sm);
   font-weight: 800;
   text-align: center;
   border: 1px solid var(--divider-color);
@@ -107,7 +103,6 @@
 }
 
 .pageSum {
-  font-size: var(--text-sm);
   color: var(--text-default-color);
 }
 
@@ -118,7 +113,6 @@
 
   .pageNavigation {
     width: 100%;
-    font-size: var(--text-sm);
     color: var(--text-default-color);
     gap: 10px;
   }

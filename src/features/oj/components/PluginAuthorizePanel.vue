@@ -147,7 +147,7 @@ select {
   border-radius: var(--r-pill);
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-style: normal;
   line-height: 18px;
 }

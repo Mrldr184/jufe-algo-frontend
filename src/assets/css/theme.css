@@ -1,7 +1,7 @@
 /*
- * JUFE Algo 主题 token（v11 基线，2026-12-04）
+ * JUFE Algo 主题 token（v12，2026-12-15）
  *
- * 规格来源：DESIGN_SYSTEM.md（v11 基线）
+ * 规格来源：DESIGN_SYSTEM.md（v12）
  * 三套主题：白天 light / 夜间 dark / 酱菜红 jufe（暖白 + 江财红强调）。
  * 换肤由 <html data-theme> 控制；默认跟随系统，由 src/utils/theme.ts 解析。
  *
@@ -36,15 +36,68 @@ html[data-theme="light"] {
   --r-ctl: 8px;
   --r-pill: 999px;
 
+  /* 字号（v12 排版系统，全站唯一刻度；≤640 仅 h1 与输入控件例外） */
+  --fs-2xs: 0.75rem; /* 12：仅图例 / 角标 / 脚注 */
+  --fs-xs: 0.8125rem; /* 13：辅助说明 / 表头 / 次行 */
+  --fs-sm: 0.875rem; /* 14：表格正文 / 侧栏导航 / 按钮 sm */
+  --fs-base: 0.9375rem; /* 15：正文默认 / 表单 / 按钮 lg */
+  --fs-md: 1rem; /* 16：卡头标题 / 长文正文 */
+  --fs-lg: 1.125rem; /* 18：空态标题 / 表单分组标题 */
+  --fs-xl: 1.25rem; /* 20：详情页小节标题 / 指标数字 */
+  --fs-2xl: 1.5rem; /* 24：页面标题 h1 */
+  --fs-3xl: 1.75rem; /* 28：主指标数字 */
+  --fs-4xl: 2rem; /* 32：首屏唯一主数字 */
+
+  /* 行高与字号绑定（禁止只改字号不改行高） */
+  --lh-2xs: 16px;
+  --lh-xs: 20px;
+  --lh-sm: 20px;
+  --lh-base: 24px;
+  --lh-md: 24px;
+  --lh-lg: 26px;
+  --lh-xl: 28px;
+  --lh-2xl: 32px;
+  --lh-3xl: 36px;
+  --lh-4xl: 40px;
+
   /* 字重（2026-12-05 验收反馈：小字太细看不清，正文整体调粗一档） */
   --fw-body: 500;
   --fw-medium: 600;
   --fw-bold: 700;
   --fw-num: 600;
 
+  /* 间距刻度（全站只用 4/8/12/16/20/24/32） */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+
+  /* 语义尺寸（v12） */
   --pad-page: 24px;
   --gap: 16px;
+  --pad-card-x: 16px; /* ≤640 为 12px */
+  --pad-card-y: 16px;
+  --card-h-min: 48px;
+  --row-h: 44px;
+  --row-h-2: 56px;
+  --th-h: 40px;
+  --ctl-h-sm: 32px;
+  --ctl-h-md: 36px;
+  --ctl-h-lg: 40px;
+  --page-head-gap: 20px;
+  --toolbar-h: 48px;
+  --section-gap: 20px;
   --ann: 0px; /* 公告条高度：App.vue 有公告时置 40px */
+
+  /* 页面容器宽度档位（v12：从 11 档收到 3 档 + 认证特例） */
+  --w-page-wide: 1200px;
+  --w-page-mid: 1040px;
+  --w-page-narrow: 720px;
+  --w-auth: 420px;
+  --w-auth-wide: 520px;
 
   /* 底色与卡片 */
   --bg: oklch(100% 0 0);
@@ -217,9 +270,9 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: var(--font);
-  font-size: 15px;
+  font-size: var(--fs-base);
   font-weight: var(--fw-body);
-  line-height: 1.55;
+  line-height: var(--lh-base);
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -264,26 +317,26 @@ video {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
-  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
   background: var(--card);
 }
 
 table th,
 table td {
-  padding: 10px 12px;
+  padding: 10px 16px;
   text-align: left;
   border-bottom: 1px solid var(--line-soft);
 }
 
 table th {
-  background: var(--bg-2);
+  background: var(--card-2);
   color: var(--ink-2);
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
 }
 
-table tr:nth-child(even) {
-  background: var(--bg-2);
+table td {
+  color: var(--ink-2);
 }
 
 table tr:hover {

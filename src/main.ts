@@ -24,8 +24,6 @@ import { installAuthClientHooks } from "@/shared/stores/auth"
 
 import "./assets/css/theme.css"
 import "./assets/css/design-system.css"
-import "./assets/css/table.css"
-import "./assets/css/navagation.css"
 
 // 只注册共享五态组件用到的图标（按需，避免全量引入）
 library.add(faCircleExclamation, faInbox, faLock, faMagnifyingGlass, faTrophy)

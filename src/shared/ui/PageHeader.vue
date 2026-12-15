@@ -32,6 +32,7 @@ defineProps<{
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
+  margin-bottom: 4px;
 }
 .page-head-actions {
   display: flex;
@@ -42,9 +43,11 @@ defineProps<{
   flex: none;
   margin-left: auto;
 }
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .page-head-actions {
     margin-left: 0;
+    width: 100%;
+    justify-content: flex-start;
   }
 }
 </style>

@@ -22,7 +22,7 @@ import Footer from "@/app/layout/Footer.vue"
   display: flex;
   flex-direction: column;
   gap: 60px;
-  color: var(--text-default-color);
+  color: var(--ink);
 }
 
 @media (max-width: 860px) {

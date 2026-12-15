@@ -95,9 +95,9 @@ const items = computed(() => [
   background: var(--card-2);
 }
 .k {
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
 }
 .v {
   margin-top: 2px;

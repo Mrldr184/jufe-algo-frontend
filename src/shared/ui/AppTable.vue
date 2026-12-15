@@ -12,7 +12,7 @@
           <th
             v-for="col in columns"
             :key="col.key"
-            :class="{ num: col.align === 'right' }"
+            :class="{ num: col.align === 'right', 'cell-num': col.align === 'right' }"
             :style="col.width ? { width: col.width } : undefined"
             scope="col"
             data-testid="data-header"
@@ -49,11 +49,16 @@
           <td
             v-for="col in columns"
             :key="col.key"
-            :class="{ num: col.align === 'right' }"
+            :class="{
+              num: col.align === 'right',
+              'cell-num': col.align === 'right',
+              'cell-main': col.primary,
+            }"
             data-testid="data-cell"
           >
             <slot :name="'cell-' + col.key" :row="row" :value="row[col.key]" :index="index">
-              {{ formatCell(row[col.key]) }}
+              <span v-if="isEmptyCell(row[col.key])" class="cell-empty">—</span>
+              <template v-else>{{ formatCell(row[col.key]) }}</template>
             </slot>
           </td>
         </tr>
@@ -64,7 +69,7 @@
 
 <script setup lang="ts">
 /**
- * 通用表格（F06；DESIGN_SYSTEM：行高 40–48、数值列右对齐 + .num、五态内嵌）。
+ * 通用表格（表头 40 / 数据行 44、主标识列与数值列类、五态内嵌）。
  * 只做展示与排序前的占位；排序/分页由页面或 feature hook 负责。
  *
  * 空态：默认 compact 只留标题（既有调用不变）；调用方传具名插槽 #empty 时改用非紧凑空态，
@@ -79,6 +84,8 @@ export interface TableColumn {
   key: string
   title: string
   align?: "left" | "right"
+  /** 主标识列（姓名 / 队名 / 题名）：15px --ink，移动端优先保留 */
+  primary?: boolean
   width?: string
 }
 
@@ -112,8 +119,10 @@ defineEmits<{ retry: [] }>()
 const rowKey = (row: Row, index: number): string | number =>
   props.rowKey ? props.rowKey(row, index) : index
 
+const isEmptyCell = (value: unknown): boolean => value === null || value === undefined
+
 const formatCell = (value: unknown): string => {
-  if (value === null || value === undefined) return "—"
+  if (isEmptyCell(value)) return "—"
   if (typeof value === "object") return JSON.stringify(value)
   return String(value)
 }
@@ -127,27 +136,54 @@ const formatCell = (value: unknown): string => {
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .table th,
 .table td {
-  height: 40px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-soft);
   text-align: left;
   color: var(--ink-2);
   white-space: nowrap;
 }
 .table th {
+  height: var(--th-h);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
-  color: var(--ink-3);
+  color: var(--ink-2);
+  background: var(--card-2);
+  border-bottom-color: var(--line);
 }
-.table .num {
+.table td {
+  height: var(--row-h);
+  line-height: var(--lh-sm);
+}
+.table tbody tr:hover {
+  background: var(--card-2);
+}
+.table .num,
+.table .cell-num {
   text-align: right;
   font-weight: var(--fw-num);
   font-variant-numeric: tabular-nums;
 }
+.table .cell-main {
+  color: var(--ink);
+  font-size: var(--fs-base);
+  line-height: 22px;
+  font-weight: var(--fw-body);
+}
+.table .cell-empty {
+  color: var(--ink-3);
+}
 .table .state {
   padding: 0;
+  white-space: normal;
+}
+@media (max-width: 640px) {
+  .table th,
+  .table td {
+    padding: 0 12px;
+  }
 }
 </style>

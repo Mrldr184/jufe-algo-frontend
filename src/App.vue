@@ -448,7 +448,8 @@ watch(choice, syncTheme)
   object-fit: contain;
 }
 .brand-txt {
-  font-size: 15px;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
   font-weight: var(--fw-bold);
   letter-spacing: 0.2px;
   color: var(--ink);
@@ -538,14 +539,15 @@ watch(choice, syncTheme)
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 34px;
+  height: 32px;
   padding: 0 8px;
   border: 0;
   border-radius: var(--r-ctl);
   background: transparent;
   color: var(--ink-3);
   font-family: var(--font);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
   font-weight: var(--fw-medium);
   letter-spacing: 0.04em;
   text-align: left;
@@ -568,7 +570,7 @@ watch(choice, syncTheme)
 }
 .nav-chev {
   flex: none;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   line-height: 1;
   transform: rotate(-90deg);
   transition: transform 0.16s ease;
@@ -586,13 +588,14 @@ watch(choice, syncTheme)
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 12px;
   border-radius: var(--r-ctl);
   color: var(--ink-2);
   text-decoration: none;
-  font-size: 13px;
-  font-weight: var(--fw-medium);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: var(--fw-body);
 }
 .nav-item:hover {
   background: var(--card-2);
@@ -610,15 +613,15 @@ watch(choice, syncTheme)
 }
 .nav-badge {
   flex: none;
-  min-width: 18px;
-  height: 18px;
+  min-width: 20px;
+  height: 20px;
   padding: 0 4px;
   border-radius: var(--r-pill);
   background: var(--bad);
   color: var(--primary-ink);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: var(--fw-bold);
-  line-height: 18px;
+  line-height: 20px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -638,10 +641,15 @@ watch(choice, syncTheme)
   padding: 4px 8px;
   border-radius: var(--r-ctl);
 }
+.sb-user .avatar {
+  width: 32px;
+  height: 32px;
+}
 .sb-user-name {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
   font-weight: var(--fw-medium);
   color: var(--ink);
   white-space: nowrap;
@@ -653,7 +661,8 @@ watch(choice, syncTheme)
 }
 .acct-username {
   padding: 6px 10px 4px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
+  line-height: 18px;
   color: var(--ink-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -680,14 +689,15 @@ watch(choice, syncTheme)
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  min-height: 34px;
+  min-height: 36px;
   padding: 0 8px;
   border: 0;
   border-radius: var(--r-ctl);
   background: transparent;
   color: var(--ink-2);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
   font-weight: var(--fw-body);
   text-align: left;
   text-decoration: none;
@@ -704,7 +714,7 @@ watch(choice, syncTheme)
 .acct-extra {
   flex: none;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 /* ---------------- 内容区：独立滚动，最大 1200 居中 ---------------- */

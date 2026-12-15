@@ -33,16 +33,16 @@ withDefaults(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   border: 1px solid var(--line);
   border-radius: var(--r-ctl);
   color: var(--ink-2);
   background: var(--card);
   cursor: pointer;
   font-family: var(--font);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
-  line-height: 1;
+  line-height: var(--lh-sm);
   white-space: nowrap;
   min-width: 0;
   transition:
@@ -54,21 +54,24 @@ withDefaults(
 }
 
 .app-button-sm {
-  min-height: 30px;
+  min-height: var(--ctl-h-sm);
   padding: 0 12px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
 }
 
 .app-button-md {
-  min-height: 36px;
+  min-height: var(--ctl-h-md);
   padding: 0 16px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
 }
 
 .app-button-lg {
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: 14px;
+  min-height: var(--ctl-h-lg);
+  padding: 0 20px;
+  font-size: var(--fs-base);
+  line-height: var(--lh-sm);
 }
 
 .app-button-icon {
@@ -76,6 +79,7 @@ withDefaults(
   height: 32px;
   min-height: 32px;
   padding: 0;
+  line-height: 1;
   flex: none;
 }
 

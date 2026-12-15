@@ -117,7 +117,7 @@ const removeTag = (tag: string) => {
   border-radius: var(--r-pill);
   border: 1px solid var(--line);
   background: var(--card-2);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--ink-2);
 }
 

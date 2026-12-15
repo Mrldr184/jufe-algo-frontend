@@ -53,9 +53,9 @@ defineProps<{ items: Crumb[] }>()
   align-items: center;
   gap: 4px;
   min-width: 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
 }
 .crumb-link {
   color: var(--ink-3);
@@ -77,8 +77,8 @@ defineProps<{ items: Crumb[] }>()
 }
 .crumb-current {
   margin: 0;
-  font-size: 20px;
-  line-height: 28px;
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-2xl);
   font-weight: var(--fw-bold);
   color: var(--ink);
   overflow-wrap: anywhere;
@@ -86,10 +86,10 @@ defineProps<{ items: Crumb[] }>()
 .crumb-sep {
   color: var(--ink-3);
 }
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .crumb-current {
-    font-size: 18px;
-    line-height: 26px;
+    font-size: var(--fs-xl);
+    line-height: var(--lh-xl);
   }
 }
 </style>
