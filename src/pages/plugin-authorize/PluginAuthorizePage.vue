@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-narrow">
     <NoPermission
       v-if="forbidden && !authLoading"
       :description="authError || '当前账号角色不能发起插件授权（教师账号不支持绑定 OJ）。'"
@@ -238,18 +238,6 @@ onUnmounted(stopTimers)
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 820px;
-  margin: 0 auto;
-}
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
 .card-b {
   padding: 16px;
   display: flex;

@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-mid">
     <PageHeader :crumbs="crumbs">
       <AppButton size="sm" @click="goBack">返回</AppButton>
     </PageHeader>
@@ -240,13 +240,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1040px;
-}
-
 .form-body {
   display: flex;
   flex-direction: column;

@@ -1,7 +1,7 @@
 <template>
   <form class="form" novalidate @submit.prevent="submit">
     <ErrorState v-if="errorText" :title="errorTitle" :message="errorText" @retry="submit" />
-    <p v-if="successText" class="ok">{{ successText }}</p>
+    <p v-if="successText" class="note tone-ok">{{ successText }}</p>
 
     <label class="fld">
       <span>学号（7 位或 10 位都可以）</span>
@@ -14,14 +14,14 @@
         :aria-invalid="fieldError.studentNo ? 'true' : undefined"
         @blur="normalizeHint"
       />
-      <em v-if="normalized" class="tips">将提交：{{ normalized }}</em>
-      <em v-if="fieldError.studentNo" class="err">{{ fieldError.studentNo }}</em>
+      <em v-if="normalized" class="note">将提交：{{ normalized }}</em>
+      <em v-if="fieldError.studentNo" class="note-bad">{{ fieldError.studentNo }}</em>
     </label>
 
     <label class="fld">
       <span>姓名</span>
       <input v-model.trim="name" name="name" autocomplete="name" :disabled="submitting" />
-      <em v-if="fieldError.name" class="err">{{ fieldError.name }}</em>
+      <em v-if="fieldError.name" class="note-bad">{{ fieldError.name }}</em>
     </label>
 
     <label class="fld">
@@ -32,7 +32,7 @@
         autocomplete="username"
         :disabled="submitting"
       />
-      <em v-if="fieldError.username" class="err">{{ fieldError.username }}</em>
+      <em v-if="fieldError.username" class="note-bad">{{ fieldError.username }}</em>
     </label>
 
     <label class="fld">
@@ -44,8 +44,8 @@
         autocomplete="new-password"
         :disabled="submitting"
       />
-      <em class="tips">至少 10 位</em>
-      <em v-if="fieldError.password" class="err">{{ fieldError.password }}</em>
+      <em class="note">至少 10 位</em>
+      <em v-if="fieldError.password" class="note-bad">{{ fieldError.password }}</em>
     </label>
 
     <label class="fld">
@@ -57,14 +57,14 @@
         autocomplete="new-password"
         :disabled="submitting"
       />
-      <em v-if="fieldError.confirm" class="err">{{ fieldError.confirm }}</em>
+      <em v-if="fieldError.confirm" class="note-bad">{{ fieldError.confirm }}</em>
     </label>
 
     <AppButton variant="primary" type="submit" block :disabled="submitting">
       {{ submitting ? "认领中…" : "认领账号" }}
     </AppButton>
 
-    <p class="hint">
+    <p class="note">
       已有账号？<RouterLink to="/login">去登录</RouterLink> · 教师请用<RouterLink
         to="/register?tab=teacher"
         >邀请码注册</RouterLink
@@ -188,45 +188,5 @@ const submit = async (): Promise<void> => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.fld input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-.fld input[aria-invalid="true"] {
-  border-color: var(--bad);
-}
-.err {
-  color: var(--bad);
-  font-size: 12px;
-  font-style: normal;
-}
-.tips {
-  color: var(--ink-3);
-  font-size: 12px;
-  font-style: normal;
-}
-.ok {
-  margin: 0;
-  color: var(--ok);
-  font-size: 12px;
-}
-.hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink-3);
 }
 </style>

@@ -166,12 +166,6 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1200px;
-}
 .toolbar {
   display: flex;
   flex-wrap: wrap;

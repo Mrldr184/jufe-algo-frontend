@@ -57,6 +57,9 @@
           >
             <template #cell-name="{ row }">
               <LongText :text="String(row.name ?? '')" />
+              <span class="cell-sub only-640">
+                组长 {{ leaderNameOf(row) }} · {{ teamMemberCountText(row.member_count) }} 人
+              </span>
             </template>
             <template #cell-leader="{ row }">
               <LongText :text="leaderNameOf(row)" />
@@ -93,7 +96,8 @@
                 <AppButton
                   v-if="row.status === 'ACTIVE'"
                   size="sm"
-                  variant="danger"
+                  variant="ghost"
+                  class="text-danger"
                   data-testid="admin-disband"
                   @click="openDisband(row)"
                 >
@@ -185,12 +189,12 @@ const {
 } = useAdminTeams()
 
 const columns: TableColumn[] = [
-  { key: "name", title: "团队" },
-  { key: "leader", title: "组长" },
-  { key: "members", title: "成员", align: "right", width: "96px" },
+  { key: "name", title: "团队", primary: true },
+  { key: "leader", title: "组长", hide: "640" },
+  { key: "members", title: "成员", align: "right", width: "96px", hide: "640" },
   { key: "status", title: "状态", width: "88px" },
-  { key: "created", title: "创建时间", width: "120px" },
-  { key: "actions", title: "操作", align: "right", width: "220px" },
+  { key: "created", title: "创建时间", width: "120px", hide: "640" },
+  { key: "actions", title: "操作", align: "right", width: "196px" },
 ]
 
 const tableRows = computed(() => rows.value as unknown as Record<string, unknown>[])
@@ -239,12 +243,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1080px;
-}
 .filters {
   display: flex;
   align-items: flex-end;
@@ -279,5 +277,11 @@ input {
   display: flex;
   gap: 4px;
   justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

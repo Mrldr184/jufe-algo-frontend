@@ -258,12 +258,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1200px;
-}
 .grid {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
@@ -295,7 +289,7 @@ onMounted(() => {
   background: transparent;
   color: var(--ink);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -314,8 +308,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
 }
 .kpis {
   display: flex;
@@ -324,24 +318,22 @@ onMounted(() => {
   margin: 0;
 }
 .kpi dt {
-  font-size: 12px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
 }
 .kpi dd {
   margin: 4px 0 0;
-  font-size: 18px;
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-3xl);
   font-weight: var(--fw-bold);
   color: var(--ink);
 }
 .note {
   margin: 12px 0 0;
-  font-size: 12px;
-  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 .link {
-  color: var(--accent);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 @media (max-width: 1024px) {
   .grid {

@@ -446,11 +446,13 @@ select {
 /* ---- 分段 Tab ---- */
 .seg-tabs {
   display: inline-flex;
+  max-width: 100%;
   padding: 4px;
   background: var(--card-2);
   border: 1px solid var(--line-soft);
   border-radius: 10px;
   gap: 0;
+  overflow-x: auto;
 }
 .seg-tabs .t {
   height: 32px;
@@ -1561,6 +1563,34 @@ select {
   min-width: 0;
   width: 100%;
 }
+.fld input,
+.fld textarea {
+  height: var(--ctl-h-md);
+  width: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  outline: 0;
+}
+.fld textarea {
+  height: auto;
+  padding: 8px 12px;
+  resize: vertical;
+}
+.fld input[aria-invalid="true"],
+.fld textarea[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.fld input:focus,
+.fld textarea:focus {
+  border-color: var(--accent);
+}
 .inp::placeholder {
   color: var(--ink-3);
 }
@@ -1725,7 +1755,9 @@ select:focus {
   }
   .inp,
   .oj-input,
-  select {
+  select,
+  .fld input,
+  .fld textarea {
     font-size: 16px;
   }
   .heat-card {

@@ -6,9 +6,9 @@
         <div class="card-s">JUFE Algo</div>
       </div>
       <div class="card-b">
-        <p v-if="registered" class="ok">注册成功，请登录。</p>
+        <p v-if="registered" class="note tone-ok">注册成功，请登录。</p>
         <p v-if="changed" class="ok">密码已修改，请用新密码登录。</p>
-        <p v-if="redirectNotice" class="tips">{{ redirectNotice }}</p>
+        <p v-if="redirectNotice" class="note">{{ redirectNotice }}</p>
         <LoginForm @success="onSuccess" />
       </div>
     </div>
@@ -56,41 +56,20 @@ const onSuccess = async (): Promise<void> => {
 
 <style scoped>
 .auth-wrap {
-  max-width: 420px;
-  margin: 40px auto;
+  width: 100%;
+  max-width: var(--w-auth);
+  min-height: calc(100vh - 200px);
+  margin: 0 auto;
+  padding: 24px 0;
+  display: grid;
+  place-items: center;
 }
 .card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.card-t {
-  font-size: 16px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
+  width: 100%;
 }
 .card-b {
-  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.ok {
-  margin: 0;
-  color: var(--ok);
-  font-size: 12px;
-}
-.tips {
-  margin: 0;
-  color: var(--ink-3);
-  font-size: 12px;
 }
 </style>

@@ -70,32 +70,21 @@ const selectMode = (next: RegisterTab): void => {
 
 <style scoped>
 .auth-wrap {
-  max-width: 520px;
-  margin: 40px auto;
+  width: 100%;
+  max-width: var(--w-auth-wide);
+  min-height: calc(100vh - 200px);
+  margin: 0 auto;
+  padding: 24px 0;
+  display: grid;
+  place-items: center;
 }
 .card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.card-t {
-  font-size: 16px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
+  width: 100%;
 }
 .card-b {
-  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 .tabs {
   display: flex;

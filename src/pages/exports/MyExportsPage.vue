@@ -251,16 +251,16 @@ const dialogOpen = ref(false)
 const downloading = ref<Record<string, true>>({})
 
 const columns: TableColumn[] = [
-  { key: "target", title: "目标" },
-  { key: "format", title: "格式" },
-  { key: "status", title: "状态" },
-  { key: "rows", title: "行数", align: "right" },
-  { key: "students", title: "学生数", align: "right" },
-  { key: "bytes", title: "字节", align: "right" },
-  { key: "created", title: "创建时间" },
-  { key: "finished", title: "完成时间" },
-  { key: "expires", title: "过期时间" },
-  { key: "actions", title: "操作", align: "right" },
+  { key: "target", title: "目标", primary: true },
+  { key: "format", title: "格式", hide: "640" },
+  { key: "status", title: "状态", width: "88px" },
+  { key: "rows", title: "行数", align: "right", width: "72px", hide: "640" },
+  { key: "students", title: "学生数", align: "right", width: "80px", hide: "640" },
+  { key: "bytes", title: "字节", align: "right", width: "88px", hide: "640" },
+  { key: "created", title: "创建时间", width: "132px", hide: "640" },
+  { key: "finished", title: "完成时间", width: "132px", hide: "640" },
+  { key: "expires", title: "过期时间", width: "132px", hide: "640" },
+  { key: "actions", title: "操作", align: "right", width: "72px" },
 ]
 
 const jobOf = (row: Record<string, unknown>): ExportJob => row as unknown as ExportJob
@@ -313,13 +313,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1200px;
-}
-
 .hint-card {
   border-color: var(--line);
 }

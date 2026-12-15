@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-narrow">
     <PageHeader :crumbs="crumbs" />
 
     <p class="lede" data-testid="userscript-scope">
@@ -232,12 +232,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 760px;
-}
 .lede {
   margin: 0;
   font-size: 13px;

@@ -12,10 +12,4 @@
 import BulletinListPage from "@/pages/content/bulletins/BulletinListPage.vue"
 </script>
 
-<style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-</style>
+<style scoped></style>

@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-mid">
     <NoPermission v-if="forbidden" description="当前账号无权查看这篇文章。" />
 
     <LoadingState v-else-if="loading" title="正在读取文章" />
@@ -68,10 +68,7 @@
       </div>
 
       <div class="card">
-        <div class="card-h">
-          <div class="card-t">正文</div>
-        </div>
-        <div class="card-b" data-testid="detail-body">
+        <div class="card-b article-body" data-testid="detail-body">
           <MarkdownView :markdown="article.content_md" />
         </div>
       </div>
@@ -337,11 +334,8 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1040px;
+.article-body {
+  padding-top: 16px;
 }
 
 .head-main {

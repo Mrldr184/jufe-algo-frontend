@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-mid">
     <PageHeader :crumbs="crumbs">
       <AppButton size="sm" :disabled="loading" @click="refresh">刷新</AppButton>
       <AppButton size="sm" @click="goList">文化天地</AppButton>
@@ -336,13 +336,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1040px;
-}
-
 .notice {
   margin: 0;
   padding: 8px 12px;

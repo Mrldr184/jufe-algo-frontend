@@ -205,22 +205,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
 .sync {
   margin-left: 8px;
   font-variant-numeric: tabular-nums;
-}
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-b {
-  padding: 16px;
 }
 .toolbar {
   display: flex;

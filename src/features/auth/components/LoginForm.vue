@@ -11,7 +11,7 @@
         :disabled="submitting"
         :aria-invalid="fieldError.username ? 'true' : undefined"
       />
-      <em v-if="fieldError.username" class="err">{{ fieldError.username }}</em>
+      <em v-if="fieldError.username" class="note-bad">{{ fieldError.username }}</em>
     </label>
 
     <label class="fld">
@@ -24,7 +24,7 @@
         :disabled="submitting"
         :aria-invalid="fieldError.password ? 'true' : undefined"
       />
-      <em v-if="fieldError.password" class="err">{{ fieldError.password }}</em>
+      <em v-if="fieldError.password" class="note-bad">{{ fieldError.password }}</em>
     </label>
 
     <div class="remember">
@@ -38,14 +38,14 @@
         />
         <span>记住我（最长 30 天）</span>
       </label>
-      <p class="hint">连续 7 天未使用会自动退出；公用电脑请取消勾选</p>
+      <p class="note">连续 7 天未使用会自动退出；公用电脑请取消勾选</p>
     </div>
 
     <AppButton variant="primary" type="submit" block :disabled="submitting">
       {{ submitting ? "登录中…" : "登录" }}
     </AppButton>
 
-    <p class="hint">没有账号？<RouterLink to="/register">学生认领 / 教师注册</RouterLink></p>
+    <p class="note">没有账号？<RouterLink to="/register">学生认领 / 教师注册</RouterLink></p>
   </form>
 </template>
 
@@ -103,26 +103,6 @@ const submit = async (): Promise<void> => {
   flex-direction: column;
   gap: 12px;
 }
-.fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.fld input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-.fld input[aria-invalid="true"] {
-  border-color: var(--bad);
-}
 .remember {
   display: flex;
   flex-direction: column;
@@ -133,22 +113,10 @@ const submit = async (): Promise<void> => {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 12px;
-  color: var(--ink-2);
   cursor: pointer;
 }
 .check input {
   flex: none;
   margin: 0;
-}
-.err {
-  color: var(--bad);
-  font-size: 12px;
-  font-style: normal;
-}
-.hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink-3);
 }
 </style>

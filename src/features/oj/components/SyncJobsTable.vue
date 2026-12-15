@@ -85,13 +85,13 @@ withDefaults(
 defineEmits<{ refresh: []; detail: [job: SyncJob]; retry: [job: SyncJob] }>()
 
 const columns: TableColumn[] = [
-  { key: "kind", title: "类型" },
-  { key: "platform", title: "平台" },
-  { key: "status", title: "状态" },
-  { key: "created", title: "创建时间" },
-  { key: "duration", title: "耗时", align: "right" },
-  { key: "error", title: "失败原因" },
-  { key: "actions", title: "操作", align: "right" },
+  { key: "kind", title: "类型", primary: true },
+  { key: "platform", title: "平台", hide: "640" },
+  { key: "status", title: "状态", width: "88px" },
+  { key: "created", title: "创建时间", width: "132px", hide: "640" },
+  { key: "duration", title: "耗时", align: "right", width: "88px", hide: "640" },
+  { key: "error", title: "失败原因", hide: "640" },
+  { key: "actions", title: "操作", align: "right", width: "116px" },
 ]
 
 const asJob = (row: Record<string, unknown>): SyncJob => row as unknown as SyncJob
@@ -107,7 +107,13 @@ const asJob = (row: Record<string, unknown>): SyncJob => row as unknown as SyncJ
 }
 .acts {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
+}
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

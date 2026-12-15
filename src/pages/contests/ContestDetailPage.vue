@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-mid">
     <NoPermission v-if="forbidden" description="当前账号无权查看这场比赛。" />
 
     <template v-else>
@@ -75,19 +75,4 @@ const load = async (): Promise<void> => {
 onMounted(load)
 </script>
 
-<style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1040px;
-}
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-b {
-  padding: 16px;
-}
-</style>
+<style scoped></style>

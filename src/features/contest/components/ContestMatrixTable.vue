@@ -64,11 +64,11 @@ const props = withDefaults(
 )
 
 const columns: TableColumn[] = [
-  { key: "name", title: "姓名" },
-  { key: "class", title: "班级" },
-  { key: "ac", title: "AC 题数", align: "right" },
-  { key: "rank", title: "站内排名", align: "right" },
-  { key: "official", title: "官方名次", align: "right" },
+  { key: "name", title: "姓名", primary: true },
+  { key: "class", title: "班级", hide: "640" },
+  { key: "ac", title: "AC 题数", align: "right", width: "72px" },
+  { key: "rank", title: "站内排名", align: "right", width: "80px" },
+  { key: "official", title: "官方名次", align: "right", width: "88px", hide: "640" },
 ]
 
 const rows = (props.matrix.rows ?? []) as unknown as Record<string, unknown>[]
@@ -82,8 +82,9 @@ const rows = (props.matrix.rows ?? []) as unknown as Record<string, unknown>[]
 }
 .note {
   margin: 0;
-  font-size: 12px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
 }
 .num {
   font-variant-numeric: tabular-nums;
@@ -92,8 +93,9 @@ const rows = (props.matrix.rows ?? []) as unknown as Record<string, unknown>[]
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
   color: var(--ink-2);
 }
 .label {
@@ -102,8 +104,17 @@ const rows = (props.matrix.rows ?? []) as unknown as Record<string, unknown>[]
 .problem {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 240px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+}
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 .problem b {
   color: var(--ink);

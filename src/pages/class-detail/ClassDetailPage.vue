@@ -173,19 +173,19 @@ const currentYear = computed(() => {
 })
 
 const memberColumns: TableColumn[] = [
-  { key: "rank", title: "班内排名", align: "right" },
-  { key: "name", title: "姓名" },
-  { key: "role", title: "角色" },
-  { key: "total", title: "累计已解决", align: "right" },
-  { key: "week", title: "本周已解决", align: "right" },
-  { key: "last", title: "最近提交" },
+  { key: "rank", title: "班内排名", align: "right", width: "64px" },
+  { key: "name", title: "姓名", primary: true },
+  { key: "role", title: "角色", hide: "1024" },
+  { key: "total", title: "累计已解决", align: "right", width: "112px" },
+  { key: "week", title: "本周已解决", align: "right", width: "112px", hide: "640" },
+  { key: "last", title: "最近提交", width: "120px", hide: "640" },
 ]
 
 const teamColumns: TableColumn[] = [
-  { key: "name", title: "团队" },
-  { key: "members", title: "人数", align: "right" },
-  { key: "total", title: "累计已解决", align: "right" },
-  { key: "week", title: "本周已解决", align: "right" },
+  { key: "name", title: "团队", primary: true },
+  { key: "members", title: "人数", align: "right", width: "64px" },
+  { key: "total", title: "累计已解决", align: "right", width: "112px" },
+  { key: "week", title: "本周已解决", align: "right", width: "112px", hide: "640" },
 ]
 
 const memberRows = computed(
@@ -225,38 +225,17 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1080px;
-}
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.card-t {
-  font-size: 14px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.card-b {
-  padding: 16px;
-}
 .num {
   font-variant-numeric: tabular-nums;
 }
 .muted {
   color: var(--ink-3);
   font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

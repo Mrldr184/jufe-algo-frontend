@@ -6,7 +6,7 @@
           <th scope="col">时间</th>
           <th scope="col">操作者</th>
           <th scope="col">动作</th>
-          <th scope="col">目标</th>
+          <th scope="col" class="hide-640">目标</th>
           <th scope="col" class="hide-640">请求 ID</th>
         </tr>
       </thead>
@@ -47,7 +47,9 @@
             </span>
           </td>
           <td><LongText :text="log.action" /></td>
-          <td><LongText :text="targetText(log)" :title="targetTitle(log)" /></td>
+          <td class="hide-640">
+            <LongText :text="targetText(log)" :title="targetTitle(log)" />
+          </td>
           <td class="hide-640">
             <LongText :text="log.request_id || '—'" :title="log.request_id || ''" />
           </td>
@@ -93,23 +95,39 @@ defineEmits<{ detail: [log: OperationLog]; refresh: [] }>()
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .table th,
 .table td {
-  height: 40px;
   padding: 0 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-soft);
   text-align: left;
   color: var(--ink-2);
   white-space: nowrap;
 }
 .table th {
+  height: var(--th-h);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
-  color: var(--ink-3);
+  color: var(--ink-2);
+  background: var(--card-2);
+  border-bottom-color: var(--line);
+}
+.table td {
+  height: var(--row-h);
+  line-height: var(--lh-sm);
 }
 .table .num {
   font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .table {
+    table-layout: fixed;
+  }
+  .time {
+    width: auto;
+    color: var(--ink-2);
+  }
 }
 .table .state {
   padding: 0;
@@ -127,7 +145,7 @@ defineEmits<{ detail: [log: OperationLog]; refresh: [] }>()
 }
 .time {
   width: 152px;
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 .actor {
   display: inline-flex;

@@ -63,14 +63,19 @@ withDefaults(
 defineEmits<{ edit: [key: string]; refresh: [] }>()
 
 const columns: TableColumn[] = [
-  { key: "key", title: "配置键" },
-  { key: "updated", title: "更新时间" },
-  { key: "updatedBy", title: "最后修改者" },
-  { key: "actions", title: "操作", align: "right" },
+  { key: "key", title: "配置键", primary: true },
+  { key: "updated", title: "更新时间", hide: "640" },
+  { key: "updatedBy", title: "最后修改者", hide: "640" },
+  { key: "actions", title: "操作", align: "right", width: "72px" },
 ]
 </script>
 
 <style scoped>
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
+}
 .key {
   max-width: 360px;
   overflow: hidden;

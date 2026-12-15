@@ -317,20 +317,6 @@ const onCalendarPhase = (event: Event): void => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1040px;
-}
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-b {
-  padding: 16px;
-}
 .toolbar {
   display: flex;
   flex-wrap: wrap;

@@ -142,12 +142,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 .tabs-bar {
   display: flex;
   align-items: center;

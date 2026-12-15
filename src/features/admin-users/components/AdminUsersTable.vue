@@ -10,6 +10,12 @@
       :empty-description="emptyDescription"
       @retry="$emit('refresh')"
     >
+      <template #cell-username="{ row }">
+        <LongText :text="String(row.username ?? '')" />
+        <span class="cell-sub only-640">
+          {{ String(row.name ?? "") || "—" }} · {{ userRoleLabel(row.role) }}
+        </span>
+      </template>
       <template #cell-name="{ row }">
         <LongText :text="String(row.name ?? '') || '—'" />
       </template>
@@ -38,7 +44,8 @@
           <AppButton
             v-if="canDelete && deletable(row)"
             size="sm"
-            variant="danger"
+            variant="ghost"
+            class="text-danger"
             data-testid="delete-user"
             @click="$emit('delete', asUser(row))"
             >删除</AppButton
@@ -94,11 +101,11 @@ defineEmits<{
 }>()
 
 const columns: TableColumn[] = [
-  { key: "username", title: "用户名" },
-  { key: "name", title: "姓名" },
-  { key: "role", title: "角色" },
-  { key: "status", title: "状态" },
-  { key: "actions", title: "操作", align: "right" },
+  { key: "username", title: "用户名", primary: true },
+  { key: "name", title: "姓名", hide: "640" },
+  { key: "role", title: "角色", hide: "640" },
+  { key: "status", title: "状态", width: "76px" },
+  { key: "actions", title: "操作", align: "right", width: "140px" },
 ]
 
 const asUser = (row: Record<string, unknown>): AdminUser => row as unknown as AdminUser
@@ -111,13 +118,15 @@ void props
 .table-block {
   width: 100%;
 }
-.role {
-  font-size: 13px;
-  color: var(--ink-2);
-}
 .acts {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
+}
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

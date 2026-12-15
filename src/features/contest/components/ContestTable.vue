@@ -10,7 +10,9 @@
     @retry="$emit('refresh')"
   >
     <template #cell-name="{ row }">
-      <RouterLink class="link" :to="'/contests/' + String(row.id)">{{ row.name }}</RouterLink>
+      <RouterLink class="link" :to="'/contests/' + String(row.id)" :title="String(row.name ?? '')">
+        <LongText :text="String(row.name ?? '')" />
+      </RouterLink>
     </template>
     <template #cell-platform="{ row }">{{ platformLabelOf(String(row.platform ?? "")) }}</template>
     <template #cell-phase="{ row }">
@@ -34,6 +36,7 @@
 /** 比赛列表（W3e-05）：阶段色点；rank/ac 为 nullable → 「—」，不渲染成 0 */
 import { RouterLink } from "vue-router"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
+import LongText from "@/shared/ui/states/LongText.vue"
 import { contestPhaseText, contestPhaseTone } from "../constants"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { nullableCountText, officialRankText } from "@/shared/utils/nullable"
@@ -51,17 +54,19 @@ withDefaults(
 defineEmits<{ refresh: [] }>()
 
 const columns: TableColumn[] = [
-  { key: "name", title: "比赛" },
-  { key: "platform", title: "平台" },
-  { key: "phase", title: "阶段" },
-  { key: "start", title: "开始时间" },
-  { key: "rank", title: "官方名次", align: "right" },
-  { key: "ac", title: "AC 题数", align: "right" },
+  { key: "name", title: "比赛", primary: true },
+  { key: "platform", title: "平台", hide: "640" },
+  { key: "phase", title: "阶段", width: "64px" },
+  { key: "start", title: "开始时间", width: "144px", hide: "640" },
+  { key: "rank", title: "官方名次", align: "right", width: "88px", hide: "640" },
+  { key: "ac", title: "AC 题数", align: "right", width: "64px" },
 ]
 </script>
 
 <style scoped>
 .link {
+  display: block;
+  min-width: 0;
   color: var(--ink);
   text-decoration: none;
   font-weight: var(--fw-medium);
@@ -75,5 +80,11 @@ const columns: TableColumn[] = [
 .muted {
   color: var(--ink-3);
   font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

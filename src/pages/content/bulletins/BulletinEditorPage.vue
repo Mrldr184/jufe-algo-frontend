@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-mid">
     <NoPermission v-if="noPermission" description="当前账号无权发布或编辑公告。">
       <AppButton @click="goList">返回公告列表</AppButton>
       <AppButton variant="primary" @click="goHome">回首页</AppButton>
@@ -182,12 +182,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1040px;
-}
 .acts {
   display: flex;
   gap: 8px;

@@ -27,9 +27,11 @@ const html = computed(() => renderMarkdown(props.markdown))
 <style scoped>
 /* 只写 Markdown 内容排版；颜色/字体全部走主题变量，不覆盖公共类。 */
 .md-body {
-  font-size: 13px;
-  line-height: 1.85;
-  color: var(--ink-2);
+  max-width: 680px;
+  font-size: var(--fs-md);
+  line-height: 28px;
+  font-weight: var(--fw-body);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -39,32 +41,36 @@ const html = computed(() => renderMarkdown(props.markdown))
 .md-body :deep(h4),
 .md-body :deep(h5),
 .md-body :deep(h6) {
-  margin: 20px 0 8px;
+  margin: 24px 0 12px;
   color: var(--ink);
   font-weight: var(--fw-bold);
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 .md-body :deep(h1) {
-  font-size: 22px;
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-2xl);
 }
 
 .md-body :deep(h2) {
-  font-size: 19px;
+  font-size: var(--fs-xl);
+  line-height: var(--lh-xl);
 }
 
 .md-body :deep(h3) {
-  font-size: 16px;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
 }
 
 .md-body :deep(h4),
 .md-body :deep(h5),
 .md-body :deep(h6) {
-  font-size: 14px;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
 }
 
 .md-body :deep(p) {
-  margin: 0 0 12px;
+  margin: 0 0 20px;
 }
 
 .md-body :deep(a) {
@@ -75,12 +81,12 @@ const html = computed(() => renderMarkdown(props.markdown))
 
 .md-body :deep(ul),
 .md-body :deep(ol) {
-  margin: 0 0 12px;
-  padding-left: 22px;
+  margin: 0 0 20px;
+  padding-left: 24px;
 }
 
 .md-body :deep(li) {
-  margin-bottom: 4px;
+  margin-bottom: 8px;
 }
 
 .md-body :deep(blockquote) {
@@ -94,7 +100,7 @@ const html = computed(() => renderMarkdown(props.markdown))
 
 .md-body :deep(code) {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   background: var(--card-2);
   border-radius: 4px;
   padding: 1px 5px;
@@ -112,8 +118,8 @@ const html = computed(() => renderMarkdown(props.markdown))
 .md-body :deep(pre code) {
   background: transparent;
   padding: 0;
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: var(--fs-sm);
+  line-height: 22px;
   white-space: pre;
 }
 
@@ -142,8 +148,8 @@ const html = computed(() => renderMarkdown(props.markdown))
 .md-body :deep(th),
 .md-body :deep(td) {
   border: 1px solid var(--line-soft);
-  padding: 6px 10px;
-  font-size: 12px;
+  padding: 8px 12px;
+  font-size: var(--fs-xs);
   text-align: left;
   white-space: nowrap;
 }

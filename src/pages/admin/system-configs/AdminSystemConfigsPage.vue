@@ -126,11 +126,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
 .sensitive {
   margin: 0;
   padding: 8px 12px;
@@ -140,13 +135,5 @@ onMounted(() => {
   color: var(--warn);
   font-size: 12px;
   line-height: 18px;
-}
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-b {
-  padding: 16px;
 }
 </style>

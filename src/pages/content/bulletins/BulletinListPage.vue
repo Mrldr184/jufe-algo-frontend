@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-mid">
     <PageHeader :crumbs="crumbs">
       <AppButton size="sm" :disabled="loading" data-testid="bulletin-refresh" @click="load"
         >刷新</AppButton
@@ -77,7 +77,8 @@
                 >
                 <AppButton
                   size="sm"
-                  variant="danger"
+                  variant="ghost"
+                  class="text-danger"
                   data-testid="bulletin-delete"
                   @click="askDelete(item)"
                   >删除</AppButton
@@ -201,12 +202,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1040px;
-}
 .blist {
   list-style: none;
   margin: 0;
@@ -240,7 +235,8 @@ onMounted(() => {
 .btitle {
   min-width: 0;
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
   font-weight: var(--fw-medium);
   text-decoration: none;
 }
@@ -250,10 +246,13 @@ onMounted(() => {
 .bmeta {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 8px;
-  font-size: 12px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
   min-width: 0;
+  white-space: nowrap;
 }
 .author {
   max-width: 160px;

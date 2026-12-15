@@ -1,5 +1,5 @@
 <template>
-  <section class="page">
+  <section class="page page-narrow">
     <NoPermission title="403 · 无权限" :description="description">
       <AppButton size="sm" @click="goHome">回首页</AppButton>
       <AppButton size="sm" variant="primary" @click="goLogin">换个账号登录</AppButton>
@@ -27,9 +27,4 @@ const goLogin = (): void => {
 }
 </script>
 
-<style scoped>
-.page {
-  max-width: 720px;
-  margin: 40px auto;
-}
-</style>
+<style scoped></style>

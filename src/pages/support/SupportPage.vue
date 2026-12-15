@@ -1,9 +1,9 @@
 <template>
   <section class="page">
     <PageHeader :crumbs="crumbs" />
-    <div v-if="IS_DEMO" class="demo-note" data-testid="foundation-demo-note">
+    <p v-if="IS_DEMO" class="note" data-testid="foundation-demo-note">
       以下为示例数据，不代表真实的赞助与经费记录。
-    </div>
+    </p>
 
     <FundingIntro :purposes="FUNDING_PURPOSES" />
     <TierCards :tiers="TIERS" />
@@ -55,12 +55,6 @@ const summary = summarizeLedger(DEMO_SPONSORS, DEMO_EXPENSES)
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1200px;
-}
 .steps {
   margin: 0 0 16px;
   padding-left: 20px;

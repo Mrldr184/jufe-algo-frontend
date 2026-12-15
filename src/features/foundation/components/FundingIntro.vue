@@ -28,9 +28,9 @@ defineProps<{
 <style scoped>
 .lede {
   margin: 0 0 16px;
-  color: var(--ink-2);
-  font-size: 13px;
-  line-height: 20px;
+  color: var(--ink);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
 }
 .purposes {
   display: grid;
@@ -44,14 +44,15 @@ defineProps<{
   background: var(--card-2);
 }
 .p-t {
-  font-size: 13px;
+  font-size: var(--fs-base);
+  line-height: 22px;
   font-weight: var(--fw-medium);
 }
 .p-d {
   margin-top: 4px;
-  color: var(--ink-3);
-  font-size: 12px;
-  line-height: 18px;
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
 }
 @media (max-width: 860px) {
   .purposes {

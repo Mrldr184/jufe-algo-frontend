@@ -9,7 +9,7 @@
     <NoPermission v-if="forbidden" description="只有管理员可以进入后台首页。" />
 
     <template v-else>
-      <div class="grid3">
+      <div class="grid-even3">
         <section class="card kpi-card" data-testid="admin-home-pending">
           <div class="card-h">
             <div class="card-t">文化待审</div>
@@ -189,49 +189,49 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1200px;
-}
-.grid3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  align-items: stretch;
+.kpi-card {
+  height: 100%;
 }
 .kpi-card .card-b {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
+  height: calc(100% - var(--card-h-min));
+}
+.kpi-card :deep(.app-button) {
+  margin-top: auto;
 }
 .big {
-  font-size: 32px;
-  line-height: 40px;
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-3xl);
   font-weight: var(--fw-bold);
   color: var(--ink);
 }
 .hint {
   margin: 0;
-  font-size: 12px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 .shortcuts {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
+.shortcuts :deep(.app-button) {
+  width: 100%;
+  justify-content: flex-start;
+}
 @media (max-width: 1024px) {
-  .grid3 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .shortcuts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 640px) {
-  .grid3 {
-    grid-template-columns: minmax(0, 1fr);
+  .shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

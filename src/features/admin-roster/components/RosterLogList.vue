@@ -57,12 +57,22 @@
         </template>
         <template #cell-kind="{ row }">
           {{ rosterKindText(row.kind) }}
+          <span class="cell-sub only-640">{{ String(row.file_name ?? "") }}</span>
         </template>
         <template #cell-file_name="{ row }">
           <LongText :text="String(row.file_name ?? '')" />
         </template>
-        <template #cell-counts="{ row }">
-          <span class="num-ish">{{ countsText(row) }}</span>
+        <template #cell-total_rows="{ row }">
+          <span class="num-ish">{{ row.total_rows ?? 0 }}&nbsp;</span>
+        </template>
+        <template #cell-inserted_rows="{ row }">
+          <span class="num-ish">{{ row.inserted_rows ?? 0 }}&nbsp;</span>
+        </template>
+        <template #cell-updated_rows="{ row }">
+          <span class="num-ish">{{ row.updated_rows ?? 0 }}&nbsp;</span>
+        </template>
+        <template #cell-unchanged_rows="{ row }">
+          <span class="num-ish">{{ row.unchanged_rows ?? 0 }}&nbsp;</span>
         </template>
         <template #cell-status="{ row }">
           <span class="st" :class="rosterStatusTone(row.status)" data-testid="roster-log-status">
@@ -121,22 +131,15 @@ const emit = defineEmits<{
 
 const columns: TableColumn[] = [
   { key: "created_at", title: "时间", width: "120px" },
-  { key: "kind", title: "类型", width: "120px" },
-  { key: "file_name", title: "文件" },
-  { key: "counts", title: "总 / 新增 / 更新 / 未变", align: "right" },
+  { key: "kind", title: "类型", primary: true, width: "112px" },
+  { key: "file_name", title: "文件", hide: "640" },
+  { key: "total_rows", title: "总数", align: "right", width: "64px", hide: "640" },
+  { key: "inserted_rows", title: "新增", align: "right", width: "64px", hide: "640" },
+  { key: "updated_rows", title: "更新", align: "right", width: "64px", hide: "640" },
+  { key: "unchanged_rows", title: "未变", align: "right", width: "64px", hide: "640" },
   { key: "status", title: "状态", width: "88px" },
-  { key: "error_message", title: "失败原因" },
+  { key: "error_message", title: "失败原因", hide: "640" },
 ]
-
-const countsText = (row: Record<string, unknown>): string =>
-  "总 " +
-  String(row.total_rows ?? 0) +
-  " · 新增 " +
-  String(row.inserted_rows ?? 0) +
-  " · 更新 " +
-  String(row.updated_rows ?? 0) +
-  " · 未变 " +
-  String(row.unchanged_rows ?? 0)
 
 const setKind = (kind: string): void =>
   emit("update:query", { kind: (kind || undefined) as RosterQuery["kind"] })
@@ -180,7 +183,15 @@ select {
 }
 .num-ish {
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ink-2);
+}
+:deep(.table) {
+  table-layout: fixed;
+}
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

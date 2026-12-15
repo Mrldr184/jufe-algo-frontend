@@ -11,6 +11,10 @@
   >
     <template #cell-name="{ row }">
       <LongText :text="String(row.name ?? '')" />
+      <span class="cell-sub only-640">
+        {{ classTypeText(row.type) }} · {{ String(row.college ?? "") || "—" }} ·
+        {{ row.member_count ?? 0 }} 人
+      </span>
     </template>
     <template #cell-type="{ row }">{{ classTypeText(row.type) }}</template>
     <template #cell-status="{ row }">
@@ -81,12 +85,12 @@ defineEmits<{
 }>()
 
 const columns: TableColumn[] = [
-  { key: "name", title: "班级名称" },
-  { key: "type", title: "类型" },
-  { key: "status", title: "状态" },
-  { key: "memberCount", title: "成员数", align: "right" },
-  { key: "college", title: "学院" },
-  { key: "actions", title: "操作", align: "right" },
+  { key: "name", title: "班级名称", primary: true },
+  { key: "type", title: "类型", hide: "640" },
+  { key: "status", title: "状态", width: "76px" },
+  { key: "memberCount", title: "成员数", align: "right", width: "80px", hide: "640" },
+  { key: "college", title: "学院", hide: "640" },
+  { key: "actions", title: "操作", align: "right", width: "172px" },
 ]
 
 const asClass = (row: Record<string, unknown>): AdminClass => row as unknown as AdminClass
@@ -101,5 +105,10 @@ const asClass = (row: Record<string, unknown>): AdminClass => row as unknown as 
 .member-count {
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
+}
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

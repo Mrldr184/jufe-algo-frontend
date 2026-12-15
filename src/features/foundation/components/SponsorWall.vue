@@ -51,12 +51,13 @@ defineProps<{
   margin-bottom: 8px;
 }
 .wg-name {
-  font-size: 13px;
+  font-size: var(--fs-base);
+  line-height: 22px;
   font-weight: var(--fw-medium);
 }
 .wg-count {
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .wg-list {
   display: flex;
@@ -69,6 +70,6 @@ defineProps<{
   border-radius: var(--r-pill);
   background: var(--card-2);
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 </style>

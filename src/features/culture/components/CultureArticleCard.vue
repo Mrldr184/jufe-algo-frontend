@@ -31,7 +31,7 @@
 
       <div class="meta">
         <span class="author" :title="article.author_name">{{ article.author_name }}</span>
-        <span class="time num">{{ timeText }}</span>
+        <span class="meta-time num">{{ timeText }}</span>
         <span class="count num" title="点赞数" data-testid="card-likes">点赞 {{ likeCount }}</span>
       </div>
     </div>
@@ -133,9 +133,9 @@ const likeCount = computed(() => formatCount(props.article.like_count))
 
 .summary {
   margin: 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -165,10 +165,19 @@ const likeCount = computed(() => formatCount(props.article.like_count))
 .meta {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
-  font-size: 12px;
-  color: var(--ink-3);
+  flex-wrap: nowrap;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.meta-time {
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
 }
 
 .author {

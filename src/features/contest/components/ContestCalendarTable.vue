@@ -16,8 +16,10 @@
         :href="String(row.url)"
         target="_blank"
         rel="noopener noreferrer"
-        >{{ row.title }}</a
+        :title="String(row.title ?? '')"
       >
+        <LongText :text="String(row.title ?? '')" />
+      </a>
       <LongText v-else :text="String(row.title ?? '')" />
     </template>
     <template #cell-platform="{ row }">{{ platformLabelOf(String(row.platform ?? "")) }}</template>
@@ -55,11 +57,11 @@ withDefaults(
 defineEmits<{ refresh: [] }>()
 
 const columns: TableColumn[] = [
-  { key: "title", title: "比赛" },
-  { key: "platform", title: "平台" },
-  { key: "phase", title: "阶段" },
-  { key: "start", title: "开始时间" },
-  { key: "duration", title: "时长" },
+  { key: "title", title: "比赛", primary: true },
+  { key: "platform", title: "平台", hide: "640" },
+  { key: "phase", title: "阶段", width: "76px" },
+  { key: "start", title: "开始时间", width: "144px" },
+  { key: "duration", title: "时长", hide: "640" },
 ]
 
 const durationText = (row: Record<string, unknown>): string =>
@@ -81,5 +83,11 @@ const durationText = (row: Record<string, unknown>): string =>
 .muted {
   color: var(--ink-3);
   font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

@@ -66,11 +66,11 @@ const props = defineProps<{
 }>()
 
 const columns: TableColumn[] = [
-  { key: "occurredAt", title: "日期" },
-  { key: "category", title: "分类" },
-  { key: "amount", title: "金额", align: "right" },
-  { key: "description", title: "用途" },
-  { key: "operator", title: "经办" },
+  { key: "occurredAt", title: "日期", width: "120px" },
+  { key: "category", title: "分类", width: "96px" },
+  { key: "amount", title: "金额", align: "right", width: "104px" },
+  { key: "description", title: "用途", primary: true },
+  { key: "operator", title: "经办", hide: "640" },
 ]
 
 const rows = computed(() => props.entries as unknown as Record<string, unknown>[])
@@ -91,14 +91,21 @@ const rowKey = (row: Record<string, unknown>): string => String(row.id ?? "")
   gap: 4px;
 }
 .s-l {
-  color: var(--ink-3);
-  font-size: 12px;
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
 }
 .s-v {
-  font-family: var(--mono);
-  font-size: 18px;
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-3xl);
   font-weight: var(--fw-bold);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 .s-v.negative {
   color: var(--warn);

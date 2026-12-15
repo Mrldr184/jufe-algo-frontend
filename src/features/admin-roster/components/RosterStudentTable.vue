@@ -199,13 +199,13 @@ const emit = defineEmits<{
 }>()
 
 const columns: TableColumn[] = [
-  { key: "student_id", title: "学号", width: "120px" },
-  { key: "name", title: "姓名" },
-  { key: "college", title: "学院" },
-  { key: "major", title: "专业" },
-  { key: "admin_class", title: "行政班", width: "140px" },
-  { key: "elective_class", title: "选课班", width: "140px" },
-  { key: "account", title: "账号", width: "140px" },
+  { key: "student_id", title: "学号", width: "120px", hide: "640" },
+  { key: "name", title: "姓名", primary: true },
+  { key: "college", title: "学院", hide: "640" },
+  { key: "major", title: "专业", hide: "640" },
+  { key: "admin_class", title: "行政班", width: "140px", hide: "640" },
+  { key: "elective_class", title: "选课班", width: "140px", hide: "640" },
+  { key: "account", title: "账号", width: "140px", hide: "640" },
   { key: "actions", title: "操作", width: "150px" },
 ]
 
@@ -303,5 +303,11 @@ input {
   margin: 0;
   font-size: 12px;
   color: var(--bad);
+}
+
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

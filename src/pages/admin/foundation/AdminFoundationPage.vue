@@ -122,21 +122,21 @@ const allowed = computed(() => auth.isAdmin)
 const { sponsors, expenses, summary, loading, errorText, load } = useFoundationLedger()
 
 const sponsorColumns: TableColumn[] = [
-  { key: "createdAt", title: "日期" },
-  { key: "name", title: "赞助者" },
-  { key: "tier", title: "档位" },
-  { key: "amount", title: "金额", align: "right" },
-  { key: "anonymous", title: "匿名" },
-  { key: "status", title: "状态" },
+  { key: "createdAt", title: "日期", width: "120px", hide: "640" },
+  { key: "name", title: "赞助者", primary: true },
+  { key: "tier", title: "档位", width: "96px" },
+  { key: "amount", title: "金额", align: "right", width: "96px" },
+  { key: "anonymous", title: "匿名", hide: "640" },
+  { key: "status", title: "状态", width: "88px" },
 ]
 
 const expenseColumns: TableColumn[] = [
-  { key: "occurredAt", title: "日期" },
-  { key: "category", title: "分类" },
-  { key: "amount", title: "金额", align: "right" },
-  { key: "description", title: "用途" },
-  { key: "operator", title: "经办" },
-  { key: "receipt", title: "凭证" },
+  { key: "occurredAt", title: "日期", width: "120px", hide: "640" },
+  { key: "category", title: "分类", width: "96px" },
+  { key: "amount", title: "金额", align: "right", width: "96px" },
+  { key: "description", title: "用途", primary: true },
+  { key: "operator", title: "经办", hide: "640" },
+  { key: "receipt", title: "凭证", hide: "640" },
 ]
 
 const sponsorRows = computed(() => sponsors.value as unknown as Record<string, unknown>[])
@@ -158,11 +158,4 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 1200px;
-}
-</style>
+<style scoped></style>

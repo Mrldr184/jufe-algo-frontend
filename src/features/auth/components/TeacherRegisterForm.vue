@@ -10,7 +10,7 @@
         autocomplete="off"
         :disabled="submitting"
       />
-      <em v-if="fieldError.inviteCode" class="err">{{ fieldError.inviteCode }}</em>
+      <em v-if="fieldError.inviteCode" class="note-bad">{{ fieldError.inviteCode }}</em>
     </label>
 
     <label class="fld">
@@ -21,13 +21,13 @@
         autocomplete="username"
         :disabled="submitting"
       />
-      <em v-if="fieldError.username" class="err">{{ fieldError.username }}</em>
+      <em v-if="fieldError.username" class="note-bad">{{ fieldError.username }}</em>
     </label>
 
     <label class="fld">
       <span>姓名</span>
       <input v-model.trim="name" name="name" autocomplete="name" :disabled="submitting" />
-      <em v-if="fieldError.name" class="err">{{ fieldError.name }}</em>
+      <em v-if="fieldError.name" class="note-bad">{{ fieldError.name }}</em>
     </label>
 
     <label class="fld">
@@ -39,7 +39,7 @@
         autocomplete="new-password"
         :disabled="submitting"
       />
-      <em v-if="fieldError.password" class="err">{{ fieldError.password }}</em>
+      <em v-if="fieldError.password" class="note-bad">{{ fieldError.password }}</em>
     </label>
 
     <label class="fld">
@@ -51,14 +51,14 @@
         autocomplete="new-password"
         :disabled="submitting"
       />
-      <em v-if="fieldError.confirm" class="err">{{ fieldError.confirm }}</em>
+      <em v-if="fieldError.confirm" class="note-bad">{{ fieldError.confirm }}</em>
     </label>
 
     <AppButton variant="primary" type="submit" block :disabled="submitting">
       {{ submitting ? "注册中…" : "教师注册" }}
     </AppButton>
 
-    <p class="hint">
+    <p class="note">
       在校学生请走<RouterLink to="/register">学生认领</RouterLink>；已有账号<RouterLink to="/login"
         >去登录</RouterLink
       >
@@ -137,32 +137,5 @@ const submit = async (): Promise<void> => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.fld input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-.err {
-  color: var(--bad);
-  font-size: 12px;
-  font-style: normal;
-}
-.hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink-3);
 }
 </style>
