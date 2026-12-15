@@ -3,13 +3,14 @@
  *
  * - 列表接口只给 my_role，不含「我是否已申请」；这里额外拉一次 MINE 申请（limit 100）
  *   得到 team_id → PENDING 申请的映射，用于显示「撤回申请」；
- * - 我的团队从当前页 rows 里找 my_role，命中则置顶 + 页面高亮（后端只按 created_at 倒序，
- *   没有「我的团队」专用读口）。
+ * - 「我的团队」是用户级事实：分页只持有当前页，my_role 行可能不在本页，所以刷新时单独
+ *   扫描一次（契约没有 mine 读口），翻页/搜索沿用；置顶在每页合成并按 id 去重。
  */
 import { computed, ref } from "vue"
 import {
   createTeam,
   createTeamApplication,
+  findMyTeam,
   listTeamApplications,
   listTeams,
   markTeamApplicationViewed,
@@ -41,15 +42,35 @@ export const useTeamList = () => {
     forbiddenOf: (problem) => problem.status === 403,
   })
 
-  /** 当前页里我的团队（可能不在本页，见文件头说明） */
-  const myTeam = computed<Team | null>(
-    () => list.rows.value.find((team) => team.my_role !== null) ?? null,
-  )
+  /** 我的团队（用户级全局状态，由刷新时的扫描得到，不随翻页/搜索重算） */
+  const myTeam = ref<Team | null>(null)
+  let myTeamRequestSeq = 0
 
-  /** 我的团队置顶（其余保持后端顺序；Array.prototype.sort 稳定） */
-  const sortedRows = computed(() =>
-    [...list.rows.value].sort((a, b) => Number(b.my_role !== null) - Number(a.my_role !== null)),
-  )
+  /** 拉全局成员身份：失败保留上一次值，不阻塞列表 */
+  const loadMyTeam = async (): Promise<void> => {
+    const seq = ++myTeamRequestSeq
+    const result = await findMyTeam()
+    if (seq !== myTeamRequestSeq) return
+    if (result.problem) return
+    myTeam.value = result.data
+  }
+
+  /** 搜索没命中我的队时，不把扫描行插进过滤结果；成员派生状态仍取全局 */
+  const pinMyTeam = computed(() => {
+    const team = myTeam.value
+    if (!team) return false
+    const keyword = appliedKeyword.value.toLowerCase()
+    return !keyword || team.name.toLowerCase().includes(keyword)
+  })
+
+  /** 我的团队置顶在当前页第一行；页内已有同 id 行时用页内数据，且只出现一次 */
+  const sortedRows = computed(() => {
+    const team = myTeam.value
+    if (!team || !pinMyTeam.value) return list.rows.value
+    const rows = list.rows.value
+    const fromPage = rows.find((row) => row.id === team.id)
+    return [fromPage ?? team, ...rows.filter((row) => row.id !== team.id)]
+  })
 
   /** 拉 MINE 申请：PENDING 用于「撤回申请」，已处理未读用于清红点提示；失败不阻塞列表 */
   const loadMyApplications = async (): Promise<void> => {
@@ -67,10 +88,10 @@ export const useTeamList = () => {
     unreadResults.value = results
   }
 
-  /** 刷新：回到第一页并重取申请状态（筛选/申请数可能已变） */
+  /** 刷新：回到第一页并重取成员身份与申请状态（筛选/申请数/成员关系可能已变） */
   const refresh = async (): Promise<void> => {
     list.resetTrail()
-    await Promise.all([list.load(), loadMyApplications()])
+    await Promise.all([list.load(), loadMyTeam(), loadMyApplications()])
   }
 
   const search = async (): Promise<void> => {
@@ -156,6 +177,7 @@ export const useTeamList = () => {
     search,
     clearSearch,
     loadMyApplications,
+    loadMyTeam,
     pendingApplicationOf,
     create,
     apply,

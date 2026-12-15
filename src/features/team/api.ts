@@ -12,6 +12,7 @@
  */
 import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
 import { toProblem, type Problem } from "@/shared/api/problem"
+import { nextCursorOf } from "@/shared/utils/cursor"
 import type { components, operations } from "@/api/gen/types"
 
 export type Team = components["schemas"]["Team"]
@@ -57,6 +58,27 @@ export const listTeams = async (query: TeamsQuery = {}): Promise<ApiResult<Teams
   const problem = problemOf(response, data)
   if (problem || !data) return fail(problem ?? toProblem(data, response.status))
   return ok(data)
+}
+
+/**
+ * 我的团队（一人一队）：契约没有 mine 过滤参数，按 created_at 倒序翻页找 my_role，找到即停。
+ * 成员身份是用户级事实，与当前页/搜索无关；调用方只在刷新时取，翻页不重算。
+ */
+export const findMyTeam = async (): Promise<ApiResult<Team | null>> => {
+  let cursor: string | undefined
+  for (;;) {
+    const query: TeamsQuery = { limit: 100, ...(cursor ? { cursor } : {}) }
+    const { data, response } = await client.GET("/api/teams", { params: { query } })
+    const problem = problemOf(response, data)
+    if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+    const mine = (data.items ?? []).find(
+      (team) => team.my_role === "LEADER" || team.my_role === "MEMBER",
+    )
+    if (mine) return ok(mine)
+    const next = nextCursorOf(data)
+    if (!next || next === cursor) return ok(null)
+    cursor = next
+  }
 }
 
 /** 团队详情：登录态均可读（教师只读）；含当前用户 my_role */
