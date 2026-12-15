@@ -24,7 +24,7 @@ src/
 ├── features/     17 个域：auth users home org team oj stats rank contest task culture content exports foundation admin-*
 ├── shared/       api/ stores/ ui/ utils/
 ├── api/gen/      生成物，禁止手改
-├── assets/css/   theme.css（唯一调色板）、design-system.css、table.css
+├── assets/css/   theme.css（唯一调色板）、design-system.css（公共类 / 断点）；table.css、navagation.css 为遗留文件，不再引入
 └── test/         Vitest setup + MSW
 packages/userscript/  洛谷 / QOJ 油猴脚本
 e2e/                  Playwright：真栈链路 + visual/
@@ -54,11 +54,12 @@ e2e/                  Playwright：真栈链路 + visual/
 
 ### 3.3 UI
 
-- 按钮只用 `AppButton`（variant：default / primary / danger / ghost；size：sm / md / lg / icon）。
-- 颜色只走 `theme.css` 变量；字体继承 `--font` / `--mono`。
-- 间距只用 4 / 8 / 12 / 16 / 20 / 24 / 32；断点只用 1200 / 1024 / 860 / 640 / 480；隐列用 `.hide-*`。
-- 卡片 14px 圆角 + 1px 边框 + 无重阴影；卡头 40px；不写死 `height`；宽内容在卡内滚动。
-- 长文本单行省略 + `title`；数值列不省略。
+- 按钮只用 `AppButton`（variant：default / primary / danger / ghost；size：sm / md / lg / icon）；危险操作用 `ghost` + `.text-danger`。
+- 颜色只走 `theme.css` 变量；字体继承 `--font` / `--mono`；字号只用 `--fs-*` + `--lh-*`（最小 12px，禁止 10/11px）。
+- 间距只用 4 / 8 / 12 / 16 / 20 / 24 / 32（`--sp-*`）；断点只用 1200 / 1024 / 860 / 640 / 480；隐列用 `.hide-*`。
+- 页面容器用 `.page`（1200）/ `.page-mid`（1040）/ `.page-narrow`（720）居中；认证页用 `--w-auth` / `--w-auth-wide`。
+- 卡片 14px 圆角 + 1px 边框 + 无重阴影；卡头最小高 48px；不写死 `height`；宽内容在卡内滚动。
+- 表格用 `AppTable`：列配置 `primary` 标主列、`hide` 折叠次列；长文本单行省略 + `title`；数值列不省略。
 - 五态用 `states/`：`EmptyState` `LoadingState` `ErrorState` `NoPermission` `LongText`。
 - 平台中文名统一 `shared/utils/platform.ts`，OJ 色点用 `--oj-*`。
 - 页面视觉不写进 `<style scoped>`，scoped 只写布局。

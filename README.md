@@ -12,17 +12,17 @@
 
 ## 界面预览
 
-> 截图来自 v11 基线，数据为本地 mock（虚构人名），不含真实学生信息。
+> 截图来自 v12 基线，数据为本地 mock（虚构人名），不含真实学生信息。
 
 | 首页 · 1440                                           | 首页 · 390                                               |
 | ----------------------------------------------------- | -------------------------------------------------------- |
-| ![首页（1440）](./docs/screenshots/v11-home-1440.png) | ![首页（手机 390）](./docs/screenshots/v11-home-390.png) |
+| ![首页（1440）](./docs/screenshots/v12-home-1440.png) | ![首页（手机 390）](./docs/screenshots/v12-home-390.png) |
 
 | 我的资料                                             | 比赛详情                                                    | 全组状态                                                    |
 | ---------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
-| ![我的资料](./docs/screenshots/v11-profile-1440.png) | ![比赛详情](./docs/screenshots/v11-contest-detail-1440.png) | ![全组状态](./docs/screenshots/v11-coach-overview-1440.png) |
+| ![我的资料](./docs/screenshots/v12-profile-1440.png) | ![比赛详情](./docs/screenshots/v12-contest-detail-1440.png) | ![全组状态](./docs/screenshots/v12-coach-overview-1440.png) |
 
-![酱菜红主题首页](./docs/screenshots/v11-jufe-1440.png)
+![酱菜红主题首页](./docs/screenshots/v12-jufe-1440.png)
 
 ## 当前状态
 
@@ -52,7 +52,7 @@
 | `src/features/`        | 17 个域：auth / home / users / team / oj / stats / rank / contest / task / culture / content / exports / foundation / admin-*（拆为 `admin-classes` / `admin-ops` / `admin-roster` / `admin-users`）；`org` 能力在 `users` / `admin-classes`（收口过渡） |
 | `src/shared/`          | `api/`（openapi-fetch client + problem/CSRF/401）、`stores/`、`ui/`（AppButton / 五态）、`utils/`                                                                                                                                                        |
 | `src/api/gen/`         | openapi-typescript 生成类型（禁止手改）                                                                                                                                                                                                                  |
-| `src/assets/css/`      | `theme.css`（唯一调色板）、`design-system.css`、`table.css`、`navagation.css`、`fontsize.css`                                                                                                                                                            |
+| `src/assets/css/`      | `theme.css`（唯一调色板）、`design-system.css`（公共类 / 断点）；`table.css` / `navagation.css` 为遗留文件，不再引入                                                                                                                                     |
 | `packages/userscript/` | 洛谷 / QOJ 油猴脚本源码、构建与模拟（独立 package）                                                                                                                                                                                                      |
 | `e2e/`                 | Playwright：真栈链路 + `visual/` 视觉 / a11y                                                                                                                                                                                                             |
 | `deploy/`              | 前端部署脚本                                                                                                                                                                                                                                             |
@@ -111,7 +111,7 @@ npm run dev     # http://127.0.0.1:3000
 ## 其他文档
 
 - 开发者 / AI 必读：[AGENTS.md](./AGENTS.md)
-- 视觉与布局规范：[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v11 基线）
+- 视觉与布局规范：[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v12 基线）
 - 前端部署速览：[DEPLOYMENT.md](./DEPLOYMENT.md)
 - 历史版本变更：[CHANGELOG.md](./CHANGELOG.md)
 

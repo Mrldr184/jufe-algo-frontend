@@ -4,6 +4,6 @@
 
 - 动代码前先读 [AGENTS.md](./AGENTS.md)，重点看「数据层 / 路由权限 / UI 硬规则」和「协作红线」。
 - 页面不直接发请求、不 import 生成类型；请求统一走 `features/<domain>/api.ts` → `@/shared/api/client`。
-- 视觉以 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v11 基线）为准；按钮用 `src/shared/ui/AppButton.vue`，颜色只走主题变量。
+- 视觉以 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v12 基线）为准；按钮用 `src/shared/ui/AppButton.vue`，颜色只走主题变量。
 - 能不能合并看 GitHub 上 `Frontend CI` 有没有全绿（lint / format / test / build / gen:api diff），别凭本地感觉判断。
 - 分支：GitHub Flow —— `main` 是发布分支，开发从 `main` 拉 `dev/<主题>`，完成后提 PR（squash）合回 `main`；不得直接提交或推送 `main`，也不在已停用的 `refactor/greenfield` 上开发。
