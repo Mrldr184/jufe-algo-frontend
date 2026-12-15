@@ -1,5 +1,5 @@
 /**
- * 生成客户端的唯一 HTTP 入口（ADR-013 / 00 §6-2）。
+ * 生成客户端的唯一 HTTP 入口（ADR-013 / 《接口怎么走》-2）。
  *
  * - openapi-fetch：类型来自 src/api/gen/types.ts（生成，禁止手改）；页面/feature 不直接 fetch/axios。
  * - credentials: "same-origin" —— 会话是 HttpOnly Cookie（ADR-001），前端不碰 token。

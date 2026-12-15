@@ -1,7 +1,7 @@
 /**
  * 任务域常量与展示口径（唯一真相源）。
  *
- * 08 §2.11 / R-W4-12：标题 1..200；时间窗 due>start 且跨度 ≤366 天；
+ * 《任务》 / R-W4-12：标题 1..200；时间窗 due>start 且跨度 ≤366 天；
  * items ≤50、targets ≤50；COUNT 1..10000；粘贴解析 ≤20 行/次。
  * 平台键名一律走 shared/utils/platform 的 platformLabelOf，不在页面手写映射。
  */
@@ -127,7 +127,7 @@ export const taskTargetsTitle = (targets: TaskTarget[] | null | undefined): stri
     .map((target) => TASK_TARGET_TYPE_TEXT[target.type] + "·" + taskTargetLabel(target))
     .join("；")
 
-/** 是否已过期（只对 ACTIVE 有意义；过期不隐藏、可补操作 —— 08 §2.11-9） */
+/** 是否已过期（只对 ACTIVE 有意义；过期不隐藏、可补操作 —— 《任务》） */
 export const isTaskExpired = (task: Task, nowMs: number = Date.now()): boolean => {
   if (task.status !== "ACTIVE") return false
   const due = new Date(task.due_at).getTime()

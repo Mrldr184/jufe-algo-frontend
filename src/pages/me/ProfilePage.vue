@@ -46,7 +46,7 @@
  * 用户名可改、姓名只读；保存用户名后同步 auth store。
  *
  * **P0（防锁死）**：must_change_password=true 时后端只放行「查会话/改密/登出」，
- * 资料接口 403 FAILED_PRECONDITION 是设计行为（08 §2.1 #6）。本页因此：
+ * 资料接口 403 FAILED_PRECONDITION 是设计行为（《用户与登录》 #6）。本页因此：
  * - 改密卡 + 退出卡渲染在资料区之外，加载中/失败都不影响；
  * - 资料失败且 code=FAILED_PRECONDITION 时，顶部给明确引导，并隐藏依赖资料的卡片。
  */

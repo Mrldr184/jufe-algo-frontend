@@ -4,7 +4,7 @@
  * - 只收录**公开成就**（hidden=false）的展示字段；隐藏成就的 key/名称/条件/稀有度
  *   不进入前端包，未解锁时一律显示「???」，避免主动泄题。
  * - 进度、解锁状态、解锁时间、来源一律来自后端 `/api/achievements`，本文件不计算。
- * - 分类与稀有度是静态策展，同一成就对所有用户同档；文案与后端附录 G 对齐。
+ * - 分类与稀有度是静态策展，同一成就对所有用户同档；文案与后端《成就规则目录》 对齐。
  */
 export type AchievementCategory = "TOTAL" | "TIME" | "SITE" | "TEAM" | "ACCOUNT"
 export type AchievementRarity = "common" | "uncommon" | "rare" | "legendary"

@@ -1,8 +1,8 @@
 /**
- * 侧栏菜单的唯一真相源（附录 J §2 第 8 条）。
+ * 侧栏菜单的唯一真相源（《页面与路由》 第 8 条）。
  *
  * - App.vue 只负责渲染，不再写死任何导航项；新增页面必须在这里登记。
- * - 角色过滤口径与 J §4「导航可见性」一致：
+ * - 角色过滤口径与 J 「导航可见性」一致：
  *   authenticated = 登录即可；staff = 助教/管理员/教师；admin = 仅管理员；
  *   non-teacher = 登录且非教师（OJ 绑定与插件安装说明对教师隐藏——教师无 OJ 段；
  *   「我的导出」对教师保留：教师可以从班级/团队/任务详情发起导出）。
@@ -41,7 +41,7 @@ export interface NavContext {
   isAdmin: boolean
 }
 
-/** 侧栏分组与入口（顺序即展示顺序；覆盖附录 J 的全部页面入口） */
+/** 侧栏分组与入口（顺序即展示顺序；覆盖《页面与路由》 的全部页面入口） */
 export const NAV_SECTIONS: NavSection[] = [
   {
     key: "main",
@@ -111,7 +111,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "admin-tasks", label: "作业/任务管理", route: "/dashboard/tasks" },
       { key: "admin-bulletins", label: "公告管理", route: "/dashboard/bulletins" },
       { key: "admin-system", label: "运维与系统", route: "/dashboard/system" },
-      // 附录 J 未列 A12（W3e-06 已实现同步作业页）；作为 J 缺口扩展入口保留，页头已注明。
+      // 《页面与路由》 未列 A12（W3e-06 已实现同步作业页）；作为 J 缺口扩展入口保留，页头已注明。
       { key: "admin-sync-jobs", label: "同步作业", route: "/dashboard/sync-jobs" },
       { key: "admin-foundation", label: "枫零基金", route: "/dashboard/foundation" },
     ],

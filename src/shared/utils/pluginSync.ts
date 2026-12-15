@@ -105,7 +105,7 @@ export const resolvePluginOpenerOrigins = (input: {
   return { origin: "", source: "none", candidates: [] }
 }
 
-/** 授权页错误码：优先复用后端 §6.2 授权域错误码，前端本地失败码只用于提示 */
+/** 授权页错误码：优先复用后端  授权域错误码，前端本地失败码只用于提示 */
 export const PLUGIN_ERROR_CODES = {
   invalidState: "INVALID_STATE",
   invalidPlatform: "INVALID_PLATFORM",
@@ -168,7 +168,7 @@ export interface PluginAuthorizeParseFailure {
 
 export type PluginAuthorizeParseResult = PluginAuthorizeParseSuccess | PluginAuthorizeParseFailure
 
-/** POST /api/user/plugin/luogu/authorize-code 请求体（后端 B2 契约 §6.2） */
+/** POST /api/user/plugin/luogu/authorize-code 请求体（后端 B2 契约 ） */
 export interface PluginAuthorizeCodeRequest {
   platform: PluginPlatform
   ojUid: string
@@ -182,7 +182,7 @@ export interface PluginAuthorizeCodeRequest {
   scope: string
 }
 
-/** 授权成功 / 取消回传给脚本的消息载荷（§6.4.1 写死） */
+/** 授权成功 / 取消回传给脚本的消息载荷（写死） */
 export interface PluginAuthorizedMessage {
   type: typeof PLUGIN_AUTHORIZED_MESSAGE
   state: string
@@ -423,7 +423,7 @@ export interface PluginPkceMessage {
   code_verifier: string
 }
 
-/** 领取码快路径消息：插件收到后仍走 claim 轮询（08 §2.9-6），手工粘贴只是兜底。 */
+/** 领取码快路径消息：插件收到后仍走 claim 轮询（《数据从哪里来》），手工粘贴只是兜底。 */
 export interface PluginClaimMessage {
   type: typeof PLUGIN_CLAIM_MESSAGE
   platform: PluginMessagePlatform

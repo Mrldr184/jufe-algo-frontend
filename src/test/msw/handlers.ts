@@ -48,7 +48,7 @@ export const problemResponse = (status: number, code: string, detail: string) =>
     },
   )
 
-/** 认领成功返回的用户摘要（201，不带 Location —— 08 §2.2 #3） */
+/** 认领成功返回的用户摘要（201，不带 Location —— 《用户与登录》 #3） */
 export const CLAIMED_USER = {
   id: "01930000-0000-7000-8000-000000000101",
   username: "s20230001",
@@ -135,7 +135,7 @@ export const classesPage = () => ({
   last: "/api/classes?limit=20",
 })
 
-/** 班级成员 fixture：契约里 student_id/email 为 null（08 §0.1） */
+/** 班级成员 fixture：契约里 student_id/email 为 null（《权限与可见性》） */
 export const CLASS_MEMBER = {
   id: "01930000-0000-7000-8000-000000000202",
   username: "s20230002",
@@ -946,7 +946,7 @@ export const handlers = [
   http.post("/api/classes", () => HttpResponse.json(ADMIN_CLASS, { status: 201 })),
   http.patch("/api/classes/:id", () => HttpResponse.json(ADMIN_CLASS)),
   http.delete("/api/classes/:id", () => {
-    // 有成员时 409（08 §2.5 #2）：默认放成功，用例用 server.use 覆盖
+    // 有成员时 409（《班级与名单》 #2）：默认放成功，用例用 server.use 覆盖
     return new HttpResponse(null, { status: 204 })
   }),
   http.get("/api/classes/:id/members", () => HttpResponse.json(classMembersPage())),

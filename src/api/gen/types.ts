@@ -46,8 +46,8 @@ export interface paths {
     put?: never
     /**
      * 学生认领注册
-     * @description 用 10 位学号 + 姓名匹配「该学生最近一条 committed 名单记录」后创建 STUDENT 账号（08 §2.2）。
-     *     成功 201 + 用户摘要，**不带 Location**（匿名创建、资源需登录，00 §5.1 例外）；不返回会话，前端随后登录。
+     * @description 用 10 位学号 + 姓名匹配「该学生最近一条 committed 名单记录」后创建 STUDENT 账号（《用户与登录》）。
+     *     成功 201 + 用户摘要，**不带 Location**（匿名创建、资源需登录，《接口怎么走》 例外）；不返回会话，前端随后登录。
      */
     post: operations["postAuthClaimRegistration"]
     delete?: never
@@ -67,7 +67,7 @@ export interface paths {
     put?: never
     /**
      * 教师邀请码注册
-     * @description 用邀请码创建 TEACHER 账号（08 §2.3）。邀请码哈希存 ops.system_configs，校验失败统一 422。
+     * @description 用邀请码创建 TEACHER 账号（《用户与登录》）。邀请码哈希存 ops.system_configs，校验失败统一 422。
      *     成功 201 + 用户摘要，**不带 Location**（同认领例外）；不返回会话。
      */
     post: operations["postAuthTeacherRegistration"]
@@ -181,7 +181,7 @@ export interface paths {
      * 上报一页同步数据
      * @description 公开接口：**不读 Cookie**（security: []）。凭证 = Header `X-Plugin-Session-Token`（30 分钟 TTL）。
      *     校验页大小/顺序/digest 后同事务 ingest + 回执（重复页幂等，返回 duplicate=true）。
-     *     只写 ojdata.submissions 一张事实表；三数由视图现算，绝不写任何汇总（08 §2.9-5）。
+     *     只写 ojdata.submissions 一张事实表；三数由视图现算，绝不写任何汇总（《数据从哪里来》）。
      *     非法页返回 422；超限（洛谷 500 页/10000 条，QOJ 200 页/20000 条）也返回 422。
      */
     post: operations["postPluginSyncSessionPage"]
@@ -224,7 +224,7 @@ export interface paths {
     }
     /**
      * 用户列表（ADMIN）
-     * @description 分页列出用户，支持 role/status/class_id/keyword 过滤。**仅 ADMIN 可读**（08 §2.19）；
+     * @description 分页列出用户，支持 role/status/class_id/keyword 过滤。**仅 ADMIN 可读**（《用户与登录》）；
      *     「枚举全部用户」不对教师/助教开放（防枚举）：教师/助教走班级 / 团队 / 名单等各自的接口。
      *     游标分页，不返回 total。
      */
@@ -249,7 +249,7 @@ export interface paths {
     }
     /**
      * 用户详情
-     * @description 本人或任意登录用户可读公开字段（08 §0.1）。字段可见性：student_id 仅本人/staff；密码与令牌永不返回。
+     * @description 本人或任意登录用户可读公开字段（《权限与可见性》）。字段可见性：student_id 仅本人/staff；密码与令牌永不返回。
      *     班级以 admin_class/elective_class 返回，没有班级时为 null（前端显示「暂无信息」）。
      */
     get: operations["getUser"]
@@ -259,8 +259,8 @@ export interface paths {
      * 删除用户（管理员，不可逆）
      * @description **不可逆**：软删 users（deleted_at、session_version+1），并在同一事务内清除该用户 8 个业务域的数据
      *     （ORG 成员归属；TEAM 成员/申请；OJI 绑定/授权/同步状态/会话/回执；OJD 提交/题解/统计/参赛/成就；
-     *     CUL 点赞/收藏（文章保留 author_name 快照）；CNT 会话/消息；EXP 作业行；TASK 检查；08 §2.18-1）。
-     *     审计保留（operation_logs 不物理删，actor_name 用快照）；导出文件在事务提交后删除，事务内零文件 IO（08 §2.18-2）。
+     *     CUL 点赞/收藏（文章保留 author_name 快照）；CNT 会话/消息；EXP 作业行；TASK 检查；《用户与登录》）。
+     *     审计保留（operation_logs 不物理删，actor_name 用快照）；导出文件在事务提交后删除，事务内零文件 IO（《用户与登录》）。
      *     重复删除幂等：已软删的账号再次删除仍返回 204，且不再改动任何数据。
      *     **不能删自己**（403 PERMISSION_DENIED）、**不能删其他 ADMIN**（403）；仅当 ID 从未存在（查不到任何账号）返回 404。
      *     前端必须二次确认（不可逆、不提供恢复入口）。
@@ -272,7 +272,7 @@ export interface paths {
      * 更新用户（本人改用户名 / 管理员改角色状态）
      * @description 本人可改 username（3..32 位字母、数字或下划线；大小写不敏感唯一，冲突 409；不要求二次密码，不影响当前会话，改后用新用户名登录）。
      *     姓名只读：改名只能由 ADMIN 重新导入行政班名单；请求体出现 name/email 等未声明字段返回 400 INVALID_ARGUMENT（严格解码拒绝未知字段）。
-     *     ADMIN 另可改 role/status（08 §2.19），但不能改他人用户名，也不得改自己的 role/status，或修改其他 ADMIN（403）。
+     *     ADMIN 另可改 role/status（《用户与登录》），但不能改他人用户名，也不得改自己的 role/status，或修改其他 ADMIN（403）。
      *     **student_id 禁止修改**：请求体出现非 null 的 student_id 一律 422 UNPROCESSABLE（学号纠正走删号重建 + 名单重导）。
      */
     patch: operations["patchUser"]
@@ -292,7 +292,7 @@ export interface paths {
     put?: never
     /**
      * 重置用户密码（管理员）
-     * @description 生成一次性临时密码并在本次响应中返回（08 §2.19）。服务端只存 Argon2id 哈希；
+     * @description 生成一次性临时密码并在本次响应中返回（《用户与登录》）。服务端只存 Argon2id 哈希；
      *     临时密码不落库明文、不写日志，用户下次登录后必须修改。
      */
     post: operations["postUserPasswordReset"]
@@ -314,7 +314,7 @@ export interface paths {
     }
     /**
      * 查看用户所属团队
-     * @description 返回目标用户当前的团队、队内角色与加入时间；没有团队时 team 为 null（08 §2.12-7）。
+     * @description 返回目标用户当前的团队、队内角色与加入时间；没有团队时 team 为 null（《团队》）。
      *     任何登录用户可读（队名属公开字段）；目标用户不存在或已软删返回 404；不返回学号与邮箱。
      */
     get: operations["getUserTeam"]
@@ -341,7 +341,7 @@ export interface paths {
     put?: never
     /**
      * 创建班级（管理员）
-     * @description 同类型同名（大小写不敏感）仅 ACTIVE 唯一；同名已归档班级会被恢复为 ACTIVE（08 §2.5
+     * @description 同类型同名（大小写不敏感）仅 ACTIVE 唯一；同名已归档班级会被恢复为 ACTIVE（《班级与名单》
      */
     post: operations["postClass"]
     delete?: never
@@ -366,14 +366,14 @@ export interface paths {
     post?: never
     /**
      * 归档班级（管理员）
-     * @description 删除即归档（status=ARCHIVED）。仍有成员引用时 409 FAILED_PRECONDITION，需先转班或合并（08 §2.5
+     * @description 删除即归档（status=ARCHIVED）。仍有成员引用时 409 FAILED_PRECONDITION，需先转班或合并（《班级与名单》
      */
     delete: operations["deleteClass"]
     options?: never
     head?: never
     /**
      * 更新班级（管理员）
-     * @description 可改名/学院/专业；**类型不可修改**（08 §2.5
+     * @description 可改名/学院/专业；**类型不可修改**（《班级与名单》
      */
     patch: operations["patchClass"]
     trace?: never
@@ -412,7 +412,7 @@ export interface paths {
     put?: never
     /**
      * 合并班级（管理员）
-     * @description 把源班成员归属迁到目标班并归档源班（08 §2.5
+     * @description 把源班成员归属迁到目标班并归档源班（《班级与名单》
      */
     post: operations["postClassMerge"]
     delete?: never
@@ -458,7 +458,7 @@ export interface paths {
     }
     /**
      * 下载名单模板（管理员）
-     * @description 按 kind 返回 xlsx 模板（RFC 6266 filename/filename*，08 §2.4 #5）。
+     * @description 按 kind 返回 xlsx 模板（RFC 6266 filename/filename*，《班级与名单》 #5）。
      *     支持条件请求：带 If-None-Match 且命中当前模板校验器时返回 304（无响应体）。
      */
     get: operations["getRosterTemplate"]
@@ -479,11 +479,11 @@ export interface paths {
     }
     /**
      * 名单学生列表（管理员）
-     * @description 浏览 org.students（名单事实源；ADMIN-only，返回学号，08 §0.1 roster.read）。
+     * @description 浏览 org.students（名单事实源；ADMIN-only，返回学号，《权限与可见性》 roster.read）。
      *     kind=ADMIN 表示「有行政班归属」、ELECTIVE 表示「有选课班归属」；同一学生两个班都有时会同时出现在两种筛选里。
      *     kind 与 class_id 同时给出时班级类型必须与 kind 一致（否则 422 UNPROCESSABLE）；只给 class_id 时按该班所在列过滤。
      *     keyword 匹配 10 位学号前缀或姓名包含（trim 后 1..32 字符）。
-     *     排序固定 student_id ASC（主键 keyset，游标不透明）；不返回 total（00 §5.1 #5）。
+     *     排序固定 student_id ASC（主键 keyset，游标不透明）；不返回 total（《接口怎么走》 #5）。
      *     claimed/account 由 IAM Reader 批量解析（student_id -> user_id -> 摘要），不 join iam schema（ADR-019）。
      */
     get: operations["getRosterStudents"]
@@ -491,8 +491,8 @@ export interface paths {
     /**
      * 新增一个名单学生（管理员）
      * @description 在 org.students 写一行（学号是主键，必须唯一）；201 返回与 PUT 相同的 RosterStudent（本资源没有单条 GET，故无 Location）。
-     *     **不创建账号**：账号仍由学生自助认领产生（08 §2.4）；**不自动建班**（班级缺失请先 POST /api/classes）；
-     *     **不写导入日志**（只有文件导入才记 org.roster_imports，08 §2.4-2）。
+     *     **不创建账号**：账号仍由学生自助认领产生（《班级与名单》）；**不自动建班**（班级缺失请先 POST /api/classes）；
+     *     **不写导入日志**（只有文件导入才记 org.roster_imports，《班级与名单》）。
      *     校验：学号必须 10 位数字（否则 400 INVALID_ARGUMENT）；两个班级列可各自为 null，但不能同时为 null（422）；
      *     班级必须存在、ACTIVE、且类型与列匹配（admin_class_id 只收 ADMIN 班），否则 422 UNPROCESSABLE。
      *     学号已在名单 → 409 ALREADY_EXISTS（本接口不做 upsert；整行替换请用 PUT /api/roster-students/{studentId}）。
@@ -581,8 +581,8 @@ export interface paths {
     }
     /**
      * 我的 OJ 绑定列表（含同步状态摘要）
-     * @description 返回当前用户的平台绑定 + 同步状态摘要。**进度/同步态由 OJI 提供，不读 OJD 统计**（08 §4 注）。
-     *     教师角色禁止绑定 OJ（08 §2.6-1），其列表恒为空。
+     * @description 返回当前用户的平台绑定 + 同步状态摘要。**进度/同步态由 OJI 提供，不读 OJD 统计**（《接口怎么走》 注）。
+     *     教师角色禁止绑定 OJ（《用户与登录》），其列表恒为空。
      */
     get: operations["getOJAccounts"]
     put?: never
@@ -614,7 +614,7 @@ export interface paths {
     /**
      * 解绑 OJ 账号
      * @description 同事务清理：sync_states、插件授权与同步会话/回执、ojdata 事实数据（submissions / platform_snapshots / contest_participations），
-     *     对应视图随之变空；提交后清统计缓存（08 §2.6-3）。幂等：不存在也返回 204？——不：不存在的 id 返回 404（与其他资源一致）。
+     *     对应视图随之变空；提交后清统计缓存（《用户与登录》）。幂等：不存在也返回 204？——不：不存在的 id 返回 404（与其他资源一致）。
      */
     delete: operations["deleteOJAccount"]
     options?: never
@@ -622,7 +622,7 @@ export interface paths {
     /**
      * 换绑 OJ 账号
      * @description 换绑：binding_version+1；服务端可抓平台置 pending_full_sync=true（插件平台不置）；在跑任务按 binding_version 守卫，
-     *     提交后补投合并 BIND 作业（08 §2.6-2）。只能改自己的绑定（staff 亦不可代改）。
+     *     提交后补投合并 BIND 作业（《用户与登录》）。只能改自己的绑定（staff 亦不可代改）。
      */
     patch: operations["patchOJAccount"]
     trace?: never
@@ -639,7 +639,7 @@ export interface paths {
     }
     /**
      * 同步状态
-     * @description 只读同步状态（mode/status/checkpoint/pending_full_sync/last_*）；**同步进度属 OJI，不来自 OJD**（08 §4 注）。
+     * @description 只读同步状态（mode/status/checkpoint/pending_full_sync/last_*）；**同步进度属 OJI，不来自 OJD**（《接口怎么走》 注）。
      */
     get: operations["getOJAccountSyncState"]
     put?: never
@@ -659,13 +659,13 @@ export interface paths {
     }
     /**
      * 同步作业列表（管理员）
-     * @description 后台作业列表；管理员可查任意用户，普通用户仅能看自己的（08 §0.1 后台治理）。按 created_at 倒序 keyset 分页。
+     * @description 后台作业列表；管理员可查任意用户，普通用户仅能看自己的（《权限与可见性》 后台治理）。按 created_at 倒序 keyset 分页。
      */
     get: operations["getSyncJobs"]
     put?: never
     /**
      * 创建同步作业
-     * @description 创建 sync_jobs（QUEUED）+ River InsertTx（同事务）→ 202 + Location + Retry-After（GET 轮询，08 §2.7-1）。
+     * @description 创建 sync_jobs（QUEUED）+ River InsertTx（同事务）→ 202 + Location + Retry-After（GET 轮询，《数据从哪里来》）。
      *     同一 (user, platform, kind) 已有 QUEUED/RUNNING 时返回 409（活跃唯一键）。
      */
     post: operations["postSyncJob"]
@@ -687,7 +687,7 @@ export interface paths {
     }
     /**
      * 同步作业详情（轮询）
-     * @description 轮询用；只能读自己的作业，管理员可读任意（08 §0.1）。终态含 error_code/error_message。
+     * @description 轮询用；只能读自己的作业，管理员可读任意（《权限与可见性》）。终态含 error_code/error_message。
      */
     get: operations["getSyncJob"]
     put?: never
@@ -739,7 +739,7 @@ export interface paths {
     post?: never
     /**
      * 撤销插件授权
-     * @description 写 revoked_at；撤销后插件同步接口 fail-closed 401（08 §2.8-3）。幂等：已撤销仍返回 204。
+     * @description 写 revoked_at；撤销后插件同步接口 fail-closed 401（《数据从哪里来》）。幂等：已撤销仍返回 204。
      */
     delete: operations["deletePluginAuthorization"]
     options?: never
@@ -756,7 +756,7 @@ export interface paths {
     }
     /**
      * 提交记录列表
-     * @description 分页返回提交记录；本人或 staff 可查（08 §0.1）。游标为 opaque base64url，客户端不得解析。
+     * @description 分页返回提交记录；本人或 staff 可查（《权限与可见性》）。游标为 opaque base64url，客户端不得解析。
      *     **力扣没有提交明细**（只聚合汇总）：platform=LEETCODE 时 items 为空且 availability.history_available=false；
      *     混合筛选时该平台同样被排除并列入 availability.excluded_platforms —— 不用 0 或空数组冒充「有数据」。
      */
@@ -781,7 +781,7 @@ export interface paths {
     }
     /**
      * 提交详情
-     * @description 本人或 staff 可读；无权查看与不存在**一律 404**，不泄露存在性（08 §0.1）。
+     * @description 本人或 staff 可读；无权查看与不存在**一律 404**，不泄露存在性（《权限与可见性》）。
      */
     get: operations["getSubmission"]
     put?: never
@@ -804,7 +804,7 @@ export interface paths {
     }
     /**
      * 个人统计
-     * @description 08 §2.1-1 的唯一统计入口，三数全部由 OJD 用视图现算，前端不二次计算。
+     * @description 《用户与登录》 的唯一统计入口，三数全部由 OJD 用视图现算，前端不二次计算。
      *     指标词表固定：已解决题数 / AC 次数 / 提交次数。CAREER 三数由 v_platform_totals 求和（含力扣快照）；
      *     窗口（TODAY/WEEK/MONTH/YEAR）三数直接数提交流水，力扣不参与。
      */
@@ -829,7 +829,7 @@ export interface paths {
     }
     /**
      * 个人热力图
-     * @description 08 §1.2 heatmap_daily：按 Asia/Shanghai 日期聚合；AC 模式按 distinct(platform,problem_key)，**排除力扣 AC 明细**。
+     * @description 《统计怎么算》 heatmap_daily：按 Asia/Shanghai 日期聚合；AC 模式按 distinct(platform,problem_key)，**排除力扣 AC 明细**。
      *     被排除的平台在 excluded_platforms 显式列出，缺数据不表达成 0。缺省区间为最近 365 天。
      */
     get: operations["getUserStatisticsHeatmap"]
@@ -880,7 +880,7 @@ export interface paths {
     }
     /**
      * 班级统计
-     * @description 班级聚合（合计/人均/本周/成员数）；成员按当前 memberships 实时解析（08 §1.2）。登录用户可读公开字段（08 §0.1）。
+     * @description 班级聚合（合计/人均/本周/成员数）；成员按当前 memberships 实时解析（《统计怎么算》）。登录用户可读公开字段（《权限与可见性》）。
      */
     get: operations["getClassStatistics"]
     put?: never
@@ -923,7 +923,7 @@ export interface paths {
     }
     /**
      * 排行榜
-     * @description 读 ojdata 排行榜快照（60s TTL，08 §1.2）。scope=CLASS/TEAM 必须给 scope_id；scope=GLOBAL 不得给 scope_id
+     * @description 读 ojdata 排行榜快照（60s TTL，《统计怎么算》）。scope=CLASS/TEAM 必须给 scope_id；scope=GLOBAL 不得给 scope_id
      *     （与 DB CHECK 同义，违反返回 400）。统一资格：ACTIVE、未删除、非 TEACHER、非测试号。
      */
     get: operations["getRankings"]
@@ -944,7 +944,7 @@ export interface paths {
     }
     /**
      * 成就定义与进度
-     * @description 返回 48 条成就规则定义 + 当前用户进度/解锁时间（附录 G）。后端是唯一计算者。
+     * @description 返回 48 条成就规则定义 + 当前用户进度/解锁时间（《成就规则目录》）。后端是唯一计算者。
      *     **隐藏成就未解锁时不返回触发条件与描述**，仅 key/hidden=true/进度。rule_version 标识规则口径版本；
      *     解锁行带 source（ALGO/ADMIN/BACKFILL）。
      */
@@ -966,7 +966,7 @@ export interface paths {
     }
     /**
      * 参赛记录列表
-     * @description 本人或 staff 可查（08 §0.1）；按 start_at 倒序 keyset 分页；phase 为计算值（不落库）。
+     * @description 本人或 staff 可查（《权限与可见性》）；按 start_at 倒序 keyset 分页；phase 为计算值（不落库）。
      */
     get: operations["getContests"]
     put?: never
@@ -989,7 +989,7 @@ export interface paths {
     }
     /**
      * 比赛站内榜
-     * @description 站内聚合：每题 AC 人数、个人 AC、站内排名（08 §2.20-3）。外部题表/官方名次由 OJI 拉取并缓存、**不落库**；
+     * @description 站内聚合：每题 AC 人数、个人 AC、站内排名（《平台是什么》）。外部题表/官方名次由 OJI 拉取并缓存、**不落库**；
      *     无官方名次的平台 official_rank_available=false，official_rank 为 null 而非 0。
      */
     get: operations["getContestMatrix"]
@@ -1034,7 +1034,7 @@ export interface paths {
     put?: never
     /**
      * 题目链接/文本解析（无写库）
-     * @description 把粘贴的题目链接或文本解析成 平台 + 题目 key + 题名 + 规范化 URL（08 §2.23；W3a-06 任务项粘贴解析）。
+     * @description 把粘贴的题目链接或文本解析成 平台 + 题目 key + 题名 + 规范化 URL（《用户与登录》；W3a-06 任务项粘贴解析）。
      *     内部用 ojkit 纯函数：**不查库、不写库**；无法识别的输入在 items 中 recognized=false 且不回填字段。
      *     单次最多 50 条（urls 与 text 拆分后合计），超出返回 400 INVALID_ARGUMENT（不静默截断）。
      */
@@ -1065,7 +1065,7 @@ export interface paths {
     /**
      * 创建任务
      * @description targets（CLASS/TEAM/USER 混选）+ items（PROBLEM/COUNT/MANUAL），201 + Location: /api/tasks/{id}。
-     *     权限（08 §0.1）：学生只能布置给自己，或布置到本人任队长的团队；助教/教师/管理员可布置给任意
+     *     权限（《权限与可见性》）：学生只能布置给自己，或布置到本人任队长的团队；助教/教师/管理员可布置给任意
      *     班级、任意团队与任意用户（助教与管理员同权，无班级范围谓词）。目标对象不存在 404；对无权对象布置 403。
      *     校验上限（422 UNPROCESSABLE，R-W4-12）：标题 1..200；due_at>start_at 且跨度≤366 天；
      *     items≤50；targets≤50；题项字段必须与 type 匹配。
@@ -1098,10 +1098,10 @@ export interface paths {
     /**
      * 删除任务（硬删除，不可逆）
      * @description **不可逆**：物理删除 task.tasks 行，级联删除 task_items / task_targets / task_checks / task_archives
-     *     （四张子表外键均 ON DELETE CASCADE，07 §3.7）。删除后该任务从任务列表、红点、对象汇总、统计中消失；
+     *     （四张子表外键均 ON DELETE CASCADE，《数据长什么样》）。删除后该任务从任务列表、红点、对象汇总、统计中消失；
      *     任务侧唯一的人为数据 task_checks（人工确认/覆盖）一并消失；PROBLEM/COUNT 的判定证据在 OJD 提交流水，不受影响。
-     *     已生成的导出文件不受影响（24h 内仍可下载）；排队中/运行中的 TASK 导出将以 FAILED + error_code=TARGET_UNAVAILABLE 结束（08 §2.15-2）。
-     *     权限（08 §0.1 task.update_archive，复用同一动作）：创建者本人或 ADMIN；助教/教师仅本人创建的任务，无班级范围谓词；ARCHIVED 任务也可删。
+     *     已生成的导出文件不受影响（24h 内仍可下载）；排队中/运行中的 TASK 导出将以 FAILED + error_code=TARGET_UNAVAILABLE 结束（《导出》）。
+     *     权限（《权限与可见性》 task.update_archive，复用同一动作）：创建者本人或 ADMIN；助教/教师仅本人创建的任务，无班级范围谓词；ARCHIVED 任务也可删。
      *     confirm_title 必须与任务标题（去首尾空白）完全一致，否则 422 UNPROCESSABLE（防误触，与解散团队 confirm_name 同口径）。
      *     重复删除同一 id 返回 404 NOT_FOUND（硬删除无残留行，不做 204 幂等）。归档仍走 POST /api/tasks/{id}/archive（归档≠删除）。
      */
@@ -1110,7 +1110,7 @@ export interface paths {
     head?: never
     /**
      * 修改任务（旧任务归档 + 新建）
-     * @description 修改语义固定为「旧任务归档 + 新建」（08 §2.11-4、R-W4-6）：请求体与创建相同，
+     * @description 修改语义固定为「旧任务归档 + 新建」（《任务》、R-W4-6）：请求体与创建相同，
      *     同一事务内对旧任务行加锁、写归档快照并创建新任务。
      *     成功返回 **201 + Location: /api/tasks/{新id}**，body 为 {task, archived_task_id}。
      *     只有创建者/管理员可改；旧任务已 ARCHIVED 返回 409 FAILED_PRECONDITION。
@@ -1132,7 +1132,7 @@ export interface paths {
     put?: never
     /**
      * 归档任务
-     * @description 显式归档（ACTIVE→ARCHIVED，08 §3 状态机）：事务内对 tasks 行加锁，写 task_archives 快照
+     * @description 显式归档（ACTIVE→ARCHIVED，《接口怎么走》 状态机）：事务内对 tasks 行加锁，写 task_archives 快照
      *     （algorithm_version=task-snapshot-v1）与 archived_at。创建者/管理员可归档。
      *     重复归档返回 409 FAILED_PRECONDITION；归档后进入只读快照模式（统计/进度/汇总不再实时判定）。
      */
@@ -1211,7 +1211,7 @@ export interface paths {
      * @description checked=true 写入 task_checks（人工确认优先于自动判定）；checked=false 删除该行（撤销后回自动判定）。
      *     仅 MANUAL 题项接受（PROBLEM/COUNT 返回 422 UNPROCESSABLE）；user_id 必须是任务当前成员（否则 404）；
      *     题项必须属于该任务（否则 404）。ARCHIVED 任务返回 409 FAILED_PRECONDITION。
-     *     权限（08 §0.1 task.manual_check）：助教/教师/管理员可确认任意任务的任意成员（不限班级）；学生 403 PERMISSION_DENIED。
+     *     权限（《权限与可见性》 task.manual_check）：助教/教师/管理员可确认任意任务的任意成员（不限班级）；学生 403 PERMISSION_DENIED。
      */
     post: operations["postTaskCheck"]
     delete?: never
@@ -1237,7 +1237,7 @@ export interface paths {
      * @description 布置到该 CLASS/TEAM/USER 的任务汇总列表（**只回计数，不回成员明细**）：taskId/title/status/
      *     due_at/item_count/total_members/done_members/completion_rate。status 缺省 ACTIVE（ALL 含 ARCHIVED）。
      *     目标成员按当前实时解析；ARCHIVED 任务读归档快照。对象不存在 404。
-     *     权限（08 §2.11-6，修复旧 IDOR）：staff，或该对象的成员（本人班/队/用户）；否则 403。
+     *     权限（《任务》，修复旧 IDOR）：staff，或该对象的成员（本人班/队/用户）；否则 403。
      */
     get: operations["getTaskTargetSummary"]
     put?: never
@@ -1279,13 +1279,13 @@ export interface paths {
     /**
      * 团队列表
      * @description 游标分页，按 created_at 倒序。keyword 对队名做大小写不敏感模糊匹配；status 缺省 ACTIVE。
-     *     登录态均可读（教师只读，08 §2.12-4）。
+     *     登录态均可读（教师只读，《团队》）。
      */
     get: operations["getTeams"]
     put?: never
     /**
      * 创建团队
-     * @description 建队者自动成为 LEADER，201 + Location: /api/teams/{id}（08 §2.12-1）。
+     * @description 建队者自动成为 LEADER，201 + Location: /api/teams/{id}（《团队》）。
      *     一人一队：已在 ACTIVE 团队返回 409 ALREADY_EXISTS；ACTIVE 队名（大小写不敏感）重复同样
      *     409 ALREADY_EXISTS。教师禁止建队（403）；含队长成员上限 10。
      */
@@ -1318,7 +1318,7 @@ export interface paths {
     head?: never
     /**
      * 修改团队（组长/管理员）
-     * @description 可改名称/简介/公告（08 §2.12-3）；组长或管理员。改名与其它 ACTIVE 队伍冲突 409 ALREADY_EXISTS；
+     * @description 可改名称/简介/公告（《团队》）；组长或管理员。改名与其它 ACTIVE 队伍冲突 409 ALREADY_EXISTS；
      *     已解散团队 409 FAILED_PRECONDITION；教师 403。
      */
     patch: operations["patchTeam"]
@@ -1339,7 +1339,7 @@ export interface paths {
     /**
      * 解散团队（二次确认）
      * @description body.confirm_name 必须与当前队名完全一致，不一致 422 UNPROCESSABLE（防误触）。
-     *     组长或管理员；同一事务把 status→DISBANDED、删除成员行、取消 PENDING 申请（08 §2.12-3）。
+     *     组长或管理员；同一事务把 status→DISBANDED、删除成员行、取消 PENDING 申请（《团队》）。
      *     已解散 409 FAILED_PRECONDITION。返回解散后的 Team（member_count=0）。
      */
     post: operations["postTeamDisband"]
@@ -1361,7 +1361,7 @@ export interface paths {
     }
     /**
      * 团队成员
-     * @description 返回 userId/username/name/role/joined_at；**不返回学号与邮箱**（08 §0.1）。
+     * @description 返回 userId/username/name/role/joined_at；**不返回学号与邮箱**（《权限与可见性》）。
      *     成员数含队长 ≤10，不分页。
      */
     get: operations["getTeamMembers"]
@@ -1413,7 +1413,7 @@ export interface paths {
     put?: never
     /**
      * 退出团队
-     * @description 本人退出（08 §2.12-3）：组长必须先转让（409 FAILED_PRECONDITION）；非成员 404。
+     * @description 本人退出（《团队》）：组长必须先转让（409 FAILED_PRECONDITION）；非成员 404。
      *     成功后 204，立即可加入新队。
      */
     post: operations["postTeamLeave"]
@@ -1435,7 +1435,7 @@ export interface paths {
     /**
      * 转让队长
      * @description 组长或管理员发起；to_user_id 必须是本队成员（否则 422 UNPROCESSABLE；用户不存在 404）。
-     *     事务内旧组长降为 MEMBER、新组长升为 LEADER（08 §2.12-3）；已解散团队 409 FAILED_PRECONDITION。
+     *     事务内旧组长降为 MEMBER、新组长升为 LEADER（《团队》）；已解散团队 409 FAILED_PRECONDITION。
      *     转让不是可寻址资源，返回 200 + 更新后的 Team（leader 已切换）。
      */
     post: operations["postTeamOwnershipTransfer"]
@@ -1463,7 +1463,7 @@ export interface paths {
     put?: never
     /**
      * 申请入队
-     * @description 申请制（08 §2.12-2），201 + Location: /api/team-applications/{id}。一人一队与错误码（08 §0.1）：
+     * @description 申请制（《团队》），201 + Location: /api/team-applications/{id}。一人一队与错误码（《权限与可见性》）：
      *     目标队已有该用户的 PENDING 申请 → 409 ALREADY_EXISTS；
      *     已是该队成员或已在其他 ACTIVE 团队 → 409 FAILED_PRECONDITION；
      *     团队满员/已解散 → 409 FAILED_PRECONDITION；申请中不占名额；教师 403。
@@ -1521,7 +1521,7 @@ export interface paths {
     put?: never
     /**
      * 标记申请结果已读
-     * @description 申请人清除红点：viewed_by_applicant=true（08 §2.12-5）。仅本人可调用；幂等。
+     * @description 申请人清除红点：viewed_by_applicant=true（《团队》）。仅本人可调用；幂等。
      *     返回 200 + 更新后的申请。
      */
     post: operations["postTeamApplicationViewed"]
@@ -1562,14 +1562,14 @@ export interface paths {
     /**
      * 文化文章列表
      * @description 游标分页列出文章，支持 category/status/pinned/favorited 过滤；排序固定 `pinned DESC, published_at DESC`
-     *     （published_at 为空的未发布文章排最后），不返回 total（00 §5.1 #5）。**列表项不含 content_md**，正文只在详情返回。
+     *     （published_at 为空的未发布文章排最后），不返回 total（《接口怎么走》 #5）。**列表项不含 content_md**，正文只在详情返回。
      *
      *     可见性：学生只可见 PUBLISHED，传其他 status 返回 403 PERMISSION_DENIED；
      *     staff（教师/助教/管理员）可显式查询 PENDING/REJECTED/ARCHIVED；不传 status 时按 PUBLISHED 处理。
      *     ARCHIVED 是历史状态：DELETE 已改为硬删除，不再产生新的 ARCHIVED 行。
-     *     category=HONOR 一律 400 INVALID_ARGUMENT：HONOR 只作荣誉墙条目的关联长文，不进普通文章列表（08 §2.13-7）。
+     *     category=HONOR 一律 400 INVALID_ARGUMENT：HONOR 只作荣誉墙条目的关联长文，不进普通文章列表（《文化与公告》）。
      *
-     *     收藏过滤（08 §2.13、附录 J P12）：favorited=me 只返回**当前用户已收藏的已发布文章**，其他取值 400 INVALID_ARGUMENT；
+     *     收藏过滤（《文化与公告》、《页面与路由》 P12）：favorited=me 只返回**当前用户已收藏的已发布文章**，其他取值 400 INVALID_ARGUMENT；
      *     排序键保持 pinned / published_at 不变（**不按收藏时间排序**），游标语义同无过滤时的列表。
      */
     get: operations["getCultureArticles"]
@@ -1577,7 +1577,7 @@ export interface paths {
     /**
      * 创建文化文章（投稿 / 直接发布）
      * @description 学生投稿 → PENDING（待审）；拥 culture.publish_direct 的 staff（助教/教师/管理员）→ PUBLISHED 且 published_at=now
-     *     （08 §2.13-1、§0.1）。status/pinned/author 由服务端决定，请求体不接受（additionalProperties: false → 400）。
+     *     （《文化与公告》）。status/pinned/author 由服务端决定，请求体不接受（additionalProperties: false → 400）。
      *     content_md 只存 Markdown 源、不渲染；author_name 落作者姓名快照（删号/改名后仍可读）。
      *     cover_asset_id 必须是本人已上传的图片，否则 422 UNPROCESSABLE。成功 201 + Location: /api/culture/articles/{id}。
      */
@@ -1602,17 +1602,17 @@ export interface paths {
      * 文化文章详情
      * @description 返回正文 content_md 与**当前用户视角**的 liked/favorited（这两个字段只在详情返回，列表不带）。
      *     可见性：非 PUBLISHED 的文章仅作者与 staff 可见，其他人一律 404（不返回 403，避免泄露存在性）。
-     *     view_count/like_count/favorite_count 是服务端维护的冗余计数（08 §2.13），恒 ≥0。
+     *     view_count/like_count/favorite_count 是服务端维护的冗余计数（《文化与公告》），恒 ≥0。
      */
     get: operations["getCultureArticle"]
     put?: never
     post?: never
     /**
      * 删除文化文章（硬删除，不可逆）
-     * @description **不可逆**：物理删除 culture.articles 行，204 无响应体（00 §5.1 #1）。culture.likes / culture.favorites
-     *     由外键 ON DELETE CASCADE 随行删除（07 §3.8）；荣誉墙条目保留，同事务把 honors.article_id 置 NULL（08 §2.13-6）。
+     * @description **不可逆**：物理删除 culture.articles 行，204 无响应体（《接口怎么走》 #1）。culture.likes / culture.favorites
+     *     由外键 ON DELETE CASCADE 随行删除（《数据长什么样》）；荣誉墙条目保留，同事务把 honors.article_id 置 NULL（《文化与公告》）。
      *     封面图片资产在该资产已无任何引用（articles.cover_asset_id 与 honors.certificate_asset_id 都指向别处或为空）时，
-     *     事务提交后 best-effort 删除元数据行与磁盘文件；删除失败只记警告，不影响 204（08 §2.13-4：事务内零文件 IO）。
+     *     事务提交后 best-effort 删除元数据行与磁盘文件；删除失败只记警告，不影响 204（《文化与公告》：事务内零文件 IO）。
      *     权限：作者本人或 staff（助教/教师/管理员），其他人 403 PERMISSION_DENIED。鉴权先于标题比对，
      *     无权者拿不到 422（不泄露标题是否匹配）。任何状态都可删（DRAFT/PENDING/REJECTED/PUBLISHED/ARCHIVED）；
      *     ARCHIVED 是历史状态，本接口不再产生它。
@@ -1626,7 +1626,7 @@ export interface paths {
     head?: never
     /**
      * 更新文化文章（内容编辑 / 审核 / 置顶）
-     * @description 同一 PATCH 承担三件事，**按字段判权限**（08 §2.13、§3 状态机）：
+     * @description 同一 PATCH 承担三件事，**按字段判权限**（《文化与公告》 状态机）：
      *
      *     1. **作者改内容**（title/summary/content_md/tags/cover_asset_id）：作者本人；改后状态回 PENDING、pinned=false、
      *        清空 reject_reason（防「先审后改」）。
@@ -1653,7 +1653,7 @@ export interface paths {
     get?: never
     /**
      * 点赞文章（幂等）
-     * @description 幂等：已点赞再 PUT 仍 200 且计数不变（08 §2.13-3）；计数在事务内 ±1 且恒 ≥0，由服务端维护。
+     * @description 幂等：已点赞再 PUT 仍 200 且计数不变（《文化与公告》）；计数在事务内 ±1 且恒 ≥0，由服务端维护。
      *     仅 PUBLISHED 文章可互动，否则 409 FAILED_PRECONDITION；不可见或不存在的文章 404。
      */
     put: operations["putCultureArticleLike"]
@@ -1682,7 +1682,7 @@ export interface paths {
     get?: never
     /**
      * 收藏文章（幂等）
-     * @description 幂等：已收藏再 PUT 仍 200 且计数不变（08 §2.13-3）；计数在事务内 ±1 且恒 ≥0，由服务端维护。
+     * @description 幂等：已收藏再 PUT 仍 200 且计数不变（《文化与公告》）；计数在事务内 ±1 且恒 ≥0，由服务端维护。
      *     仅 PUBLISHED 文章可互动，否则 409 FAILED_PRECONDITION；不可见或不存在的文章 404。
      */
     put: operations["putCultureArticleFavorite"]
@@ -1714,7 +1714,7 @@ export interface paths {
     put?: never
     /**
      * 上传文化图片（multipart）
-     * @description 单文件，multipart/form-data 字段名 `file`。上限 2MB、仅 jpeg/png/webp（08 §2.13-4、§2.13-8）：
+     * @description 单文件，multipart/form-data 字段名 `file`。上限 2MB、仅 jpeg/png/webp（《文化与公告》）：
      *     - 文件 >2MB → 413 PAYLOAD_TOO_LARGE；
      *     - 声明的 part Content-Type 不在白名单 → 415 UNSUPPORTED_MEDIA_TYPE；
      *     - 服务端按字节嗅探，嗅探结果与声明不符或图片解码失败 → 422 UNPROCESSABLE。
@@ -1765,14 +1765,14 @@ export interface paths {
     /**
      * 荣誉墙列表
      * @description 游标分页列出荣誉条目，排序 awarded_on DESC（空值排最后）、created_at DESC。
-     *     member_user_ids 是权威成员集合，members 是 IAM 批量补全的展示行（已删号成员 name 为 null，08 §2.13-5）。
+     *     member_user_ids 是权威成员集合，members 是 IAM 批量补全的展示行（已删号成员 name 为 null，《文化与公告》）。
      */
     get: operations["getCultureHonors"]
     put?: never
     /**
      * 新增荣誉墙条目（管理员/教师）
-     * @description 仅 culture.honor_write（管理员与教师）；助教与学生 403 PERMISSION_DENIED（08 §0.1）。
-     *     certificate_asset_id/article_id 为**逻辑引用、无 FK**（07 §3.8）：引用目标不存在或已删除时返回 422 UNPROCESSABLE。
+     * @description 仅 culture.honor_write（管理员与教师）；助教与学生 403 PERMISSION_DENIED（《权限与可见性》）。
+     *     certificate_asset_id/article_id 为**逻辑引用、无 FK**（《数据长什么样》）：引用目标不存在或已删除时返回 422 UNPROCESSABLE。
      *     成功 201 + Location: /api/culture/honors/{id}。
      */
     post: operations["postCultureHonor"]
@@ -1802,7 +1802,7 @@ export interface paths {
     /**
      * 删除荣誉墙条目（管理员/教师）
      * @description 物理删除该条目（culture.honors 无软删状态），204 无响应体；其他人 403，不存在 404。
-     *     删除文章或图片**不会**连带删除荣誉条目（08 §2.13-6）。
+     *     删除文章或图片**不会**连带删除荣誉条目（《文化与公告》）。
      */
     delete: operations["deleteCultureHonor"]
     options?: never
@@ -1825,16 +1825,16 @@ export interface paths {
     /**
      * 公告列表
      * @description 所有登录用户可读。游标分页，排序固定 is_pinned DESC, created_at DESC（并列按 id DESC 保证游标稳定），
-     *     不返回 total（00 §5.1 #5）；未知查询参数或非法游标返回 400 INVALID_ARGUMENT。
+     *     不返回 total（《接口怎么走》 #5）；未知查询参数或非法游标返回 400 INVALID_ARGUMENT。
      *     **列表项不含 content_md**，正文只在详情返回。
      */
     get: operations["getBulletins"]
     put?: never
     /**
      * 发布公告（staff）
-     * @description 仅 bulletin.write（助教/管理员/教师）可写，学生 403 PERMISSION_DENIED（08 §0.1）；
+     * @description 仅 bulletin.write（助教/管理员/教师）可写，学生 403 PERMISSION_DENIED（《权限与可见性》）；
      *     is_pinned 同样由 bulletin.write 直接设置，**公告置顶没有篇数上限**（与文化置顶 ≤3 的规则不同）。
-     *     title 1..200、content_md 1..200000 且**必填非空**（07 §3.9 content_md NOT NULL；08 §2.14-1）；
+     *     title 1..200、content_md 1..200000 且**必填非空**（《数据长什么样》 content_md NOT NULL；《文化与公告》）；
      *     content_md 只存 Markdown 源，服务端不渲染、不执行 HTML。author_id/author_name 取自会话，
      *     author_name 落姓名快照（删号/改名后公告仍按快照展示）。成功 201 + Location: /api/bulletins/{id}。
      */
@@ -1865,7 +1865,7 @@ export interface paths {
     /**
      * 删除公告（staff）
      * @description 仅 bulletin.write（助教/管理员/教师）可删，学生 403 PERMISSION_DENIED。公告表无状态列，
-     *     删除为**物理删除、不可恢复**（不走归档；08 §2.14 未定义公告状态机）。成功 204 无响应体；
+     *     删除为**物理删除、不可恢复**（不走归档；《文化与公告》 未定义公告状态机）。成功 204 无响应体；
      *     不存在 404 NOT_FOUND（重复删除同样 404）。
      */
     delete: operations["deleteBulletin"]
@@ -1902,12 +1902,12 @@ export interface paths {
      * 发起会话（get-or-create）
      * @deprecated
      * @description **已下线（deprecated 过渡保留）**：私信整体下线，前端不再调用本接口；为不引入破坏性契约变更，operation 暂以 deprecated 保留，下个版本删除。
-     *     按规范化 pair 取或建会话（DB CHECK user_a_id<user_b_id + UNIQUE(user_a_id,user_b_id)，07 §3.9）：
+     *     按规范化 pair 取或建会话（DB CHECK user_a_id<user_b_id + UNIQUE(user_a_id,user_b_id)，《数据长什么样》）：
      *     **已存在返回 200（同一会话 id 不变）；不存在则新建并 201 + Location: /api/conversations/{id}**。
      *     并发重复创建由唯一约束兜底：冲突后回读返回既有会话（200），不返回 409。
      *     校验：peer_user_id = 自己 → 422 UNPROCESSABLE；peer 不存在、已删除或 DISABLED → 404 NOT_FOUND
-     *     （不泄露账号状态）；不按班级/团队限制对象（08 §0.1 conversation.read_write 无范围谓词）。
-     *     账号删除时由 CNT Purger 删除该用户参与的会话与消息（08 §2.18）。
+     *     （不泄露账号状态）；不按班级/团队限制对象（《权限与可见性》 conversation.read_write 无范围谓词）。
+     *     账号删除时由 CNT Purger 删除该用户参与的会话与消息（《用户与登录》）。
      */
     post: operations["postConversation"]
     delete?: never
@@ -2003,14 +2003,14 @@ export interface paths {
     /**
      * 发送群发（staff，异步投递）
      * @deprecated
-     * @description 仅 broadcast.send（助教/管理员/教师）可发，学生 403 PERMISSION_DENIED（08 §0.1）。当前没有配额限制；
+     * @description 仅 broadcast.send（助教/管理员/教师）可发，学生 403 PERMISSION_DENIED（《权限与可见性》）。当前没有配额限制；
      *     **已下线（deprecated 过渡保留）**：消息中心整体下线，前端不再调用本接口；为不引入新的破坏性契约变更，operation 暂以 deprecated 保留，下个版本删除。
      *     同一事务内写 broadcasts（author_name 快照）并投递
      *     River 作业；作业为该广播给**执行时 ACTIVE 的用户**写 broadcast_deliveries
      *     （PK(broadcast_id,user_id)，ON CONFLICT DO NOTHING，重跑幂等、不重复投递）。
      *     接口立即返回 202 + Location: /api/broadcasts/{id} + Retry-After，不等投递完成；
      *     客户端轮询 GET /api/broadcasts?scope=sent 观察自己发出的群发。
-     *     本接口不使用 Idempotency-Key（00 §5.4 仅导出与插件 claim 使用幂等键），重复提交会创建多条群发。
+     *     本接口不使用 Idempotency-Key（《接口怎么走》 仅导出与插件 claim 使用幂等键），重复提交会创建多条群发。
      */
     post: operations["postBroadcast"]
     delete?: never
@@ -2057,7 +2057,7 @@ export interface paths {
      * @description 侧栏一个红点用：messages = receiver=me 且 read_at IS NULL 的私信数；
      *     broadcasts = user_id=me 且 read_at IS NULL 的群发投递数；total = messages + broadcasts。
      *     全部为服务端实时计数（恒 ≥0）。
-     *     群发（消息中心）已从产品下线（08 §2.14，前端无入口）；其三个 operation 仅以 deprecated
+     *     群发（消息中心）已从产品下线（《文化与公告》，前端无入口）；其三个 operation 仅以 deprecated
      *     过渡保留，所以 broadcasts 仍会统计这些调用产生的投递，正常情况下是历史数据的残值。
      *     前端不应再为 broadcasts 渲染红点。
      */
@@ -2080,7 +2080,7 @@ export interface paths {
     /**
      * 我的导出任务列表
      * @description 只返回当前用户发起（export.export_jobs.requester_id=me）的导出作业，按 created_at DESC, id DESC 游标分页，
-     *     不返回 total（00 §5.1 #5）；未知查询参数或非法游标 400 INVALID_ARGUMENT。
+     *     不返回 total（《接口怎么走》 #5）；未知查询参数或非法游标 400 INVALID_ARGUMENT。
      *     导出在创建后异步执行：客户端按创建响应的 Retry-After 轮询本列表或 GET /api/export-jobs/{id}；
      *     downloadable=true 表示文件已生成且未过期，此时才可下载。
      */
@@ -2089,14 +2089,14 @@ export interface paths {
     /**
      * 创建导出任务（异步，Idempotency-Key 必填）
      * @description 创建一次历史做题记录导出（export.export_jobs），立即返回 202 + Location + Retry-After，不等文件生成
-     *     （08 §2.15 #1）。文件只来自真实提交流水（零假行）。
-     *     权限（08 §0.1）：export.create_self（STUDENT/ASSISTANT/ADMIN）只能导出本人；
+     *     （《导出》 #1）。文件只来自真实提交流水（零假行）。
+     *     权限（《权限与可见性》）：export.create_self（STUDENT/ASSISTANT/ADMIN）只能导出本人；
      *     export.create_class_team_task（ASSISTANT/ADMIN/TEACHER）可导出 CLASS/TEAM/TASK：助教只能导出本人选课班（CLASS），
      *     TEAM/TASK 导出仅教师/管理员；
      *     TEACHER 无 OJ 数据，USER 目标一律 403。目标不存在、不可见或超出允许范围统一 403 PERMISSION_DENIED
      *     （不泄露资源存在性）。
      *
-     *     **Idempotency-Key（必填，00 §5.4）**：导出创建是唯一使用幂等的私有写接口（另一个是插件 claim）。
+     *     **Idempotency-Key（必填，《接口怎么走》）**：导出创建是唯一使用幂等的私有写接口（另一个是插件 claim）。
      *     作用域 = user + method + path，键保留 24h，只存状态与结果 ID（result_id），不缓存响应体。
      *     请求指纹 = 规范化后的请求体（按字段语义而非原始字节比较；同一 JSON 的不同空白/键序视为同一指纹）。相同键：
      *     · 记录已完成（作业已创建）且指纹相同 → 返回**同一作业**：202 + 相同 Location + Retry-After
@@ -2141,7 +2141,7 @@ export interface paths {
      * 导出作业详情
      * @description 返回本人发起的导出作业；非本人、不存在或已随删号清除一律 404 NOT_FOUND（不返回 403，避免泄露存在性）。
      *     轮询间隔取创建响应的 Retry-After；downloadable=true 表示文件已生成且未过期，可调用下载接口。
-     *     作业行在文件过期后仍保留（07 §6：job 记录保留 30 天），此时 downloadable=false、下载返回 410 GONE。
+     *     作业行在文件过期后仍保留（《数据长什么样》：job 记录保留 30 天），此时 downloadable=false、下载返回 410 GONE。
      */
     get: operations["getExportJob"]
     put?: never
@@ -2164,7 +2164,7 @@ export interface paths {
     }
     /**
      * 下载导出文件
-     * @description 下载本人导出作业生成的文件（00 §5.1 #8/#9、08 §2.15 #3）。仅发起人可下载；非本人、不存在或已随删号清除
+     * @description 下载本人导出作业生成的文件（《接口怎么走》 #8/#9、《导出》 #3）。仅发起人可下载；非本人、不存在或已随删号清除
      *     一律 404 NOT_FOUND（不返回 403，避免泄露存在性）。
      *     状态语义：未完成（QUEUED/RUNNING）或作业失败无文件 → 409 FAILED_PRECONDITION；
      *     已过期（expires_at <= now）或文件已被清理 → 410 GONE；成功 → 200 完整文件。
@@ -2172,7 +2172,7 @@ export interface paths {
      *     ZIP=application/zip。
      *     响应头固定：Content-Disposition（RFC 6266 attachment，同时给 ASCII filename 与 RFC 5987 filename*；
      *     单文件名「学号-姓名.csv|txt」，ZIP 名「班级名（或队名）-历史做题记录-YYYYMMDD.zip」；学号/姓名只在文件名、
-     *     不进文件内容，08 §2.15 #9）、Cache-Control: no-store、X-Content-Type-Options: nosniff、
+     *     不进文件内容，《导出》 #9）、Cache-Control: no-store、X-Content-Type-Options: nosniff、
      *     ETag（带引号的文件内容指纹，供条件校验/续传校验）、Accept-Ranges: bytes（声明支持单区间 Range 续传）。
      *     文件以 0600 落在 EXPORT_DIR，不在 Nginx 静态目录。
      */
@@ -2194,13 +2194,13 @@ export interface paths {
     }
     /**
      * 操作日志查询（管理员）
-     * @description 仅 ADMIN 可读（08 §0.1 admin.operation_logs/config），其它角色 403 PERMISSION_DENIED。
-     *     返回审计表 ops.operation_logs 的只读视图；actor_name 是操作时的姓名快照（删号/改名后不变，07 §3.11）。
+     * @description 仅 ADMIN 可读（《权限与可见性》 admin.operation_logs/config），其它角色 403 PERMISSION_DENIED。
+     *     返回审计表 ops.operation_logs 的只读视图；actor_name 是操作时的姓名快照（删号/改名后不变，《数据长什么样》）。
      *     过滤条件全部可选、可组合（AND）：actor_id、action（精确匹配点分动词，如 admin.class.create）、
      *     target_type（精确）、target_id（精确）、from/to（RFC 3339，左闭右开 [from, to)）。
-     *     排序固定 created_at DESC, id DESC（游标稳定），不返回 total（00 §5.1 #5）。
+     *     排序固定 created_at DESC, id DESC（游标稳定），不返回 total（《接口怎么走》 #5）。
      *     detail 是已脱敏 JSON 对象（禁止密码/token/Cookie/请求体正文，ADR-009），原样返回、不二次加工；
-     *     审计行不物理删除、保留 1 年（07 §3.11）。from/to 同时给出且 from >= to 返回 400 INVALID_ARGUMENT。
+     *     审计行不物理删除、保留 1 年（《数据长什么样》）。from/to 同时给出且 from >= to 返回 400 INVALID_ARGUMENT。
      */
     get: operations["getOperationLogs"]
     put?: never
@@ -2256,12 +2256,12 @@ export interface paths {
     head?: never
     /**
      * 写入系统配置（管理员，upsert）
-     * @description 仅 ADMIN 可写（08 §2.17；CSRF 双提交）；非 ADMIN 一律 403 PERMISSION_DENIED
-     *     （先于键校验，不因键是否存在而不同，避免泄露配置存在性）。PATCH 为 **upsert**（07 §3.11 以 key 为主键）：
+     * @description 仅 ADMIN 可写（《部署与运维》；CSRF 双提交）；非 ADMIN 一律 403 PERMISSION_DENIED
+     *     （先于键校验，不因键是否存在而不同，避免泄露配置存在性）。PATCH 为 **upsert**（《数据长什么样》 以 key 为主键）：
      *     键不存在时创建、存在时整值替换；两种情况的成功响应一致（200），不因存在性返回不同状态码。
      *     value 必须是 JSON **对象**（标量/数组/null → 400 INVALID_ARGUMENT；空对象允许）。
      *     按 key 做结构校验，失败 422 UNPROCESSABLE：
-     *     · register.invite_code.teacher（08 §2.3 教师邀请码）：value 必须**恰好**为
+     *     · register.invite_code.teacher（《用户与登录》 教师邀请码）：value 必须**恰好**为
      *       {"salt":"<偶数长度十六进制>","hash":"<64 位十六进制>"}，其中 hash = SHA-256(hex 解码后的 salt 字节 ‖ 邀请码明文)
      *       的十六进制；含其它字段、salt/hash 非十六进制或 hash 长度非 64 均 422；
      *     · 其它键：只要求 JSON 对象；实现不做业务解释（未知键按通用配置保存）。
@@ -2284,12 +2284,12 @@ export interface paths {
      *     远端管理员打不到它，所以后台「运维与系统」页改读本接口。
      *     响应体与 `/healthz` **同一份采集实现**（`platform/httpapi.Snapshot`），五个基础字段
      *     `{status, db, migration:{version,ok}, river:{queued}, version}` **逐字段一致**，
-     *     并追加本接口独有的 `sources`（上游数据源新鲜度，08 §2.7-8）：
-     *     任一平台停更即 `status=degraded`；`/healthz` 不带这一段，body 保持 08 §2.3 的五个字段。
+     *     并追加本接口独有的 `sources`（上游数据源新鲜度，《数据从哪里来》）：
+     *     任一平台停更即 `status=degraded`；`/healthz` 不带这一段，body 保持 《用户与登录》 的五个字段。
      *     与 `/healthz` 唯一的差别是状态码：`/healthz` 用 503 表示降级（给探针用），本接口恒 200，
      *     降级写在 body 的 `status=degraded` / `db=down` / `migration.ok=false` 里，
      *     因为私有契约的失败响应必须是 problem+json，503 会带走这些字段、页面反而看不到状态。
-     *     权限：仅 ADMIN（08 §0.1 admin.system_health），其它角色 403 PERMISSION_DENIED；未登录 401。
+     *     权限：仅 ADMIN（《权限与可见性》 admin.system_health），其它角色 403 PERMISSION_DENIED；未登录 401。
      *     只读、幂等、无副作用（不写审计：读自己的运行时状态不构成治理动作）。
      */
     get: operations["getAdminSystemHealth"]
@@ -2307,7 +2307,7 @@ export interface components {
   schemas: {
     /**
      * @description 用户角色。STUDENT=学生；ASSISTANT=助教；ADMIN=管理员；TEACHER=教师（只读、不得绑定 OJ）。
-     *     权限矩阵见 08 §0.1；数据库侧为 iam.users.role CHECK 枚举，须与本枚举一致。
+     *     权限矩阵见 《权限与可见性》；数据库侧为 iam.users.role CHECK 枚举，须与本枚举一致。
      * @example STUDENT
      * @enum {string}
      */
@@ -2343,7 +2343,7 @@ export interface components {
     }
     /**
      * @description 稳定业务错误码（UPPER_SNAKE），与 HTTP 状态码解耦；前端按 code 分支，禁止解析 detail 文案。
-     *     字典见 00 §5.3；行尾注释为默认映射的 HTTP 状态。
+     *     字典见 《接口怎么走》；行尾注释为默认映射的 HTTP 状态。
      * @example INVALID_ARGUMENT
      * @enum {string}
      */
@@ -2427,7 +2427,7 @@ export interface components {
        */
       remember: boolean
     }
-    /** @description 学生认领注册请求（08 §2.2）。 */
+    /** @description 学生认领注册请求（《用户与登录》）。 */
     ClaimRegistrationRequest: {
       /** @description 10 位学号；认领只接受规范 10 位，7 位不会归一、按格式校验拒绝（400）；7 位补全只发生在名单导入链路。 */
       student_id: string
@@ -2438,7 +2438,7 @@ export interface components {
       /** @description 密码明文（10..128，服务端 Argon2id）。 */
       password: string
     }
-    /** @description 教师邀请码注册请求（08 §2.3）。 */
+    /** @description 教师邀请码注册请求（《用户与登录》）。 */
     TeacherRegistrationRequest: {
       /** @description 教师邀请码（服务端只存哈希）。 */
       invite_code: string
@@ -2602,14 +2602,14 @@ export interface components {
     }
     /**
      * @description 用户状态（iam.users.status CHECK）。ACTIVE=在校可用；LEFT=离校；GRADUATED=毕业；DISABLED=禁用。
-     *     只有 ACTIVE 能登录与进入榜单/统计资格（08 §0.1 统一资格）。
+     *     只有 ACTIVE 能登录与进入榜单/统计资格（《权限与可见性》 统一资格）。
      * @example ACTIVE
      * @enum {string}
      */
     UserStatus: "ACTIVE" | "LEFT" | "GRADUATED" | "DISABLED"
     /**
      * @description 游标分页页对象。next 为 null 表示末页；prev 为 null 表示第一页。
-     *     链接均为同源相对 URL（保留当前过滤/排序参数）；本对象不含 total（00 §5.1 #5）。
+     *     链接均为同源相对 URL（保留当前过滤/排序参数）；本对象不含 total（《接口怎么走》 #5）。
      * @example {
      *       "items": [
      *         {
@@ -2660,7 +2660,7 @@ export interface components {
        */
       last: string
     }
-    /** @description 用户投影（列表/成员）。字段可见性受 08 §0.1 约束（student_id 仅本人/staff；密码/令牌永不返回）。 */
+    /** @description 用户投影（列表/成员）。字段可见性受 《权限与可见性》 约束（student_id 仅本人/staff；密码/令牌永不返回）。 */
     User: {
       /**
        * Format: uuid
@@ -2737,8 +2737,8 @@ export interface components {
      */
     TeamRole: "LEADER" | "MEMBER"
     /**
-     * @description 用户当前所属团队（用户 → 团队反查，08 §2.12-7）。只提供队名、队内角色与加入时间，
-     *     **不含学号/邮箱**（08 §0.1 公共字段口径）。
+     * @description 用户当前所属团队（用户 → 团队反查，《团队》）。只提供队名、队内角色与加入时间，
+     *     **不含学号/邮箱**（《权限与可见性》 公共字段口径）。
      */
     UserTeam: {
       /**
@@ -2755,13 +2755,13 @@ export interface components {
        */
       joined_at: string
     }
-    /** @description 用户所属团队响应；不在任何团队时 team 为 null（08 §2.12-7）。 */
+    /** @description 用户所属团队响应；不在任何团队时 team 为 null（《团队》）。 */
     UserTeamResponse: {
       /** @description 当前团队；没有团队时为 null。 */
       team: components["schemas"]["UserTeam"] | null
     }
     /**
-     * @description 班级类型（org.classes.type CHECK）。ADMIN=行政班；ELECTIVE=选修班。创建后不可修改（08 §2.5）。
+     * @description 班级类型（org.classes.type CHECK）。ADMIN=行政班；ELECTIVE=选修班。创建后不可修改（《班级与名单》）。
      * @example ADMIN
      * @enum {string}
      */
@@ -2802,7 +2802,7 @@ export interface components {
     ClassesPage: components["schemas"]["Page"] & {
       items?: components["schemas"]["Class"][]
     }
-    /** @description 创建班级。type 创建后不可改（08 §2.5 */
+    /** @description 创建班级。type 创建后不可改（《班级与名单》 */
     ClassCreateRequest: {
       type: components["schemas"]["ClassType"]
       /** @description 班级名称。 */
@@ -2908,7 +2908,7 @@ export interface components {
       id: string
       username: string
     }
-    /** @description 名单学生（org.students）+ 当前归属投影；ADMIN-only（含学号，08 §0.1）。 */
+    /** @description 名单学生（org.students）+ 当前归属投影；ADMIN-only（含学号，《权限与可见性》）。 */
     RosterStudent: {
       /** @description 10 位学号（主键，不可改）。 */
       student_id: string
@@ -3027,7 +3027,7 @@ export interface components {
       claimed_rows: number
     }
     /**
-     * @description OJ 平台（07 §3.6 / ADR-018 的 6 平台；力扣只支持中国站 leetcode.cn）。数据库侧为 ojdata.*.platform CHECK 枚举。
+     * @description OJ 平台（《数据长什么样》 / ADR-018 的 6 平台；力扣只支持中国站 leetcode.cn）。数据库侧为 ojdata.*.platform CHECK 枚举。
      * @example CODEFORCES
      * @enum {string}
      */
@@ -3282,7 +3282,7 @@ export interface components {
       last: string
     }
     /**
-     * @description 统计周期（08 §2.1 第 1 条：today|week|month|year|career，对外用大写）。
+     * @description 统计周期（《用户与登录》 第 1 条：today|week|month|year|career，对外用大写）。
      *     与 07 无关（不落库）；CAREER 为全期，其余按 Asia/Shanghai 自然日边界计算。
      * @example CAREER
      * @enum {string}
@@ -3316,7 +3316,7 @@ export interface components {
       availability: components["schemas"]["StatisticsAvailability"]
     }
     /**
-     * @description 热力图模式（08 §1.2 heatmap_daily）。AC 模式按 distinct(platform,problem_key) 计数，**不含力扣 AC 明细**。
+     * @description 热力图模式（《统计怎么算》 heatmap_daily）。AC 模式按 distinct(platform,problem_key) 计数，**不含力扣 AC 明细**。
      * @example SUBMIT
      * @enum {string}
      */
@@ -3382,7 +3382,7 @@ export interface components {
     PlatformStatisticsList: {
       items: components["schemas"]["PlatformStatistics"][]
     }
-    /** @description 班级成员行（08 §0.1：**不返回学号与邮箱**）；含全期/本周已解决题数与班内排名。 */
+    /** @description 班级成员行（《权限与可见性》：**不返回学号与邮箱**）；含全期/本周已解决题数与班内排名。 */
     ClassMemberRow: {
       /** Format: uuid */
       user_id: string
@@ -3443,7 +3443,7 @@ export interface components {
       total_ac: number
       week_ac: number
       avg_ac: number
-      /** @description 本周活跃成员数，即 08 §1.2 team_stats 的「本周活跃」（本周有提交的成员）。 */
+      /** @description 本周活跃成员数，即 《统计怎么算》 team_stats 的「本周活跃」（本周有提交的成员）。 */
       active_members?: number
     }
     /**
@@ -3492,7 +3492,7 @@ export interface components {
       next?: string | null
       last: string
     }
-    /** @description 单条成就。隐藏且未解锁时 description/target 为 null（08 §1.3-4 不泄露条件）。 */
+    /** @description 单条成就。隐藏且未解锁时 description/target 为 null（《成就规则目录》 不泄露条件）。 */
     AchievementItem: {
       key: string
       title: string
@@ -3626,21 +3626,21 @@ export interface components {
     }
     /**
      * @description 列表/汇总的 status 过滤值（**不落库**）。ALL 仅用于查询（同时包含 ACTIVE 与 ARCHIVED）。
-     *     缺省为 ACTIVE；ARCHIVED 任务进不了默认列表与红点（08 §2.11-4/8）。
+     *     缺省为 ACTIVE；ARCHIVED 任务进不了默认列表与红点（《任务》/8）。
      * @example ACTIVE
      * @enum {string}
      */
     TaskStatusFilter: "ACTIVE" | "ARCHIVED" | "ALL"
     /**
      * @description 任务对象类型（task.task_targets.target_type CHECK，也用作 /api/task-targets/{type}/{id}/summary 的路径参数）。
-     *     CLASS=行政班/选修班；TEAM=团队；USER=单个用户。一个任务可混选多种对象（08 §2.11-1）。
+     *     CLASS=行政班/选修班；TEAM=团队；USER=单个用户。一个任务可混选多种对象（《任务》）。
      * @example CLASS
      * @enum {string}
      */
     TaskTargetType: "CLASS" | "TEAM" | "USER"
     /**
      * @description 任务状态（task.tasks.status CHECK）。ACTIVE=进行中，实时判定；
-     *     ARCHIVED=已归档，统计/进度/汇总只读归档快照，不可再修改或人工确认（08 §2.11-4）。
+     *     ARCHIVED=已归档，统计/进度/汇总只读归档快照，不可再修改或人工确认（《任务》）。
      * @example ACTIVE
      * @enum {string}
      */
@@ -3659,13 +3659,13 @@ export interface components {
     /**
      * @description 任务题项类型（task.task_items.type CHECK）。PROBLEM=指定题，按全期已解决题判定（布置前 AC 也算）；
      *     COUNT=窗口内 AC 题数（窗口 [start_at,due_at)，力扣不参与）；MANUAL=人工题，只看人工确认。
-     *     人工确认优先于自动判定，撤销后回自动判定（08 §2.11-2）。
+     *     人工确认优先于自动判定，撤销后回自动判定（《任务》）。
      * @example PROBLEM
      * @enum {string}
      */
     TaskItemType: "PROBLEM" | "COUNT" | "MANUAL"
     /**
-     * @description 已有题项（读取投影）。字段按 type 互斥，未使用字段为 null（07 §3.7 的 CHECK 形态）：
+     * @description 已有题项（读取投影）。字段按 type 互斥，未使用字段为 null（《数据长什么样》 的 CHECK 形态）：
      *     PROBLEM 有 platform/problem_key 且 target_count=null；COUNT 有 target_count>0；
      *     MANUAL 有 manual_title。力扣只能做 COUNT/MANUAL，不能做 PROBLEM。
      */
@@ -3695,7 +3695,7 @@ export interface components {
     }
     /**
      * @description 任务投影。targets/items 为全量（任务上限各 50，见 R-W4-12），列表与详情共用。
-     *     权限与判定口径见 08 §2.11；ARCHIVED 任务的 archived_at 非 null。
+     *     权限与判定口径见 《任务》；ARCHIVED 任务的 archived_at 非 null。
      */
     Task: {
       /**
@@ -3748,7 +3748,7 @@ export interface components {
      * @description 任务页（items 已具体化；link 六字段按 page.yaml#/Page 的定义内联，不返回 total）。
      *     不写 allOf：Page 带 additionalProperties: false，allOf 组合时 Page 分支会把
      *     data_synced_at 判成额外字段（JSON Schema 的 additionalProperties 只看所属子 schema）。
-     *     data_synced_at 是「数据同步至 xx」的唯一来源（08 §2.11-8）。
+     *     data_synced_at 是「数据同步至 xx」的唯一来源（《任务》）。
      */
     TasksPage: {
       /** @description 当前页数据项；各资源在 W1+ 用具体 schema 具体化（W0 通用骨架为 object）。 */
@@ -3786,7 +3786,7 @@ export interface components {
       /**
        * Format: date-time
        * @description 全站 OJ 同步水位 = 最近一次成功同步（服务端抓取或插件同步，取两者较晚者；
-       *     **全局，不按用户**）；无任何成功同步时为 null。前端只格式化、不二次计算（08 §2.11-8）。
+       *     **全局，不按用户**）；无任何成功同步时为 null。前端只格式化、不二次计算（《任务》）。
        */
       data_synced_at: string | null
     }
@@ -3907,7 +3907,7 @@ export interface components {
       /** @description 是否存在人工确认（MANUAL 题项有意义）；无人工确认记录为 false，非 MANUAL 题为 null。 */
       checked?: boolean | null
     }
-    /** @description 成员进度行（**不返回学号与邮箱**，08 §0.1 公共字段口径）。 */
+    /** @description 成员进度行（**不返回学号与邮箱**，《权限与可见性》 公共字段口径）。 */
     TaskProgressMember: {
       /** Format: uuid */
       user_id: string
@@ -3931,7 +3931,7 @@ export interface components {
     /**
      * @description 任务成员进度（GET /api/tasks/{id}/progress）。
      *     ACTIVE 任务按当前 targets 实时解析成员并实时判定；ARCHIVED 任务只读归档快照（from_snapshot=true，
-     *     成员、题项完成状态与 checked 全部冻结，08 §2.11-4 / R-W4-4）。
+     *     成员、题项完成状态与 checked 全部冻结，《任务》 / R-W4-4）。
      */
     TaskProgress: {
       /** Format: uuid */
@@ -4029,7 +4029,7 @@ export interface components {
       name: string
     }
     /**
-     * @description 团队投影。教师只读；管理员可参与普通建队/入队与后台治理（08 §2.12-4）。
+     * @description 团队投影。教师只读；管理员可参与普通建队/入队与后台治理（《团队》）。
      *     my_role 表示当前登录用户在该队的角色，非成员为 null（列表/详情直接消费，避免前端再查成员表）。
      */
     Team: {
@@ -4042,7 +4042,7 @@ export interface components {
       name: string
       /** @description 简介；空串表示未填写。 */
       intro: string
-      /** @description 队内公告；空串表示未填写（组长可改，08 §2.12-3）。 */
+      /** @description 队内公告；空串表示未填写（组长可改，《团队》）。 */
       announcement: string
       leader: components["schemas"]["TeamLeaderRef"]
       /** @description 成员数（含组长，≤10）。 */
@@ -4063,7 +4063,7 @@ export interface components {
       items?: components["schemas"]["Team"][]
     }
     /**
-     * @description 创建团队（POST /api/teams）。建队者自动成为 LEADER（08 §2.12-1）。
+     * @description 创建团队（POST /api/teams）。建队者自动成为 LEADER（《团队》）。
      *     一人一队：已在任何 ACTIVE 团队时 409 ALREADY_EXISTS；ACTIVE 队名重复同样 409 ALREADY_EXISTS。
      *     含队长成员数上限 10。
      */
@@ -4074,7 +4074,7 @@ export interface components {
       intro?: string
     }
     /**
-     * @description 修改团队（PATCH /api/teams/{id}）：组长或管理员可改名称/简介/公告（08 §2.12-3）。
+     * @description 修改团队（PATCH /api/teams/{id}）：组长或管理员可改名称/简介/公告（《团队》）。
      *     改名与其它 ACTIVE 队伍冲突 409 ALREADY_EXISTS；已解散团队 409 FAILED_PRECONDITION。
      */
     TeamPatchRequest: {
@@ -4093,7 +4093,7 @@ export interface components {
       /** @description 需要用户手工输入的当前队名。 */
       confirm_name: string
     }
-    /** @description 团队成员行（**不返回学号与邮箱**，08 §0.1）。 */
+    /** @description 团队成员行（**不返回学号与邮箱**，《权限与可见性》）。 */
     TeamMember: {
       /** Format: uuid */
       user_id: string
@@ -4180,11 +4180,11 @@ export interface components {
       items?: components["schemas"]["TeamApplication"][]
     }
     /**
-     * @description 申请入队（POST /api/team-applications）。一人一队与错误码（08 §0.1）：
+     * @description 申请入队（POST /api/team-applications）。一人一队与错误码（《权限与可见性》）：
      *     目标队已有该用户的 PENDING 申请 → 409 ALREADY_EXISTS；
      *     已是该队成员或已在其他 ACTIVE 团队 → 409 FAILED_PRECONDITION；
      *     团队满员/已解散 → 409 FAILED_PRECONDITION。
-     *     申请中不占名额（08 §2.12-2）。教师只读，403。
+     *     申请中不占名额（《团队》）。教师只读，403。
      */
     TeamApplicationCreateRequest: {
       /** Format: uuid */
@@ -4234,7 +4234,7 @@ export interface components {
     CultureArticleListStatus: "PUBLISHED" | "PENDING" | "REJECTED" | "ARCHIVED"
     /**
      * @description 文章状态（culture.articles.status CHECK）。DRAFT=草稿；PENDING=待审；PUBLISHED=已发布；
-     *     REJECTED=已驳回（必有 reject_reason）；ARCHIVED=历史归档状态（仅历史数据，DELETE 已改为硬删除）。状态机见 08 §3。
+     *     REJECTED=已驳回（必有 reject_reason）；ARCHIVED=历史归档状态（仅历史数据，DELETE 已改为硬删除）。状态机见 《接口怎么走》。
      * @example PUBLISHED
      * @enum {string}
      */
@@ -4265,9 +4265,9 @@ export interface components {
        * @description 作者用户 ID。
        */
       author_id: string
-      /** @description 作者姓名快照（删号/改名后仍按写入时的值展示，08 §2.13-5）。 */
+      /** @description 作者姓名快照（删号/改名后仍按写入时的值展示，《文化与公告》）。 */
       author_name: string
-      /** @description 是否置顶；全局置顶 ≤3 篇（08 §2.13-2）。 */
+      /** @description 是否置顶；全局置顶 ≤3 篇（《文化与公告》）。 */
       pinned: boolean
       /**
        * Format: date-time
@@ -4314,7 +4314,7 @@ export interface components {
       tags?: string[]
     }
     /**
-     * @description 文章详情 = 列表项全部字段 + 正文 + **当前用户视角**的互动状态（liked/favorited 只在详情返回，08 §2.13）。
+     * @description 文章详情 = 列表项全部字段 + 正文 + **当前用户视角**的互动状态（liked/favorited 只在详情返回，《文化与公告》）。
      *     字段集合与 CultureArticleListItem 完全一致（列表项字段逐条复制，required 再叠加 content_md/liked/favorited），
      *     因而与 allOf 展开前的 JSON 字段集合等价。
      *     非 PUBLISHED 文章仅作者与 staff 可读到，其他人 404（不返回 403，避免泄露存在性）。
@@ -4341,9 +4341,9 @@ export interface components {
        * @description 作者用户 ID。
        */
       author_id: string
-      /** @description 作者姓名快照（删号/改名后仍按写入时的值展示，08 §2.13-5）。 */
+      /** @description 作者姓名快照（删号/改名后仍按写入时的值展示，《文化与公告》）。 */
       author_name: string
-      /** @description 是否置顶；全局置顶 ≤3 篇（08 §2.13-2）。 */
+      /** @description 是否置顶；全局置顶 ≤3 篇（《文化与公告》）。 */
       pinned: boolean
       /**
        * Format: date-time
@@ -4378,7 +4378,7 @@ export interface components {
      */
     CultureReviewStatus: "PUBLISHED" | "REJECTED"
     /**
-     * @description 文章更新请求，**按字段判权限**（08 §2.13）：
+     * @description 文章更新请求，**按字段判权限**（《文化与公告》）：
      *     ① 作者内容字段（title/summary/content_md/tags/cover_asset_id）：改后回 PENDING、pinned=false、清空 reject_reason；
      *     ② staff 审核 status（PENDING→PUBLISHED / PENDING→REJECTED；DRAFT→PUBLISHED 仅 staff），REJECTED 必带 reject_reason；
      *     ③ staff 置顶 pinned（culture.pin：教师/管理员；全局 ≤3 篇，超限 409 FAILED_PRECONDITION）。
@@ -4471,7 +4471,7 @@ export interface components {
     }
     /**
      * @description 荣誉墙条目（culture.honors）。member_user_ids 是权威成员集合，members 是展示行；
-     *     certificate_asset_id / article_id 为**逻辑引用、无 FK**：图片或文章删除后由应用置 NULL，条目本身保留（08 §2.13-6）。
+     *     certificate_asset_id / article_id 为**逻辑引用、无 FK**：图片或文章删除后由应用置 NULL，条目本身保留（《文化与公告》）。
      */
     CultureHonor: {
       /**
@@ -4572,7 +4572,7 @@ export interface components {
     }
     /**
      * @description 公告列表项（**不含 content_md**，正文只在详情 Bulletin 返回）。author_name 是发布时的姓名快照，
-     *     删号/改名后仍按快照展示；删号不删公告（08 §2.18 的 CNT Purger 只清会话/消息）。
+     *     删号/改名后仍按快照展示；删号不删公告（《用户与登录》 的 CNT Purger 只清会话/消息）。
      */
     BulletinListItem: {
       /**
@@ -4631,8 +4631,8 @@ export interface components {
     }
     /**
      * @description 会话摘要（会话列表项；POST get-or-create 也返回该结构）。对端字段均按当前用户视角给出；
-     *     会话 pair 唯一且 user_a_id<user_b_id（07 §3.9）。peer_name 读时由 IAM 补全，
-     *     账号删除会同时删除其参与会话（08 §2.18），因此正常数据里对端姓名恒可读。
+     *     会话 pair 唯一且 user_a_id<user_b_id（《数据长什么样》）。peer_name 读时由 IAM 补全，
+     *     账号删除会同时删除其参与会话（《用户与登录》），因此正常数据里对端姓名恒可读。
      */
     ConversationSummary: {
       /**
@@ -4759,7 +4759,7 @@ export interface components {
       body: string
     }
     /**
-     * @description 群发记录（content.broadcasts）。author_name 为姓名快照，删号不删群发（08 §2.18 只清会话/消息）。
+     * @description 群发记录（content.broadcasts）。author_name 为姓名快照，删号不删群发（《用户与登录》 只清会话/消息）。
      *     投递行由异步 River 作业写入，本结构**不含接收人数/已读人数**（投递进度用 GET /api/broadcasts 观察）。
      */
     Broadcast: {
@@ -4810,14 +4810,14 @@ export interface components {
     /**
      * @description 内层文件格式（export.export_jobs.format CHECK）。CSV=逗号分隔、TXT=Tab 分隔（TSV）；
      *     两者均为 UTF-8 BOM + LF（\n）行尾、固定 6 列（提交时间/平台/题号/题名/题目链接/状态），
-     *     零记录学生也生成「BOM + 表头」文件（08 §2.15 #6）。
+     *     零记录学生也生成「BOM + 表头」文件（《导出》 #6）。
      * @example CSV
      * @enum {string}
      */
     ExportFormat: "CSV" | "TXT"
     /**
      * @description 打包格式（export.export_jobs.package_format CHECK）。SINGLE_FILE=USER 的单文件；
-     *     ZIP=CLASS/TEAM/TASK，ZIP 内只有 N 个单人文件（无目录/无说明/无合并版，08 §2.15 #8）。
+     *     ZIP=CLASS/TEAM/TASK，ZIP 内只有 N 个单人文件（无目录/无说明/无合并版，《导出》 #8）。
      *     由 target_type 推导，请求体不接受。
      * @example ZIP
      * @enum {string}
@@ -4825,7 +4825,7 @@ export interface components {
     ExportPackageFormat: "SINGLE_FILE" | "ZIP"
     /**
      * @description 导出作业状态（export.export_jobs.status CHECK）：QUEUED→RUNNING→SUCCEEDED/FAILED，终态不可逆。
-     *     「过期」不是状态值：文件 24h 后由 expires_at 判定，下载返回 410；作业行保留 30 天（07 §6）。
+     *     「过期」不是状态值：文件 24h 后由 expires_at 判定，下载返回 410；作业行保留 30 天（《数据长什么样》）。
      * @example SUCCEEDED
      * @enum {string}
      */
@@ -4918,7 +4918,7 @@ export interface components {
     }
     /**
      * @description 操作日志行（ops.operation_logs）。actor_name 是操作时姓名快照（删号/改名后不变）；
-     *     detail 已脱敏（禁止密码/token/Cookie/请求体正文，ADR-009）；审计行保留 1 年、不物理删除（07 §3.11）。
+     *     detail 已脱敏（禁止密码/token/Cookie/请求体正文，ADR-009）；审计行保留 1 年、不物理删除（《数据长什么样》）。
      */
     OperationLog: {
       /** Format: uuid */
@@ -5065,7 +5065,7 @@ export interface components {
       /** @description 二进制版本（构建时 -ldflags 注入，dev 环境为 dev）。 */
       version: string
       /**
-       * @description 上游数据源新鲜度（08 §2.7-8），每个接线了探测的平台一条，按 `platform` 升序。
+       * @description 上游数据源新鲜度（《数据从哪里来》），每个接线了探测的平台一条，按 `platform` 升序。
        *     追加字段：老客户端忽略即可（不在 `required` 里）；任一平台 `status=stale` 时
        *     本快照 `status=degraded`。读写分离：探测只在同步管线里发生，本接口只读存库状态。
        */
@@ -5211,7 +5211,7 @@ export interface components {
      */
     Cursor: string
     /**
-     * @description 导出创建幂等键（00 §5.4）：作用域 user+method+path，键保留 24h，只存状态与结果 ID，不缓存响应体；
+     * @description 导出创建幂等键（《接口怎么走》）：作用域 user+method+path，键保留 24h，只存状态与结果 ID，不缓存响应体；
      *     相同键重放返回同一作业（202）。8..128 个可打印 ASCII 字符（A-Z a-z 0-9 . _ : -）；
      *     缺失或格式非法 400 INVALID_ARGUMENT。
      * @example export-2026-12-09-0192f0c4
@@ -8900,7 +8900,7 @@ export interface operations {
         /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
         "X-CSRF-Token": components["parameters"]["CsrfToken"]
         /**
-         * @description 导出创建幂等键（00 §5.4）：作用域 user+method+path，键保留 24h，只存状态与结果 ID，不缓存响应体；
+         * @description 导出创建幂等键（《接口怎么走》）：作用域 user+method+path，键保留 24h，只存状态与结果 ID，不缓存响应体；
          *     相同键重放返回同一作业（202）。8..128 个可打印 ASCII 字符（A-Z a-z 0-9 . _ : -）；
          *     缺失或格式非法 400 INVALID_ARGUMENT。
          * @example export-2026-12-09-0192f0c4
@@ -8937,7 +8937,7 @@ export interface operations {
       403: components["responses"]["Forbidden"]
       /**
        * @description 状态冲突，按 code 区分：IDEMPOTENCY_IN_PROGRESS=同 Idempotency-Key 的首次请求仍在处理；
-       *     FAILED_PRECONDITION=当前用户已有 QUEUED/RUNNING 的导出作业（08 §2.15 #4 每用户最多 1 个进行中）。
+       *     FAILED_PRECONDITION=当前用户已有 QUEUED/RUNNING 的导出作业（《导出》 #4 每用户最多 1 个进行中）。
        */
       409: {
         headers: {
@@ -9098,7 +9098,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"]
       404: components["responses"]["NotFound"]
       409: components["responses"]["FailedPrecondition"]
-      /** @description 导出文件已过期或已被清理（410 GONE）；过期不是作业状态值，按 expires_at 判定（08 §2.15 */
+      /** @description 导出文件已过期或已被清理（410 GONE）；过期不是作业状态值，按 expires_at 判定（《导出》 */
       410: {
         headers: {
           [name: string]: unknown

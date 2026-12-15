@@ -1,7 +1,7 @@
 /**
  * 我的资料页 · 用户名保存（独立验证，页面级 MSW）。
  *
- * 期望来自 00 §3.1/§3.4 与 private.yaml patchUser：
+ * 期望来自 《代码怎么组织》 与 private.yaml patchUser：
  * - PATCH 只带 username；保存成功后页面与 auth store 同步新用户名；
  * - 409/422 时保留输入、不动 store；
  * - 姓名只读、页面无邮箱；班级空值显示「暂无信息」；本人能看到学号。

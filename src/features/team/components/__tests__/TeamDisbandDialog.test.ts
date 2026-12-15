@@ -1,5 +1,5 @@
 /**
- * 解散二次确认（W4-11 / 08 §2.12-3）：队名必须完全一致才可提交。
+ * 解散二次确认（W4-11 / 《团队》）：队名必须完全一致才可提交。
  */
 import { describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

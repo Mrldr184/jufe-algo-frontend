@@ -56,7 +56,7 @@ export const patchUser = async (
  * 删除用户（ADMIN；契约 private.yaml deleteUser）。
  *
  * 不可逆：软删 users（deleted_at、session_version+1）并在同一事务清除 8 个业务域的数据，
- * 不提供恢复入口（08 §2.18）；对同一账号重复删除仍 204（幂等）。
+ * 不提供恢复入口（《用户与登录》）；对同一账号重复删除仍 204（幂等）。
  * 204 无响应体，所以成功态只看 status；403（不能删自己 / 其他 ADMIN）与 404（账号不存在）
  * 由调用方用 problemMessage 呈现，不在本层写文案。
  */

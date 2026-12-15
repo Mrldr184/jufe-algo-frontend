@@ -9,12 +9,12 @@
 //     （type = "jufe-algo:plugin-claim"）通过 postMessage 交给 opener（I-172 修复后两条都发），
 //     领取码仍展示给用户用于手工兜底；
 //   · 插件用 claim_code 调 POST /api/plugin/claims 领取一次性 code，再用 code + verifier
-//     调 POST /api/plugin/tokens 换 device token（08 §2.8-2）。
+//     调 POST /api/plugin/tokens 换 device token（《数据从哪里来》）。
 //
 // 因此本文件的两条通道：
 //   主通道 = claim-code（用户粘贴 / UI 输入）→ claims → tokens；
 //   快路径 = postMessage 收到 verifier（现网页面）或一次性 code（旧 jufe.sync.authorized）。
-// 08 §2.9-6 明确「不依赖弹窗 postMessage」，所以拿不到 verifier/code 时流程仍能给出可读提示，
+// 《数据从哪里来》 明确「不依赖弹窗 postMessage」，所以拿不到 verifier/code 时流程仍能给出可读提示，
 // 而不是静默失败。
 //
 // 红线：claim_code / plugin_code / verifier 都不落存储、不写日志、不进 URL（verifier 只在内存 pending 里）。
@@ -33,13 +33,13 @@ import {
 /** 固定客户端类型（public.yaml：client_kind，如 userscript）。 */
 export const PLUGIN_CLIENT_KIND = "userscript"
 
-/** 固定同步范围（08 §2.8-2 / domain.PluginScope）。 */
+/** 固定同步范围（《数据从哪里来》 / domain.PluginScope）。 */
 export const PLUGIN_SCOPE = "oj.sync"
 
 /** 风险协议版本：授权页 / 后端 domain.PluginRiskVersion / 脚本三处一致；不一致 422 要求重新授权。 */
 export const PLUGIN_RISK_VERSION = "2026-12-04-v1"
 
-/** 现网授权页路径（P03）；旧 /plugin/sync/authorize 已作废（08 §2.8-1）。 */
+/** 现网授权页路径（P03）；旧 /plugin/sync/authorize 已作废（《数据从哪里来》）。 */
 export const AUTHORIZE_PAGE_PATH = "/plugin/authorize"
 export const DEPRECATED_AUTHORIZE_PAGE_PATH = "/plugin/sync/authorize"
 
@@ -48,7 +48,7 @@ export const AUTHORIZE_MESSAGE_PKCE = "jufe-algo:plugin-pkce"
 
 /**
  * 授权页把一次性领取码交给 opener 的消息类型（W3d-07 / I-172 的快路径）。
- * 08 §2.9-6：领取仍以 claim 轮询为主通道，收到该消息只是省去手工粘贴。
+ * 《数据从哪里来》：领取仍以 claim 轮询为主通道，收到该消息只是省去手工粘贴。
  */
 export const AUTHORIZE_MESSAGE_CLAIM = "jufe-algo:plugin-claim"
 
@@ -56,7 +56,7 @@ export const AUTHORIZE_MESSAGE_CLAIM = "jufe-algo:plugin-claim"
 export const LEGACY_AUTHORIZED_MESSAGE = "jufe.sync.authorized"
 export const LEGACY_DENIED_MESSAGE = "jufe.sync.denied"
 
-/** claim-code 轮询（08 §2.9-6：约 1.5s；网络抖动/限流时兜底重试）。 */
+/** claim-code 轮询（《数据从哪里来》：约 1.5s；网络抖动/限流时兜底重试）。 */
 export const CLAIM_POLL_INTERVAL_MS = 1500
 export const CLAIM_POLL_MAX_ATTEMPTS = 20
 
@@ -139,7 +139,7 @@ export interface BuildAuthorizeUrlInput {
 /**
  * 授权页 URL。
  *
- * 现网页面只读 window.opener、忽略 query；这里按旧契约（pluginSync.ts §6.4.1）带上
+ * 现网页面只读 window.opener、忽略 query；这里按旧契约（pluginSync.ts ）带上
  * state / code_challenge / platform / client_* / scope / origin 作为兼容超集：
  * 页面若将来恢复 query 解析即可直接使用，不会影响当前页面。
  */
@@ -288,7 +288,7 @@ export interface ClaimWithRetryOptions {
 }
 
 /**
- * claim-code 轮询（08 §2.9-6 的「约 1.5s 间隔」兜底）：
+ * claim-code 轮询（《数据从哪里来》 的「约 1.5s 间隔」兜底）：
  * claim 本身是一次性消费，所以只在网络/限流/5xx 等可恢复错误时重试，成功即停；
  * 终态错误（400/409 ALREADY_EXISTS/422/426）立即抛出，由 UI 提示重新授权。
  */
@@ -541,7 +541,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
         return verdict
       }
       if (verdict.kind === "claim") {
-        // 快路径：授权页已把领取码交给脚本。仍然走 claim 轮询（08 §2.9-6），
+        // 快路径：授权页已把领取码交给脚本。仍然走 claim 轮询（《数据从哪里来》），
         // 手工粘贴 submitClaimCode 只是兜底，两条路最终都用 pending 的 verifier 换 token。
         pending.claimCode = verdict.claimCode
         emit({

@@ -1,6 +1,6 @@
 # Frontend CI — Release 档
 #
-# 依据：docs/架构重构/04 §9（Release）、00 §7.3。
+# 依据：《测试怎么做》（Release）、《测试怎么做》。
 # 只做 verify（同 PR 门禁）与 package（可发布 dist）；**部署不在 CI**（红线：不连生产），
 # 发布仍由后端仓 deploy/scripts/deploy-release.sh 人工执行（它会调用本仓 build-frontend.sh）。
 

@@ -44,7 +44,7 @@ export const roleLabel = (roleId: unknown): string => {
   return "学生"
 }
 
-/* ---------------- 新架构：后端字符串角色（UserRole，08 §0.1） ---------------- */
+/* ---------------- 新架构：后端字符串角色（UserRole，《权限与可见性》） ---------------- */
 
 /** 字符串角色 → 中文展示名（与 v1 roleId 口径一致：学生/助教/管理员/教师） */
 export const ROLE_LABELS: Record<string, string> = {

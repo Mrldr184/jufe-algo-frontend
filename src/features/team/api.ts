@@ -1,5 +1,5 @@
 /**
- * features/team 传输层（W4-11 / 08 §2.12）。
+ * features/team 传输层（W4-11 / 《团队》）。
  *
  * 契约：api/openapi/components/team.yaml + private.yaml 的 teams /
  * team-applications / team-ownership-transfers / team-badge-counts 段。

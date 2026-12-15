@@ -1,6 +1,6 @@
 # Frontend CI — Nightly 档
 #
-# 依据：docs/架构重构/04 §9（Nightly：依赖扫描）、00 §7.3。
+# 依据：《测试怎么做》（Nightly：依赖扫描）、《测试怎么做》。
 # 本 workflow 只做一件事：生产依赖漏洞扫描（与 ci.yml 的 PR 门禁同口径，但每天独立跑，
 # 覆盖「没有推送时上游披露新漏洞」的情况）。
 #
@@ -37,6 +37,6 @@ jobs:
       - name: Setup frontend toolchain
         uses: ./.github/actions/setup-frontend
 
-      # 只查生产依赖的高危漏洞（04 §8 安全测试项）。
+      # 只查生产依赖的高危漏洞（《测试怎么做》 安全测试项）。
       - name: Production dependency audit
         run: npm audit --omit=dev --audit-level=high

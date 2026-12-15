@@ -41,7 +41,7 @@ test("① 任务链路：表单+粘贴解析 → 保存 → 详情人工确认 �
 
   const adminPassword = await loginAdminUI(page)
 
-  // 任务表单（08 §2.11-1）：给自己布置，题项 = 1 MANUAL（页面手填）+ 1 PROBLEM（粘贴解析）。
+  // 任务表单（《任务》）：给自己布置，题项 = 1 MANUAL（页面手填）+ 1 PROBLEM（粘贴解析）。
   await page.goto("/tasks/new")
   await expect(page.getByRole("heading", { name: "新建任务" })).toBeVisible()
   await page.locator('[data-testid="task-title"]').fill("W4 E2E · 页面任务")
@@ -50,7 +50,7 @@ test("① 任务链路：表单+粘贴解析 → 保存 → 详情人工确认 �
   await page.locator('[data-testid="task-add-manual"]').click()
   await page.locator('[data-testid="item-manual-title-0"]').fill("E2E 人工题")
 
-  // 粘贴解析（08 §2.11-10，POST /api/problems/resolve，纯函数零网络）。
+  // 粘贴解析（《任务》，POST /api/problems/resolve，纯函数零网络）。
   await page
     .locator('[data-testid="paste-input"]')
     .fill("https://codeforces.com/problemset/problem/1845/A")
@@ -63,7 +63,7 @@ test("① 任务链路：表单+粘贴解析 → 保存 → 详情人工确认 �
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/, { timeout: 20_000 })
   await expect(page.locator('[data-testid="crumb-current"]')).toHaveText("W4 E2E · 页面任务")
 
-  // 详情页（08 §2.11-2/4）：统计卡实时判定。
+  // 详情页（《任务》/4）：统计卡实时判定。
   // 任务有 2 个题项（1 人工 + 1 粘贴的指定题），勾选人工题后：该成员完成度 1/2、50%；
   // 整任务「完成人数」仍是 0/1 —— 完成成员的口径是「全部题项完成」，不是一个题项。
   await expect(page.locator('[data-testid="task-stats"]')).toBeVisible()
@@ -172,7 +172,7 @@ test("② 团队链路：申请 → 审批 → 团队统计与排行榜一致", 
     await leaderSession.context.close()
   }
 
-  // 断言（与后端 e2e 同一口径）：成员落库、团队统计 = 排行榜 TEAM 榜行 count/sum（08 §1）。
+  // 断言（与后端 e2e 同一口径）：成员落库、团队统计 = 排行榜 TEAM 榜行 count/sum（《统计怎么算》）。
   await apiLogin(api, ADMIN_USER, adminPassword)
   const members = await api.get(`/api/teams/${team.id}/members`)
   expect(members.status(), await members.text()).toBe(200)

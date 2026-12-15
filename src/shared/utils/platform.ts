@@ -51,7 +51,7 @@ export const getPlatformColorVar = (platform?: string | null): string => {
   return PLATFORM_COLOR_VARS[key] || "var(--ink-3)"
 }
 
-/* ---------------- 新契约（08 §0.1 / 生成类型）：平台键是大写下划线 ---------------- */
+/* ---------------- 新契约（《权限与可见性》 / 生成类型）：平台键是大写下划线 ---------------- */
 
 /**
  * 生成类型里的 Platform 是 "CODEFORCES" | "ATCODER" | "NOWCODER" | "LUOGU" | "QOJ" | "LEETCODE"，

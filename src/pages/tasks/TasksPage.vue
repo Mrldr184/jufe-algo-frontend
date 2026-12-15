@@ -103,7 +103,7 @@
 
 <script setup lang="ts">
 /**
- * 任务列表（P17 / 08 §2.11-8）。
+ * 任务列表（P17 / 《任务》）。
  *
  * tabs 进行中/已归档；按对象筛选（全部/我创建的/我班/我队/个人）。
  * 「数据同步至 xx」只格式化后端 data_synced_at，不在前端二次计算。
@@ -131,7 +131,7 @@ const crumbs = [{ label: "作业/任务" }]
 
 const router = useRouter()
 const auth = useAuthStore()
-/** 新建 / 编辑任务只对 staff 开放（后端同样按 staff 校验，见 08 §0.1） */
+/** 新建 / 编辑任务只对 staff 开放（后端同样按 staff 校验，见 《权限与可见性》） */
 const canCreateTask = computed(() => auth.isStaff)
 const {
   status,

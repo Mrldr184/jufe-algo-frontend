@@ -1,7 +1,7 @@
 /**
  * 资料页传输层（独立验证）：用户详情、修改用户名、用户所属团队。
  *
- * 期望来源：private.yaml 的 getUser / patchUser / getUserTeam 与 08 §0.1 / §2.12-7：
+ * 期望来源：private.yaml 的 getUser / patchUser / getUserTeam 与 《权限与可见性》：
  * - UserDetail 无邮箱，班级为 ClassRef | null；
  * - PATCH 本人只改 username（body 里不应出现 name/email/student_id）；
  * - team 接口有队返回对象、无队 team:null、用户不存在 404。

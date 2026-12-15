@@ -1,8 +1,8 @@
 /**
  * 历史做题记录导出 · 前端纯函数。
  *
- * 口径来源：docs/教学组织与任务系统/03-历史做题记录导出设计.md §6/§9、
- * 05-历史做题记录导出-实施规划.md §2/§4.3。这里只做纯计算（参数、校验、
+ * 口径来源：docs/教学组织与任务系统/03-历史做题记录导出设计.md、
+ * 05-历史做题记录导出-实施规划.md。这里只做纯计算（参数、校验、
  * 文件名兜底、状态文案、字节格式化），不碰 DOM 与请求，便于 Vitest 覆盖。
  */
 
@@ -14,7 +14,7 @@ export type ExportScope = "self" | "user" | "class" | "team"
 /** 导出格式：CSV（逗号）/ TXT（Tab 分隔，TSV 改名） */
 export type ExportFormat = "csv" | "txt"
 
-/** 异步任务状态（03 §6.3）；「已过期」是前端展示态，不在后端状态机里 */
+/** 异步任务状态（《代码怎么组织》）；「已过期」是前端展示态，不在后端状态机里 */
 export type ExportJobStatus = "queued" | "running" | "success" | "failed"
 
 /** 6 平台稳定枚举，与 DB CHECK / 后端白名单一致；顺序与 platform.ts 展示顺序一致 */
@@ -29,7 +29,7 @@ export const EXPORT_PLATFORMS = [
 
 export type ExportPlatform = (typeof EXPORT_PLATFORMS)[number]
 
-/** 时间快捷选项：全部历史是默认值（03 §6.2）；自定义由弹窗用 datetime-local 提供 */
+/** 时间快捷选项：全部历史是默认值（《代码怎么组织》）；自定义由弹窗用 datetime-local 提供 */
 export type ExportTimeRange = "all" | "30d" | "90d" | "1y" | "custom"
 
 /** 时间快捷 chip 的文案与取值（顺序即 UI 顺序） */
@@ -57,7 +57,7 @@ export const EXPORT_FORMAT_LABELS: Record<ExportFormat, string> = {
 
 /**
  * 导出查询（GET /core/export/records 与 POST /core/export/job 共用）。
- * - scope=user 用 userId；scope=class/team 用 targetId（03 §6.2/§6.3）；
+ * - scope=user 用 userId；scope=class/team 用 targetId（《代码怎么组织》）；
  * - from/to 都是 unix 秒，0 表示不传（from=0 全部历史、to=0 到现在）；
  * - platforms 空数组 = 全部平台；format 默认 csv。
  */
@@ -111,7 +111,7 @@ export const exportTimeRangeSeconds = (
 }
 
 /**
- * 构造同步导出 GET /core/export/records 的 query 参数（03 §6.2）。
+ * 构造同步导出 GET /core/export/records 的 query 参数（《代码怎么组织》）。
  *
  * - 全部历史（from/to 均为 0）不传参，后端默认 from=0、to=now；
  * - 全选 6 平台不传 platforms（空=全部，避免 URL 冗余）；部分选中才传 CSV；
@@ -137,7 +137,7 @@ export const buildExportParams = (query: ExportQuery): Record<string, string | n
 }
 
 /**
- * 前端同构校验（设计稿 §9.3：服务端仍兜底）：范围/目标/格式/平台白名单/时间窗。
+ * 前端同构校验（设计稿 ：服务端仍兜底）：范围/目标/格式/平台白名单/时间窗。
  * 自定义时间的「两个输入框都必填」由弹窗另行校验（空输入会退化为 0=全部历史）。
  */
 export const validateExportQuery = (
@@ -188,8 +188,8 @@ const pad2 = (value: number): string => (value < 10 ? "0" + value : String(value
 
 /**
  * 兜底文件名：后端一定会给 Content-Disposition（学号-姓名.csv / 班级名-历史做题记录-YYYYMMDD.zip），
- * 这里只在前端拿不到响应头时用，日期按北京时间（03 §3.1/§3.2）。
- * 班级/队伍拿不到名称时统一回落「历史做题记录-YYYYMMDD.zip」（P2-9，与 03 §3.2 对齐）。
+ * 这里只在前端拿不到响应头时用，日期按北京时间（《代码怎么组织》）。
+ * 班级/队伍拿不到名称时统一回落「历史做题记录-YYYYMMDD.zip」（P2-9，与 《代码怎么组织》 对齐）。
  */
 export const fallbackFilename = (
   scope: ExportScope,
@@ -218,7 +218,7 @@ const EXPORT_STATUS_DISPLAY: Record<ExportJobStatus, ExportStatusDisplay> = {
   failed: { label: "失败", tone: "bad" },
 }
 
-/** 异步任务状态文案（03 §9.4）：终态后到期展示「已过期」优先 */
+/** 异步任务状态文案（《代码怎么组织》）：终态后到期展示「已过期」优先 */
 export const formatExportStatus = (status: unknown, expired = false): ExportStatusDisplay => {
   if (expired) return { label: "已过期", tone: "none" }
   const key = String(status || "") as ExportJobStatus
@@ -244,7 +244,7 @@ export const formatBytes = (bytes: unknown): string => {
 }
 
 /**
- * 后端时间字段归一：文档要求统一 unix 秒（03 §6.3），但 Go 的 time.Time 可能
+ * 后端时间字段归一：文档要求统一 unix 秒（《代码怎么组织》），但 Go 的 time.Time 可能
  * 直接序列化成 RFC3339 字符串；两种都兼容，非法值返回 0。
  */
 export const toEpochSeconds = (value: unknown): number => {

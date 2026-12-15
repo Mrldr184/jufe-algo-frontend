@@ -1,7 +1,7 @@
 /**
  * 后台用户页（独立验证）：改角色/状态只带对应字段；页面不展示邮箱、学号与行政班列。
  *
- * 期望来自 private.yaml User/UserPatchRequest（User 列表无 email、无班级扁平字段）与 00 §3.3：
+ * 期望来自 private.yaml User/UserPatchRequest（User 列表无 email、无班级扁平字段）与 《代码怎么组织》：
  * - PATCH 只允许 role/status（姓名只读，后台无姓名/用户名编辑入口）；
  * - 列表项只渲染用户名/姓名/角色/状态，不渲染学号与邮箱。
  * 只锁请求、状态与数据，不锁 DOM 结构与说明文案。

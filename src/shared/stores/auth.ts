@@ -4,9 +4,9 @@
  * - 会话由后端 HttpOnly Cookie 承载（ADR-001），前端只在内存里保留用户摘要与 CSRF token。
  * - ensureInitialized() 并发去重；失败不缓存（可重试）。
  * - must_change_password=true 表示仍在使用 seed / 管理员下发的初始密码：除
- *   「查会话 / 改密 / 登出」外的私有接口会 403 FAILED_PRECONDITION（08 §2.1 #6），
+ *   「查会话 / 改密 / 登出」外的私有接口会 403 FAILED_PRECONDITION（《用户与登录》 #6），
  *   路由守卫据此把人导向 /me/profile。
- * - 角色：后端返回字符串枚举（STUDENT/ASSISTANT/ADMIN/TEACHER，08 §0.1），前端不做编号换算。
+ * - 角色：后端返回字符串枚举（STUDENT/ASSISTANT/ADMIN/TEACHER，《权限与可见性》），前端不做编号换算。
  */
 import { computed, ref } from "vue"
 import { defineStore } from "pinia"
@@ -43,7 +43,7 @@ export const useAuthStore = defineStore("auth", () => {
   const isAssistant = computed(() => role.value === "ASSISTANT")
   const isTeacher = computed(() => role.value === "TEACHER")
   const isStudent = computed(() => role.value === "STUDENT")
-  /** staff = 助教 / 管理员 / 教师（08 §0.1 的 staff 口径） */
+  /** staff = 助教 / 管理员 / 教师（《权限与可见性》 的 staff 口径） */
   const isStaff = computed(() => isAssistant.value || isAdmin.value || isTeacher.value)
 
   let initPromise: Promise<boolean> | null = null
@@ -180,7 +180,7 @@ export const installAuthClientHooks = (navigateToLogin: (problem: Problem) => vo
   })
 }
 
-/** 登录后落地页（按 08 §0.1 角色能力；教师/助教 → 全组状态，管理员 → 后台） */
+/** 登录后落地页（按 《权限与可见性》 角色能力；教师/助教 → 全组状态，管理员 → 后台） */
 export const landingPathFor = (roleValue: UserRole | null): string => {
   if (roleValue === "ADMIN") return "/dashboard"
   if (roleValue === "ASSISTANT" || roleValue === "TEACHER") return "/coach/overview"

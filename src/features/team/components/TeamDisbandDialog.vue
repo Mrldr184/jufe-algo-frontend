@@ -44,7 +44,7 @@
 
 <script setup lang="ts">
 /**
- * 解散二次确认（W4-11 / 08 §2.12-3）：必须手工输入完整队名，
+ * 解散二次确认（W4-11 / 《团队》）：必须手工输入完整队名，
  * 与后端 confirm_name 422 校验同口径；不一致时按钮禁用、不发请求。
  */
 import { computed, ref, watch } from "vue"

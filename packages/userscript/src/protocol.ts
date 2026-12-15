@@ -4,12 +4,12 @@
 // 唯一契约来源（改这里之前先对一遍）：
 //   · 后端 OpenAPI：juxfe-algo-backend/api/openapi/public.yaml（/api/plugin/*）
 //   · 前端生成类型：juxfe-algo-frontend/src/api/gen/types.ts（Plugin* 段）
-//   · 业务规格：docs/架构重构/08-业务规则与流程规格.md §2.8（授权）/ §2.9（同步）
+//   · 业务规格：《接口怎么走》（授权）（同步）
 //
 // 本文件只做三件事：拼 URL 与 Header、发请求、把 HTTP 错误转成中文可读错误。
 // 不含 UI、GM_* 存储、Cookie 或页面抓取逻辑（都在下一块）。
 //
-// 红线（08 §2.8-5 / §2.9-5）：
+// 红线（《数据从哪里来》）：
 //   1. /api/plugin/* 是公开接口：**不读 Cookie**。这里一律 credentials: "omit"，
 //      并且从不写 document.cookie。
 //   2. claim_code / plugin_code / device token 明文只在内存里传递：本层不写
@@ -49,7 +49,7 @@ export const PLUGIN_HEADERS = {
 /** 服务端在会话重启次数超限时返回的 409 业务码（W3d 同步状态机）。 */
 export const PLUGIN_SYNC_RESTART_EXCEEDED_CODE = "SYNC_RESTART_EXCEEDED"
 
-/** 单会话允许的最大页数重启次数（08 §2.9-4：restart ≤3）。 */
+/** 单会话允许的最大页数重启次数（《数据从哪里来》：restart ≤3）。 */
 export const PLUGIN_MAX_SYNC_RESTARTS = 3
 
 /** 单页 records 上限（public.yaml 的 maxItems，也是 QOJ 的 per_page 上限）。 */
@@ -336,7 +336,7 @@ export interface PluginSyncSessionLocator {
  *      客户端必须从第 1 页重扫（最多 3 次重启，PLUGIN_MAX_SYNC_RESTARTS）。
  *   4. 收到 409 + code=SYNC_RESTART_EXCEEDED：立即终止，提示用户稍后再试，**不自动重试**。
  *   5. 同一平台 start 有 5 分钟冷却（409）；冷却中提示「稍后再试」，不要自动狂点。
- *   6. 触发平台风控/人机验证时同样不自动重试，需学生先在平台手动完成验证（08 §2.9-6）。
+ *   6. 触发平台风控/人机验证时同样不自动重试，需学生先在平台手动完成验证（《数据从哪里来》）。
  *   7. 会话 30 分钟 TTL；中断后重新点同步，从服务端返回的 expected_page 继续。
  */
 export interface PluginClient {

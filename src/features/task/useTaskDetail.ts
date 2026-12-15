@@ -1,7 +1,7 @@
 /**
  * 任务详情编排（P18）。
  *
- * 权限/口径（08 §2.11-4/5、components/task.yaml）：
+ * 权限/口径（《任务》/5、components/task.yaml）：
  * - 详情：创建者、staff、任务成员可读；其它学生 403；
  * - 统计：创建者/staff；进度：创建者/staff 或任务成员（学生只能读自己参与的任务）；
  * - ARCHIVED：统计/进度只读 task_archives.snapshot（from_snapshot=true），不再实时判定；

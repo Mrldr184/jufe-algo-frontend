@@ -19,7 +19,7 @@
 /**
  * 登录页（W2-16）。
  * - 失败提示由 LoginForm 用 problem.detail 呈现
- * - 成功后按 safeRedirect 回跳；must_change_password=true 时强制去 /me/profile（08 §2.1 #6）
+ * - 成功后按 safeRedirect 回跳；must_change_password=true 时强制去 /me/profile（《用户与登录》 #6）
  */
 import { computed } from "vue"
 import { useRoute, useRouter } from "vue-router"

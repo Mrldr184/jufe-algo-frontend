@@ -1,5 +1,5 @@
 /**
- * 侧栏「任务」红点（08 §2.11-8 / R-W4-11）。
+ * 侧栏「任务」红点（《任务》 / R-W4-11）。
  *
  * 口径：别人布置给我且未完成的 ACTIVE 任务数（自建/ARCHIVED 不计），唯一来源
  * GET /api/task-badge-counts。跨组件刷新用 CustomEvent（模仿 shared/utils/admin.ts）：

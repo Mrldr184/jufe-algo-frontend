@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 /**
- * 班级合并弹窗（W2-18 / 08 §2.5 #3）。
+ * 班级合并弹窗（W2-18 / 《班级与名单》 #3）。
  * 目标班下拉只列「同类型 + ACTIVE」的班，减少后端 422 的概率；最终仍由后端校验。
  */
 import { computed, ref, watch } from "vue"

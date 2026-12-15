@@ -6,7 +6,7 @@
  * 后续各域 feature 落地时，按 07/08 的字段口径扩展本文件（或迁到该域 internal 模型）。
  */
 
-/** 力扣生涯/近期提交行（对齐 08 §1 力扣例外口径） */
+/** 力扣生涯/近期提交行（对齐 《统计怎么算》 力扣例外口径） */
 export interface SubmitLogItem {
   id?: number | string
   submitId?: number | string
@@ -17,7 +17,7 @@ export interface SubmitLogItem {
   [key: string]: unknown
 }
 
-/** 周期窗口计数（08 §1 指标口径的窗口键，含本周/上周/本月/上月） */
+/** 周期窗口计数（《统计怎么算》 指标口径的窗口键，含本周/上周/本月/上月） */
 export interface PeriodCounts {
   today?: number
   week?: number

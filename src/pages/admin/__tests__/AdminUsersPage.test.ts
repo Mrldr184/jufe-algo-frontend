@@ -59,7 +59,7 @@ describe("后台用户管理页（W2-18）", () => {
     replace.mockClear()
   })
 
-  it("成功：渲染用户行，且不展示学号/邮箱列（08 §0.1）", async () => {
+  it("成功：渲染用户行，且不展示学号/邮箱列（《权限与可见性》）", async () => {
     seed()
     server.use(http.get("/api/users", () => HttpResponse.json(usersPage(false))))
     const wrapper = mountPage()

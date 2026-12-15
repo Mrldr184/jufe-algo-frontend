@@ -96,7 +96,7 @@
 
 <script setup lang="ts">
 /**
- * 入队申请页（W4-11 / /teams/applications；08 §2.12-2/5）。
+ * 入队申请页（W4-11 / /teams/applications；《团队》/5）。
  *
  * - MINE：我的申请 + 状态/理由/审批时间；PENDING 可撤回；已处理未读打开页面自动清红点；
  * - REVIEW：组长=本队、管理员=全部待审批；通过二次确认、拒绝必填理由（弹窗校验）；

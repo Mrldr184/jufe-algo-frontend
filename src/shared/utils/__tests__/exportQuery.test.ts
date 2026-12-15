@@ -20,7 +20,7 @@ const baseQuery = (): ExportQuery => ({
   format: "csv",
 })
 
-describe("导出参数构造（03 §6.2 / §9.5）", () => {
+describe("导出参数构造（《代码怎么组织》）", () => {
   it("默认全部历史 + 全平台：只传 scope/format，不传 from/to/platforms/onlyAc", () => {
     const params = buildExportParams(baseQuery())
     expect(params).toEqual({ scope: "self", format: "csv" })
@@ -68,7 +68,7 @@ describe("导出参数构造（03 §6.2 / §9.5）", () => {
   })
 })
 
-describe("导出参数校验（03 §9.3）", () => {
+describe("导出参数校验（《代码怎么组织》）", () => {
   it("默认查询通过校验", () => {
     expect(validateExportQuery(baseQuery(), NOW)).toEqual({ ok: true, message: "" })
   })
@@ -116,7 +116,7 @@ describe("时间快捷范围", () => {
   })
 })
 
-describe("文件名兜底（03 §3.1 / §3.2）", () => {
+describe("文件名兜底（《代码怎么组织》）", () => {
   it("单人导出按北京时间出 CSV/TXT；班级/队伍出 ZIP", () => {
     const day = new Date(Date.UTC(2026, 0, 2, 16, 30)) // 北京时间 2026-01-03 00:30
     expect(fallbackFilename("self", "csv", day)).toBe("做题记录-20260103.csv")
@@ -126,7 +126,7 @@ describe("文件名兜底（03 §3.1 / §3.2）", () => {
   })
 })
 
-describe("状态文案（03 §9.4）", () => {
+describe("状态文案（《代码怎么组织》）", () => {
   it("排队中/生成中/已完成/失败 + 过期优先", () => {
     expect(formatExportStatus("queued")).toEqual({ label: "排队中", tone: "wait" })
     expect(formatExportStatus("running")).toEqual({ label: "生成中", tone: "wait" })

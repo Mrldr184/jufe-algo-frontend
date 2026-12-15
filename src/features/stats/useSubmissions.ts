@@ -3,7 +3,7 @@
  *
  * - 契约口径：GET /api/submissions 本人或 staff；游标 opaque base64url，只从 next 链接原样回传；
  * - 力扣没有提交流水：availability.history_available=false 与 excluded_platforms 必须显式提示，
- *   **不能把空 items 伪装成「没有提交」**（08 §2.10 / P10）；
+ *   **不能把空 items 伪装成「没有提交」**（《统计怎么算》 / P10）；
  * - 首屏就是加载态（loading 初始 true），避免先闪空态。
  */
 import { computed, ref } from "vue"

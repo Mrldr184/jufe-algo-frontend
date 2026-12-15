@@ -105,7 +105,7 @@
 /**
  * 后台首页（A01）：文化待审数 + 失败导入数。
  *
- * 口径（附录 J A01）：GET /api/culture/articles?status=PENDING 与
+ * 口径（《页面与路由》 A01）：GET /api/culture/articles?status=PENDING 与
  * GET /api/roster-imports?status=FAILED；契约没有 total 字段，因此用 limit=100 取回后计数，
  * 超过 99 显示 99+（侧栏徽标同口径）。两块各自五态，一个失败不拖垮另一块。
  */

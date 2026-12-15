@@ -8,7 +8,7 @@
  * - 插件协议版本 = packages/userscript/src/protocol.ts 的 PLUGIN_PROTOCOL_VERSION（当前 1）。
  *
  * 本文件**不写站点 IP / 域名**：下载链接用站内相对路径，API 基址由脚本构建时注入并可被
- * GM 键覆盖（08 §2.9-6 部署可迁移），页面不重复一份地址。
+ * GM 键覆盖（《数据从哪里来》 部署可迁移），页面不重复一份地址。
  */
 
 /** 仓库内源码包版本（packages/userscript/package.json） */

@@ -4,7 +4,7 @@
 // 串联：GM 适配（gm.ts）→ 授权（auth.ts）→ OJ 抓取（ojpages.ts）→ 同步状态机（sync.ts）
 //       → 进度面板（ui.ts）。构建由 build.mjs 注入 __JUFE_API_ORIGIN__ / 版本号。
 //
-// 安全红线（08 §2.8-5 / §2.9-5）：
+// 安全红线（《数据从哪里来》）：
 //   · /api/plugin/* 公开接口不读 Cookie：统一 GM_xmlhttpRequest(anonymous:true)；
 //   · device token 只存 GM 存储（按 apiOrigin+平台分键），会话 token 只在内存；
 //   · claim_code / plugin_code / verifier 不落存储、不打日志、不进 URL；
@@ -452,7 +452,7 @@ export async function startUserscript(
   })
   render()
 
-  // 自动同步的三个触发点（08 §2.9-6）：打开页面判一次、可见期间每 30 分钟复查、
+  // 自动同步的三个触发点（《数据从哪里来》）：打开页面判一次、可见期间每 30 分钟复查、
   // 隐藏/关闭前补一次。全部走 autoSyncNow 的同一道闸（关闭/节流/正在同步/授权）。
   const scheduler = createAutoSyncScheduler({
     document,

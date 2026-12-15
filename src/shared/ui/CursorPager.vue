@@ -20,7 +20,7 @@
 
 <script setup lang="ts">
 /**
- * 游标分页控件（00 §5.1 #5：不返回 total，只有 next/prev 链接）。
+ * 游标分页控件（《接口怎么走》 #5：不返回 total，只有 next/prev 链接）。
  *
  * 与 AppPagination 的分工：那个用于服务端页码类接口（page/totalPages）；
  * 本组件用于游标类接口（next/prev 是否为空决定按钮可用性）。

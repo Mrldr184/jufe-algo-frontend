@@ -35,7 +35,7 @@ export const checkPasswordConfirm = (password: unknown, confirm: unknown): Passw
   return { ok: true, error: "" }
 }
 /**
- * 用户名格式（07 §3.2 iam.users CHECK：^[A-Za-z0-9_]{3,32}$）。
+ * 用户名格式（《数据长什么样》 iam.users CHECK：^[A-Za-z0-9_]{3,32}$）。
  * 与后端 domain.ValidateUsername 同口径。
  */
 export const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,32}$/
@@ -49,7 +49,7 @@ export const checkUsername = (username: unknown): PasswordCheck => {
   return { ok: true, error: "" }
 }
 
-/** 姓名（07 §3.2：1..64 个字符，trim 后计） */
+/** 姓名（《数据长什么样》：1..64 个字符，trim 后计） */
 export const checkName = (name: unknown): PasswordCheck => {
   const value = typeof name === "string" ? name.trim() : String(name ?? "").trim()
   if (!value) return { ok: false, error: "姓名不能为空" }

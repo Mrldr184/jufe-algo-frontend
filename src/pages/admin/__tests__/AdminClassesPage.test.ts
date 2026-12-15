@@ -61,7 +61,7 @@ describe("班级管理页（W2-18）", () => {
     expect(document.body.textContent ?? "").toContain("李四")
     expect(document.body.textContent ?? "").toContain("学生")
 
-    // 08 §0.1：成员**表格**不含学号/邮箱列（副标题里的说明文字不算）
+    // 《权限与可见性》：成员**表格**不含学号/邮箱列（副标题里的说明文字不算）
     const headers = Array.from(document.querySelectorAll('[data-testid="data-header"]')).map(
       (th) => th.textContent?.trim() ?? "",
     )

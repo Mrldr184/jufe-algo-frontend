@@ -1,7 +1,7 @@
 /**
  * 系统配置状态（W5 ADM/OPS）：键列表 + 单键编辑（JSON 草稿）+ 保存。
  *
- * 安全口径（08 §2.17 / ADR-009）：
+ * 安全口径（《部署与运维》 / ADR-009）：
  * - 列表接口**不回显 value**，页面也不能从列表行里读到敏感值 —— 只有点开某个 key
  *   走 GET /api/system-configs/{key} 才拿 value；
  * - 保存是 upsert（整值替换），成功后由调用方刷新列表（更新 updated_at/updated_by）；

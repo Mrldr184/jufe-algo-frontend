@@ -1,8 +1,8 @@
 # Frontend e2e — 真栈（Playwright + 真后端二进制 + 真 PostgreSQL 16 + 真 River worker）
 #
-# 依据：docs/架构重构/04 §6/§9（e2e 归 nightly / 发布前，不进 PR 档）、00 §7.3、附录 H §8。
+# 依据：《测试怎么做》（e2e 归 nightly / 发布前，不进 PR 档）、《测试怎么做》、《本地跑起来》。
 # 为什么单独一个 workflow：本 job 需要 PostgreSQL service + Go 后端二进制 + Chromium，
-# 放进 ci.yml 的 PR 档会让每次推送都跑分钟级真栈；按 04 §9 归 nightly + 手动触发。
+# 放进 ci.yml 的 PR 档会让每次推送都跑分钟级真栈；按 《测试怎么做》 归 nightly + 手动触发。
 #
 # 覆盖：e2e/chain.spec.ts（W2/W3 主链路）、e2e/w4-task-team.spec.ts（W4 任务/团队）、
 #       e2e/w5-content-export.spec.ts（W5 文化 / 导出）。
@@ -12,7 +12,7 @@
 # （.github/scripts/resolve-contract.sh --ref-only），回退链见脚本头。这样 dev/* 分支
 # 在后端无同名分支时仍能拿到 main 上的契约，而不是 checkout 失败。
 #
-# 约定：action 精确 tag；禁止 continue-on-error / || true / 放宽断言（04 §9）。
+# 约定：action 精确 tag；禁止 continue-on-error / || true / 放宽断言（《测试怎么做》）。
 # 前端 webServer 由 playwright.config.ts 在当前进程里托管（E2E_WEB_SERVER=1），
 # 端口与 E2E_BASE_URL 同源（http://127.0.0.1:4173），测试结束后自行回收。
 
@@ -127,7 +127,7 @@ jobs:
           exit 1
 
       # 空库 → goose + River migrate（12 schema）→ seed 初始管理员（密码只在 seed 读一次）。
-      # serve 启动不迁移，所以顺序必须是 build → migrate → seed → serve（附录 H §7）。
+      # serve 启动不迁移，所以顺序必须是 build → migrate → seed → serve（《本地跑起来》）。
       - name: Migrate and seed e2e database
         working-directory: _backend
         env:

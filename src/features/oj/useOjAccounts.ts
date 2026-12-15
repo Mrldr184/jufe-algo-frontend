@@ -43,7 +43,7 @@ export const useOjAccounts = (authorizations?: Ref<PluginAuthorization[]>) => {
     }),
   )
 
-  /** 08 §2.6-5：服务端绑定 ∪ 生效中的插件授权，按平台去重 */
+  /** 《用户与登录》：服务端绑定 ∪ 生效中的插件授权，按平台去重 */
   const boundCount = computed(() => boundPlatformCount(accounts.value, authorizations?.value ?? []))
 
   const load = async (): Promise<void> => {

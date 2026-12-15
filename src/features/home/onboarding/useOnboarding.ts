@@ -2,7 +2,7 @@
  * 首页新手引导：首次进入（无绑定 OJ）时显示，可关闭。
  *
  * 判定口径：当前用户不是教师（教师不能绑定 OJ），且「已绑定平台」联合数为 0
- * （服务端绑定 ∪ 生效中的插件授权，见 08 §2.6-5）。
+ * （服务端绑定 ∪ 生效中的插件授权，见 《用户与登录》）。
  * 关闭状态只记 localStorage（不设后端），key 见 ONBOARDING_DISMISSED_KEY。
  */
 import { computed, ref } from "vue"
@@ -31,7 +31,7 @@ const writeDismissed = (): void => {
 
 export const useOnboarding = () => {
   const auth = useAuthStore()
-  // 插件授权也是「已绑定」的一种（08 §2.6-5）：只查 platform_accounts 会把纯插件用户误判为未绑定。
+  // 插件授权也是「已绑定」的一种（《用户与登录》）：只查 platform_accounts 会把纯插件用户误判为未绑定。
   const plugin = usePluginAuthorizations()
   const oj = useOjAccounts(plugin.items)
 

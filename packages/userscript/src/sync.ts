@@ -1,7 +1,7 @@
 // =============================================================================
 // packages/userscript/src/sync.ts — 插件同步状态机（start → page → status）
 //
-// 契约来源：docs/架构重构/08 §2.9 + I-166（digest 算法）+ I-167（restart/generation）。
+// 契约来源：《接口怎么走》 + I-166（digest 算法）+ I-167（restart/generation）。
 //
 // 关键语义：
 //   1. POST /api/plugin/sync-sessions：201=新建、200=同 request_id 重放/断点恢复；

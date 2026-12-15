@@ -16,7 +16,7 @@ declare const __JUFE_API_ORIGIN__: string
 declare const __JUFE_USERSCRIPT_VERSION__: string
 
 /**
- * 默认 API 基址。下一块的 GM_* 设置面板可覆盖（08 §2.9-6 的部署可迁移要求），
+ * 默认 API 基址。下一块的 GM_* 设置面板可覆盖（《数据从哪里来》 的部署可迁移要求），
  * 本块只保留默认值，不做任何持久化。
  */
 export const DEFAULT_API_ORIGIN: string = __JUFE_API_ORIGIN__

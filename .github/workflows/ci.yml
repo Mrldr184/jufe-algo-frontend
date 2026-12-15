@@ -12,7 +12,7 @@
 #   Redocly 2.87.0 与后端生成链一致；bundle 与契约目录一次取回。
 #
 # 约定：action 一律精确 tag，禁止写 latest；禁止 continue-on-error / || true
-#   （门禁失败不得合并，见 docs/架构重构/04 §9）。
+#   （门禁失败不得合并，见 《测试怎么做》）。
 
 name: Frontend CI
 

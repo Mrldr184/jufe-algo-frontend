@@ -1,7 +1,7 @@
 /**
  * features/stats 的传输层（OJD）：个人统计 / 热力图 / 平台维度。
  *
- * 契约要点（08 §2.10 + 生成类型）：
+ * 契约要点（《统计怎么算》 + 生成类型）：
  * - 三数词表固定：已解决题数 solved_problems / AC 次数 ac_submits / 提交次数 submits；
  *   CAREER 三数含力扣（来自平台快照），窗口三数不含（力扣无流水）。
  * - 力扣**没有提交流水**：availability.submit_history_available=false，时间窗/热力图/

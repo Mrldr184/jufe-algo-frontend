@@ -25,12 +25,12 @@ import {
  *
  * 群发（消息中心）已从产品下线，不在覆盖范围。
  *
- * 账号策略（08 §2.2/§2.3：栈只 seed 管理员，没有预置学生/教师）：
+ * 账号策略（《用户与登录》：栈只 seed 管理员，没有预置学生/教师）：
  *   beforeAll 里用**真实接口**造数据 —— 管理员 API 登录 → 写教师邀请码配置 →
  *   roster-imports 上传 CSV（即时导入）→ claim-registrations 认领学生 →
  *   teacher-registrations 邀请码注册教师。
  *   ⚠️ 自注册账号的 iam.users.password_changed_at 仍为 NULL，首次登录处于强制改密态
- *   （08 §2.1-6：私有接口 403 FAILED_PRECONDITION）。所以再用真实的
+ *   （《用户与登录》：私有接口 403 FAILED_PRECONDITION）。所以再用真实的
  *   PATCH /api/auth/password 完成一次改密，测试里的 UI 登录用改后口令。
  *   之后所有业务动作都走 UI。
  */
@@ -97,7 +97,7 @@ async function uiLogin(page: Page, username: string, password: string): Promise<
 
 /**
  * 自注册账号（学生认领 / 教师邀请码）的 password_changed_at 为 NULL，首次登录必须先改密
- * （08 §2.1-6：私有接口一律 403 FAILED_PRECONDITION）。这里用真实 API 完成一次改密，
+ * （《用户与登录》：私有接口一律 403 FAILED_PRECONDITION）。这里用真实 API 完成一次改密，
  * 返回改后用 finalPassword 重新登录的 CSRF（给后续 API 复核用）。
  */
 async function settleInitialPassword(
@@ -117,7 +117,7 @@ async function settleInitialPassword(
   return apiLogin(request, username, finalPassword)
 }
 
-/** 管理员写教师邀请码配置（值 = {salt, hash}，hash = SHA-256(saltBytes ‖ 邀请码)，08 §2.3）。 */
+/** 管理员写教师邀请码配置（值 = {salt, hash}，hash = SHA-256(saltBytes ‖ 邀请码)，《用户与登录》）。 */
 async function configureTeacherInvite(session: AdminSetup): Promise<void> {
   const salt = randomBytes(16).toString("hex")
   const hash = createHash("sha256")
@@ -130,7 +130,7 @@ async function configureTeacherInvite(session: AdminSetup): Promise<void> {
   await expectStatus(response, 200, "PATCH /api/system-configs/register.invite_code.teacher")
 }
 
-/** 管理员上传 CSV 名单（上传即导入，08 §2.4），导入后学生才能 claim-register。 */
+/** 管理员上传 CSV 名单（上传即导入，《班级与名单》），导入后学生才能 claim-register。 */
 async function importRoster(session: AdminSetup): Promise<void> {
   const csv =
     "学号,姓名,学院,专业,班级\n" +
@@ -256,7 +256,7 @@ test("① 文化：学生编辑器投稿 → 教师审核台通过 → 详情页
     const articleId = new URL(studentSession.page.url()).pathname.split("/").pop() ?? ""
     expect(articleId).toMatch(/^[0-9a-f-]{36}$/)
     await expect(studentSession.page.getByTestId("crumb-current")).toHaveText(ARTICLE_TITLE)
-    // 学生自己的待审文章：详情页必须显示「待审核」状态徽标（作者可见，08 §2.13）。
+    // 学生自己的待审文章：详情页必须显示「待审核」状态徽标（作者可见，《文化与公告》）。
     await expect(studentSession.page.getByTestId("detail-status")).toHaveText("待审核")
 
     // ---- 段 2：教师审核台通过（UI 点按 → PATCH status=PUBLISHED） ----
@@ -371,7 +371,7 @@ test("② 导出：学生 /me/exports 创建 USER/CSV → 轮询 SUCCEEDED → �
   expect(filePath, "下载必须有落盘文件").toBeTruthy()
   const bytes = await readFile(filePath as string)
   expect(bytes.byteLength, "下载文件不能是空文件").toBeGreaterThan(0)
-  // CSV 含 UTF-8 BOM 与固定表头（08 §2.15 / W5-14 导出契约）。
+  // CSV 含 UTF-8 BOM 与固定表头（《导出》 / W5-14 导出契约）。
   expect(bytes.subarray(0, 3).toString("hex")).toBe("efbbbf")
   expect(bytes.toString("utf8")).toContain("提交时间,平台,题号,题名,题目链接,状态")
 

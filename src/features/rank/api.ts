@@ -1,5 +1,5 @@
 /**
- * 排行榜传输层（08 §1.2）。
+ * 排行榜传输层（《统计怎么算》）。
  *
  * 契约：GET /api/rankings?scope=GLOBAL|CLASS|TEAM&scope_id&period=CAREER|WEEK&limit&cursor
  * - **keyset 游标分页**（不是 offset）；非法游标 → 400 INVALID_ARGUMENT，要给人话 + 重试；

@@ -1,5 +1,5 @@
 /**
- * 后台团队治理状态（W4-11 / 08 §0.1 admin.roster/classes/users/teams）。
+ * 后台团队治理状态（W4-11 / 《权限与可见性》 admin.roster/classes/users/teams）。
  *
  * 管理员读全部团队（按状态过滤：在用 / 已解散），可强制解散、查看成员并踢人；
  * 教师不可进后台（父路由 meta.requiresRole=admin + 本页兜底 NoPermission，后端仍二次校验）。

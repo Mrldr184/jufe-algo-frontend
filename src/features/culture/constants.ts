@@ -1,7 +1,7 @@
 /**
  * 文化域展示口径（栏目 / 状态 / 长度限制）。
  *
- * 与 08 §2.13 / private.yaml 的枚举逐值一致：HONOR 不在普通文章列表展示，
+ * 与 《文化与公告》 / private.yaml 的枚举逐值一致：HONOR 不在普通文章列表展示，
  * 只作荣誉墙条目的关联长文；文章列表 Tab 只有 NEWS/NOTE/GALLERY/CLUB。
  */
 import type { CultureArticleCategory, CultureArticleStatus, CultureReviewStatus } from "./api"
@@ -87,7 +87,7 @@ export const CULTURE_CONTEST_NAME_MAX = 200
 export const CULTURE_AWARD_LEVEL_MAX = 100
 export const CULTURE_HONOR_LINK_MAX = 512
 
-/* ---- 图片上传限制（08 §2.13-4：≤2MB，仅 jpeg/png/webp） ---- */
+/* ---- 图片上传限制（《文化与公告》：≤2MB，仅 jpeg/png/webp） ---- */
 export const CULTURE_UPLOAD_MAX_BYTES = 2 * 1024 * 1024
 export const CULTURE_UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp"] as const
 export const CULTURE_UPLOAD_ACCEPT = CULTURE_UPLOAD_TYPES.join(",")

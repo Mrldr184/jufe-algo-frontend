@@ -31,7 +31,7 @@ describe("密码策略（ADR-017：10..128）", () => {
   })
 })
 
-describe("用户名 / 姓名（07 §3.2 约束）", () => {
+describe("用户名 / 姓名（《数据长什么样》 约束）", () => {
   it("用户名 3..32 位字母数字下划线", () => {
     expect(checkUsername("s20230001").ok).toBe(true)
     expect(checkUsername("ab").ok).toBe(false)

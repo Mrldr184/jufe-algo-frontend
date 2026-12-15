@@ -41,7 +41,7 @@ export interface GmHttpRequestOptions {
   headers: Record<string, string>
   data?: string
   timeout: number
-  /** true = 不携带任何 Cookie（/api/plugin/* 是公开接口，08 §2.8-5） */
+  /** true = 不携带任何 Cookie（/api/plugin/* 是公开接口，《数据从哪里来》） */
   anonymous: boolean
   onload: (response: GmHttpResponse) => void
   onerror: (response?: unknown) => void
@@ -260,7 +260,7 @@ function toFetchResponse(response: GmHttpResponse): Response {
 /**
  * GM_xmlhttpRequest → fetch 形态。
  *
- * - anonymous: true：**不携带 Cookie**（08 §2.8-5：/api/plugin/* 公开接口不读 Cookie）。
+ * - anonymous: true：**不携带 Cookie**（《数据从哪里来》：/api/plugin/* 公开接口不读 Cookie）。
  * - signal.abort() → 调用 GM 句柄的 abort()，并抛 AbortError（protocol 映射为取消/超时文案）。
  * - 超时用 GM 自己的 timeout（毫秒），与 fetch 的 AbortSignal 双保险。
  * - 只要满足 protocol 的 PluginFetch 形状；GM 环境没有标准 Response 也没关系。

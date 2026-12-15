@@ -9,7 +9,7 @@
 // 红线：
 //   · 只请求白名单 origin（www.luogu.com.cn / luogu.com.cn / qoj.ac），URL 固定模板，不 fetch 用户输入；
 //   · 不解析/上传代码内容，只取提交号、题号、题名、判题结果、语言、时间；
-//   · 触发风控/人机验证时抛 CHALLENGE，由 UI 提示用户先手动验证，**绝不自动重试**（08 §2.9-6）。
+//   · 触发风控/人机验证时抛 CHALLENGE，由 UI 提示用户先手动验证，**绝不自动重试**（《数据从哪里来》）。
 // =============================================================================
 
 import {
@@ -54,7 +54,7 @@ export const OJ_ORIGINS: Readonly<Record<PluginPlatform, readonly string[]>> = {
   QOJ: ["https://qoj.ac"],
 }
 
-/** 单平台页数上限（08 §2.9-4：洛谷 500、QOJ 200）。 */
+/** 单平台页数上限（《数据从哪里来》：洛谷 500、QOJ 200）。 */
 export const OJ_MAX_PAGES: Readonly<Record<PluginPlatform, number>> = {
   LUOGU: 500,
   QOJ: 200,

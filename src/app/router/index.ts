@@ -1,8 +1,8 @@
 /**
- * 路由与守卫（F03；依据 00 §6 / 附录 J / 08 §0.1）。
+ * 路由与守卫（F03；依据 《接口怎么走》 / 《页面与路由》 / 《权限与可见性》）。
  *
  * 分层：src/app 负责入口与守卫，src/pages 只做路由级编排，features 提供数据与组件。
- * 守卫口径（附录 J §2）：
+ * 守卫口径（《页面与路由》）：
  * - meta.public：仅 /login、/register；其余要求会话已初始化且已登录。
  * - meta.requiresRole：staff = 助教/管理员/教师；admin = 仅管理员（不再维护第二套 adminGuard）。
  * - 不满足 → /403（显式页，不静默回首页）；未登录 → /login?redirect=<站内路径>。
@@ -56,7 +56,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "插件授权" },
   },
 
-  /* ---- 训练 / 用户主页（附录 J P05/P06） ---- */
+  /* ---- 训练 / 用户主页（《页面与路由》 P05/P06） ---- */
   {
     path: "/training",
     name: "Training",
@@ -70,7 +70,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "用户主页" },
   },
 
-  /* ---- 我的（附录 J P07/P08/P09/P10/P11/P12） ---- */
+  /* ---- 我的（《页面与路由》 P07/P08/P09/P10/P11/P12） ---- */
   {
     path: PROFILE_PATH,
     name: "Profile",
@@ -114,7 +114,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "我的收藏" },
   },
 
-  /* ---- 全站浏览（附录 J P13/P14） ---- */
+  /* ---- 全站浏览（《页面与路由》 P13/P14） ---- */
   {
     path: "/rank",
     name: "Rank",
@@ -305,7 +305,7 @@ export const routes: RouteRecordRaw[] = [
     },
   },
 
-  /* ---- 后台（附录 J A01~A11，统一 /dashboard/*；全部仅管理员） ---- */
+  /* ---- 后台（《页面与路由》 A01~A11，统一 /dashboard/*；全部仅管理员） ---- */
   {
     path: "/dashboard",
     name: "AdminHome",
@@ -454,7 +454,7 @@ export const createAppRouter = (history: RouterHistory) => {
       return { path: LOGIN_PATH, query: { redirect: safeRedirect(to.fullPath) } }
     }
 
-    // 初始/临时密码：除本页/403/404 外一律导向改密（08 §2.1 #6 的 403 FAILED_PRECONDITION 前置）
+    // 初始/临时密码：除本页/403/404 外一律导向改密（《用户与登录》 #6 的 403 FAILED_PRECONDITION 前置）
     if (
       auth.mustChangePassword &&
       to.name !== "Profile" &&
@@ -464,7 +464,7 @@ export const createAppRouter = (history: RouterHistory) => {
       return { path: PROFILE_PATH, query: { mustChange: "1" } }
     }
 
-    // 角色守卫（后端仍会二次校验；前端只做显示/路由守卫 —— 08 §0.1 末句）
+    // 角色守卫（后端仍会二次校验；前端只做显示/路由守卫 —— 《权限与可见性》 末句）
     if (to.meta.requiresRole === "admin" && !auth.isAdmin) {
       return { name: "Forbidden", query: { from: to.fullPath, reason: "admin" } }
     }

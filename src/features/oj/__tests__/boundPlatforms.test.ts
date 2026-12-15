@@ -1,5 +1,5 @@
 /**
- * 08 §2.6-5 联合绑定口径：服务端绑定 ∪ 生效中的插件授权，按平台去重。
+ * 《用户与登录》 联合绑定口径：服务端绑定 ∪ 生效中的插件授权，按平台去重。
  * 插件授权「生效中」必须与后端 PluginAuthorization.Syncable 同口径（ACTIVE、未撤销、未过期）。
  */
 import { describe, expect, it } from "vitest"
@@ -18,7 +18,7 @@ const auth = (patch: Partial<Authorization> = {}): Authorization => ({
   ...patch,
 })
 
-describe("绑定联合口径（08 §2.6-5）", () => {
+describe("绑定联合口径（《用户与登录》）", () => {
   it("服务端绑定与生效中的插件授权取并集，同一平台只算一次", () => {
     expect(boundPlatformCount([{ platform: "CODEFORCES" }], [], NOW)).toBe(1)
     expect(boundPlatformCount([], [auth()], NOW)).toBe(1)

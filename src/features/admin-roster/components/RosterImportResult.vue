@@ -48,7 +48,7 @@
  * 本次导入结果（只在上传成功后出现）。
  *
  * 计数口径由后端给：total/inserted/updated/unchanged 不在前端重算；
- * 建班级、memberships 更新不计入这三项（00 §Q2）。
+ * 建班级、memberships 更新不计入这三项（00 ）。
  */
 import AppButton from "@/shared/ui/AppButton.vue"
 import type { RosterImport } from "../api"

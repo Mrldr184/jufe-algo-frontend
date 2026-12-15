@@ -84,7 +84,7 @@ export async function apiLogin(
 ): Promise<string> {
   let response = await api.post("/api/auth/session", { data: { username, password } })
   if (response.status() === 429) {
-    // 多个 spec 串行共用一个栈时会撞 08 §2.1-5 的 5/min 登录限流：按 Retry-After 等一次再试。
+    // 多个 spec 串行共用一个栈时会撞 《用户与登录》 的 5/min 登录限流：按 Retry-After 等一次再试。
     const raw = Number(response.headers()["retry-after"] ?? "")
     const seconds = Number.isFinite(raw) && raw > 0 ? raw : 60
     await new Promise((resolve) => setTimeout(resolve, Math.min(120, Math.max(5, seconds)) * 1000))
@@ -121,7 +121,7 @@ export const ADMIN_TARGET_PASS = "e2eAdminPass456!"
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** 登录限流（08 §2.1-5：5/min per IP+账号）的等待时长；无 Retry-After 时保守等 60s。 */
+/** 登录限流（《用户与登录》：5/min per IP+账号）的等待时长；无 Retry-After 时保守等 60s。 */
 function retryAfterMs(response: APIResponse | null): number {
   const raw = Number(response?.headers()["retry-after"] ?? "")
   const seconds = Number.isFinite(raw) && raw > 0 ? raw : 60
@@ -182,7 +182,7 @@ export async function loginAdminUI(page: Page): Promise<string> {
     }
     if (outcome !== "ok") continue
     if (!page.url().includes("/me/profile")) return candidate
-    // 强制改密页（08 §2.1-6）：改成统一目标口令，再回登录页用新口令登录。
+    // 强制改密页（《用户与登录》）：改成统一目标口令，再回登录页用新口令登录。
     await page.locator('input[name="current_password"]').fill(candidate)
     await page.locator('input[name="new_password"]').fill(ADMIN_TARGET_PASS)
     await page.locator('input[name="confirm_password"]').fill(ADMIN_TARGET_PASS)

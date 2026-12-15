@@ -10,7 +10,7 @@ import {
   splitPasteLines,
 } from "../paste"
 
-describe("任务粘贴解析（W4-10 / 08 §2.11-10）", () => {
+describe("任务粘贴解析（W4-10 / 《任务》）", () => {
   it("按行拆分：忽略空行，≤20 行通过，>20 行 overflow 不静默截断", () => {
     const two = splitPasteLines("  https://a.example/1  \n\nhttps://a.example/2")
     expect(two.total).toBe(2)

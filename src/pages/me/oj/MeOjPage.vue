@@ -158,7 +158,7 @@ const {
   load: loadAuthorizations,
   revoke,
 } = usePluginAuthorizations()
-// 「已绑定 N / 6」是联合结论：服务端绑定 ∪ 生效中的插件授权（08 §2.6-5）。
+// 「已绑定 N / 6」是联合结论：服务端绑定 ∪ 生效中的插件授权（《用户与登录》）。
 const { rows, boundCount, loading, errorText, forbidden, load, bind, rebind, unbind } =
   useOjAccounts(authorizations)
 const syncState = useSyncState()

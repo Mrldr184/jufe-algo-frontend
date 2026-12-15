@@ -13,7 +13,7 @@ import {
 import { PUBLIC_ACHIEVEMENT_META, type AchievementCategory } from "../achievementsMeta"
 import type { AchievementItem, AchievementsResponse } from "../api"
 
-/** 附录 G 中 hidden=true 的 key：绝不进入前端包。 */
+/** 《成就规则目录》 中 hidden=true 的 key：绝不进入前端包。 */
 const HIDDEN_KEYS = [
   "first-try-soul",
   "zero-legend",

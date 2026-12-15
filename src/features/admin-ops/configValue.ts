@@ -8,7 +8,7 @@
  * 前端只做「提前拦一道」，最终仍以后端校验为准。
  */
 
-/** 已知的教师邀请码键（08 §2.3） */
+/** 已知的教师邀请码键（《用户与登录》） */
 export const TEACHER_INVITE_KEY = "register.invite_code.teacher"
 
 const KNOWN_KEYS = new Set<string>([TEACHER_INVITE_KEY])

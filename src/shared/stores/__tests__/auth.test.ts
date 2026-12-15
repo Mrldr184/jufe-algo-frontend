@@ -155,7 +155,7 @@ describe("safeRedirect（防开放重定向）", () => {
   })
 })
 
-describe("landingPathFor（角色落地页，08 §0.1）", () => {
+describe("landingPathFor（角色落地页，《权限与可见性》）", () => {
   it("管理员 → /dashboard；助教/教师 → /coach/overview；学生 → /", () => {
     expect(landingPathFor("ADMIN")).toBe("/dashboard")
     expect(landingPathFor("ASSISTANT")).toBe("/coach/overview")

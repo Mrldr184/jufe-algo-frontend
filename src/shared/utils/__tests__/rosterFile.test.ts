@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { checkRosterFile, formatFileSize, ROSTER_MAX_BYTES, ROSTER_ACCEPT } from "../rosterFile"
 
-describe("名单文件前端早校验（W2-18 / 08 §2.4）", () => {
+describe("名单文件前端早校验（W2-18 / 《班级与名单》）", () => {
   it("xlsx/csv 且 ≤5MiB 通过", () => {
     expect(checkRosterFile({ name: "a.xlsx", size: 1024 }).ok).toBe(true)
     expect(checkRosterFile({ name: "a.CSV", size: 1024 }).ok).toBe(true)

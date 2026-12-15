@@ -12,7 +12,7 @@ import {
   trailReset,
 } from "../cursor"
 
-describe("游标分页工具（00 §5.1 #5）", () => {
+describe("游标分页工具（《接口怎么走》 #5）", () => {
   it("从链接里取 cursor：与参数顺序、百分号编码无关（后端链接按参数名字典序拼）", () => {
     // 真实形状：base64url 的 V2 游标（128 字符，无 padding）；后端把 cursor 排在 limit 前面
     const cursor =

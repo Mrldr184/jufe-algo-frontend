@@ -1,5 +1,5 @@
 /**
- * 文化文章删除：权限矩阵与删除结果的独立验证（08 §2.13-6 / private.yaml#deleteCultureArticle）。
+ * 文化文章删除：权限矩阵与删除结果的独立验证（《文化与公告》 / private.yaml#deleteCultureArticle）。
  *
  * 期望来源：DELETE 需 confirm_title；作者本人或 staff（助教/教师/管理员）可删，任何状态都可删；
  * 其他学生 403（鉴权先于标题比对）；重复删 404 视作「已经没有这篇」；422 标题不符不算成功。

@@ -44,7 +44,7 @@ describe("侧栏未读徽标（W5-10）", () => {
   })
 })
 
-describe("菜单角色过滤（附录 J §4 导航可见性）", () => {
+describe("菜单角色过滤（《页面与路由》 导航可见性）", () => {
   it("游客只看到登录/注册", () => {
     expect(routesOf("guest")).toEqual(["/login", "/register"])
   })

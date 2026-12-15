@@ -52,7 +52,7 @@
 <script setup lang="ts">
 /**
  * 登录表单（W2-16）。
- * - 失败提示优先用后端 problem.detail（08 §2.1 #5 统一 401 不区分原因）
+ * - 失败提示优先用后端 problem.detail（《用户与登录》 #5 统一 401 不区分原因）
  * - 成功后由页面按 safeRedirect 回跳
  * - 「记住我」默认勾选（ADR-030）：true 持久 Cookie，false 会话级 Cookie
  */

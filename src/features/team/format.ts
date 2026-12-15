@@ -15,7 +15,7 @@ import type {
   TeamStatus,
 } from "./api"
 
-/** 含队长最多 10 人（08 §2.12-1；与后端 Team.member_count maximum 一致） */
+/** 含队长最多 10 人（《团队》；与后端 Team.member_count maximum 一致） */
 export const TEAM_MAX_MEMBERS = 10
 
 /** 团队列表 / 申请列表单页大小（契约 limit 1..100，默认 20） */
