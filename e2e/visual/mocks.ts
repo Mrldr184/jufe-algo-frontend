@@ -66,7 +66,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "rank",
     path: "/rank",
     session: "student",
-    note: "排行榜 12 行 + 游标分页 + 长姓名省略",
+    note: "排行榜 16 行 + 称号档位覆盖（Admin / Assistant / Teacher / Grandmaster）+ 游标分页 + 长姓名省略",
     landmark: byTestId("rank-refresh"),
   },
   {
@@ -916,6 +916,71 @@ const rankingRows = RANK_NAMES.map((name, index) => ({
   week_score: index % 4 === 0 ? null : 132 - index * 9,
   last_submit_at: index % 5 === 0 ? null : TS.lastSubmit,
 }))
+
+/** 让视觉与 a11y 实际渲染到角色称号与 Grandmaster 档位。 */
+const titleCoverageRows = [
+  {
+    rank: 0,
+    user_id: "0192f0c4-0000-7300-8000-000000000091",
+    username: "grandmaster2026",
+    name: "宗师同学",
+    role: "STUDENT",
+    class_id: MOCK_IDS.classId,
+    class_name: RANK_CLASSES[0],
+    team_id: null,
+    team_name: "AC 自动机",
+    score: 2401,
+    week_score: 210,
+    last_submit_at: TS.lastSubmit,
+  },
+  {
+    rank: 0,
+    user_id: "0192f0c4-0000-7300-8000-000000000092",
+    username: "admin2026",
+    name: "系统管理员",
+    role: "ADMIN",
+    class_id: null,
+    class_name: null,
+    team_id: null,
+    team_name: null,
+    score: 1400,
+    week_score: 0,
+    last_submit_at: TS.lastSubmit,
+  },
+  {
+    rank: 0,
+    user_id: "0192f0c4-0000-7300-8000-000000000093",
+    username: "assistant2026",
+    name: "李助教",
+    role: "ASSISTANT",
+    class_id: null,
+    class_name: null,
+    team_id: null,
+    team_name: null,
+    score: 1150,
+    week_score: 0,
+    last_submit_at: TS.lastSubmit,
+  },
+  {
+    rank: 0,
+    user_id: "0192f0c4-0000-7300-8000-000000000094",
+    username: "teacher2026",
+    name: "王老师",
+    role: "TEACHER",
+    class_id: null,
+    class_name: null,
+    team_id: null,
+    team_name: null,
+    score: 900,
+    week_score: 0,
+    last_submit_at: TS.lastSubmit,
+  },
+]
+
+/** 排行榜页展出的行：补角色与顶段位后按分数重排名次。 */
+const rankingRowsWithTitles = [...rankingRows, ...titleCoverageRows]
+  .sort((left, right) => right.score - left.score)
+  .map((row, index) => ({ ...row, rank: index + 1 }))
 
 const CONTEST_NAMES = [
   "Codeforces Round 1001 (Div. 2) · 2026 冬季热身赛（江财专场）",
@@ -1816,7 +1881,7 @@ export async function installApiMocks(page: Page, session: SessionKind): Promise
         const scope = url.searchParams.get("scope") ?? "GLOBAL"
         const period = url.searchParams.get("period") ?? "CAREER"
         return sendJson(200, {
-          ...pageOf(rankingRows, path),
+          ...pageOf(rankingRowsWithTitles, path),
           scope,
           period,
           generated_at: TS.generatedAt,

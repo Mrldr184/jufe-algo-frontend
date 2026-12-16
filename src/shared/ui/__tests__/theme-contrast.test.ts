@@ -177,3 +177,128 @@ describe("W6-05 三主题文字对比度 ≥4.5:1", () => {
     }
   })
 })
+
+/**
+ * 称号色护栏：
+ * - 成长称号底色沿 Codeforces 段位色阶，文字色 = color-mix(称号色 45%, --ink)；
+ * - 角色称号为深底亮字（--title-*-ink 与 --title-deep 的组合）；
+ * 在三主题的卡片底（含徽章半透明底色）上都必须 ≥ 4.5:1。
+ */
+const TITLE_TOKENS = [
+  "title-gray",
+  "title-green",
+  "title-cyan",
+  "title-blue",
+  "title-violet",
+  "title-orange",
+  "title-red",
+  "title-black",
+  "title-gold",
+  "title-gold-ink",
+  "title-ice",
+  "title-jade",
+  "title-deep",
+  "title-red-ink",
+  "title-ink",
+]
+const GROWTH_TONE_TINTS: Record<string, { min: number; max: number }> = {
+  green: { min: 0.08, max: 0.2 },
+  cyan: { min: 0.09, max: 0.22 },
+  blue: { min: 0.09, max: 0.22 },
+  violet: { min: 0.1, max: 0.24 },
+  orange: { min: 0.1, max: 0.24 },
+  red: { min: 0.1, max: 0.24 },
+}
+const TITLE_TEXT_MIX = 0.45
+
+describe("称号色板在三主题均有显式取值", () => {
+  for (const [theme, block] of Object.entries(THEME_BLOCKS)) {
+    it(theme + " · 15 个 --title-* token", () => {
+      for (const token of TITLE_TOKENS) {
+        expect(colorOf(block, token).alpha).toBe(1)
+      }
+    })
+  }
+})
+
+describe("称号色文字对比度 ≥4.5:1（底色沿 CF，成长文字 45% + ink）", () => {
+  for (const [theme, block] of Object.entries(THEME_BLOCKS)) {
+    for (const [tone, tint] of Object.entries(GROWTH_TONE_TINTS)) {
+      it(theme + " · --title-" + tone + " 文字 on 卡片底与徽章浅底", () => {
+        const titleColor = tokenOf(block, "title-" + tone)
+        const foreground = blend(titleColor, tokenOf(block, "ink"), TITLE_TEXT_MIX)
+        for (const backgroundName of ["card", "card-2"]) {
+          const background = tokenOf(block, backgroundName)
+          for (const surface of [
+            background,
+            blend(titleColor, background, tint.min),
+            blend(titleColor, background, tint.max),
+          ]) {
+            const ratio = contrast(foreground, surface)
+            expect(Number(ratio.toFixed(2))).toBeGreaterThanOrEqual(4.5)
+          }
+        }
+      })
+    }
+
+    it(theme + " · --title-gray 徽章用 ink 文字", () => {
+      const ink = tokenOf(block, "ink")
+      const gray = tokenOf(block, "title-gray")
+      for (const backgroundName of ["card", "card-2"]) {
+        const background = tokenOf(block, backgroundName)
+        for (const alpha of [0.1, 0.22]) {
+          const ratio = contrast(ink, blend(gray, background, alpha))
+          expect(Number(ratio.toFixed(2))).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    })
+
+    for (const { name, text, backgrounds } of [
+      {
+        name: "admin",
+        text: "title-gold-ink",
+        backgrounds: [
+          { color: "title-gold", base: "title-deep", alpha: 0.16 },
+          { color: "title-gold", base: "title-deep", alpha: 0.3 },
+        ],
+      },
+      {
+        name: "teacher",
+        text: "title-ice",
+        backgrounds: [
+          { color: "title-ice", base: "title-deep", alpha: 0.14 },
+          { color: "title-ice", base: "title-deep", alpha: 0.26 },
+        ],
+      },
+      {
+        name: "assistant",
+        text: "title-jade",
+        backgrounds: [
+          { color: "title-jade", base: "title-deep", alpha: 0.14 },
+          { color: "title-jade", base: "title-deep", alpha: 0.26 },
+        ],
+      },
+      {
+        name: "legendary",
+        text: "title-red-ink",
+        backgrounds: [
+          { color: "title-black", base: "title-black", alpha: 1 },
+          { color: "title-red", base: "title-black", alpha: 0.18 },
+        ],
+      },
+    ]) {
+      it(theme + " · --" + text + " on " + name + " 深底亮字", () => {
+        const foreground = tokenOf(block, text)
+        for (const background of backgrounds) {
+          const surface = blend(
+            tokenOf(block, background.color),
+            tokenOf(block, background.base),
+            background.alpha,
+          )
+          const ratio = contrast(foreground, surface)
+          expect(Number(ratio.toFixed(2))).toBeGreaterThanOrEqual(4.5)
+        }
+      })
+    }
+  }
+})

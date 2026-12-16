@@ -82,6 +82,13 @@ OJ 平台品牌色（只用于色点、去刷题菜单图标、平台明细，**
 | `--oj-leetcode`   | `#f59e0b` | 力扣       |
 | `--oj-qoj`        | `#7c3aed` | QOJ        |
 
+称号徽章色（跨主题一致，只用于排行榜称号，不参与主题换肤；数值见 `src/assets/css/theme.css`）：
+
+- 成长称号的底色沿 Codeforces 段位色阶：`--title-gray` → `--title-green` → `--title-cyan` → `--title-blue` → `--title-violet` → `--title-orange` → `--title-red`，最高级 `--title-black`（黑红）；文字色取「称号色 45% + `--ink`」的加深版。
+- 角色称号用深底亮字：`--title-gold` / `--title-gold-ink`（管理员）、`--title-ice`（教师）、`--title-jade`（助教）；辅助色 `--title-deep`、`--title-ink`、`--title-red-ink`。
+- 称号文字在三主题卡片底上 ≥4.5:1；名次数字不使用称号色，保持 `--ink`。
+- 周榜按周增量排序，不展示称号；段位按生涯已解决题数映射。
+
 ### 2.4 老变量兼容层
 
 `theme.css` 末尾把旧变量映射到新 token（如 `--background-color-1 = var(--bg)`、`--text-default-color = var(--ink)`、`--neon-cyan = var(--accent)`、`--control-radius = var(--r-ctl)`…）；`design-system.css` 第 1 段给老按钮类（`.btn`、`.login-btn`、`.team-edit`、`.page-nav-btn`、`.modal-close` 等）兜底。旧的 `--text-*` 是**颜色别名**，不是字号。
