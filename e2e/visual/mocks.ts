@@ -70,6 +70,13 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byTestId("rank-refresh"),
   },
   {
+    name: "store",
+    path: "/store",
+    session: "student",
+    note: "文创商店：封面 / 积分卡 / 积分规则 / 商品展示（兑换未开放）",
+    landmark: byTestId("store-rewards"),
+  },
+  {
     name: "class-detail",
     path: "/classes/" + MOCK_IDS.classId,
     session: "student",
