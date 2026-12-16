@@ -11,31 +11,36 @@
 
 | 项                     | 值                                                           | 说明                                                                           |
 | ---------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| 当前脚本版本           | `0.4.1`（`package.json` 的 `version`，单一配置源）           | banner 的 `@version` 与 `client_version` 同源                                  |
+| 当前脚本版本           | `0.4.2`（`package.json` 的 `version`，单一配置源）           | banner 的 `@version` 与 `client_version` 同源                                  |
 | 插件协议版本           | `1`（`X-Plugin-Protocol-Version`）                           | 服务端版本闸门不匹配时返回 426/兼容                                            |
 | **最低支持的脚本版本** | **`0.2.0`**                                                  | 更低版本只对接旧 GET 端点，**新协议下无法授权**；升级提示由 426 与面板文案兜底 |
 | 支持的平台             | 洛谷（`www.luogu.com.cn` / `luogu.com.cn`）、QOJ（`qoj.ac`） | `@match` 与 OJ origin 白名单一致                                               |
 
-> `public/userscript/jufe-algo-sync.user.js` 由源码 `--release` 生成（当前 0.4.0）；默认构建
+> `public/userscript/jufe-algo-sync.user.js` 由源码 `--release` 生成（当前 0.4.2）；默认构建
 > 绝不覆盖它，只有显式 `--release` 且版本号严格递增才会替换（见下文「发布」）。
 
 ## 目录
 
-| 文件                   | 作用                                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `src/protocol.ts`      | 纯 HTTP 客户端：claim / token / sync-sessions / pages / status + 中文错误映射 + I-166 digest                              |
-| `src/config.ts`        | 构建期注入的 `DEFAULT_API_ORIGIN` / `USERSCRIPT_VERSION`（build.mjs 的 esbuild define）                                   |
-| `src/gm.ts`            | Tampermonkey 适配：GM 存储（缺失降级内存，**绝不用 localStorage**）、device token 分键持久化、`GM_xmlhttpRequest → fetch` |
-| `src/auth.ts`          | 授权流程：创建 PKCE、打开 `/plugin/authorize`、接收授权页 postMessage、claim 轮询、token 落 GM                            |
-| `src/ojpages.ts`       | 洛谷 / QOJ 页面解析（`_feInjection` / QOJ 表格）+ OJ 数据源（只读第 1 页估页数、预取、5xx 退避重试）                      |
-| `src/sync.ts`          | 同步状态机：start → page → status、断点续传、restart（I-167）、page_delay 节流、暂停/取消、失败提示                       |
-| `src/ui.ts`            | 进度面板（Shadow DOM）：状态、进度条、主按钮、自动同步间隔（0=关闭 / 30 分钟 ~ 6 小时）、忘记授权                         |
-| `src/autosync.ts`      | 自动同步的间隔/节流/页面生命周期（假时钟可测）：30 分钟复查、隐藏/关闭前补一次、每天 ≤24 次                               |
-| `src/index.ts`         | 入口串联：平台识别、GM 装配、自动同步、面板动作、message 监听                                                             |
-| `scripts/simulate.mjs` | **模拟全链路**（不进生产打包）：fake plugin server + mock OJ 页面，覆盖 76 项断言（含 39 页提速/突发对比）                |
-| `scripts/sim-entry.ts` | 模拟脚本的打包入口（只 re-export 真实模块）                                                                               |
-| `build.mjs`            | esbuild 构建：banner + 单文件 IIFE + 产物断言 + 版本闸门                                                                  |
-| `package.json`         | `version` 与 `userscript.apiOrigin` 是**单一配置源**                                                                      |
+| 文件                    | 作用                                                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `src/protocol.ts`       | 纯 HTTP 客户端：claim / token / sync-sessions / pages / status + 中文错误映射 + I-166 digest                              |
+| `src/config.ts`         | 构建期注入的 `DEFAULT_API_ORIGIN` / `USERSCRIPT_VERSION`（build.mjs 的 esbuild define）                                   |
+| `src/gm.ts`             | Tampermonkey 适配：GM 存储（缺失降级内存，**绝不用 localStorage**）、device token 分键持久化、`GM_xmlhttpRequest → fetch` |
+| `src/auth.ts`           | 授权流程：创建 PKCE、打开 `/plugin/authorize`、接收授权页 postMessage、claim 轮询、token 落 GM                            |
+| `src/ojpages.ts`        | 洛谷 / QOJ 页面解析（`_feInjection` / QOJ 表格）+ OJ 数据源（只读第 1 页估页数、预取、5xx 退避重试）                      |
+| `src/luoguLanguages.ts` | 洛谷语言数字 ID → 官方展示名（唯一维护点；保留停用语言，未知 ID 回落 `Others`）                                           |
+| `src/sync.ts`           | 同步状态机：start → page → status、断点续传、restart（I-167）、page_delay 节流、暂停/取消、失败提示                       |
+| `src/ui.ts`             | 进度面板（Shadow DOM）：状态、进度条、主按钮、自动同步间隔（0=关闭 / 30 分钟 ~ 6 小时）、忘记授权                         |
+| `src/autosync.ts`       | 自动同步的间隔/节流/页面生命周期（假时钟可测）：30 分钟复查、隐藏/关闭前补一次、每天 ≤24 次                               |
+| `src/index.ts`          | 入口串联：平台识别、GM 装配、自动同步、面板动作、message 监听                                                             |
+| `scripts/simulate.mjs`  | **模拟全链路**（不进生产打包）：fake plugin server + mock OJ 页面，覆盖 81 项断言（含 39 页提速/突发对比）                |
+| `scripts/sim-entry.ts`  | 模拟脚本的打包入口（只 re-export 真实模块）                                                                               |
+| `build.mjs`             | esbuild 构建：banner + 单文件 IIFE + 产物断言 + 版本闸门                                                                  |
+| `package.json`          | `version` 与 `userscript.apiOrigin` 是**单一配置源**                                                                      |
+
+### 洛谷语言目录（src/luoguLanguages.ts）
+
+洛谷语言 ID → 展示名只在 `src/luoguLanguages.ts` 维护，`src/ojpages.ts` 只调用查询函数。增删语言只改这个目录并重建发布产物；目录保留停用项（历史提交仍可能出现），未知 ID 回落 `Others`，不阻断同步。
 
 ## 命令
 
@@ -185,7 +190,7 @@ node packages/userscript/scripts/simulate.mjs
 - 覆盖：授权页 postMessage（origin/平台/载荷）、claim → token、start → page → status、
   断点续传/重放 200、restart 重扫、401/426/429/409/422、digest 独立复核、自动同步间隔、
   `remote_count` 只读第 1 页、单页退避重试、39 页墙钟与突发峰值对比；
-- 退出码 0 = 全过（当前 76/76）；失败逐条打印并以 1 退出。
+- 退出码 0 = 全过（当前 81/81）；失败逐条打印并以 1 退出。
 - 全量跑约 1.5~2 分钟：提速对比段用 `page_delay=1s` 的真实节流、单页 HTML 1s、上报 0.2s
   同时跑「改造前模型（预扫 + 死等）」与「改造后（预取重叠）」，两个模型共用同一 mock 数据与同一 runSync。
 - **对真后端复跑**（B3 `/api/plugin/sync-sessions` 合并后）是未决项，交回 Lead。
@@ -196,7 +201,7 @@ node packages/userscript/scripts/simulate.mjs
 - **对真后端复跑**：把 fake server 换成真后端（B3 合并后），确认 `remote_count/per_page`
   校验口径、restart 上限与 `SYNC_RESTART_EXCEEDED` 文案。
 - **授权账号一致性**：协议未下发绑定 OJ 账号，QOJ 首次同步的「当前账号 == 授权账号」只能做页面级校验。
-- **发布**：`--release` 覆盖 `public/userscript/` 的 `.user.js` 与 `.meta.js`（默认构建只写 `dist/`）；当前版本 **0.4.0**，产物与源码 fresh build 逐字节一致。
+- **发布**：`--release` 覆盖 `public/userscript/` 的 `.user.js` 与 `.meta.js`（默认构建只写 `dist/`）；当前版本 **0.4.2**，产物与源码 fresh build 逐字节一致。
 - **CI**：根 `npm run lint` / `format:check` / `test` 已覆盖本包源码与测试（测试在
   `src/shared/utils/__tests__/pluginSync*.test.ts`）；根 `build` 只打包 `src/` 应用、不构建本包。
   把 `node packages/userscript/build.mjs --check` 接进 CI 属于仓库级调整，本块未改 CI。

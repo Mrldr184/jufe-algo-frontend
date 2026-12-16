@@ -18,6 +18,7 @@ import {
   type PluginSyncRecord,
   type PluginVerdict,
 } from "./protocol"
+import { luoguLanguageName } from "./luoguLanguages"
 import type { PluginPageSlice, PluginPageSource } from "./sync"
 
 /** 抓取一页 HTML 的最小响应（便于单测/模拟注入）。 */
@@ -118,11 +119,6 @@ export function qojVerdictFromText(value: string): PluginVerdict {
   if (text.startsWith("presentation")) return "PRESENTATION_ERROR"
   if (text.startsWith("unaccepted") || text.startsWith("fail")) return "WRONG_ANSWER"
   return "UNKNOWN"
-}
-
-/** 洛谷 status → 展示用语言（沿用旧脚本口径：34=C++，其余 Others）。 */
-function luoguLanguage(language: number): string {
-  return language === 34 ? "C++" : "Others"
 }
 
 /**
@@ -300,7 +296,7 @@ export function parseLuoguRecordPage(
       problem_key: pid,
       problem_name: title.slice(0, 200),
       verdict: luoguStatusToVerdict(status),
-      language: luoguLanguage(language),
+      language: luoguLanguageName(language),
       submitted_at: new Date(submitTime * 1000).toISOString(),
     })
   }

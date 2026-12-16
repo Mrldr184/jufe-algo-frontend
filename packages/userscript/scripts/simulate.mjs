@@ -439,7 +439,7 @@ function luoguRecords(count) {
     id: 90000 + index,
     submitTime: 1765000000 + index * 60,
     status: index % 4 === 0 ? 12 : index % 4 === 1 ? 6 : 5,
-    language: 34,
+    language: 12,
     problem: { pid: "P" + (3000 + index), title: "Problem " + (3000 + index) },
     user: { uid: Number(LUOGU_UID) },
   }))
@@ -873,6 +873,12 @@ async function main() {
       "pages carry X-Plugin-Session-Token",
     )
     check(state.seen.digests.length >= 2, "one digest per submitted page")
+    const luoguPageOne = await source.fetchPage(1)
+    check(
+      luoguPageOne.records.length === 3 &&
+        luoguPageOne.records.every((record) => record.language === "C++17"),
+      "洛谷语言 id 12 -> C++17（不再显示 Others）",
+    )
 
     /* -------------------- 4) 断点续传/重放（pause -> resume） -------------- */
     section("sync: pause -> resume from server expected_page (replay 200)")

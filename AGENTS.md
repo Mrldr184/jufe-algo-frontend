@@ -42,6 +42,7 @@ e2e/                  Playwright：真栈链路 + visual/
 - 生成物禁改：`src/api/gen/types.ts` 只能 `npm run gen:api` 重生成。
 - 错误统一 problem+json：401 由 client 清 store 跳 `/login?redirect=`；403 用 `NoPermission` / 错误态；4xx/5xx 用错误态或 Toast。
 - 会话是 HttpOnly Cookie（`jufe_sid`），不落浏览器存储；写请求带 CSRF。
+- 洛谷语言名只在 `packages/userscript/src/luoguLanguages.ts` 维护，其它层不硬编码语言枚举；增删语言只改目录并重建发布产物。
 
 ### 3.2 路由与权限
 

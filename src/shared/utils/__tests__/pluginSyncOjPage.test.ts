@@ -14,14 +14,19 @@ import {
   qojTimeToIso,
   readLuoguUidCookie,
 } from "../../../../packages/userscript/src/ojpages"
+import {
+  LUOGU_LANGUAGE_FALLBACK,
+  LUOGU_LANGUAGE_NAMES,
+  luoguLanguageName,
+} from "../../../../packages/userscript/src/luoguLanguages"
 
 const UID = "123456"
 
-const luoguRow = (id: number, status: number, uid = UID) => ({
+const luoguRow = (id: number, status: number, uid = UID, language = 34) => ({
   id,
   submitTime: 1765000000 + id,
   status,
-  language: 34,
+  language,
   problem: { pid: "P" + id, title: "Problem " + id },
   user: { uid: Number(uid) },
 })
@@ -80,7 +85,11 @@ const qojHtml = (rows: string[], hasNext: boolean, username = "alice") =>
 
 describe("ojpages：洛谷解析", () => {
   it("解析当前 UID 与记录页（判题映射 / hasNext / remoteCount）", () => {
-    const html = luoguHtml([luoguRow(1, 12), luoguRow(2, 6), luoguRow(3, 5)], 3, 5)
+    const html = luoguHtml(
+      [luoguRow(1, 12), luoguRow(2, 6), luoguRow(3, 5), luoguRow(4, 12, UID, 12)],
+      4,
+      5,
+    )
     expect(parseLuoguCurrentUid(html)).toBe(UID)
     const page = parseLuoguRecordPage(html, { expectedUid: UID, page: 1 })
     expect(page.remoteCount).toBe(5)
@@ -89,14 +98,62 @@ describe("ojpages：洛谷解析", () => {
       "AC",
       "WRONG_ANSWER",
       "TIME_LIMIT_EXCEEDED",
+      "AC",
     ])
     expect(page.records[0]).toMatchObject({
       external_submit_id: "1",
       problem_key: "P1",
       problem_name: "Problem 1",
-      language: "C++",
+      language: "C++23",
+    })
+    expect(page.records[3]).toMatchObject({
+      external_submit_id: "4",
+      language: "C++17",
     })
     expect(page.records[0].submitted_at).toBe(new Date((1765000000 + 1) * 1000).toISOString())
+  })
+
+  it("语言目录表驱动：每一项都解析为目录中的官方名，未知 ID 回落 Others", () => {
+    for (const [id, name] of Object.entries(LUOGU_LANGUAGE_NAMES)) {
+      const page = parseLuoguRecordPage(luoguHtml([luoguRow(1, 12, UID, Number(id))], 1, 1), {
+        expectedUid: UID,
+        page: 1,
+      })
+      expect(page.records[0]?.language, `洛谷语言 ${id}`).toBe(name)
+    }
+    expect(luoguLanguageName(9999)).toBe(LUOGU_LANGUAGE_FALLBACK)
+    expect(luoguLanguageName(9999)).toBe("Others")
+    const unknown = parseLuoguRecordPage(luoguHtml([luoguRow(911, 12, UID, 999867)], 1, 1), {
+      expectedUid: UID,
+      page: 1,
+    })
+    expect(unknown.records[0].language).toBe("Others")
+  })
+
+  it("C++ 家族使用官方完整标签（不混为 C++ 或 Others）", () => {
+    expect([3, 4, 11, 12, 27, 28, 34].map((id) => luoguLanguageName(id))).toEqual([
+      "C++98",
+      "C++11",
+      "C++14",
+      "C++17",
+      "C++20",
+      "C++14 (GCC 9)",
+      "C++23",
+    ])
+  })
+
+  it("language 非数字 / 负数 / 非整数仍按 LAYOUT_CHANGED 停止解析，不吞错", () => {
+    for (const language of ["12", null, undefined, -1, 1.5]) {
+      const row = { ...luoguRow(1, 12), language }
+      let error: unknown
+      try {
+        parseLuoguRecordPage(luoguHtml([row], 1, 1), { expectedUid: UID, page: 1 })
+      } catch (value) {
+        error = value
+      }
+      expect(error, `language=${String(language)}`).toBeInstanceOf(OjPageError)
+      expect((error as OjPageError).code).toBe("LAYOUT_CHANGED")
+    }
   })
 
   it("最后一页 hasNext=false；别人的提交页直接拒绝（不写数据）", () => {
