@@ -3,7 +3,7 @@
 // @name:zh-CN   JUFE Algo 同步插件
 // @name:en      JUFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.4.1
+// @version      0.4.2
 // @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
@@ -27,7 +27,7 @@
 
   // packages/userscript/src/config.ts
   var DEFAULT_API_ORIGIN = "https://47.98.117.254";
-  var USERSCRIPT_VERSION = "0.4.1";
+  var USERSCRIPT_VERSION = "0.4.2";
 
   // packages/userscript/src/protocol.ts
   var PLUGIN_PROTOCOL_VERSION = 1;
@@ -1269,6 +1269,49 @@
     throw new Error("当前环境没有可用的网络能力（既没有 GM_xmlhttpRequest 也没有 fetch）");
   }
 
+  // packages/userscript/src/luoguLanguages.ts
+  var LUOGU_LANGUAGE_NAMES = {
+    0: "Invalid",
+    1: "Pascal",
+    2: "C",
+    3: "C++98",
+    4: "C++11",
+    5: "提交答案",
+    6: "Python 2",
+    7: "Python 3",
+    8: "Java 8",
+    9: "Node.js LTS",
+    10: "Shell",
+    11: "C++14",
+    12: "C++17",
+    13: "Ruby",
+    14: "Go",
+    15: "Rust",
+    16: "PHP",
+    17: "C# Mono",
+    18: "Visual Basic Mono",
+    19: "Haskell",
+    20: "Kotlin/Native",
+    21: "Kotlin/JVM",
+    22: "Scala",
+    23: "Perl",
+    24: "PyPy 2",
+    25: "PyPy 3",
+    26: "文言",
+    27: "C++20",
+    28: "C++14 (GCC 9)",
+    29: "F#.NET",
+    30: "OCaml",
+    31: "Julia",
+    32: "Lua",
+    33: "Java 21",
+    34: "C++23"
+  };
+  var LUOGU_LANGUAGE_FALLBACK = "Others";
+  function luoguLanguageName(language) {
+    return LUOGU_LANGUAGE_NAMES[language] ?? LUOGU_LANGUAGE_FALLBACK;
+  }
+
   // packages/userscript/src/ojpages.ts
   var OjPageError = class extends Error {
     constructor(code, message) {
@@ -1335,9 +1378,6 @@
     if (text.startsWith("presentation")) return "PRESENTATION_ERROR";
     if (text.startsWith("unaccepted") || text.startsWith("fail")) return "WRONG_ANSWER";
     return "UNKNOWN";
-  }
-  function luoguLanguage(language) {
-    return language === 34 ? "C++" : "Others";
   }
   function extractLuoguContext(html) {
     if (/<title[^>]*>[^<]*(?:登录|login)[^<]*<\/title>/i.test(html)) {
@@ -1459,7 +1499,7 @@
         problem_key: pid,
         problem_name: title.slice(0, 200),
         verdict: luoguStatusToVerdict(status),
-        language: luoguLanguage(language),
+        language: luoguLanguageName(language),
         submitted_at: new Date(submitTime * 1e3).toISOString()
       });
     }
