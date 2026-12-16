@@ -18,7 +18,8 @@ export const useDashboard = (userId: () => string | null) => {
   const errorText = ref("")
 
   const isEmpty = computed(() => {
-    if (loading.value || errorText.value || !metrics.value) return false
+    // 不把 loading 算进来：后台刷新期间继续展示旧数据/旧空态，避免数据态与空态闪动
+    if (errorText.value || !metrics.value) return false
     return (
       isZero(metrics.value.todaySolved) &&
       isZero(metrics.value.weekSolved) &&

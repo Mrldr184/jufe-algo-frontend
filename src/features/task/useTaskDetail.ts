@@ -111,11 +111,19 @@ export const useTaskDetail = (taskId: Ref<string>) => {
     })
   })
 
+  // 每次取数都带序号：参数切换后旧响应（含统计/进度）一律丢弃
+  let loadSeq = 0
+  let statsSeq = 0
+  let progressSeq = 0
+
   const loadStatistics = async (): Promise<void> => {
-    if (!canViewStats.value || !taskId.value) return
+    const id = taskId.value
+    if (!canViewStats.value || !id) return
+    const seq = ++statsSeq
     statsLoading.value = true
     statsError.value = ""
-    const result = await getTaskStatistics(taskId.value)
+    const result = await getTaskStatistics(id)
+    if (seq !== statsSeq || id !== taskId.value) return
     statsLoading.value = false
     if (result.problem) {
       statistics.value = null
@@ -126,10 +134,13 @@ export const useTaskDetail = (taskId: Ref<string>) => {
   }
 
   const loadProgress = async (): Promise<void> => {
-    if (!canViewProgress.value || !taskId.value) return
+    const id = taskId.value
+    if (!canViewProgress.value || !id) return
+    const seq = ++progressSeq
     progressLoading.value = true
     progressError.value = ""
-    const result = await getTaskProgress(taskId.value)
+    const result = await getTaskProgress(id)
+    if (seq !== progressSeq || id !== taskId.value) return
     progressLoading.value = false
     if (result.problem) {
       progress.value = null
@@ -144,17 +155,28 @@ export const useTaskDetail = (taskId: Ref<string>) => {
   }
 
   const load = async (): Promise<void> => {
-    if (!taskId.value) return
-    loading.value = true
-    errorText.value = ""
-    forbidden.value = false
-    notFound.value = false
+    const id = taskId.value
+    const seq = ++loadSeq
+    // 切换/重试立即清空上一实体并把在途聚合请求作废，避免旧数据被当作当前任务展示
+    statsSeq += 1
+    progressSeq += 1
+    task.value = null
     statistics.value = null
     progress.value = null
-    const result = await getTask(taskId.value)
+    errorText.value = ""
+    statsError.value = ""
+    progressError.value = ""
+    forbidden.value = false
+    notFound.value = false
+    loading.value = false
+    statsLoading.value = false
+    progressLoading.value = false
+    if (!id) return
+    loading.value = true
+    const result = await getTask(id)
+    if (seq !== loadSeq || id !== taskId.value) return
     loading.value = false
     if (result.problem) {
-      task.value = null
       if (result.problem.status === 403) forbidden.value = true
       else if (result.problem.status === 404) notFound.value = true
       else errorText.value = problemMessage(result.problem)
@@ -170,11 +192,14 @@ export const useTaskDetail = (taskId: Ref<string>) => {
 
   /** 归档：成功返回空串；失败返回人话（409 = 已归档/状态冲突） */
   const archive = async (): Promise<string> => {
-    if (!taskId.value) return "任务不存在"
-    const result = await archiveTask(taskId.value)
+    const id = taskId.value
+    if (!id) return "任务不存在"
+    const result = await archiveTask(id)
     if (result.problem) return problemMessage(result.problem)
-    if (result.data) task.value = result.data
-    await loadAggregates()
+    if (id === taskId.value) {
+      if (result.data) task.value = result.data
+      await loadAggregates()
+    }
     emitTaskBadgeUpdated()
     return ""
   }
@@ -184,32 +209,36 @@ export const useTaskDetail = (taskId: Ref<string>) => {
    * 其它错误返回人话。成功后清空本地任务并广播红点刷新。
    */
   const remove = async (confirmTitle: string): Promise<TaskRemoveResult> => {
-    if (!taskId.value) return { message: "任务不存在", removed: false, alreadyDeleted: false }
-    const result = await deleteTask(taskId.value, confirmTitle)
+    const id = taskId.value
+    if (!id) return { message: "任务不存在", removed: false, alreadyDeleted: false }
+    const result = await deleteTask(id, confirmTitle)
     if (result.problem) {
       if (result.problem.status === 404) {
-        task.value = null
-        notFound.value = true
+        if (id === taskId.value) {
+          task.value = null
+          notFound.value = true
+        }
         emitTaskBadgeUpdated()
         return { message: "", removed: true, alreadyDeleted: true }
       }
       return { message: problemMessage(result.problem), removed: false, alreadyDeleted: false }
     }
-    task.value = null
+    if (id === taskId.value) task.value = null
     emitTaskBadgeUpdated()
     return { message: "", removed: true, alreadyDeleted: false }
   }
 
   /** 人工确认/撤销：成功返回空串；失败返回人话 */
   const check = async (itemId: string, userId: string, checked: boolean): Promise<string> => {
-    if (!taskId.value) return "任务不存在"
-    const result = await checkTaskItem(taskId.value, {
+    const id = taskId.value
+    if (!id) return "任务不存在"
+    const result = await checkTaskItem(id, {
       item_id: itemId,
       user_id: userId,
       checked,
     })
     if (result.problem) return problemMessage(result.problem)
-    await loadAggregates()
+    if (id === taskId.value) await loadAggregates()
     emitTaskBadgeUpdated()
     return ""
   }

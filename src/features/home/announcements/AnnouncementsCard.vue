@@ -7,7 +7,12 @@
     <div class="card-b">
       <ErrorState v-if="errorText" title="公告加载失败" :message="errorText" @retry="load" />
 
-      <LoadingState v-else-if="loading" title="正在读取公告" subtitle="" :height="72" />
+      <LoadingState
+        v-else-if="loading && items.length === 0 && !errorText"
+        title="正在读取公告"
+        subtitle=""
+        :height="72"
+      />
 
       <EmptyState
         v-else-if="isEmpty"
@@ -41,6 +46,7 @@
 import { onMounted } from "vue"
 import { RouterLink } from "vue-router"
 import { formatShortDateTime } from "@/features/content"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import LongText from "@/shared/ui/states/LongText.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
@@ -52,4 +58,6 @@ const { items, loading, errorText, isEmpty, load } = useAnnouncements()
 onMounted(() => {
   void load()
 })
+
+useActivationRefresh(load)
 </script>

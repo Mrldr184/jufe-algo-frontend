@@ -105,7 +105,12 @@ describe("后台团队治理页（W4-11）", () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
     await wrapper.find('[data-testid="admin-status"]').setValue("DISBANDED")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("已解散队"))
+    await vi.waitFor(() => {
+      const rows = wrapper.findAll('[data-testid="data-row"]').map((row) => row.text())
+      expect(rows.some((text) => text.includes("已解散队"))).toBe(true)
+      expect(rows.some((text) => text.includes("算法一队"))).toBe(false)
+      expect(wrapper.find('[role="region"]').attributes("aria-busy")).not.toBe("true")
+    })
     expect(wrapper.findAll('[data-testid="admin-disband"]').length).toBe(0)
     wrapper.unmount()
   })

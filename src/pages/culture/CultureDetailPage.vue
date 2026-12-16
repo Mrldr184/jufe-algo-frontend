@@ -4,7 +4,12 @@
 
     <LoadingState v-else-if="loading" title="正在读取文章" />
 
-    <ErrorState v-else-if="errorText" title="文章加载失败" :message="errorText" @retry="load" />
+    <ErrorState
+      v-else-if="errorText"
+      title="文章加载失败"
+      :message="errorText"
+      @retry="loadArticle"
+    />
 
     <div v-else-if="notFound" class="card" data-testid="detail-not-found">
       <EmptyState title="文章不存在或尚未发布" description="可能已被删除，或作者还在等待审核">
@@ -181,7 +186,7 @@
  *   必须输入标题二次确认，成功后回列表）；普通学生看不到这些入口；
  * - 非 PUBLISHED 且不可见 → 后端 404，页面走空态（不泄露文章是否存在）。
  */
-import { computed, onMounted, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useAuthStore } from "@/shared/stores/auth"
 import AppButton from "@/shared/ui/AppButton.vue"
@@ -328,11 +333,24 @@ const onDeleted = (alreadyDeleted: boolean): void => {
   void router.push("/culture")
 }
 
-onMounted(async () => {
+const loadArticle = async (): Promise<void> => {
   await load()
   // 详情返回 favorited=true 时顺手补一次本机快照（离线兜底；列表以服务端 favorited=me 为准）
   if (article.value?.favorited) syncFavoriteCache()
-})
+}
+
+// 同路由参数切换（/culture/A → /culture/B）复用组件实例：关闭旧实体的对话框并重新取数
+watch(
+  articleId,
+  () => {
+    reviewOpen.value = false
+    reviewError.value = ""
+    reviewSubmitting.value = false
+    deleteOpen.value = false
+    void loadArticle()
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>

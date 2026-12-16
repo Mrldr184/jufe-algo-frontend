@@ -98,6 +98,7 @@ import CursorPager from "@/shared/ui/CursorPager.vue"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import type { RankingPeriod, RankingScope } from "@/features/rank"
 
 const crumbs = [{ label: "排行榜" }]
@@ -154,6 +155,9 @@ onMounted(() => {
   void load()
   void loadScopeOptions()
 })
+
+// 页面被 KeepAlive 缓存后，返回本页时后台刷新当前榜单；首次激活不重复请求
+useActivationRefresh(refresh)
 </script>
 
 <style scoped>

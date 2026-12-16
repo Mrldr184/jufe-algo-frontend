@@ -7,7 +7,12 @@
     <div class="card-b">
       <ErrorState v-if="errorText" title="仪表盘加载失败" :message="errorText" @retry="load" />
 
-      <LoadingState v-else-if="loading" title="正在读取仪表盘" subtitle="" :height="72" />
+      <LoadingState
+        v-else-if="loading && !metrics"
+        title="正在读取仪表盘"
+        subtitle=""
+        :height="72"
+      />
 
       <EmptyState
         v-else-if="isEmpty"
@@ -42,6 +47,7 @@
  */
 import { computed, onMounted } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import { platformLabelOf } from "@/shared/utils/platform"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
@@ -84,6 +90,8 @@ const excludedNote = computed(() => {
 onMounted(() => {
   void load()
 })
+
+useActivationRefresh(load)
 </script>
 
 <style scoped>

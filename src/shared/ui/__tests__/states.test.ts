@@ -2,8 +2,10 @@
  * F05：五态组件 + F06：AppButton/AppPagination/AppTable 的渲染测试。
  * 断言的是契约（文本/事件/禁用），不是内部实现。
  */
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
+import { LOADING_REVEAL_DELAY_MS } from "@/shared/composables/useDelayedLoading"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
@@ -13,7 +15,14 @@ import AppButton from "@/shared/ui/AppButton.vue"
 import AppPagination from "@/shared/ui/AppPagination.vue"
 import AppTable from "@/shared/ui/AppTable.vue"
 
+/** happy-dom 不把内联 opacity 计入 getComputedStyle；这里读组件实际写出的样式值 */
+const opacityOf = (element: Element): string => (element as HTMLElement).style.opacity
+
 describe("五态组件（F05）", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("EmptyState 透传标题/描述/动作插槽", () => {
     const wrapper = mount(EmptyState, {
       props: { title: "T-1", description: "D-1" },
@@ -24,9 +33,34 @@ describe("五态组件（F05）", () => {
     expect(wrapper.find("button").text()).toBe("下一步")
   })
 
-  it("LoadingState 渲染加载中占位", () => {
+  it("LoadingState 前 300ms 不可见（透明度 0、文本仍在 DOM），到点才揭示", async () => {
+    vi.useFakeTimers()
     const wrapper = mount(LoadingState, { props: { title: "加载中", height: 120 } })
-    expect(wrapper.text()).toContain("加载中")
+    const root = wrapper.get('[data-testid="loading-state"]')
+    expect(root.text()).toContain("加载中")
+    expect(opacityOf(root.element)).toBe("0")
+
+    await vi.advanceTimersByTimeAsync(LOADING_REVEAL_DELAY_MS - 1)
+    await nextTick()
+    expect(opacityOf(root.element)).toBe("0")
+
+    await vi.advanceTimersByTimeAsync(1)
+    await nextTick()
+    expect(opacityOf(root.element)).toBe("1")
+    wrapper.unmount()
+  })
+
+  it("LoadingState 在阈值内卸载：从未揭示，且定时器被清理", async () => {
+    vi.useFakeTimers()
+    const clearSpy = vi.spyOn(globalThis, "clearTimeout")
+    const wrapper = mount(LoadingState, { props: { title: "加载中" } })
+    await vi.advanceTimersByTimeAsync(100)
+    await nextTick()
+    expect(opacityOf(wrapper.get('[data-testid="loading-state"]').element)).toBe("0")
+    wrapper.unmount()
+    expect(clearSpy).toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(LOADING_REVEAL_DELAY_MS)
+    expect(clearSpy).toHaveBeenCalledTimes(1)
   })
 
   it("ErrorState 点击重试派发 retry 事件", async () => {

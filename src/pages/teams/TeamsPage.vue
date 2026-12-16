@@ -140,6 +140,7 @@ import {
   type TeamPatchRequest,
 } from "@/features/team"
 import PageHeader from "@/shared/ui/PageHeader.vue"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 
 const crumbs = [{ label: "团队" }]
 
@@ -236,6 +237,9 @@ const confirmWithdraw = async (): Promise<void> => {
 onMounted(() => {
   void refresh()
 })
+
+// 页面被 KeepAlive 缓存后，返回本页时后台刷新第一页与成员关系；首次激活不重复请求
+useActivationRefresh(refresh)
 </script>
 
 <style scoped>

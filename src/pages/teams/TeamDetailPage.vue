@@ -260,7 +260,7 @@
  *
  * 统计卡与详情/成员分区加载：统计失败只重试统计，不拖垮整页。
  */
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import AppButton from "@/shared/ui/AppButton.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
@@ -355,11 +355,14 @@ const canApply = computed(
     pendingApplication.value === null,
 )
 
-/* 待审批只对组长/管理员加载（教师请求 REVIEW 会 403，避免无意义请求） */
+/* 待审批只对组长/管理员加载（教师请求 REVIEW 会 403，避免无意义请求）。
+   管理员 canReview 恒为真，因此还要看团队是否已加载：团队加载成功、权限就绪时补取；
+   404/403/未加载不发 REVIEW，刷新/错误态重试成功后 team 变为非空也会经过这里。 */
+const canLoadReview = computed(() => canReview.value && team.value !== null)
 watch(
-  canReview,
-  (allowed) => {
-    if (allowed) void loadReview()
+  canLoadReview,
+  (ready, wasReady) => {
+    if (ready && !wasReady) void loadReview()
   },
   { immediate: true },
 )
@@ -523,9 +526,28 @@ const submitReject = async (reason: string): Promise<string> => {
   return ""
 }
 
-onMounted(() => {
-  void load()
-})
+// 同路由参数切换（/teams/A → /teams/B）复用组件实例：关闭旧实体的对话框并重新取数
+watch(
+  teamId,
+  () => {
+    formOpen.value = false
+    applyOpen.value = false
+    disbandOpen.value = false
+    transferOpen.value = false
+    transferPresetId.value = ""
+    rejectTarget.value = null
+    leaveOpen.value = false
+    leaving.value = false
+    kickTarget.value = null
+    kicking.value = false
+    withdrawOpen.value = false
+    withdrawing.value = false
+    approveTarget.value = null
+    approving.value = false
+    void load()
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>

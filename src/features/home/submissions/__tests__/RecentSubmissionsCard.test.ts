@@ -3,10 +3,12 @@
  * 最近 5 条（limit=5）按后端提交时间倒序；底部「查看全部」跳 /me/submissions。
  */
 import { describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
+import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import RecentSubmissionsCard from "../RecentSubmissionsCard.vue"
 
 const USER_ID = "01930000-0000-7000-8000-000000000101"
@@ -101,6 +103,44 @@ describe("首页我的提交卡", () => {
       expect(wrapper.findAll("[data-testid='home-submission-row']").length).toBe(1),
     )
     expect(calls).toBe(2)
+    wrapper.unmount()
+  })
+
+  it("KeepAlive 回访：旧提交保留到新数据返回，刷新期间不出现整卡 LoadingState", async () => {
+    let calls = 0
+    let releaseRefresh: () => void = () => {}
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve
+    })
+    server.use(
+      http.get("/api/submissions", async () => {
+        calls += 1
+        const refreshing = calls > 1
+        if (refreshing) await refreshGate
+        return HttpResponse.json(page([submission(refreshing ? 9 : 1, "AC")]))
+      }),
+    )
+    const { show, wrapper } = mountWithKeepAlive(RecentSubmissionsCard, { stubs })
+    await vi.waitFor(() => expect(wrapper.text()).toContain("1901A"))
+    expect(calls).toBe(1)
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+
+    show.value = "other"
+    await nextTick()
+    show.value = "cached"
+    await nextTick()
+
+    await vi.waitFor(() => expect(calls).toBe(2))
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain("1901A")
+    expect(wrapper.text()).not.toContain("1909A")
+    expect(wrapper.find("[data-testid='home-submissions-all']").exists()).toBe(true)
+
+    releaseRefresh()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("1909A"))
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("1901A")
+    expect(wrapper.find("[data-testid='home-submissions-all']").exists()).toBe(true)
     wrapper.unmount()
   })
 })

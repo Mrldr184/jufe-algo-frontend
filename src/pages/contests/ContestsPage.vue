@@ -173,6 +173,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 import CursorPager from "@/shared/ui/CursorPager.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import PageHeader from "@/shared/ui/PageHeader.vue"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 
 type ContestTab = "joined" | "all" | "calendar"
 
@@ -294,6 +295,9 @@ const refreshActive = (): void => {
   if (tab.value === "calendar") void refreshCalendar()
   else void refreshContests()
 }
+
+// 页面被 KeepAlive 缓存后，返回本页时后台刷新当前 tab；首次激活不重复请求
+useActivationRefresh(refreshActive)
 
 const onPhase = (event: Event): void => {
   const value = (event.target as HTMLSelectElement).value

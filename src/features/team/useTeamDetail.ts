@@ -47,7 +47,12 @@ export const useTeamDetail = (teamId: Ref<string>) => {
   const forbidden = ref(false)
   const notFound = ref(false)
 
+  // 各区块独立请求序号：参数切换后旧响应（含成员/统计/申请）一律丢弃
   let teamRequestSeq = 0
+  let membersRequestSeq = 0
+  let statsRequestSeq = 0
+  let myApplicationRequestSeq = 0
+  let reviewRequestSeq = 0
 
   const loadTeam = async (): Promise<boolean> => {
     const id = teamId.value
@@ -62,9 +67,10 @@ export const useTeamDetail = (teamId: Ref<string>) => {
     forbidden.value = false
     notFound.value = false
     const result = await getTeam(id)
-    if (seq !== teamRequestSeq) return false
+    if (seq !== teamRequestSeq || id !== teamId.value) return false
     loading.value = false
     if (result.problem) {
+      team.value = null
       if (result.problem.status === 403) forbidden.value = true
       if (result.problem.status === 404) notFound.value = true
       teamError.value = problemMessage(result.problem)
@@ -77,8 +83,10 @@ export const useTeamDetail = (teamId: Ref<string>) => {
   const loadMembers = async (): Promise<void> => {
     const id = teamId.value
     if (!id) return
+    const seq = ++membersRequestSeq
     membersError.value = ""
     const result = await listTeamMembers(id)
+    if (seq !== membersRequestSeq || id !== teamId.value) return
     if (result.problem) {
       members.value = []
       membersError.value = problemMessage(result.problem)
@@ -90,9 +98,11 @@ export const useTeamDetail = (teamId: Ref<string>) => {
   const loadStatistics = async (): Promise<void> => {
     const id = teamId.value
     if (!id) return
+    const seq = ++statsRequestSeq
     statsLoading.value = true
     statsError.value = ""
     const result = await getTeamStatistics(id)
+    if (seq !== statsRequestSeq || id !== teamId.value) return
     statsLoading.value = false
     if (result.problem) {
       statistics.value = null
@@ -105,7 +115,9 @@ export const useTeamDetail = (teamId: Ref<string>) => {
   const loadMyApplication = async (): Promise<void> => {
     const id = teamId.value
     if (!id) return
+    const seq = ++myApplicationRequestSeq
     const result = await listTeamApplications({ scope: "MINE", limit: 100 })
+    if (seq !== myApplicationRequestSeq || id !== teamId.value) return
     if (result.problem) return
     const items = (result.data?.items ?? []) as TeamApplication[]
     myApplication.value = items.find((application) => application.team_id === id) ?? null
@@ -115,9 +127,11 @@ export const useTeamDetail = (teamId: Ref<string>) => {
   const loadReview = async (): Promise<void> => {
     const id = teamId.value
     if (!id) return
+    const seq = ++reviewRequestSeq
     reviewLoading.value = true
     reviewError.value = ""
     const result = await listTeamApplications({ scope: "REVIEW", status: "PENDING", limit: 20 })
+    if (seq !== reviewRequestSeq || id !== teamId.value) return
     reviewLoading.value = false
     if (result.problem) {
       reviewApplications.value = []
@@ -129,8 +143,24 @@ export const useTeamDetail = (teamId: Ref<string>) => {
   }
 
   const load = async (): Promise<void> => {
+    // 切换/重试立即清空上一团队并作废在途请求，旧实体不能继续展示或被误读
+    // 待审批也在清空范围内：递增序号作废旧 review 响应，团队/权限就绪后由页面重新取
+    reviewRequestSeq += 1
+    team.value = null
+    members.value = []
+    statistics.value = null
+    myApplication.value = null
+    reviewApplications.value = []
+    teamError.value = ""
+    membersError.value = ""
+    statsError.value = ""
+    reviewError.value = ""
+    forbidden.value = false
+    notFound.value = false
+    loading.value = false
+    statsLoading.value = false
+    reviewLoading.value = false
     if (!teamId.value) {
-      loading.value = false
       teamError.value = "缺少团队 ID"
       return
     }
@@ -147,22 +177,27 @@ export const useTeamDetail = (teamId: Ref<string>) => {
   const updateTeam = async (
     body: TeamPatchRequest,
   ): Promise<{ team: Team | null; error: string }> => {
-    const result = await patchTeam(teamId.value, body)
+    const id = teamId.value
+    const result = await patchTeam(id, body)
     if (result.problem) {
       return { team: null, error: teamActionErrorMessage(result.problem, "update") }
     }
+    if (id !== teamId.value) return { team: null, error: "" }
     team.value = result.data
     return { team: result.data, error: "" }
   }
 
   const disband = async (confirmName: string): Promise<{ error: string }> => {
-    const result = await disbandTeam(teamId.value, confirmName)
+    const id = teamId.value
+    const result = await disbandTeam(id, confirmName)
     if (result.problem) {
       return { error: teamActionErrorMessage(result.problem, "disband") }
     }
-    if (result.data) team.value = result.data
-    members.value = []
-    reviewApplications.value = []
+    if (id === teamId.value) {
+      if (result.data) team.value = result.data
+      members.value = []
+      reviewApplications.value = []
+    }
     emitTeamBadgeUpdated()
     return { error: "" }
   }
@@ -177,15 +212,18 @@ export const useTeamDetail = (teamId: Ref<string>) => {
   }
 
   const kick = async (userId: string): Promise<{ error: string }> => {
-    const result = await removeTeamMember(teamId.value, userId)
+    const id = teamId.value
+    const result = await removeTeamMember(id, userId)
     if (result.problem) {
       return { error: teamActionErrorMessage(result.problem, "kick") }
     }
-    await loadMembers()
-    if (team.value) {
-      team.value = {
-        ...team.value,
-        member_count: Math.max(0, (team.value.member_count ?? 1) - 1),
+    if (id === teamId.value) {
+      await loadMembers()
+      if (team.value) {
+        team.value = {
+          ...team.value,
+          member_count: Math.max(0, (team.value.member_count ?? 1) - 1),
+        }
       }
     }
     emitTeamBadgeUpdated()
@@ -193,12 +231,15 @@ export const useTeamDetail = (teamId: Ref<string>) => {
   }
 
   const transfer = async (toUserId: string): Promise<{ error: string }> => {
-    const result = await transferTeamOwnership(teamId.value, toUserId)
+    const id = teamId.value
+    const result = await transferTeamOwnership(id, toUserId)
     if (result.problem) {
       return { error: teamActionErrorMessage(result.problem, "transfer") }
     }
-    if (result.data) team.value = result.data
-    await Promise.all([loadMembers(), loadMyApplication()])
+    if (id === teamId.value) {
+      if (result.data) team.value = result.data
+      await Promise.all([loadMembers(), loadMyApplication()])
+    }
     emitTeamBadgeUpdated()
     return { error: "" }
   }
@@ -207,26 +248,31 @@ export const useTeamDetail = (teamId: Ref<string>) => {
   const apply = async (
     reason: string,
   ): Promise<{ application: TeamApplication | null; error: string }> => {
+    const id = teamId.value
     const result = await createTeamApplication({
-      team_id: teamId.value,
+      team_id: id,
       ...(reason.trim() ? { reason: reason.trim() } : {}),
     })
     if (result.problem) {
       return { application: null, error: teamActionErrorMessage(result.problem, "apply") }
     }
-    myApplication.value = result.data
+    if (id === teamId.value) myApplication.value = result.data
     emitTeamBadgeUpdated()
     return { application: result.data, error: "" }
   }
 
   /** 申请人撤回自己的 PENDING 申请 */
   const withdrawApplication = async (): Promise<{ error: string }> => {
-    if (!myApplication.value) return { error: "没有可撤回的申请" }
-    const result = await withdrawTeamApplication(myApplication.value.id)
+    const current = myApplication.value
+    if (!current) return { error: "没有可撤回的申请" }
+    const id = teamId.value
+    const result = await withdrawTeamApplication(current.id)
     if (result.problem) {
       return { error: teamActionErrorMessage(result.problem, "withdraw") }
     }
-    myApplication.value = null
+    if (id === teamId.value && myApplication.value?.id === current.id) {
+      myApplication.value = null
+    }
     emitTeamBadgeUpdated()
     return { error: "" }
   }
@@ -237,19 +283,24 @@ export const useTeamDetail = (teamId: Ref<string>) => {
     decision: TeamApplicationDecision,
     reason: string,
   ): Promise<{ error: string }> => {
+    const id = teamId.value
     const result = await decideTeamApplication(applicationId, decision, reason)
     if (result.problem) {
       return { error: teamActionErrorMessage(result.problem, "decide") }
     }
-    await Promise.all([
-      loadReview(),
-      loadMembers(),
-      loadStatistics(),
-      (async () => {
-        const refreshed = await getTeam(teamId.value)
-        if (!refreshed.problem && refreshed.data) team.value = refreshed.data
-      })(),
-    ])
+    if (id === teamId.value) {
+      await Promise.all([
+        loadReview(),
+        loadMembers(),
+        loadStatistics(),
+        (async () => {
+          const refreshed = await getTeam(id)
+          if (id === teamId.value && !refreshed.problem && refreshed.data) {
+            team.value = refreshed.data
+          }
+        })(),
+      ])
+    }
     emitTeamBadgeUpdated()
     return { error: "" }
   }

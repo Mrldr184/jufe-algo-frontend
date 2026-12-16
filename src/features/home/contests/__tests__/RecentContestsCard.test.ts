@@ -3,10 +3,12 @@
  * 数据源是平台赛历（/api/contest-calendar），行是平台外链（新窗口），不再进站内详情。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
+import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import RecentContestsCard from "../RecentContestsCard.vue"
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
@@ -129,6 +131,42 @@ describe("首页平台最近比赛卡", () => {
     await retry.trigger("click")
     await vi.waitFor(() => expect(wrapper.text()).toContain("恢复后的赛程"))
     expect(calls).toBe(2)
+    wrapper.unmount()
+  })
+
+  it("KeepAlive 回访：旧赛程保留到新数据返回，刷新期间不出现整卡 LoadingState", async () => {
+    let calls = 0
+    let releaseRefresh: () => void = () => {}
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve
+    })
+    server.use(
+      http.get("/api/contest-calendar", async () => {
+        calls += 1
+        const refreshing = calls > 1
+        if (refreshing) await refreshGate
+        return HttpResponse.json(page([entry(1, refreshing ? "刷新后的赛程" : "旧赛程")]))
+      }),
+    )
+    const { show, wrapper } = mountWithKeepAlive(RecentContestsCard)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("旧赛程"))
+    expect(calls).toBe(1)
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+
+    show.value = "other"
+    await nextTick()
+    show.value = "cached"
+    await nextTick()
+
+    await vi.waitFor(() => expect(calls).toBe(2))
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain("旧赛程")
+    expect(wrapper.text()).not.toContain("刷新后的赛程")
+
+    releaseRefresh()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("刷新后的赛程"))
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.find("[data-testid='home-contest-row']").text()).toContain("刷新后的赛程")
     wrapper.unmount()
   })
 })

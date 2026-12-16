@@ -122,7 +122,10 @@ describe("名单导入页（即时导入）", () => {
     expect(new URL("http://x" + urls[0]).searchParams.get("status")).toBe("FAILED")
 
     await wrapper.find("[data-testid='roster-kind-filter']").setValue("ELECTIVE")
-    await vi.waitFor(() => expect(urls.length).toBe(2))
+    await vi.waitFor(() => {
+      expect(urls.length).toBe(2)
+      expect(wrapper.find('[role="region"]').attributes("aria-busy")).not.toBe("true")
+    })
     const second = new URL("http://x" + urls[1])
     expect(second.searchParams.get("kind")).toBe("ELECTIVE")
     expect(second.searchParams.get("status")).toBe("FAILED")
@@ -154,15 +157,19 @@ describe("名单导入页（即时导入）", () => {
       expect(wrapper.get("[data-testid='data-row']").text()).toContain(ROSTER_IMPORT.file_name),
     )
     await wrapper.find("[data-testid='cursor-next']").trigger("click")
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(wrapper.get("[data-testid='data-row']").text()).toContain(
         ROSTER_IMPORT_FAILED.error_message,
-      ),
-    )
+      )
+      expect(wrapper.find('[role="region"]').attributes("aria-busy")).not.toBe("true")
+    })
     await wrapper.find("[data-testid='cursor-prev']").trigger("click")
-    await vi.waitFor(() =>
-      expect(wrapper.get("[data-testid='data-row']").text()).toContain(ROSTER_IMPORT.file_name),
-    )
+    await vi.waitFor(() => {
+      const row = wrapper.get("[data-testid='data-row']").text()
+      expect(row).toContain(ROSTER_IMPORT.file_name)
+      expect(row).not.toContain(ROSTER_IMPORT_FAILED.error_message)
+      expect(wrapper.find('[role="region"]').attributes("aria-busy")).not.toBe("true")
+    })
     wrapper.unmount()
   })
 

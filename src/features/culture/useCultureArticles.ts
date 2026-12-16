@@ -53,6 +53,10 @@ export const useCultureArticles = (options: UseCultureArticlesOptions = {}) => {
     () => !loading.value && !errorText.value && !forbidden.value && items.value.length === 0,
   )
 
+  /** 请求序号：KeepAlive 返回刷新与栏目切换可能并发，旧响应不能覆盖/追加到新列表 */
+  let loadSeq = 0
+  let moreSeq = 0
+
   const queryOf = (cursor?: string): CultureArticlesQuery => {
     const query: CultureArticlesQuery = { limit }
     if (category.value) query.category = category.value
@@ -63,11 +67,16 @@ export const useCultureArticles = (options: UseCultureArticlesOptions = {}) => {
   }
 
   const load = async (): Promise<void> => {
+    const ticket = ++loadSeq
+    // 刷新/换栏目后，在途的「加载更多」结果作废，不能追加到新列表
+    moreSeq += 1
+    loadingMore.value = false
     loading.value = true
     errorText.value = ""
     moreError.value = ""
     forbidden.value = false
     const result = await fetchCultureArticles(queryOf())
+    if (ticket !== loadSeq) return
     loading.value = false
     if (result.problem) {
       items.value = []
@@ -88,9 +97,11 @@ export const useCultureArticles = (options: UseCultureArticlesOptions = {}) => {
     if (loading.value || loadingMore.value || !hasMore.value) return
     const cursor = nextCursorOf(page.value)
     if (!cursor) return
+    const ticket = ++moreSeq
     loadingMore.value = true
     moreError.value = ""
     const result = await fetchCultureArticles(queryOf(cursor))
+    if (ticket !== moreSeq) return
     loadingMore.value = false
     if (result.problem) {
       // 已加载的内容保留，只在底部提示「加载更多失败」
