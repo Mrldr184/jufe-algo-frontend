@@ -31,7 +31,7 @@ export interface CultureRemoveResult {
 }
 
 export const useCultureArticle = (articleId: Ref<string> | string) => {
-  const id = typeof articleId === "string" ? ref(articleId) : articleId
+  const articleIdRef = typeof articleId === "string" ? ref(articleId) : articleId
   const auth = useAuthStore()
 
   const article = ref<CultureArticleDetail | null>(null)
@@ -66,13 +66,24 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
   const canDelete = computed(() => !!article.value && (isAuthor.value || isStaff.value))
   const isInteractive = computed(() => article.value?.status === "PUBLISHED")
 
+  // 每次取数/写操作都带序号：切换参数后旧响应一律丢弃，不能覆盖当前文章
+  let loadSeq = 0
+  let actionSeq = 0
+
   const load = async (): Promise<void> => {
+    const id = articleIdRef.value
+    const seq = ++loadSeq
+    actionSeq += 1
+    // 切换/重试立即清空上一实体，加载或失败态下也不显示旧文章
+    article.value = null
     loading.value = true
     errorText.value = ""
     notFound.value = false
     forbidden.value = false
     actionError.value = ""
-    const result = await fetchCultureArticle(id.value)
+    mutating.value = false
+    const result = await fetchCultureArticle(id)
+    if (seq !== loadSeq) return
     loading.value = false
     if (result.problem) {
       if (result.problem.status === 404) {
@@ -93,10 +104,14 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
   const runMutation = async (
     action: () => Promise<ApiResult<CultureArticleDetail>>,
   ): Promise<boolean> => {
+    const seq = loadSeq
+    const id = articleIdRef.value
+    const actionId = ++actionSeq
     actionError.value = ""
     mutating.value = true
     const result = await action()
-    mutating.value = false
+    if (actionId === actionSeq) mutating.value = false
+    if (seq !== loadSeq || id !== articleIdRef.value) return false
     if (result.problem) {
       actionError.value = problemMessage(result.problem)
       return false
@@ -112,6 +127,8 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
   const toggleLike = async (): Promise<boolean> => {
     const current = article.value
     if (!current || mutating.value) return false
+    const seq = loadSeq
+    const currentId = current.id
     const target = !current.liked
     const previousLiked = current.liked
     const previousCount = current.like_count
@@ -122,8 +139,10 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
     }
     actionError.value = ""
     mutating.value = true
-    const result = await setCultureArticleLike(current.id, target)
-    mutating.value = false
+    const actionId = ++actionSeq
+    const result = await setCultureArticleLike(currentId, target)
+    if (actionId === actionSeq) mutating.value = false
+    if (seq !== loadSeq || article.value?.id !== currentId) return false
     if (result.problem) {
       article.value = {
         ...current,
@@ -147,6 +166,8 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
   const toggleFavorite = async (): Promise<boolean> => {
     const current = article.value
     if (!current || mutating.value) return false
+    const seq = loadSeq
+    const currentId = current.id
     const target = !current.favorited
     const previousFavorited = current.favorited
     const previousCount = current.favorite_count
@@ -157,8 +178,10 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
     }
     actionError.value = ""
     mutating.value = true
-    const result = await setCultureArticleFavorite(current.id, target)
-    mutating.value = false
+    const actionId = ++actionSeq
+    const result = await setCultureArticleFavorite(currentId, target)
+    if (actionId === actionSeq) mutating.value = false
+    if (seq !== loadSeq || article.value?.id !== currentId) return false
     if (result.problem) {
       article.value = {
         ...current,
@@ -180,13 +203,13 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
 
   const review = async (status: CultureReviewStatus, rejectReason = ""): Promise<boolean> => {
     const body = status === "REJECTED" ? { status, reject_reason: rejectReason.trim() } : { status }
-    return runMutation(() => updateCultureArticle(id.value, body))
+    return runMutation(() => updateCultureArticle(articleIdRef.value, body))
   }
 
   const togglePin = async (): Promise<boolean> => {
     const current = article.value
     if (!current) return false
-    return runMutation(() => updateCultureArticle(id.value, { pinned: !current.pinned }))
+    return runMutation(() => updateCultureArticle(articleIdRef.value, { pinned: !current.pinned }))
   }
 
   /**
@@ -196,10 +219,16 @@ export const useCultureArticle = (articleId: Ref<string> | string) => {
    * 403（不是作者也不是 staff）与 422（confirm_title 与标题不一致）按 problem 文案原样给出。
    */
   const remove = async (confirmTitle: string): Promise<CultureRemoveResult> => {
+    const seq = loadSeq
+    const id = articleIdRef.value
+    const actionId = ++actionSeq
     actionError.value = ""
     mutating.value = true
-    const result = await deleteCultureArticle(id.value, confirmTitle)
-    mutating.value = false
+    const result = await deleteCultureArticle(id, confirmTitle)
+    if (actionId === actionSeq) mutating.value = false
+    if (seq !== loadSeq || id !== articleIdRef.value) {
+      return { removed: false, alreadyDeleted: false, message: "" }
+    }
     if (result.problem) {
       if (result.problem.status === 404) {
         article.value = null

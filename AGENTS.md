@@ -19,7 +19,7 @@
 
 ```text
 src/
-├── app/          router/index.ts、nav.ts、layout/、ErrorBoundary.vue
+├── app/          router/index.ts、nav.ts、routePrefetch.ts、routePageCache.ts、layout/、ErrorBoundary.vue
 ├── pages/        路由级页面，按目录懒加载（50 条路由 / 49 个页面组件）
 ├── features/     17 个域：auth users home org team oj stats rank contest task culture content exports foundation admin-*
 ├── shared/       api/ stores/ ui/ utils/
@@ -59,8 +59,10 @@ e2e/                  Playwright：真栈链路 + visual/
 - 间距只用 4 / 8 / 12 / 16 / 20 / 24 / 32（`--sp-*`）；断点只用 1200 / 1024 / 860 / 640 / 480；隐列用 `.hide-*`。
 - 页面容器用 `.page`（1200）/ `.page-mid`（1040）/ `.page-narrow`（720）居中；认证页用 `--w-auth` / `--w-auth-wide`。
 - 卡片 14px 圆角 + 1px 边框 + 无重阴影；卡头最小高 48px；不写死 `height`；宽内容在卡内滚动。
-- 表格用 `AppTable`：列配置 `primary` 标主列、`hide` 折叠次列；长文本单行省略 + `title`；数值列不省略。
+- 表格用 `AppTable`：列配置 `primary` 标主列、`hide` 折叠次列；长文本单行省略 + `title`；数值列不省略。已有行时 `loading` 保留旧行并在表格容器标 `aria-busy="true"`，仅无行时显示 `LoadingState`；错误态在 `loading` 结束后优先于行/空态展示。
 - 五态用 `states/`：`EmptyState` `LoadingState` `ErrorState` `NoPermission` `LongText`。
+- 加载态延迟揭示：`LoadingState` 挂载后 300ms 内保持不可见但占位（`useDelayedLoading`，阈值 `LOADING_REVEAL_DELAY_MS`），超过阈值才显示；阈值内完成的请求不出现加载提示。
+- 已有数据时刷新、换筛选或翻页不得把内容整块替换成骨架/加载态，保留旧内容到新数据返回。
 - 平台中文名统一 `shared/utils/platform.ts`，OJ 色点用 `--oj-*`。
 - 页面视觉不写进 `<style scoped>`，scoped 只写布局。
 - 改页面必须过 3 主题 × 1440/390，无页面级横向滚动。
@@ -74,6 +76,10 @@ e2e/                  Playwright：真栈链路 + visual/
 ### 3.4 状态
 
 - 服务端状态在 feature composable：`ref` / `computed` + 显式轮询。
+- 路由 chunk 预热集中在 app 层（`src/app/routePrefetch.ts`，`main.ts` 安装）：会话就绪后空闲按当前角色可访问路由预取，导航链接 hover/focus 预取目标；只调动态 import，不导航、不跑守卫、不发 API；按 loader Promise 去重、失败静默。
+- 页面实例缓存白名单唯一来源 `src/app/routePageCache.ts`（`App.vue` 的 KeepAlive）：仅缓存 Home（`/`）、Tasks（`/tasks`）、Rank（`/rank`）、Teams（`/teams`）、Contests（`/contests`）、CultureList（`/culture`）6 个高频只读页，上限 8；会话 key 为「用户 id + 角色」，登录/退出/换号/角色变化重建缓存并销毁旧实例；其余页面（表单/编辑/登录/注册/详情/后台/轮询）不进 KeepAlive，保持原有挂载行为。表单/编辑/登录/轮询页不得加入白名单。
+- 缓存页回访用 `shared/utils/activationRefresh.ts` 的 `useActivationRefresh(fn)` 在再次激活时后台刷新（首次激活跳过；默认每次激活刷新，可传 `intervalMs` 节流；异常吞掉）；刷新保留旧内容，仅在无旧数据时显示 `LoadingState`，数据层带请求序号丢弃旧响应（见 `useCursorList` / `useCultureArticles` / 详情 composable）。
+- 动态路由参数（`/tasks/:id`、`/teams/:id`、`/culture/:id`、`/contests/:id`）A→B 切换复用组件实例：必须 `watch` 参数并清空上一实体后重载，不能只在 `onMounted` 取数；取数带序号/id 校验，晚到的旧响应不得覆盖当前实体；404/403 语义保持。
 - 游标列表统一用 `src/shared/composables/useCursorList.ts`：cursor 只从响应链接取、上一页靠后退栈、换筛选走 `reload()`；不在别处手写 trail 或切 cursor。
 - 轮询用 `setTimeout` 递归：未读 60s、导出 3s（超 2 分钟停止）；`document.hidden` 暂停，卸载清理。
 - 全局客户端状态（用户、主题）放 Pinia；不用事件总线传业务数据。

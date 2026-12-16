@@ -118,9 +118,11 @@ const columns = computed<TableColumn[]>(() => {
   const list: TableColumn[] = [{ key: "title", title: "标题", primary: true }]
   if (props.admin) list.push({ key: "creator", title: "创建者", width: "140px", hide: "640" })
   list.push(
-    { key: "targets", title: "布置对象", width: "196px", hide: "640" },
+    // 布置对象列让出 16px 给截止时间列，1024 下标题列保持原有宽度不被挤掉。
+    { key: "targets", title: "布置对象", width: "180px", hide: "640" },
     { key: "itemCount", title: "题项", align: "right", width: "64px", hide: "640" },
-    { key: "due", title: "截止时间", width: "144px", hide: "640" },
+    // 日期 + 「已过期」徽标同行至少需要约 208px；窄屏收到 160px，徽标改为换行，仍留在本列。
+    { key: "due", title: "截止时间", width: "clamp(160px, 15vw, 216px)", hide: "640" },
     { key: "status", title: "状态", width: "88px", hide: "640" },
     { key: "mine", title: "我的完成", width: "92px" },
     { key: "actions", title: "操作", align: "right", width: "72px" },
@@ -155,8 +157,10 @@ const creatorText = (task: Task): string => {
 }
 .due {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  row-gap: 0;
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }

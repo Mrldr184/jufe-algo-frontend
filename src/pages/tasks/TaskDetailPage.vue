@@ -214,7 +214,7 @@
  * - 永久删除只放详情页（V1）：需要展示标题原文、对象与完成数字，列表页拿不到这些；
  *   确认框要求输入标题（与后端 confirm_title 同口径），归档与删除的入口/文案明确区分。
  */
-import { computed, onMounted, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import AppButton from "@/shared/ui/AppButton.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
@@ -360,9 +360,17 @@ const onCheck = async (itemId: string, userId: string, checked: boolean): Promis
   toast.success(checked ? "已确认完成" : "已撤销确认，回自动判定")
 }
 
-onMounted(() => {
-  void load()
-})
+// 同路由参数切换（/tasks/A → /tasks/B）复用组件实例：关闭旧实体的对话框并重新取数
+watch(
+  taskId,
+  () => {
+    archiveOpen.value = false
+    archiveBusy.value = false
+    deleteOpen.value = false
+    void load()
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>

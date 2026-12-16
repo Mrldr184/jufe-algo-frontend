@@ -7,7 +7,12 @@
     <div class="card-b">
       <ErrorState v-if="errorText" title="提交记录加载失败" :message="errorText" @retry="load" />
 
-      <LoadingState v-else-if="loading" title="正在读取提交记录" subtitle="" :height="72" />
+      <LoadingState
+        v-else-if="loading && items.length === 0 && !errorText"
+        title="正在读取提交记录"
+        subtitle=""
+        :height="72"
+      />
 
       <EmptyState
         v-else-if="isEmpty"
@@ -46,7 +51,7 @@
         </p>
       </template>
 
-      <div v-if="!loading && !errorText" class="foot">
+      <div v-if="!errorText && (items.length > 0 || !loading)" class="foot">
         <RouterLink class="link" to="/me/submissions" data-testid="home-submissions-all">
           查看全部 →
         </RouterLink>
@@ -63,6 +68,7 @@
 import { computed, onMounted } from "vue"
 import { RouterLink } from "vue-router"
 import { normalizeVerdict } from "@/features/stats"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { platformColorVarOf, platformLabelOf } from "@/shared/utils/platform"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
@@ -111,6 +117,8 @@ const excludedNote = computed(() => {
 onMounted(() => {
   void load()
 })
+
+useActivationRefresh(load)
 </script>
 
 <style scoped>

@@ -7,7 +7,12 @@
     <div class="card-b">
       <ErrorState v-if="errorText" title="赛程加载失败" :message="errorText" @retry="load" />
 
-      <LoadingState v-else-if="loading" title="正在读取赛程" subtitle="" :height="72" />
+      <LoadingState
+        v-else-if="loading && items.length === 0 && !errorText"
+        title="正在读取赛程"
+        subtitle=""
+        :height="72"
+      />
 
       <EmptyState
         v-else-if="isEmpty"
@@ -67,6 +72,7 @@
 import { onMounted } from "vue"
 import { useRouter } from "vue-router"
 import { contestPhaseText, contestPhaseTone } from "@/features/contest"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import { formatContestRelativeTime } from "@/shared/utils/datetime"
 import { platformColorVarOf, platformLabelOf } from "@/shared/utils/platform"
 import AppButton from "@/shared/ui/AppButton.vue"
@@ -85,4 +91,6 @@ const goCalendar = (): void => {
 onMounted(() => {
   void load()
 })
+
+useActivationRefresh(load)
 </script>

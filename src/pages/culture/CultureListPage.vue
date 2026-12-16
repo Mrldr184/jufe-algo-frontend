@@ -40,7 +40,7 @@
     </div>
 
     <NoPermission v-if="forbidden" description="当前账号无权查看这个栏目。" />
-    <LoadingState v-else-if="loading" title="正在读取文化文章" />
+    <LoadingState v-else-if="loading && items.length === 0" title="正在读取文化文章" />
     <ErrorState
       v-else-if="errorText"
       title="文化文章加载失败"
@@ -98,6 +98,7 @@ import {
   type CultureArticleCategory,
 } from "@/features/culture"
 import PageHeader from "@/shared/ui/PageHeader.vue"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 
 const crumbs = [{ label: "文化天地" }]
 
@@ -139,6 +140,9 @@ const goReview = (): void => {
 onMounted(() => {
   void load()
 })
+
+// 页面被 KeepAlive 缓存后，返回本页时后台刷新列表；已有内容保留，首次激活不重复请求
+useActivationRefresh(refresh)
 </script>
 
 <style scoped>

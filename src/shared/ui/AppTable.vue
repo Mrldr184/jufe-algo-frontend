@@ -4,6 +4,7 @@
     tabindex="0"
     role="region"
     aria-label="数据表格，可横向滚动"
+    :aria-busy="loading ? 'true' : undefined"
     data-testid="table-scroll"
   >
     <table class="table">
@@ -25,12 +26,12 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-if="loading">
+        <tr v-if="loading && !rows.length">
           <td :colspan="columns.length" class="state">
             <LoadingState :title="loadingText" :height="90" />
           </td>
         </tr>
-        <tr v-else-if="error" data-testid="table-error">
+        <tr v-else-if="error && !loading" data-testid="table-error">
           <td :colspan="columns.length" class="state">
             <ErrorState :title="errorTitle" :message="error" @retry="$emit('retry')" />
           </td>
@@ -81,6 +82,9 @@
  * 空态：默认 compact 只留标题（既有调用不变）；调用方传具名插槽 #empty 时改用非紧凑空态，
  * 插槽内容渲染在 EmptyState 的动作区（DESIGN_SYSTEM：一句原因 + 一个动作），
  * 标题与说明仍取 empty-title / empty-description。
+ *
+ * 刷新语义：已有行时 loading 不清空数据、不换成整表加载态，只用 aria-busy 标记刷新中；
+ * 首次加载（没有行）才显示 LoadingState。错误态仍按既有语义压过数据行。
  */
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"

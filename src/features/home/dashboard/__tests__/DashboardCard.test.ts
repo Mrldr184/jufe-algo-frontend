@@ -6,12 +6,14 @@
  * 缺失字段显示「—」，不在前端二次计算、也不兜底成 0。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
+import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import DashboardCard from "../DashboardCard.vue"
 
 const USER_ID = "01930000-0000-7000-8000-000000000101"
@@ -215,6 +217,99 @@ describe("首页仪表盘卡", () => {
     const wrapper = mount(DashboardCard)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true))
     expect(wrapper.find("[data-testid='home-dashboard-metrics']").exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("KeepAlive 回访：刷新期间旧指标保持可见且无 LoadingState，返回后更新数据", async () => {
+    seed()
+    let calls = 0
+    let releaseRefresh: () => void = () => {}
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve
+    })
+    server.use(
+      http.get("/api/users/:id/statistics", async ({ request }) => {
+        const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
+        calls += 1
+        const refreshing = calls > 3
+        if (refreshing) await refreshGate
+        const solved = refreshing
+          ? period === "TODAY"
+            ? 11
+            : period === "WEEK"
+              ? 22
+              : 333
+          : period === "TODAY"
+            ? 3
+            : period === "WEEK"
+              ? 9
+              : 420
+        return HttpResponse.json(statistics(period, solved))
+      }),
+    )
+    const { show, wrapper } = mountWithKeepAlive(DashboardCard)
+    await vi.waitFor(() =>
+      expect(wrapper.get("[data-testid='dashboard-today-solved']").text()).toBe("3"),
+    )
+    expect(calls).toBe(3)
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+
+    show.value = "other"
+    await nextTick()
+    show.value = "cached"
+    await nextTick()
+
+    // 刷新请求在途：旧指标继续显示，不出现整卡 LoadingState
+    await vi.waitFor(() => expect(calls).toBe(6))
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.get("[data-testid='dashboard-today-solved']").text()).toBe("3")
+    expect(wrapper.get("[data-testid='dashboard-career-solved']").text()).toBe("420")
+
+    releaseRefresh()
+    await vi.waitFor(() =>
+      expect(wrapper.get("[data-testid='dashboard-today-solved']").text()).toBe("11"),
+    )
+    expect(wrapper.get("[data-testid='dashboard-week-solved']").text()).toBe("22")
+    expect(wrapper.get("[data-testid='dashboard-career-solved']").text()).toBe("333")
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("KeepAlive 回访且旧数据全 0：刷新期间保持空态，不闪成指标或 LoadingState", async () => {
+    seed()
+    let calls = 0
+    let releaseRefresh: () => void = () => {}
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve
+    })
+    server.use(
+      http.get("/api/users/:id/statistics", async ({ request }) => {
+        const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
+        calls += 1
+        const refreshing = calls > 3
+        if (refreshing) await refreshGate
+        return HttpResponse.json(statistics(period, refreshing ? 5 : 0, refreshing ? 5 : 0))
+      }),
+    )
+    const { show, wrapper } = mountWithKeepAlive(DashboardCard)
+    await vi.waitFor(() => expect(wrapper.find("[data-testid='empty-state']").exists()).toBe(true))
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+
+    show.value = "other"
+    await nextTick()
+    show.value = "cached"
+    await nextTick()
+
+    await vi.waitFor(() => expect(calls).toBe(6))
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.find("[data-testid='empty-state']").exists()).toBe(true)
+    expect(wrapper.find("[data-testid='home-dashboard-metrics']").exists()).toBe(false)
+
+    releaseRefresh()
+    await vi.waitFor(() =>
+      expect(wrapper.find("[data-testid='home-dashboard-metrics']").exists()).toBe(true),
+    )
+    expect(wrapper.get("[data-testid='dashboard-today-solved']").text()).toBe("5")
     wrapper.unmount()
   })
 })

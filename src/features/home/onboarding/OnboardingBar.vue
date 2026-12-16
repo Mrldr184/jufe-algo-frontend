@@ -28,6 +28,7 @@
 /** 首页新手引导条：无绑定 OJ 时显示，右侧「去绑定」跳 /me/oj；关闭只记 localStorage。 */
 import { onMounted } from "vue"
 import { useRouter } from "vue-router"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import AppButton from "@/shared/ui/AppButton.vue"
 import { useOnboarding } from "./useOnboarding"
 
@@ -41,6 +42,8 @@ const goBind = (): void => {
 onMounted(() => {
   void load()
 })
+
+useActivationRefresh(load)
 </script>
 
 <style scoped>

@@ -34,7 +34,7 @@
  * 契约要点：official_rank_available=false 时 official_rank 为 **null**；
  * 本页经 ContestMatrixTable 统一渲染成「—」，绝不 fallback 成 0。
  */
-import { computed, onMounted, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 import { ContestMatrixTable, fetchContestMatrix, type ContestMatrix } from "@/features/contest"
 import AppButton from "@/shared/ui/AppButton.vue"
@@ -54,15 +54,23 @@ const loading = ref(true)
 const errorText = ref("")
 const forbidden = ref(false)
 
+// 每次取数带序号：切换/重试立即清空上一排行榜，旧响应晚到也不能覆盖当前比赛
+let requestSeq = 0
+
 const load = async (): Promise<void> => {
-  if (!contestId.value) {
+  const id = contestId.value
+  const seq = ++requestSeq
+  matrix.value = null
+  errorText.value = ""
+  forbidden.value = false
+  if (!id) {
     loading.value = false
     errorText.value = "缺少比赛 ID"
     return
   }
   loading.value = true
-  errorText.value = ""
-  const result = await fetchContestMatrix(contestId.value)
+  const result = await fetchContestMatrix(id)
+  if (seq !== requestSeq || id !== contestId.value) return
   loading.value = false
   if (result.problem) {
     if (result.problem.status === 403) forbidden.value = true
@@ -72,7 +80,14 @@ const load = async (): Promise<void> => {
   matrix.value = result.data
 }
 
-onMounted(load)
+// 同路由参数切换（/contests/A → /contests/B）复用组件实例：按新 id 重新取数
+watch(
+  contestId,
+  () => {
+    void load()
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped></style>

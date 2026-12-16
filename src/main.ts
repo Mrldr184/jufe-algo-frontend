@@ -6,7 +6,7 @@
  * 图标：共享五态组件（Empty/Error/NoPermission）沿用 FontAwesome 图标，
  * 这里只按需注册用到的 5 个 solid 图标（不做 v1 的全量注册）。
  */
-import { createApp } from "vue"
+import { createApp, watch } from "vue"
 import { library } from "@fortawesome/fontawesome-svg-core"
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
 import {
@@ -20,7 +20,8 @@ import { createPinia } from "pinia"
 
 import App from "./App.vue"
 import router from "@/app/router"
-import { installAuthClientHooks } from "@/shared/stores/auth"
+import { installRoutePrefetch } from "@/app/routePrefetch"
+import { installAuthClientHooks, useAuthStore } from "@/shared/stores/auth"
 
 import "./assets/css/theme.css"
 import "./assets/css/design-system.css"
@@ -45,4 +46,22 @@ installAuthClientHooks((problem) => {
 })
 
 app.use(router)
+
+// 路由 chunk 预热：会话就绪后空闲预取当前角色可访问的页面；悬停/聚焦站内链接时预取目标页面。
+// 只调用页面组件的动态 import，不导航、不跑守卫，因此不会触发业务请求或改变权限。
+const auth = useAuthStore(pinia)
+const routePrefetch = installRoutePrefetch(router, {
+  getContext: () =>
+    auth.initialized
+      ? { isLogin: auth.isLogin, isStaff: auth.isStaff, isAdmin: auth.isAdmin }
+      : null,
+})
+watch(
+  () => [auth.initialized, auth.isLogin, auth.role] as const,
+  ([initialized]) => {
+    if (initialized) routePrefetch.prefetchAccessible()
+  },
+  { immediate: true },
+)
+
 app.mount("#app")

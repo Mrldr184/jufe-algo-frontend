@@ -3,10 +3,12 @@
  * 置顶优先完全依赖后端 is_pinned DESC, created_at DESC 的返回顺序。
  */
 import { describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
+import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import AnnouncementsCard from "../AnnouncementsCard.vue"
 
 const PINNED_ID = "01930000-0000-7000-8000-000000000901"
@@ -92,6 +94,44 @@ describe("首页公告卡", () => {
     await retry.trigger("click")
     await vi.waitFor(() => expect(wrapper.text()).toContain("恢复后的公告"))
     expect(calls).toBe(2)
+    wrapper.unmount()
+  })
+
+  it("KeepAlive 回访：旧公告保留到新数据返回，刷新期间不出现整卡 LoadingState", async () => {
+    let calls = 0
+    let releaseRefresh: () => void = () => {}
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve
+    })
+    server.use(
+      http.get("/api/bulletins", async () => {
+        calls += 1
+        const refreshing = calls > 1
+        if (refreshing) await refreshGate
+        return HttpResponse.json(
+          page([bulletin(NORMAL_ID, refreshing ? "刷新后的公告" : "旧公告", false)]),
+        )
+      }),
+    )
+    const { show, wrapper } = mountWithKeepAlive(AnnouncementsCard, { stubs })
+    await vi.waitFor(() => expect(wrapper.text()).toContain("旧公告"))
+    expect(calls).toBe(1)
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+
+    show.value = "other"
+    await nextTick()
+    show.value = "cached"
+    await nextTick()
+
+    await vi.waitFor(() => expect(calls).toBe(2))
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain("旧公告")
+    expect(wrapper.text()).not.toContain("刷新后的公告")
+
+    releaseRefresh()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("刷新后的公告"))
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.find("[data-testid='home-announcement-row']").text()).toContain("刷新后的公告")
     wrapper.unmount()
   })
 })

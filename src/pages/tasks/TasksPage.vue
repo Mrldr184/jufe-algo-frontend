@@ -120,6 +120,7 @@ import {
   type TaskStatusFilter,
 } from "@/features/task"
 import PageHeader from "@/shared/ui/PageHeader.vue"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 
 const crumbs = [{ label: "作业/任务" }]
 
@@ -172,11 +173,26 @@ onMounted(() => {
   void load()
   emitTaskBadgeUpdated()
 })
+
+// 页面被 KeepAlive 缓存后，返回本页时刷新当前页；首次激活不重复请求
+useActivationRefresh(refresh)
 </script>
 
 <style scoped>
+.toolbar {
+  align-items: center;
+}
 .toolbar .field {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
   min-width: 160px;
+}
+.toolbar .field select {
+  width: 160px;
+}
+.toolbar .field .stat-label {
+  white-space: nowrap;
 }
 .sync {
   margin-left: auto;

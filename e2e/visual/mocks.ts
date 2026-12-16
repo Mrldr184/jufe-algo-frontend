@@ -1344,18 +1344,19 @@ const BULLETINS = Array.from({ length: 8 }, (_, index) => ({
   updated_at: at(addDays(FIXED_TODAY, -index - 1), "09:00:00"),
 }))
 
-const TASKS = Array.from({ length: 6 }, (_, index) => ({
-  id: "0192f0c4-0000-7c00-8000-0000000000" + String(10 + index),
-  title: "冬季集训第 " + String(index + 1) + " 周任务（含长标题：动态规划 + 图论 + 字符串）",
+/** 过期 ACTIVE 任务：固定时钟下截止时间早于“现在”，截止时间列要容纳日期与「已过期」徽标 */
+const TASK_EXPIRED = {
+  id: "0192f0c4-0000-7c00-8000-000000000020",
+  title: "冬季集训往期任务（含长标题：动态规划 + 图论 + 字符串）",
   description: "",
   creator_id: MOCK_IDS.teacher,
   creator_role: "TEACHER",
-  start_at: at(addDays(FIXED_TODAY, -index - 1), "00:00:00"),
-  due_at: at(addDays(FIXED_TODAY, 7 - index), "23:59:59"),
-  status: index === 5 ? "ARCHIVED" : "ACTIVE",
-  created_at: at(addDays(FIXED_TODAY, -index - 2), "08:00:00"),
+  start_at: at(addDays(FIXED_TODAY, -2), "00:00:00"),
+  due_at: at(addDays(FIXED_TODAY, -1), "23:59:59"),
+  status: "ACTIVE",
+  created_at: at(addDays(FIXED_TODAY, -3), "08:00:00"),
   updated_at: TS.lastSync,
-  archived_at: index === 5 ? TS.lastSync : null,
+  archived_at: null,
   targets: [
     {
       type: "CLASS",
@@ -1365,9 +1366,37 @@ const TASKS = Array.from({ length: 6 }, (_, index) => ({
     },
   ],
   items: [],
-  item_count: 3 + index,
-  my_completed: index % 2 === 0 ? true : null,
-}))
+  item_count: 5,
+  my_completed: false,
+}
+
+const TASKS = [
+  TASK_EXPIRED,
+  ...Array.from({ length: 6 }, (_, index) => ({
+    id: "0192f0c4-0000-7c00-8000-0000000000" + String(10 + index),
+    title: "冬季集训第 " + String(index + 1) + " 周任务（含长标题：动态规划 + 图论 + 字符串）",
+    description: "",
+    creator_id: MOCK_IDS.teacher,
+    creator_role: "TEACHER",
+    start_at: at(addDays(FIXED_TODAY, -index - 1), "00:00:00"),
+    due_at: at(addDays(FIXED_TODAY, 7 - index), "23:59:59"),
+    status: index === 5 ? "ARCHIVED" : "ACTIVE",
+    created_at: at(addDays(FIXED_TODAY, -index - 2), "08:00:00"),
+    updated_at: TS.lastSync,
+    archived_at: index === 5 ? TS.lastSync : null,
+    targets: [
+      {
+        type: "CLASS",
+        target_id: MOCK_IDS.classId,
+        name: "计算机科学与技术 2401 班（算法方向·示范班）",
+        member_count: 12,
+      },
+    ],
+    items: [],
+    item_count: 3 + index,
+    my_completed: index % 2 === 0 ? true : null,
+  })),
+]
 
 const tasksPage = (path: string) => ({
   ...pageOf(TASKS, path),

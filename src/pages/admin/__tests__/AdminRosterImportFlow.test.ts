@@ -265,19 +265,23 @@ describe("名单导入页 · 日志分页与筛选", () => {
     expect(wrapper.get("[data-testid='data-row']").text()).toContain(ROSTER_IMPORT.file_name)
 
     await wrapper.find("[data-testid='cursor-next']").trigger("click")
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(wrapper.get("[data-testid='data-row']").text()).toContain(
         ROSTER_IMPORT_FAILED.error_message,
-      ),
-    )
+      )
+      expect(wrapper.find('[role="region"]').attributes("aria-busy")).not.toBe("true")
+    })
     expect(new URL("http://x" + searches[searches.length - 1]).searchParams.get("cursor")).toBe(
       "abc",
     )
 
     await wrapper.find("[data-testid='cursor-prev']").trigger("click")
-    await vi.waitFor(() =>
-      expect(wrapper.get("[data-testid='data-row']").text()).toContain(ROSTER_IMPORT.file_name),
-    )
+    await vi.waitFor(() => {
+      const row = wrapper.get("[data-testid='data-row']").text()
+      expect(row).toContain(ROSTER_IMPORT.file_name)
+      expect(row).not.toContain(ROSTER_IMPORT_FAILED.error_message)
+      expect(wrapper.find('[role="region"]').attributes("aria-busy")).not.toBe("true")
+    })
     expect(
       new URL("http://x" + searches[searches.length - 1]).searchParams.get("cursor"),
     ).toBeNull()
@@ -312,7 +316,13 @@ describe("名单导入页 · 日志分页与筛选", () => {
     )
 
     await wrapper.find("[data-testid='roster-kind-filter']").setValue("ELECTIVE")
-    await vi.waitFor(() => expect(searches.length).toBeGreaterThan(2))
+    await vi.waitFor(() => {
+      expect(searches.length).toBeGreaterThan(2)
+      expect(wrapper.get("[data-testid='data-row']").text()).not.toContain(
+        ROSTER_IMPORT_FAILED.error_message,
+      )
+      expect(wrapper.find('[role="region"]').attributes("aria-busy")).not.toBe("true")
+    })
     const last = new URL("http://x" + searches[searches.length - 1])
     expect(last.searchParams.get("kind")).toBe("ELECTIVE")
     expect(last.searchParams.get("cursor")).toBeNull()

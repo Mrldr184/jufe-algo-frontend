@@ -177,7 +177,25 @@
           <div v-if="auth.loading && !auth.initialized" class="boot">
             <LoadingState title="正在恢复会话" subtitle="" :height="160" />
           </div>
-          <RouterView v-else />
+          <!--
+            只有白名单页面进 KeepAlive；其余页面渲染在 KeepAlive 外。
+            会话 key 变化（登录/退出/换号/角色变化）只重建 KeepAlive 缓存，
+            不会把正在填写的登录表单或其它非缓存页卸载重挂。
+          -->
+          <RouterView v-else v-slot="{ Component, route: viewRoute }">
+            <KeepAlive
+              :key="cacheSessionKey"
+              :include="CACHED_PAGE_COMPONENT_NAMES"
+              :max="PAGE_CACHE_MAX"
+            >
+              <component
+                v-if="isCachedPageRoute(viewRoute.name)"
+                :is="Component"
+                :key="cachedPageKey(viewRoute.name, cacheSessionKey)"
+              />
+            </KeepAlive>
+            <component v-if="!isCachedPageRoute(viewRoute.name)" :is="Component" />
+          </RouterView>
         </main>
 
         <Footer />
@@ -189,7 +207,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, KeepAlive, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router"
 import { useAuthStore } from "@/shared/stores/auth"
 import { useTaskBadge } from "@/features/task"
@@ -205,6 +223,13 @@ import {
   type ThemeChoice,
 } from "@/shared/utils/theme"
 import { formatUnreadBadge, visibleNavSections, type NavBadgeKey, type NavSection } from "@/app/nav"
+import {
+  CACHED_PAGE_COMPONENT_NAMES,
+  PAGE_CACHE_MAX,
+  cachedPageKey,
+  isCachedPageRoute,
+  pageCacheSessionKey,
+} from "@/app/routePageCache"
 import Footer from "@/app/layout/Footer.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ToastNotification from "@/shared/ui/ToastNotification.vue"
@@ -215,6 +240,12 @@ const router = useRouter()
 const auth = useAuthStore()
 const { count: taskBadge } = useTaskBadge()
 const { total: teamBadge, refresh: refreshTeamBadge } = useTeamBadge()
+
+/**
+ * 只缓存高频只读页（白名单见 routePageCache）；会话 key 同时作为 KeepAlive 的 key，
+ * 退出/换号/角色变化时重建缓存，旧实例随之销毁。
+ */
+const cacheSessionKey = computed(() => pageCacheSessionKey(auth.user))
 
 /** public 静态资源用字符串绑定，避免被当作模块解析（vite/vitest 下更稳） */
 const logoUrl = "/jufe-emblem.png"
