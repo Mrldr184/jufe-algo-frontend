@@ -20,7 +20,7 @@ vi.mock("vue-router", async (importOriginal) => {
       replace: vi.fn(),
       currentRoute: { value: { name: "Rank" } },
     }),
-    useRoute: () => ({ query: {} }),
+    useRoute: () => ({ name: "Rank", path: "/rank", query: {} }),
     RouterLink: { template: "<a><slot /></a>" },
   }
 })

@@ -27,6 +27,8 @@ const routerState = vi.hoisted(() => ({
   replace: vi.fn(),
   params: {} as Record<string, string>,
   query: {} as Record<string, string>,
+  routeName: "Test",
+  routePath: "/test",
 }))
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -38,7 +40,12 @@ vi.mock("vue-router", async (importOriginal) => {
       replace: routerState.replace,
       currentRoute: { value: { name: "Test", params: routerState.params } },
     }),
-    useRoute: () => ({ params: routerState.params, query: routerState.query }),
+    useRoute: () => ({
+      name: routerState.routeName,
+      path: routerState.routePath,
+      params: routerState.params,
+      query: routerState.query,
+    }),
     RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
   }
 })
@@ -453,6 +460,8 @@ describe("P30 班级总览（并入公开排行榜 /rank?tab=classes）", () => 
   beforeEach(() => {
     setActivePinia(createPinia())
     routerState.query = { tab: "classes" }
+    routerState.routeName = "Rank"
+    routerState.routePath = "/rank"
   })
 
   it("学生可见：班级列表 + 班级统计 + 班内榜", async () => {

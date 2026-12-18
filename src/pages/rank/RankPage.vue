@@ -308,7 +308,11 @@ const initialTab = tabFromQuery(route.query?.tab)
 const tab = ref<RankTab>(initialTab)
 let requestedClassId = initialTab === "classes" ? firstQueryValue(route.query?.class) : ""
 
+/** 仅当前导航仍是排行榜时才允许同步/改写 query（KeepAlive 失活后本页 watcher 仍存活） */
+const isRankRoute = (): boolean => route.name === "Rank" || route.path === "/rank"
+
 const replaceQuery = (updates: QueryPatch): void => {
+  if (!isRankRoute()) return
   const query = { ...(route.query ?? {}) } as Record<string, string | null | undefined>
   for (const [key, value] of Object.entries(updates)) {
     if (value === null) delete query[key]
@@ -507,6 +511,7 @@ const fetchClasses = async (): Promise<boolean> => {
 }
 
 const reconcileClassSelection = (): void => {
+  if (!isRankRoute()) return
   if (!classes.value.length) {
     requestedClassId = ""
     if (selectedId.value) selectedId.value = ""
@@ -529,7 +534,7 @@ const reconcileClassSelection = (): void => {
 
 const syncClassList = async (): Promise<boolean> => {
   const ok = await fetchClasses()
-  if (ok && tab.value === "classes") reconcileClassSelection()
+  if (ok && isRankRoute() && tab.value === "classes") reconcileClassSelection()
   return ok
 }
 
@@ -563,7 +568,7 @@ const selectClass = (classId: string): void => {
 const refreshClassesTab = async (): Promise<void> => {
   const before = selectedId.value
   const ok = await syncClassList()
-  if (!ok || tab.value !== "classes" || !selectedId.value) return
+  if (!ok || !isRankRoute() || tab.value !== "classes" || !selectedId.value) return
   // 选中项变了由 watch(selectedId) 触发加载；没变则手动刷新统计与班内榜
   if (selectedId.value === before) {
     void loadStats(selectedId.value)
@@ -593,8 +598,16 @@ const switchTab = (next: RankTab): void => {
 
 // 外部 query 变化（深链、前进后退、同路由 KeepAlive 复用）：同步页签与班级选择
 watch(
-  () => [firstQueryValue(route.query?.tab), firstQueryValue(route.query?.class)] as const,
-  ([rawTab, rawClass]) => {
+  () =>
+    [
+      route.name,
+      route.path,
+      firstQueryValue(route.query?.tab),
+      firstQueryValue(route.query?.class),
+    ] as const,
+  ([routeName, routePath, rawTab, rawClass]) => {
+    // 缓存的 RankPage 在目的页（/contests?tab=… 等）仍会收到路由变化：不得动目的页 query
+    if (routeName !== "Rank" && routePath !== "/rank") return
     if (rawTab !== "classes") {
       if (tab.value !== "ranking") tab.value = "ranking"
       const query = route.query ?? {}
@@ -613,7 +626,7 @@ watch(
 )
 
 const normalizeRankingQuery = (): void => {
-  if (tab.value !== "ranking") return
+  if (!isRankRoute() || tab.value !== "ranking") return
   const query = route.query ?? {}
   if (!("tab" in query) && !("class" in query)) return
   replaceQuery({

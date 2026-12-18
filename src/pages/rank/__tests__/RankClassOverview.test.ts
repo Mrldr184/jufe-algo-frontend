@@ -13,6 +13,8 @@ import { teamsPage } from "@/test/msw/teamHandlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
 interface MockRoute {
+  name: string
+  path: string
   query: Record<string, unknown>
 }
 
@@ -166,7 +168,7 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     setActivePinia(createPinia())
     seed()
     log = newLog()
-    routerMock.route = reactive<MockRoute>({ query: {} })
+    routerMock.route = reactive<MockRoute>({ name: "Rank", path: "/rank", query: {} })
     routerMock.replace.mockReset()
     routerMock.replace.mockImplementation(async (to: { query?: Record<string, unknown> }) => {
       if (to?.query) routerMock.route!.query = { ...to.query }
