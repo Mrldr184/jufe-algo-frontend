@@ -315,15 +315,10 @@ export const routes: RouteRecordRaw[] = [
     redirect: "/bulletins/new",
   },
 
-  /* ---- 全组状态（P30，staff） ---- */
+  /* ---- 全组状态已并入排行榜「班级总览」：旧路径公开 redirect（不挂组件） ---- */
   {
     path: "/coach/overview",
-    name: "CoachOverview",
-    component: () => import("@/pages/coach-overview/CoachOverviewPage.vue"),
-    meta: {
-      requiresRole: "staff",
-      title: "全组状态",
-    },
+    redirect: { path: "/rank", query: { tab: "classes" } },
   },
 
   /* ---- 后台（《页面与路由》 A01~A11，统一 /dashboard/*；全部仅管理员） ---- */

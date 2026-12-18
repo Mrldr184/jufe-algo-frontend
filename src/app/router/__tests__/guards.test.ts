@@ -422,6 +422,45 @@ describe("内容编排 staff 守卫与后台审计（W5）", () => {
   })
 })
 
+describe("全组状态并入公开排行榜「班级总览」", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it("所有登录角色访问 /coach/overview → /rank?tab=classes（不再要求 staff）", async () => {
+    for (const role of ["STUDENT", "ASSISTANT", "TEACHER", "ADMIN"]) {
+      setActivePinia(createPinia())
+      mockSession(role)
+      const router = buildRouter()
+      await router.push("/coach/overview")
+      expect(router.currentRoute.value.name, role).toBe("Rank")
+      expect(router.currentRoute.value.path, role).toBe("/rank")
+      expect(router.currentRoute.value.query.tab, role).toBe("classes")
+    }
+  })
+
+  it("未登录访问 /coach/overview → 登录页，redirect 指向合并后的公开路径", async () => {
+    const router = buildRouter()
+    await router.push("/coach/overview")
+    expect(router.currentRoute.value.name).toBe("Login")
+    expect(router.currentRoute.value.query.redirect).toBe("/rank?tab=classes")
+  })
+
+  it("学生访问 /rank 与 /rank?tab=classes 放行", async () => {
+    mockSession("STUDENT")
+    const plain = buildRouter()
+    await plain.push("/rank")
+    expect(plain.currentRoute.value.name).toBe("Rank")
+
+    setActivePinia(createPinia())
+    mockSession("STUDENT")
+    const overview = buildRouter()
+    await overview.push("/rank?tab=classes")
+    expect(overview.currentRoute.value.name).toBe("Rank")
+    expect(overview.currentRoute.value.query.tab).toBe("classes")
+  })
+})
+
 describe("后台「用户与名单」合并路由", () => {
   beforeEach(() => {
     setActivePinia(createPinia())

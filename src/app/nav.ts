@@ -89,7 +89,6 @@ export const NAV_SECTIONS: NavSection[] = [
     role: "staff",
     defaultOpen: true,
     items: [
-      { key: "coach-overview", label: "全组状态", route: "/coach/overview" },
       { key: "culture-review", label: "文化审核", route: "/culture/review" },
       { key: "bulletin-new", label: "发布公告", route: "/bulletins/new" },
     ],

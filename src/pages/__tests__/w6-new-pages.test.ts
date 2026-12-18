@@ -20,6 +20,7 @@ import {
   PLATFORM_STATS,
 } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
+import { teamsPage } from "@/test/msw/teamHandlers"
 
 const routerState = vi.hoisted(() => ({
   push: vi.fn(),
@@ -45,7 +46,7 @@ vi.mock("vue-router", async (importOriginal) => {
 import TrainingPage from "@/pages/training/TrainingPage.vue"
 import UserProfilePage from "@/pages/user-profile/UserProfilePage.vue"
 import MySubmissionsPage from "@/pages/me/submissions/MySubmissionsPage.vue"
-import CoachOverviewPage from "@/pages/coach-overview/CoachOverviewPage.vue"
+import RankPage from "@/pages/rank/RankPage.vue"
 import AdminHomePage from "@/pages/admin/home/AdminHomePage.vue"
 import AdminSystemPage from "@/pages/admin/system/AdminSystemPage.vue"
 import AdminCulturePage from "@/pages/admin/culture/AdminCulturePage.vue"
@@ -448,12 +449,19 @@ describe("P10 我的提交 /me/submissions", () => {
   })
 })
 
-describe("P30 全组状态 /coach/overview", () => {
-  beforeEach(() => setActivePinia(createPinia()))
+describe("P30 班级总览（并入公开排行榜 /rank?tab=classes）", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    routerState.query = { tab: "classes" }
+  })
 
-  it("成功：班级列表 + 班级统计 + 班内榜", async () => {
-    seed("TEACHER")
+  it("学生可见：班级列表 + 班级统计 + 班内榜", async () => {
+    seed("STUDENT")
     server.use(
+      http.get("/api/users/:id", () =>
+        HttpResponse.json({ ...USER_DETAIL, admin_class: null, elective_class: null }),
+      ),
+      http.get("/api/teams", () => HttpResponse.json(teamsPage([]))),
       http.get("/api/classes", () =>
         HttpResponse.json({ items: [CLASS], ...PAGE_LINKS("/api/classes") }),
       ),
@@ -469,23 +477,41 @@ describe("P30 全组状态 /coach/overview", () => {
         }),
       ),
     )
-    const wrapper = mountPage(CoachOverviewPage)
+    const wrapper = mountPage(RankPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
+    expect(wrapper.find('[data-testid="rank-tab-classes"]').attributes("aria-selected")).toBe(
+      "true",
+    )
     expect(wrapper.find('[data-testid="coach-class-list"]').exists()).toBe(true)
     await vi.waitFor(() => expect(wrapper.text()).toContain("435.8"))
     expect(wrapper.find('[data-testid="coach-class-ranking"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
-  it("无权限：班级列表 403 → NoPermission", async () => {
+  it("班级列表 403：班级总览局部 NoPermission，排行榜主榜仍可用", async () => {
     seed()
     server.use(
+      http.get("/api/users/:id", () =>
+        HttpResponse.json({ ...USER_DETAIL, admin_class: null, elective_class: null }),
+      ),
+      http.get("/api/teams", () => HttpResponse.json(teamsPage([]))),
+      http.get("/api/rankings", () =>
+        HttpResponse.json({
+          items: [],
+          scope: "GLOBAL",
+          period: "CAREER",
+          generated_at: "2026-12-09T01:30:00Z",
+          expires_at: "2026-12-09T02:30:00Z",
+          ...PAGE_LINKS("/api/rankings"),
+        }),
+      ),
       http.get("/api/classes", () => problemResponse(403, "PERMISSION_DENIED", "非 staff")),
     )
-    const wrapper = mountPage(CoachOverviewPage)
+    const wrapper = mountPage(RankPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
     )
+    expect(wrapper.find('[data-testid="coach-class-list"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

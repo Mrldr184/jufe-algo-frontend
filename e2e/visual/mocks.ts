@@ -70,6 +70,13 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byTestId("rank-refresh"),
   },
   {
+    name: "rank-classes",
+    path: "/rank?tab=classes",
+    session: "student",
+    note: "班级总览（公开）：班级列表 + 班级统计 KPI + 班内榜",
+    landmark: byTestId("rank-tab-classes"),
+  },
+  {
     name: "class-detail",
     path: "/classes/" + MOCK_IDS.classId,
     session: "student",
@@ -194,13 +201,6 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "插件安装说明：版本/协议 + 步骤 + 隐私边界",
     landmark: byHeading("插件安装说明"),
-  },
-  {
-    name: "coach-overview",
-    path: "/coach/overview",
-    session: "teacher",
-    note: "全组状态：班级列表 + 班级统计 + 班内榜（staff）",
-    landmark: byHeading("全组状态"),
   },
   {
     name: "task-detail",

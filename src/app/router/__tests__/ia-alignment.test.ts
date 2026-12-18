@@ -177,6 +177,17 @@ describe("路由表自洽", () => {
     expect(record?.redirect).toEqual({ path: "/contests", query: { tab: "calendar" } })
   })
 
+  it("全组状态并入公开排行榜：/coach/overview → /rank?tab=classes，不再挂组件/角色元信息", () => {
+    const record = byPath.get("/coach/overview")
+    expect(record?.redirect).toEqual({ path: "/rank", query: { tab: "classes" } })
+    expect(record?.name).toBeUndefined()
+    expect(record?.component).toBeUndefined()
+    expect(record?.meta).toBeUndefined()
+    const rank = byPath.get("/rank")
+    expect(rank?.name).toBe("Rank")
+    expect(rank?.meta?.requiresRole).toBeUndefined()
+  })
+
   it("已下线页面的旧链接保留 redirect（群发 → 公告、私信 → 主页，不留空白页）", () => {
     expect(byPath.get("/messages/notifications")?.redirect).toBe("/bulletins")
     expect(byPath.get("/broadcasts/new")?.redirect).toBe("/bulletins/new")
@@ -187,7 +198,7 @@ describe("路由表自洽", () => {
   it("导航菜单的每个目标都能 resolve（无死链）", () => {
     const router = createAppRouter(createMemoryHistory())
     const targets = new Set(ALL_ROLES.flatMap((ctx) => navRouteTargets(ctx)))
-    expect(targets.size).toBeGreaterThanOrEqual(30)
+    expect(targets.size).toBeGreaterThanOrEqual(29)
     for (const target of targets) {
       const resolved = router.resolve(target)
       expect(resolved.name, "菜单目标解析失败：" + target).not.toBe("NotFound")
