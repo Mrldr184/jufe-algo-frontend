@@ -66,7 +66,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "culture", label: "文化天地", route: "/culture" },
       { key: "favorites", label: "我的收藏", route: "/me/favorites" },
       { key: "bulletins", label: "公告", route: "/bulletins" },
-      { key: "support", label: "赞助与经费", route: "/support" },
     ],
   },
   {
@@ -113,7 +112,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "admin-system", label: "运维与系统", route: "/dashboard/system" },
       // 《页面与路由》 未列 A12（W3e-06 已实现同步作业页）；作为 J 缺口扩展入口保留，页头已注明。
       { key: "admin-sync-jobs", label: "同步作业", route: "/dashboard/sync-jobs" },
-      { key: "admin-foundation", label: "枫零基金", route: "/dashboard/foundation" },
     ],
   },
   {

@@ -130,33 +130,6 @@ describe("群发与私信已下线", () => {
   })
 })
 
-describe("枫零基金入口（赞助与经费 / 后台台账）", () => {
-  it("「赞助与经费」登记在社区与内容分组，登录后才可见", () => {
-    // 「社区与内容」= key "community"；只断分组归属与相对位置，不锁整组顺序
-    const community = NAV_SECTIONS.find((section) => section.key === "community")
-    const index = community?.items.findIndex((item) => item.route === "/support") ?? -1
-    const cultureIndex = community?.items.findIndex((item) => item.route === "/culture") ?? -1
-    expect(index, "/support 未登记在社区与内容分组").toBeGreaterThanOrEqual(0)
-    expect(cultureIndex, "/culture 未登记在社区与内容分组").toBeGreaterThanOrEqual(0)
-    expect(index).toBeGreaterThan(cultureIndex)
-    expect(routesOf("guest")).not.toContain("/support")
-    expect(routesOf("STUDENT")).toContain("/support")
-  })
-
-  it("后台「枫零基金」只有管理员可见，且排在后台首页之后", () => {
-    const admin = NAV_SECTIONS.find((section) => section.key === "admin")
-    const index = admin?.items.findIndex((item) => item.route === "/dashboard/foundation") ?? -1
-    const homeIndex = admin?.items.findIndex((item) => item.route === "/dashboard") ?? -1
-    expect(index, "/dashboard/foundation 未登记在后台分组").toBeGreaterThanOrEqual(0)
-    expect(homeIndex, "/dashboard 未登记在后台分组").toBeGreaterThanOrEqual(0)
-    expect(index).toBeGreaterThan(homeIndex)
-    expect(routesOf("ADMIN")).toContain("/dashboard/foundation")
-    for (const role of ["guest", "STUDENT", "ASSISTANT", "TEACHER"] as const) {
-      expect(routesOf(role), role + " 不应看到后台枫零基金").not.toContain("/dashboard/foundation")
-    }
-  })
-})
-
 describe("菜单目标与路由对齐", () => {
   it("比赛赛历已并入比赛页：侧栏只留「比赛」，不再单列赛历", () => {
     const routes = routesOf("STUDENT")

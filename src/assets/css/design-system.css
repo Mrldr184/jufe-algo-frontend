@@ -776,9 +776,7 @@ select {
   background: var(--bad-soft);
   color: var(--bad);
 }
-/* ---- 色调强调（档位 / 鸣谢墙）：只映射语义色，不写死色值 ----
- * 由低到高：default（次要文字色）→ ok → warn → accent → strong（主文字色，最高档强调）。
- * 不用 bad：bad 是 WA / 危险语义，不能当荣誉色。 */
+/* ---- 语义色调强调：只映射语义色，不写死色值 ---- */
 .tone-default {
   color: var(--ink-2);
 }
