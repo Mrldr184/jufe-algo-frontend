@@ -1500,6 +1500,9 @@ const TASK_DETAIL_MEMBERS = Array.from({ length: 80 }, (_, index) => {
     user_id: userId,
     username: "s" + String(2024001 + index),
     name,
+    // 任务详情视觉路由是教师会话：staff 响应可含学号；部分设为 null 覆盖无学号时不占位
+    student_id:
+      index === 0 || index % 11 === 0 ? null : "22025" + String(index + 1).padStart(5, "0"),
     class_name:
       index % 9 === 0
         ? "计算机科学与技术 2402 班（卓越工程师方向·算法竞赛专项）"

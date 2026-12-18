@@ -1183,7 +1183,7 @@ export interface paths {
      * @description 成员进度：每成员 done/total/percent 与逐题项明细（items，供教师端人工确认矩阵）。
      *     ACTIVE 按当前 targets 实时解析成员（仅 status=ACTIVE 用户）并实时判定；
      *     ARCHIVED 只读归档快照（from_snapshot=true，成员与确认状态冻结）。
-     *     权限：创建者/staff，以及该任务的成员（学生可读自己参与的任务进度；响应不含学号/邮箱）。
+     *     权限：创建者/staff，以及该任务的成员（学生可读自己参与的任务进度）；成员行 student_id 仅 staff 可见，其他调用为 null；不返回邮箱。
      */
     get: operations["getTaskProgress"]
     put?: never
@@ -3907,12 +3907,14 @@ export interface components {
       /** @description 是否存在人工确认（MANUAL 题项有意义）；无人工确认记录为 false，非 MANUAL 题为 null。 */
       checked?: boolean | null
     }
-    /** @description 成员进度行（**不返回学号与邮箱**，《权限与可见性》 公共字段口径）。 */
+    /** @description 成员进度行（仅 staff 调用返回学号，其他调用 student_id 为 null；任何调用都不返回邮箱）。 */
     TaskProgressMember: {
       /** Format: uuid */
       user_id: string
       username: string
       name: string
+      /** @description 10 位学号；仅 staff（助教/教师/管理员）调用返回，其他调用恒为 null。账号已不存在或未绑定学号为 null；归档任务按当前账号补学号，不改归档快照。 */
+      student_id?: string | null
       /** @description 当前行政班名（用于分组展示；无班级为 null）。 */
       class_name?: string | null
       /** @description 当前团队名（用于分组展示；无团队为 null）。 */
@@ -3932,6 +3934,7 @@ export interface components {
      * @description 任务成员进度（GET /api/tasks/{id}/progress）。
      *     ACTIVE 任务按当前 targets 实时解析成员并实时判定；ARCHIVED 任务只读归档快照（from_snapshot=true，
      *     成员、题项完成状态与 checked 全部冻结，《任务》 / R-W4-4）。
+     *     成员行的 student_id 仅 staff（助教/教师/管理员）调用可见；其他调用为 null。
      */
     TaskProgress: {
       /** Format: uuid */

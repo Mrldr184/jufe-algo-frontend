@@ -5,6 +5,7 @@
 export * from "./api"
 export * from "./constants"
 export * from "./datetime"
+export * from "./progress"
 export * from "./validation"
 export * from "./paste"
 export * from "./badge"
