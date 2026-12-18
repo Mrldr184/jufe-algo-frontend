@@ -367,7 +367,7 @@ const orgText = (member: TaskProgressMember): string => {
 .member-cell {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
   max-width: 220px;
 }

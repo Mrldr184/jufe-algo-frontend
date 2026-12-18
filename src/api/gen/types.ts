@@ -335,7 +335,7 @@ export interface paths {
     }
     /**
      * 班级列表
-     * @description 分页列出班级，可按 type/status 过滤（缺省只返回 ACTIVE）；学生不读列表（走统计接口）。
+     * @description 分页列出班级，可按 type/status 过滤（缺省只返回 ACTIVE）；任意登录用户可读（公开总览的班级目录）；详情与成员仍仅 staff。
      */
     get: operations["getClasses"]
     put?: never
