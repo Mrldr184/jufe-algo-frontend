@@ -11,16 +11,14 @@
  * - nav.ts 的每个菜单目标都能 resolve。
  */
 import { describe, expect, it } from "vitest"
-import { createMemoryHistory, type RouteRecordRaw } from "vue-router"
+import { createMemoryHistory, type RouteLocationNormalized, type RouteRecordRaw } from "vue-router"
 import { createAppRouter, routes } from "@/app/router"
 import { navRouteTargets, type NavContext } from "@/app/nav"
 
 /** 旧后台路径 → 新路径（W6-01b：保留 redirect，避免死链） */
 const LEGACY_REDIRECTS: { from: string; to: string }[] = [
   { from: "/admin", to: "/dashboard" },
-  { from: "/admin/users", to: "/dashboard/users" },
   { from: "/admin/teachers", to: "/dashboard/teachers" },
-  { from: "/admin/roster", to: "/dashboard/roster" },
   { from: "/admin/classes", to: "/dashboard/classes" },
   { from: "/admin/teams", to: "/dashboard/teams" },
   { from: "/admin/tasks", to: "/dashboard/tasks" },
@@ -111,8 +109,66 @@ describe("路由表自洽", () => {
       const target = String(record?.redirect)
       expect(target.startsWith(legacy.to.split("?")[0]), legacy.from + " → " + target).toBe(true)
     }
-    expect(byPath.get("/admin/roster/:batchId")?.redirect).toBe("/dashboard/roster")
-    expect(byPath.get("/dashboard/roster/:batchId")?.redirect).toBe("/dashboard/roster")
+  })
+
+  it("统一后台页 /dashboard/users-roster 为管理员命名路由", () => {
+    const record = byPath.get("/dashboard/users-roster")
+    expect(record?.name).toBe("AdminUsersRoster")
+    expect(record?.meta?.requiresRole).toBe("admin")
+    expect(record?.meta?.title).toBe("用户与名单")
+  })
+
+  it("旧用户/名单路径重定向到统一页对应页签，用户路径丢弃旧 query", () => {
+    const targetOf = (from: string, query: Record<string, string> = {}) => {
+      const record = byPath.get(from)
+      const redirect = record?.redirect
+      expect(redirect, from + " 缺少 redirect").toBeTruthy()
+      if (typeof redirect !== "function") return redirect
+      return redirect({ fullPath: from, path: from, query, hash: "" } as RouteLocationNormalized)
+    }
+    expect(targetOf("/dashboard/users", { tab: "students", role: "ADMIN" })).toEqual({
+      path: "/dashboard/users-roster",
+      query: { tab: "users" },
+    })
+    expect(targetOf("/admin/users", { keyword: "x" })).toEqual({
+      path: "/dashboard/users-roster",
+      query: { tab: "users" },
+    })
+    expect(targetOf("/dashboard/roster", { tab: "students", status: "FAILED" })).toEqual({
+      path: "/dashboard/users-roster",
+      query: { tab: "students" },
+      hash: "",
+    })
+    expect(targetOf("/dashboard/roster", { status: "FAILED" })).toEqual({
+      path: "/dashboard/users-roster",
+      query: { tab: "import", status: "FAILED" },
+      hash: "",
+    })
+    expect(targetOf("/dashboard/roster", { status: "SUCCEEDED" })).toEqual({
+      path: "/dashboard/users-roster",
+      query: { tab: "import", status: "SUCCEEDED" },
+      hash: "",
+    })
+    expect(targetOf("/dashboard/roster", { status: "OTHER", tab: "other" })).toEqual({
+      path: "/dashboard/users-roster",
+      query: { tab: "import" },
+      hash: "",
+    })
+    expect(targetOf("/dashboard/roster/:batchId", { status: "FAILED" })).toEqual({
+      path: "/dashboard/users-roster",
+      query: { tab: "import", status: "FAILED" },
+      hash: "",
+    })
+    expect(targetOf("/admin/roster", {})).toEqual({
+      path: "/dashboard/users-roster",
+      query: { tab: "import" },
+      hash: "",
+    })
+    expect(targetOf("/admin/roster/:batchId", { status: "SUCCEEDED" })).toEqual({
+      path: "/dashboard/users-roster",
+      query: { tab: "import", status: "SUCCEEDED" },
+      hash: "",
+    })
   })
 
   it("已合并的页面保留永久 redirect（比赛赛历 → 比赛页赛历 tab）", () => {
@@ -131,7 +187,7 @@ describe("路由表自洽", () => {
   it("导航菜单的每个目标都能 resolve（无死链）", () => {
     const router = createAppRouter(createMemoryHistory())
     const targets = new Set(ALL_ROLES.flatMap((ctx) => navRouteTargets(ctx)))
-    expect(targets.size).toBeGreaterThan(30)
+    expect(targets.size).toBeGreaterThanOrEqual(30)
     for (const target of targets) {
       const resolved = router.resolve(target)
       expect(resolved.name, "菜单目标解析失败：" + target).not.toBe("NotFound")

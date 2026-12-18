@@ -112,11 +112,11 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byTestId("oj-refresh"),
   },
   {
-    name: "admin-users",
-    path: "/dashboard/users",
+    name: "admin-users-roster",
+    path: "/dashboard/users-roster",
     session: "admin",
-    note: "后台用户表（12 行、角色/状态）· 无邮箱/学号/行政班列",
-    landmark: byHeading("用户管理"),
+    note: "用户与名单 · 用户管理：用户表（12 行、角色/状态）+ 筛选",
+    landmark: byTestId("filter-role-select"),
   },
   {
     name: "admin-teachers",
@@ -126,11 +126,18 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byHeading("教师账号"),
   },
   {
-    name: "admin-roster",
-    path: "/dashboard/roster",
+    name: "admin-users-roster-import",
+    path: "/dashboard/users-roster?tab=import",
     session: "admin",
-    note: "名单导入卡 + 本次导入计数 + 导入日志表",
-    landmark: byHeading("名单管理"),
+    note: "用户与名单 · 导入名单：上传卡 + 导入日志表",
+    landmark: byTestId("roster-log-list"),
+  },
+  {
+    name: "admin-users-roster-students",
+    path: "/dashboard/users-roster?tab=students",
+    session: "admin",
+    note: "用户与名单 · 学生名单：筛选 + 名单表",
+    landmark: byTestId("roster-student-table"),
   },
   {
     name: "admin-classes",

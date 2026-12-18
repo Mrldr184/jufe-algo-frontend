@@ -517,6 +517,35 @@ describe("A01 后台首页 /dashboard", () => {
     wrapper.unmount()
   })
 
+  it("快捷入口合并为「用户与名单」；失败导入直达导入页签并保留 FAILED 筛选", async () => {
+    seed("ADMIN")
+    routerState.push.mockClear()
+    server.use(
+      http.get("/api/culture/articles", () =>
+        HttpResponse.json({ items: [], ...PAGE_LINKS("/api/culture/articles") }),
+      ),
+      http.get("/api/roster-imports", () =>
+        HttpResponse.json({ items: [], ...PAGE_LINKS("/api/roster-imports") }),
+      ),
+    )
+    const wrapper = mountPage(AdminHomePage)
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="admin-home-pending-count"]').exists()).toBe(true),
+    )
+    const shortcuts = wrapper.get('[data-testid="admin-home-shortcuts"]')
+    expect(shortcuts.findAll("button")).toHaveLength(7)
+    expect(shortcuts.text()).not.toContain("用户管理")
+    expect(shortcuts.text()).not.toContain("名单导入")
+    await wrapper.get('[data-testid="admin-home-users-roster-link"]').trigger("click")
+    expect(routerState.push).toHaveBeenLastCalledWith("/dashboard/users-roster")
+    await wrapper.get('[data-testid="admin-home-failed-link"]').trigger("click")
+    expect(routerState.push).toHaveBeenLastCalledWith({
+      path: "/dashboard/users-roster",
+      query: { tab: "import", status: "FAILED" },
+    })
+    wrapper.unmount()
+  })
+
   it("无权限：任一接口 403 → NoPermission", async () => {
     seed()
     server.use(

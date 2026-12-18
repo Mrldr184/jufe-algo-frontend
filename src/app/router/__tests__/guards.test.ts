@@ -110,7 +110,7 @@ describe("初始密码强制改密守卫（W2-17）", () => {
     mockSession("ADMIN")
     const router = buildRouter()
     await router.push("/admin/users")
-    expect(router.currentRoute.value.name).toBe("AdminUsers")
+    expect(router.currentRoute.value.name).toBe("AdminUsersRoster")
   })
 })
 
@@ -215,7 +215,7 @@ describe("路由守卫（F03）", () => {
     mockSession("ADMIN")
     const router = buildRouter()
     await router.push("/admin/users")
-    expect(router.currentRoute.value.name).toBe("AdminUsers")
+    expect(router.currentRoute.value.name).toBe("AdminUsersRoster")
   })
 
   it("发布公告 staff 守卫：学生 403，教师放行；学生仍可投稿 /culture/new", async () => {
@@ -419,5 +419,94 @@ describe("内容编排 staff 守卫与后台审计（W5）", () => {
     await configRouter.push("/admin/system-configs")
     expect(configRouter.currentRoute.value.name).toBe("AdminSystem")
     expect(configRouter.currentRoute.value.query.tab).toBe("config")
+  })
+})
+
+describe("后台「用户与名单」合并路由", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it("管理员直链 /dashboard/users-roster → AdminUsersRoster", async () => {
+    mockSession("ADMIN")
+    const router = buildRouter()
+    await router.push("/dashboard/users-roster")
+    expect(router.currentRoute.value.name).toBe("AdminUsersRoster")
+    expect(router.currentRoute.value.meta.title).toBe("用户与名单")
+  })
+
+  it("非管理员访问统一页与旧名单深链 → /403（后台只放管理员）", async () => {
+    for (const role of ["STUDENT", "TEACHER", "ASSISTANT"]) {
+      for (const path of [
+        "/dashboard/users-roster",
+        "/dashboard/roster?status=FAILED",
+        "/admin/users",
+      ]) {
+        setActivePinia(createPinia())
+        mockSession(role)
+        const router = buildRouter()
+        await router.push(path)
+        expect(router.currentRoute.value.name, role + " " + path).toBe("Forbidden")
+        expect(router.currentRoute.value.query.reason).toBe("admin")
+      }
+    }
+  })
+
+  it("旧 /dashboard/users 与 /admin/users → 用户管理页签，丢弃旧 query", async () => {
+    mockSession("ADMIN")
+    for (const from of [
+      "/dashboard/users",
+      "/dashboard/users?role=ADMIN&keyword=x",
+      "/admin/users",
+    ]) {
+      setActivePinia(createPinia())
+      const router = buildRouter()
+      await router.push(from)
+      expect(router.currentRoute.value.name, from).toBe("AdminUsersRoster")
+      expect(router.currentRoute.value.path, from).toBe("/dashboard/users-roster")
+      expect(router.currentRoute.value.query.tab, from).toBe("users")
+      expect(router.currentRoute.value.query.role, from).toBeUndefined()
+      expect(router.currentRoute.value.query.keyword, from).toBeUndefined()
+    }
+  })
+
+  it("旧 /dashboard/roster 与 /admin/roster* → 对应页签并保留合法 status，忽略 batchId 与非法值", async () => {
+    mockSession("ADMIN")
+    const cases: Array<{
+      from: string
+      tab: string
+      status?: string
+    }> = [
+      { from: "/dashboard/roster", tab: "import" },
+      { from: "/dashboard/roster?status=FAILED", tab: "import", status: "FAILED" },
+      { from: "/dashboard/roster?status=SUCCEEDED", tab: "import", status: "SUCCEEDED" },
+      { from: "/dashboard/roster?status=UNKNOWN", tab: "import" },
+      { from: "/dashboard/roster?tab=students", tab: "students" },
+      { from: "/dashboard/roster?tab=students&status=FAILED", tab: "students" },
+      { from: "/dashboard/roster?tab=import&status=FAILED", tab: "import", status: "FAILED" },
+      { from: "/dashboard/roster/batch-123", tab: "import" },
+      { from: "/dashboard/roster/batch-123?status=FAILED", tab: "import", status: "FAILED" },
+      { from: "/admin/roster", tab: "import" },
+      { from: "/admin/roster?status=SUCCEEDED", tab: "import", status: "SUCCEEDED" },
+      { from: "/admin/roster/batch-123", tab: "import" },
+    ]
+    for (const item of cases) {
+      setActivePinia(createPinia())
+      const router = buildRouter()
+      await router.push(item.from)
+      expect(router.currentRoute.value.name, item.from).toBe("AdminUsersRoster")
+      expect(router.currentRoute.value.path, item.from).toBe("/dashboard/users-roster")
+      expect(router.currentRoute.value.query.tab, item.from).toBe(item.tab)
+      expect(router.currentRoute.value.query.status, item.from).toBe(item.status)
+    }
+  })
+
+  it("未登录访问旧名单深链 → 先合并到统一页再跳登录并带最终 redirect", async () => {
+    const router = buildRouter()
+    await router.push("/dashboard/roster?status=FAILED")
+    expect(router.currentRoute.value.name).toBe("Login")
+    expect(router.currentRoute.value.query.redirect).toBe(
+      "/dashboard/users-roster?tab=import&status=FAILED",
+    )
   })
 })

@@ -8,7 +8,14 @@
  * - 不满足 → /403（显式页，不静默回首页）；未登录 → /login?redirect=<站内路径>。
  * - 全部页面都用动态 import 懒加载；菜单唯一来源是 src/app/nav.ts。
  */
-import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from "vue-router"
+import {
+  createRouter,
+  createWebHistory,
+  type RouteLocation,
+  type RouteLocationRaw,
+  type RouteRecordRaw,
+  type RouterHistory,
+} from "vue-router"
 import {
   useAuthStore,
   safeRedirect,
@@ -27,6 +34,28 @@ declare module "vue-router" {
     title?: string
   }
 }
+
+const firstQueryValue = (value: unknown): string => {
+  const raw = Array.isArray(value) ? value[0] : value
+  return typeof raw === "string" ? raw : ""
+}
+
+/** 旧名单路径 → 统一页：学生名单页签优先；否则落导入日志并保留合法 status */
+const legacyRosterRedirect = (to: RouteLocation): RouteLocationRaw => {
+  if (firstQueryValue(to.query.tab) === "students") {
+    return { path: "/dashboard/users-roster", query: { tab: "students" }, hash: to.hash }
+  }
+  const status = firstQueryValue(to.query.status)
+  const query: Record<string, string> = { tab: "import" }
+  if (status === "FAILED" || status === "SUCCEEDED") query.status = status
+  return { path: "/dashboard/users-roster", query, hash: to.hash }
+}
+
+/** 旧用户路径 → 用户管理页签（旧页不读 query，全部丢弃） */
+const legacyUsersRedirect = (): RouteLocationRaw => ({
+  path: "/dashboard/users-roster",
+  query: { tab: "users" },
+})
 
 /** 页面按目录懒加载（pages 下每个目录一个路由级页面） */
 export const routes: RouteRecordRaw[] = [
@@ -305,10 +334,15 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresRole: "admin", title: "后台首页" },
   },
   {
+    path: "/dashboard/users-roster",
+    name: "AdminUsersRoster",
+    component: () => import("@/pages/admin/users-roster/AdminUsersRosterPage.vue"),
+    meta: { requiresRole: "admin", title: "用户与名单" },
+  },
+  {
     path: "/dashboard/users",
-    name: "AdminUsers",
-    component: () => import("@/pages/admin/users/AdminUsersPage.vue"),
-    meta: { requiresRole: "admin", title: "用户管理" },
+    redirect: legacyUsersRedirect,
+    meta: { requiresRole: "admin", title: "用户与名单" },
   },
   {
     path: "/dashboard/teachers",
@@ -318,15 +352,14 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     path: "/dashboard/roster",
-    name: "AdminRoster",
-    component: () => import("@/pages/admin/roster/AdminRosterPage.vue"),
-    meta: { requiresRole: "admin", title: "名单管理" },
+    redirect: legacyRosterRedirect,
+    meta: { requiresRole: "admin", title: "用户与名单" },
   },
   {
-    // 旧导入详情深链不再有页面；永久跳到名单导入列表，避免 404
+    // 旧导入详情深链不再有页面；永久跳到统一页的导入日志，避免 404
     path: "/dashboard/roster/:batchId",
-    redirect: "/dashboard/roster",
-    meta: { requiresRole: "admin", title: "名单管理" },
+    redirect: legacyRosterRedirect,
+    meta: { requiresRole: "admin", title: "用户与名单" },
   },
   {
     path: "/dashboard/classes",
@@ -382,10 +415,10 @@ export const routes: RouteRecordRaw[] = [
 
   /* ---- 旧 /admin/* 兼容：永久 redirect 到 /dashboard/*，避免死链 ---- */
   { path: "/admin", redirect: "/dashboard" },
-  { path: "/admin/users", redirect: "/dashboard/users" },
+  { path: "/admin/users", redirect: legacyUsersRedirect },
   { path: "/admin/teachers", redirect: "/dashboard/teachers" },
-  { path: "/admin/roster", redirect: "/dashboard/roster" },
-  { path: "/admin/roster/:batchId", redirect: "/dashboard/roster" },
+  { path: "/admin/roster", redirect: legacyRosterRedirect },
+  { path: "/admin/roster/:batchId", redirect: legacyRosterRedirect },
   { path: "/admin/classes", redirect: "/dashboard/classes" },
   { path: "/admin/teams", redirect: "/dashboard/teams" },
   { path: "/admin/tasks", redirect: "/dashboard/tasks" },

@@ -6,7 +6,7 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
-import AdminUsersPage from "@/pages/admin/users/AdminUsersPage.vue"
+import AdminUsersPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import AdminTeachersPage from "@/pages/admin/teachers/AdminTeachersPage.vue"
 import { ADMIN_USER_ROW, SESSION_PAYLOAD, usersPage } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
@@ -17,6 +17,7 @@ vi.mock("vue-router", async (importOriginal) => {
     ...actual,
     RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
     useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+    useRoute: () => ({ query: {} }),
   }
 })
 
