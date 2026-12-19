@@ -84,6 +84,26 @@ describe("后台 requiresRole=admin（W6：统一 /dashboard/*）", () => {
     expect(router.currentRoute.value.name).toBe("Forbidden")
     expect(router.currentRoute.value.query.reason).toBe("admin")
   })
+
+  it("管理员访问 /dashboard/reports 放行并保留 query", async () => {
+    mockSession("ADMIN")
+    const router = buildRouter()
+    await router.push("/dashboard/reports?period=MONTH&anchor=2026-12-14")
+    expect(router.currentRoute.value.name).toBe("AdminReports")
+    expect(router.currentRoute.value.path).toBe("/dashboard/reports")
+    expect(router.currentRoute.value.query).toEqual({ period: "MONTH", anchor: "2026-12-14" })
+  })
+
+  it("非管理员访问 /dashboard/reports → /403（不扩大权限）", async () => {
+    for (const role of ["STUDENT", "ASSISTANT", "TEACHER"] as const) {
+      setActivePinia(createPinia())
+      mockSession(role)
+      const router = buildRouter()
+      await router.push("/dashboard/reports")
+      expect(router.currentRoute.value.name).toBe("Forbidden")
+      expect(router.currentRoute.value.query.reason).toBe("admin")
+    }
+  })
 })
 
 describe("初始密码强制改密守卫（W2-17）", () => {

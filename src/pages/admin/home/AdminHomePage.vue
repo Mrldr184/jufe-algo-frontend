@@ -91,6 +91,12 @@
           <div class="card-t">快捷入口</div>
         </div>
         <div class="card-b shortcuts">
+          <AppButton size="sm" data-testid="admin-home-report-week" @click="goReport('WEEK')">
+            本周周报
+          </AppButton>
+          <AppButton size="sm" data-testid="admin-home-report-month" @click="goReport('MONTH')">
+            本月月报
+          </AppButton>
           <AppButton
             size="sm"
             data-testid="admin-home-users-roster-link"
@@ -193,6 +199,9 @@ const goRoster = (): void => {
     path: "/dashboard/users-roster",
     query: { tab: "import", status: "FAILED" },
   })
+}
+const goReport = (period: "WEEK" | "MONTH"): void => {
+  void router.push({ path: "/dashboard/reports", query: { period } })
 }
 
 onMounted(() => {

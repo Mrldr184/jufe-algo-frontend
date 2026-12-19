@@ -329,6 +329,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresRole: "admin", title: "后台首页" },
   },
   {
+    path: "/dashboard/reports",
+    name: "AdminReports",
+    component: () => import("@/pages/admin/reports/AdminReportsPage.vue"),
+    meta: { requiresRole: "admin", title: "周报与月报" },
+  },
+  {
     path: "/dashboard/users-roster",
     name: "AdminUsersRoster",
     component: () => import("@/pages/admin/users-roster/AdminUsersRosterPage.vue"),

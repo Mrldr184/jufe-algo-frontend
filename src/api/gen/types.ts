@@ -2308,6 +2308,32 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/admin/period-reports": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 周期报告（管理员周报 / 月报）
+     * @description 管理员按需生成的周期报告（周报 / 月报）。只读、无副作用；重复请求只有 generated_at 与 window_end 不同。
+     *     周期按 Asia/Shanghai 切分：WEEK=周一 00:00 起 7 天；MONTH=自然月。窗口为半开 [starts_at, ends_at)；
+     *     未结束周期的实际取数截止为 window_end=min(generated_at, ends_at)，is_complete=false，比较窗口为上期同样已过时长
+     *     （comparison.basis=PREVIOUS_SAME_SPAN）。成员范围与榜单一致（ACTIVE、未删、非 TEACHER、非测试号），
+     *     含零活跃成员；力扣没有提交流水，不参与时间窗指标（见各 section note 与 leetcode_snapshots）。
+     *     sections 顺序即展示顺序；kind 决定携带的字段：METRICS→metrics；BARS→bars；SERIES→series；TABLE→columns+rows。
+     *     status=EMPTY 时对应数组省略，note 给原因。数字由后端唯一计算，客户端不得二次计算。
+     */
+    get: operations["getPeriodReport"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -5087,6 +5113,149 @@ export interface components {
        *     本快照 `status=degraded`。读写分离：探测只在同步管线里发生，本接口只读存库状态。
        */
       sources?: components["schemas"]["AdminSystemHealthSource"][]
+    }
+    /**
+     * @description 周期报告种类（WEEK=自然周、MONTH=自然月；边界 Asia/Shanghai）。
+     * @example WEEK
+     * @enum {string}
+     */
+    PeriodReportKind: "WEEK" | "MONTH"
+    /**
+     * @description 比较窗口口径。PREVIOUS_PERIOD=上一完整周期（本期已结束）；PREVIOUS_SAME_SPAN=上期同样已过时长（本期未结束）。
+     * @example PREVIOUS_SAME_SPAN
+     * @enum {string}
+     */
+    ReportComparisonBasis: "PREVIOUS_PERIOD" | "PREVIOUS_SAME_SPAN"
+    PeriodReportComparison: {
+      basis: components["schemas"]["ReportComparisonBasis"]
+      /** Format: date-time */
+      starts_at: string
+      /**
+       * Format: date-time
+       * @description 上一周期理论止（= 本周期起）。
+       */
+      ends_at: string
+      /**
+       * Format: date-time
+       * @description 比较窗口实际止（不含）；PREVIOUS_PERIOD 时等于 ends_at。
+       */
+      window_end: string
+    }
+    PeriodReportScope: {
+      /** @description 可统计成员数（榜单资格）。 */
+      eligible_members: number
+      /** @description 窗口内 >=1 条提交的可统计成员数。 */
+      active_members: number
+      /** @description 不参与任何时间窗指标的平台（当前固定 LEETCODE）。 */
+      excluded_platforms: components["schemas"]["Platform"][]
+    }
+    /**
+     * @description section 的数据形状。METRICS=指标卡；BARS=计数条；SERIES=日序列；TABLE=表格。
+     * @example METRICS
+     * @enum {string}
+     */
+    ReportSectionKind: "METRICS" | "BARS" | "SERIES" | "TABLE"
+    /**
+     * @description OK=有数据；EMPTY=窗口内无合格记录（对应数组省略，note 必有原因）。
+     * @example OK
+     * @enum {string}
+     */
+    ReportSectionStatus: "OK" | "EMPTY"
+    /**
+     * @description COUNT=整数计数；PERCENT=百分比（0-100，1 位小数）；DECIMAL=1 位小数均值。
+     * @example COUNT
+     * @enum {string}
+     */
+    ReportMetricUnit: "COUNT" | "PERCENT" | "DECIMAL"
+    ReportMetric: {
+      key: string
+      label: string
+      /** @description null=分母为 0/不可计算，不是 0。 */
+      value: number | null
+      unit: components["schemas"]["ReportMetricUnit"]
+      previous: number | null
+      /** @description current-previous；PERCENT 时为百分点。 */
+      delta_absolute: number | null
+      /** @description 仅 COUNT/DECIMAL 且 previous != 0：相对变化百分比；否则 null。 */
+      delta_percent: number | null
+    }
+    ReportBar: {
+      key: string
+      label: string
+      value: number
+      /** @description value/本 section 总量*100（1 位小数）；总量 0 时 null。 */
+      share: number | null
+      detail: string | null
+    }
+    ReportSeriesPoint: {
+      /** Format: date */
+      date: string
+      submits: number
+      ac_submits: number
+      active_users: number
+      solved_pairs: number
+    }
+    /**
+     * @description 表格列对齐；RIGHT 用于数值/时间列。
+     * @example RIGHT
+     * @enum {string}
+     */
+    ReportColumnAlign: "LEFT" | "RIGHT"
+    ReportTableColumn: {
+      key: string
+      label: string
+      align: components["schemas"]["ReportColumnAlign"]
+    }
+    ReportTableRow: {
+      /** @description 长度必须等于 columns 长度；null 单元格前端显示 —。 */
+      cells: (string | null)[]
+    }
+    PeriodReportSection: {
+      key: string
+      title: string
+      kind: components["schemas"]["ReportSectionKind"]
+      status: components["schemas"]["ReportSectionStatus"]
+      note: string | null
+      metrics?: components["schemas"]["ReportMetric"][]
+      bars?: components["schemas"]["ReportBar"][]
+      series?: components["schemas"]["ReportSeriesPoint"][]
+      columns?: components["schemas"]["ReportTableColumn"][]
+      rows?: components["schemas"]["ReportTableRow"][]
+    }
+    PeriodReport: {
+      period: components["schemas"]["PeriodReportKind"]
+      /**
+       * Format: date
+       * @description 归一后的周期起始日（Asia/Shanghai，YYYY-MM-DD）。
+       */
+      anchor_date: string
+      /**
+       * Format: date-time
+       * @description 周期起（含），UTC。
+       */
+      starts_at: string
+      /**
+       * Format: date-time
+       * @description 周期止（不含），UTC；周一 00:00 或下月 1 日 00:00（上海）。
+       */
+      ends_at: string
+      /**
+       * Format: date-time
+       * @description 实际取数右端（不含）= min(generated_at, ends_at)。
+       */
+      window_end: string
+      /** @description generated_at >= ends_at。 */
+      is_complete: boolean
+      /**
+       * Format: date-time
+       * @description 本报告生成时刻（UTC；本请求唯一时钟读数）。
+       */
+      generated_at: string
+      comparison: components["schemas"]["PeriodReportComparison"]
+      scope: components["schemas"]["PeriodReportScope"]
+      /** @description 全局口径提示；可为空数组。 */
+      notes: string[]
+      sections: components["schemas"]["PeriodReportSection"][]
     }
   }
   responses: {
@@ -9276,6 +9445,44 @@ export interface operations {
       }
       401: components["responses"]["Unauthenticated"]
       403: components["responses"]["Forbidden"]
+    }
+  }
+  getPeriodReport: {
+    parameters: {
+      query: {
+        /** @description 周期种类。WEEK=自然周（周一起）；MONTH=自然月。 */
+        period: components["schemas"]["PeriodReportKind"]
+        /**
+         * @description 周期内任一自然日（Asia/Shanghai，YYYY-MM-DD）；省略=今天。内部归一为该周期起始日（返回 anchor_date）。
+         *     未来周期（归一后 start 晚于今天）返回 400 INVALID_ARGUMENT。
+         */
+        anchor?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 周期报告 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["PeriodReport"]
+        }
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+      /** @description 内部错误（application/problem+json，code=INTERNAL） */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
     }
   }
 }

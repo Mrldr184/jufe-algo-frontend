@@ -14,6 +14,7 @@
  */
 import { expect, type Locator, type Page } from "@playwright/test"
 import { THEME_STORAGE_KEY } from "../../src/shared/utils/theme"
+import { PERIOD_REPORT_VISUAL } from "./reportMocks"
 
 /* ------------------------------------------------------------------ *
  * 主题 / 路由清单
@@ -215,6 +216,13 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "后台首页 A01：文化待审 + 失败导入 + 快捷入口",
     landmark: byHeading("后台首页"),
+  },
+  {
+    name: "dashboard-reports",
+    path: "/dashboard/reports?period=MONTH",
+    session: "admin",
+    note: "管理员周报/月报 A12：控制区 + 报告头 + 33 个 section（4 kind + EMPTY + 长表）",
+    landmark: byTestId("report-summary"),
   },
   {
     name: "dashboard-culture",
@@ -1928,6 +1936,10 @@ export async function installApiMocks(page: Page, session: SessionKind): Promise
 
       if (path === "/api/admin/system/health") {
         return sendJson(200, SYSTEM_HEALTH)
+      }
+
+      if (path === "/api/admin/period-reports") {
+        return sendJson(200, PERIOD_REPORT_VISUAL)
       }
 
       if (path === "/api/operation-logs") {
