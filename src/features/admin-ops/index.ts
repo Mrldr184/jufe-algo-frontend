@@ -7,9 +7,30 @@ export { default as OperationLogsTable } from "./components/OperationLogsTable.v
 export { default as OperationLogDetailDrawer } from "./components/OperationLogDetailDrawer.vue"
 export { default as SystemConfigTable } from "./components/SystemConfigTable.vue"
 export { default as SystemConfigEditorDrawer } from "./components/SystemConfigEditorDrawer.vue"
+export { default as ReportSectionCard } from "./components/report/ReportSectionCard.vue"
 export { useOperationLogs, emptyOperationLogFilters } from "./useOperationLogs"
 export { useSystemConfigs } from "./useSystemConfigs"
+export { usePeriodReport } from "./usePeriodReport"
 export { isKnownSystemConfigKey, TEACHER_INVITE_KEY } from "./configValue"
+export {
+  addCalendarDays,
+  canGoNextPeriod,
+  comparisonBasisLabel,
+  formatCell,
+  formatComparisonSummary,
+  formatDelta,
+  formatMetricComparison,
+  formatMetricValue,
+  formatPeriodRange,
+  formatReportKindLabel,
+  formatShanghaiDateTime,
+  formatWindowRange,
+  isCurrentPeriod,
+  isValidAnchor,
+  normalizePeriodAnchor,
+  stepAnchor,
+  todayShanghaiDate,
+} from "./reportFormat"
 export {
   listOperationLogs,
   listSystemConfigs,
@@ -17,6 +38,7 @@ export {
   patchSystemConfig,
   getSystemHealth,
 } from "./api"
+export { getPeriodReport } from "./reportApi"
 export type {
   ApiResult,
   OperationLog,
@@ -29,3 +51,19 @@ export type {
   SystemHealth,
 } from "./api"
 export type { OperationLogFilters } from "./useOperationLogs"
+export type {
+  PeriodReport,
+  PeriodReportKind,
+  PeriodReportComparison,
+  PeriodReportSection,
+  ReportComparisonBasis,
+  ReportSectionKind,
+  ReportSectionStatus,
+  ReportMetricUnit,
+  ReportMetric,
+  ReportBar,
+  ReportSeriesPoint,
+  ReportColumnAlign,
+  ReportTableColumn,
+  ReportTableRow,
+} from "./reportApi"

@@ -568,9 +568,21 @@ describe("A01 后台首页 /dashboard", () => {
       expect(wrapper.find('[data-testid="admin-home-pending-count"]').exists()).toBe(true),
     )
     const shortcuts = wrapper.get('[data-testid="admin-home-shortcuts"]')
-    expect(shortcuts.findAll("button")).toHaveLength(7)
+    expect(shortcuts.findAll("button")).toHaveLength(9)
     expect(shortcuts.text()).not.toContain("用户管理")
     expect(shortcuts.text()).not.toContain("名单导入")
+    expect(shortcuts.text()).toContain("本周周报")
+    expect(shortcuts.text()).toContain("本月月报")
+    await wrapper.get('[data-testid="admin-home-report-week"]').trigger("click")
+    expect(routerState.push).toHaveBeenLastCalledWith({
+      path: "/dashboard/reports",
+      query: { period: "WEEK" },
+    })
+    await wrapper.get('[data-testid="admin-home-report-month"]').trigger("click")
+    expect(routerState.push).toHaveBeenLastCalledWith({
+      path: "/dashboard/reports",
+      query: { period: "MONTH" },
+    })
     await wrapper.get('[data-testid="admin-home-users-roster-link"]').trigger("click")
     expect(routerState.push).toHaveBeenLastCalledWith("/dashboard/users-roster")
     await wrapper.get('[data-testid="admin-home-failed-link"]').trigger("click")

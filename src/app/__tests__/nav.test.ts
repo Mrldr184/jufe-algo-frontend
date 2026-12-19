@@ -87,6 +87,7 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
     const routes = routesOf("ADMIN")
     for (const path of [
       "/dashboard",
+      "/dashboard/reports",
       "/dashboard/users-roster",
       "/dashboard/teachers",
       "/dashboard/classes",
@@ -105,15 +106,20 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
     const admin = NAV_SECTIONS.find((section) => section.key === "admin")
     expect(admin?.items.slice(0, 3).map((item) => item.key)).toEqual([
       "admin-home",
+      "admin-reports",
       "admin-users-roster",
-      "admin-teachers",
     ])
     expect(admin?.items.find((item) => item.key === "admin-users-roster")?.label).toBe("用户与名单")
+    expect(admin?.items.find((item) => item.key === "admin-reports")?.label).toBe("周报与月报")
+    expect(admin?.items.find((item) => item.key === "admin-reports")?.route).toBe(
+      "/dashboard/reports",
+    )
     const adminRoutes = routesOf("ADMIN")
     expect(adminRoutes).not.toContain("/dashboard/users")
     expect(adminRoutes).not.toContain("/dashboard/roster")
     for (const role of ["guest", "STUDENT", "ASSISTANT", "TEACHER"] as const) {
       expect(routesOf(role), role + " 不应看到用户与名单").not.toContain("/dashboard/users-roster")
+      expect(routesOf(role), role + " 不应看到周报与月报").not.toContain("/dashboard/reports")
     }
   })
 

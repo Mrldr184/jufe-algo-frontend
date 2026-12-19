@@ -1,0 +1,287 @@
+<template>
+  <section class="page">
+    <PageHeader :crumbs="crumbs">
+      <AppButton size="sm" :disabled="loading" data-testid="report-refresh" @click="refresh">
+        刷新
+      </AppButton>
+    </PageHeader>
+
+    <section class="card" data-testid="report-controls">
+      <div class="card-b control-body">
+        <div class="control-line">
+          <div class="seg-tabs" role="tablist" aria-label="报告周期">
+            <button
+              type="button"
+              class="t"
+              :class="{ on: period === 'WEEK' }"
+              role="tab"
+              :aria-selected="period === 'WEEK'"
+              data-testid="report-tab-week"
+              @click="selectPeriod('WEEK')"
+            >
+              周报
+            </button>
+            <button
+              type="button"
+              class="t"
+              :class="{ on: period === 'MONTH' }"
+              role="tab"
+              :aria-selected="period === 'MONTH'"
+              data-testid="report-tab-month"
+              @click="selectPeriod('MONTH')"
+            >
+              月报
+            </button>
+          </div>
+          <div class="period-nav">
+            <AppButton size="sm" variant="ghost" data-testid="report-prev" @click="goStep(-1)">
+              上一期
+            </AppButton>
+            <span class="stat-label" data-testid="report-range">{{ periodRangeText }}</span>
+            <AppButton
+              size="sm"
+              variant="ghost"
+              :disabled="!nextAllowed"
+              data-testid="report-next"
+              @click="goStep(1)"
+            >
+              下一期
+            </AppButton>
+            <AppButton
+              v-if="!isCurrent"
+              size="sm"
+              variant="ghost"
+              data-testid="report-current"
+              @click="goCurrent"
+            >
+              回到本期
+            </AppButton>
+          </div>
+        </div>
+        <div class="control-line">
+          <label class="period-picker">
+            <span class="stat-label">定位日期</span>
+            <input
+              class="inp date-input"
+              type="date"
+              :max="today"
+              :value="dateInputValue"
+              aria-label="定位日期"
+              data-testid="report-date"
+              @change="onDateChange"
+            />
+          </label>
+          <span
+            v-if="loading && report"
+            class="stat-label"
+            role="status"
+            data-testid="report-updating"
+          >
+            正在更新…
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <NoPermission v-if="forbidden" description="只有管理员可以查看周报与月报。" />
+    <ErrorState v-else-if="errorText" title="报告生成失败" :message="errorText" @retry="retry" />
+    <LoadingState v-else-if="loading && !report" title="正在汇总报告" subtitle="" :height="160" />
+    <template v-else-if="report">
+      <div class="report-body" :aria-busy="loading ? 'true' : undefined" data-testid="report-body">
+        <section class="card" data-testid="report-summary">
+          <div class="card-h">
+            <div class="card-t">{{ reportTitle }}</div>
+            <div class="card-s">Asia/Shanghai</div>
+          </div>
+          <div class="card-b">
+            <p class="meta-text" data-testid="report-window">{{ windowLine }}</p>
+            <p class="note" data-testid="report-status">{{ statusLine }}</p>
+            <p class="note" data-testid="report-generated">
+              报告生成时间：{{ formatShanghaiDateTime(report.generated_at) }}
+            </p>
+            <p class="note" data-testid="report-scope">{{ scopeLine }}</p>
+            <p
+              v-for="(note, index) in report.notes"
+              :key="index"
+              class="note"
+              data-testid="report-global-note"
+            >
+              {{ note }}
+            </p>
+          </div>
+        </section>
+        <ReportSectionCard
+          v-for="section in report.sections"
+          :key="section.key"
+          :section="section"
+        />
+      </div>
+    </template>
+    <EmptyState v-else title="暂无报告" description="调整周期或刷新后重试" />
+  </section>
+</template>
+
+<script setup lang="ts">
+/**
+ * 管理员周报 / 月报（/dashboard/reports）：GET /api/admin/period-reports?period=&anchor=。
+ *
+ * URL 是唯一状态（period/anchor），控制区用 router.replace 同步 query；
+ * 进入/切换/上一期/下一期/定位日期都会重新生成，报告区按服务端 section.kind 通用渲染。
+ * 已有报告时刷新保留旧内容并标 aria-busy；失败不保留旧报告（避免误读成当前周期）。
+ */
+import { computed, watch } from "vue"
+import { useRoute, useRouter } from "vue-router"
+import {
+  ReportSectionCard,
+  canGoNextPeriod,
+  formatComparisonSummary,
+  formatPeriodRange,
+  formatReportKindLabel,
+  formatShanghaiDateTime,
+  formatWindowRange,
+  isCurrentPeriod,
+  isValidAnchor,
+  normalizePeriodAnchor,
+  stepAnchor,
+  todayShanghaiDate,
+  usePeriodReport,
+  type PeriodReportKind,
+} from "@/features/admin-ops"
+import { platformLabelOf } from "@/shared/utils/platform"
+import AppButton from "@/shared/ui/AppButton.vue"
+import PageHeader from "@/shared/ui/PageHeader.vue"
+import EmptyState from "@/shared/ui/states/EmptyState.vue"
+import ErrorState from "@/shared/ui/states/ErrorState.vue"
+import LoadingState from "@/shared/ui/states/LoadingState.vue"
+import NoPermission from "@/shared/ui/states/NoPermission.vue"
+
+const crumbs = [{ label: "后台首页", to: "/dashboard" }, { label: "周报与月报" }]
+
+const firstQueryValue = (value: unknown): string => {
+  const raw = Array.isArray(value) ? value[0] : value
+  return typeof raw === "string" ? raw : ""
+}
+
+const route = useRoute()
+const router = useRouter()
+const today = todayShanghaiDate()
+
+const period = computed<PeriodReportKind>(() =>
+  firstQueryValue(route.query.period).trim().toUpperCase() === "MONTH" ? "MONTH" : "WEEK",
+)
+const anchorParam = computed(() => {
+  const raw = firstQueryValue(route.query.anchor).trim()
+  return isValidAnchor(raw) ? raw : ""
+})
+const controlAnchor = computed(
+  () => normalizePeriodAnchor(period.value, anchorParam.value || today) || today,
+)
+const periodRangeText = computed(() => formatPeriodRange(period.value, anchorParam.value || today))
+const isCurrent = computed(() => isCurrentPeriod(period.value, controlAnchor.value, today))
+const nextAllowed = computed(() => canGoNextPeriod(period.value, controlAnchor.value, today))
+const dateInputValue = computed(() => anchorParam.value || today)
+
+const { report, loading, errorText, forbidden, load, retry } = usePeriodReport()
+
+watch(
+  [period, anchorParam],
+  ([nextPeriod, nextAnchor]) => {
+    void load(nextPeriod, nextAnchor || undefined)
+  },
+  { immediate: true },
+)
+
+const replaceQuery = (nextPeriod: PeriodReportKind, nextAnchor?: string): void => {
+  const query: Record<string, string> = { period: nextPeriod }
+  if (nextAnchor) query.anchor = nextAnchor
+  void router.replace({ path: route.path, query })
+}
+
+const selectPeriod = (nextPeriod: PeriodReportKind): void => {
+  if (nextPeriod === period.value) return
+  replaceQuery(nextPeriod, anchorParam.value || undefined)
+}
+
+const goStep = (step: number): void => {
+  const target = stepAnchor(period.value, controlAnchor.value, step)
+  if (target) replaceQuery(period.value, target)
+}
+
+const goCurrent = (): void => {
+  replaceQuery(period.value, normalizePeriodAnchor(period.value, today))
+}
+
+const refresh = (): void => {
+  void load(period.value, anchorParam.value || undefined)
+}
+
+const onDateChange = (event: Event): void => {
+  const value = (event.target as HTMLInputElement).value
+  if (isValidAnchor(value)) replaceQuery(period.value, value)
+}
+
+const reportTitle = computed(() =>
+  report.value ? `${formatReportKindLabel(report.value.period)} · ${report.value.anchor_date}` : "",
+)
+const windowLine = computed(() =>
+  report.value
+    ? `周期 ${formatWindowRange(report.value.starts_at, report.value.ends_at)}（Asia/Shanghai） · 数据截至 ${formatShanghaiDateTime(report.value.window_end)}`
+    : "",
+)
+const statusLine = computed(() => {
+  const current = report.value
+  if (!current) return ""
+  const state = current.is_complete ? "本期已结束。" : "本期未结束，稍后刷新可看到更新。"
+  return `${state} ${formatComparisonSummary(current.comparison)}`
+})
+const scopeLine = computed(() => {
+  const current = report.value
+  if (!current) return ""
+  const base = `可统计成员 ${current.scope.eligible_members} 人 · 活跃成员 ${current.scope.active_members} 人`
+  const excluded = current.scope.excluded_platforms
+    .map((platform) => platformLabelOf(platform))
+    .join("、")
+  return excluded ? `${base} · 不含平台：${excluded}` : base
+})
+</script>
+
+<style scoped>
+.control-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-top: var(--sp-3);
+}
+.control-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}
+.period-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.period-picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.date-input {
+  width: auto;
+  min-width: 148px;
+  max-width: 100%;
+}
+.report-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+}
+</style>
