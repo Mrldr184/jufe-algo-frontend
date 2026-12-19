@@ -6,7 +6,7 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
-import AdminRosterPage from "@/pages/admin/roster/AdminRosterPage.vue"
+import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import {
   ROSTER_IMPORT,
   ROSTER_IMPORT_FAILED,
@@ -81,7 +81,7 @@ const pageLinks = (path: string, next: string | null = null, prev: string | null
 describe("名单导入页（即时导入）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    routerState.query = {}
+    routerState.query = { tab: "import" }
   })
 
   it("日志成功：时间/类型/文件/计数/状态/失败原因齐备，没有旧详情操作", async () => {
@@ -109,7 +109,7 @@ describe("名单导入页（即时导入）", () => {
   })
 
   it("?status=FAILED 作为初始筛选；kind 切换保留 status", async () => {
-    routerState.query = { status: "FAILED" }
+    routerState.query = { tab: "import", status: "FAILED" }
     const urls: string[] = []
     server.use(
       http.get("/api/roster-imports", ({ request }) => {
@@ -490,7 +490,7 @@ describe("名单页 · 单条新增学生", () => {
   })
 
   it("导入 tab 的「直接新增」：切到学生名单并打开弹窗（不需要先做 Excel）", async () => {
-    routerState.query = {}
+    routerState.query = { tab: "import" }
     server.use(
       http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
       http.get("/api/classes", () => HttpResponse.json(classesResponse)),

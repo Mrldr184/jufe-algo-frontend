@@ -91,9 +91,14 @@
           <div class="card-t">快捷入口</div>
         </div>
         <div class="card-b shortcuts">
-          <AppButton size="sm" @click="go('/dashboard/users')">用户管理</AppButton>
+          <AppButton
+            size="sm"
+            data-testid="admin-home-users-roster-link"
+            @click="go('/dashboard/users-roster')"
+          >
+            用户与名单
+          </AppButton>
           <AppButton size="sm" @click="go('/dashboard/teachers')">教师账号</AppButton>
-          <AppButton size="sm" @click="go('/dashboard/roster')">名单导入</AppButton>
           <AppButton size="sm" @click="go('/dashboard/classes')">班级管理</AppButton>
           <AppButton size="sm" @click="go('/dashboard/teams')">团队管理</AppButton>
           <AppButton size="sm" @click="go('/dashboard/tasks')">作业/任务管理</AppButton>
@@ -184,7 +189,10 @@ const go = (path: string): void => {
   void router.push(path)
 }
 const goRoster = (): void => {
-  void router.push({ path: "/dashboard/roster", query: { status: "FAILED" } })
+  void router.push({
+    path: "/dashboard/users-roster",
+    query: { tab: "import", status: "FAILED" },
+  })
 }
 
 onMounted(() => {

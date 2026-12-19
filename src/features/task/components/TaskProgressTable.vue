@@ -16,7 +16,7 @@
       </div>
     </div>
     <div class="card-b">
-      <LoadingState v-if="loading" title="成员进度" :height="90" />
+      <LoadingState v-if="loading && !progress" title="成员进度" :height="90" />
       <ErrorState
         v-else-if="errorText"
         title="进度加载失败"
@@ -25,13 +25,76 @@
       />
       <template v-else-if="progress">
         <p class="member-count" data-testid="task-progress-member-count">
-          共 {{ progress.members.length }} 人
+          {{ memberCountText }}
         </p>
+        <div v-if="members.length > 0" class="progress-tools">
+          <label class="field">
+            <span class="stat-label">班级</span>
+            <select
+              :value="effectiveClassFilter"
+              data-testid="task-class-filter"
+              @change="onClassFilterChange"
+            >
+              <option v-for="option in classOptions" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="stat-label">排序</span>
+            <select :value="selectedSort" data-testid="task-progress-sort" @change="onSortChange">
+              <option
+                v-for="option in PROGRESS_SORT_OPTIONS"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+        </div>
+        <div
+          v-if="showClassSummary"
+          class="class-summary stat-tile"
+          data-testid="task-class-summary"
+        >
+          <div class="class-summary-title">
+            <span class="card-t">{{ selectedClassLabel }}</span>
+            <span class="muted">班级统计</span>
+          </div>
+          <div class="class-summary-items">
+            <span class="class-summary-item">
+              <span class="muted">人数</span>
+              <b class="num" data-testid="task-class-total">{{ classSummary.total }}</b>
+            </span>
+            <span class="class-summary-item">
+              <span class="muted">全部完成人数</span>
+              <b class="num" data-testid="task-class-completed">{{ classSummary.completed }}</b>
+            </span>
+            <span class="class-summary-item">
+              <span class="muted">未完成人数</span>
+              <b class="num" data-testid="task-class-incomplete">{{ classSummary.incomplete }}</b>
+            </span>
+            <span class="class-summary-item">
+              <span class="muted">完成率</span>
+              <b class="num" data-testid="task-class-rate">{{
+                nullablePercentText(classSummary.completionRate)
+              }}</b>
+            </span>
+            <span class="class-summary-item">
+              <span class="muted">平均完成度</span>
+              <b class="num" data-testid="task-class-average">{{
+                nullablePercentText(classSummary.averagePercent)
+              }}</b>
+            </span>
+          </div>
+        </div>
         <div
           class="table-wrap"
           tabindex="0"
           role="region"
           aria-label="成员进度矩阵，可横向滚动"
+          :aria-busy="loading ? 'true' : undefined"
           data-testid="table-scroll"
         >
           <table class="progress-table">
@@ -48,9 +111,26 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="member in progress.members" :key="member.user_id">
+              <tr
+                v-for="member in visibleMembers"
+                :key="member.user_id"
+                data-testid="task-progress-row"
+              >
                 <td class="member-col">
-                  <LongText :text="member.name || member.username" />
+                  <span class="member-cell">
+                    <LongText
+                      class="member-name"
+                      :text="progressMemberName(member)"
+                      data-testid="task-member-name"
+                    />
+                    <span
+                      v-if="progressMemberStudentId(member)"
+                      class="muted num member-id"
+                      data-testid="task-member-student-id"
+                    >
+                      {{ progressMemberStudentId(member) }}
+                    </span>
+                  </span>
                 </td>
                 <td>
                   <LongText :text="orgText(member)" />
@@ -65,7 +145,9 @@
                       type="checkbox"
                       :checked="isDone(member.user_id, item.id)"
                       data-testid="task-check"
-                      :aria-label="'确认 ' + member.name + ' 的 ' + taskItemLabel(item)"
+                      :aria-label="
+                        '确认 ' + progressMemberName(member) + ' 的 ' + taskItemLabel(item)
+                      "
                       @change="
                         onToggle(
                           member.user_id,
@@ -111,7 +193,7 @@
  * 成员进度矩阵（P18）：每成员 done/total/percent + 逐题项明细。
  * MANUAL 题项在 ACTIVE + staff 时可人工确认/撤销；ARCHIVED 或快照模式只读。
  */
-import { computed } from "vue"
+import { computed, ref, watch } from "vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
@@ -119,6 +201,18 @@ import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import { nullablePercentText } from "@/shared/utils/nullable"
 import type { Task, TaskItem, TaskProgress, TaskProgressMember } from "../api"
 import { taskItemLabel } from "../constants"
+import {
+  ALL_CLASS_FILTER,
+  PROGRESS_SORT_OPTIONS,
+  filterProgressMembers,
+  listProgressClassOptions,
+  progressMemberName,
+  progressMemberStudentId,
+  resolveProgressClassFilter,
+  sortProgressMembers,
+  summarizeProgressClass,
+  type ProgressSort,
+} from "../progress"
 
 const props = withDefaults(
   defineProps<{
@@ -138,6 +232,66 @@ const emit = defineEmits<{
 }>()
 
 const items = computed(() => [...props.task.items].sort((left, right) => left.sort - right.sort))
+
+const selectedClass = ref(ALL_CLASS_FILTER)
+const selectedSort = ref<ProgressSort>("default")
+
+const members = computed(() => props.progress?.members ?? [])
+const classOptions = computed(() => listProgressClassOptions(members.value))
+const effectiveClassFilter = computed(() =>
+  resolveProgressClassFilter(members.value, selectedClass.value),
+)
+const selectedClassLabel = computed(
+  () =>
+    classOptions.value.find((option) => option.value === effectiveClassFilter.value)?.label ??
+    "全部班级",
+)
+const showClassSummary = computed(() => effectiveClassFilter.value !== ALL_CLASS_FILTER)
+const classSummary = computed(() =>
+  summarizeProgressClass(members.value, effectiveClassFilter.value),
+)
+const visibleMembers = computed(() =>
+  sortProgressMembers(
+    filterProgressMembers(members.value, effectiveClassFilter.value),
+    selectedSort.value,
+  ),
+)
+const memberCountText = computed(() => {
+  const total = members.value.length
+  if (effectiveClassFilter.value === ALL_CLASS_FILTER) return "共 " + total + " 人"
+  return "共 " + total + " 人 · 当前 " + visibleMembers.value.length + " 人"
+})
+
+const onClassFilterChange = (event: Event): void => {
+  const value = (event.target as HTMLSelectElement).value
+  selectedClass.value = classOptions.value.some((option) => option.value === value)
+    ? value
+    : ALL_CLASS_FILTER
+}
+
+const onSortChange = (event: Event): void => {
+  const value = (event.target as HTMLSelectElement).value
+  selectedSort.value = PROGRESS_SORT_OPTIONS.some((option) => option.value === value)
+    ? (value as ProgressSort)
+    : "default"
+}
+
+// 切换任务（含同路由参数切换）时清掉上一任务的筛选与排序
+watch(
+  () => props.task.id,
+  () => {
+    selectedClass.value = ALL_CLASS_FILTER
+    selectedSort.value = "default"
+  },
+)
+
+// 进度刷新或切换后，原班级已不存在则回到全部班级，不把用户卡在空列表
+watch(classOptions, (options) => {
+  if (selectedClass.value === ALL_CLASS_FILTER) return
+  if (!options.some((option) => option.value === selectedClass.value)) {
+    selectedClass.value = ALL_CLASS_FILTER
+  }
+})
 
 const canCheck = (item: TaskItem): boolean =>
   props.canManualCheck && !props.fromSnapshot && item.type === "MANUAL"
@@ -164,6 +318,65 @@ const orgText = (member: TaskProgressMember): string => {
   font-size: var(--fs-xs);
   line-height: var(--lh-xs);
   color: var(--ink-2);
+}
+.progress-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+.progress-tools .field {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 240px;
+}
+.progress-tools select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.class-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+.class-summary-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.class-summary-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+}
+.class-summary-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+.member-cell {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  max-width: 220px;
+}
+.member-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.member-id {
+  flex: none;
 }
 .table-wrap {
   width: 100%;
@@ -268,5 +481,14 @@ const orgText = (member: TaskProgressMember): string => {
 }
 .note {
   margin: 12px 0 0;
+}
+@media (max-width: 640px) {
+  .progress-tools .field {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .member-cell {
+    max-width: 140px;
+  }
 }
 </style>

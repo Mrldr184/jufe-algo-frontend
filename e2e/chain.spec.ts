@@ -117,7 +117,7 @@ test("② API 上传名单 → UI 日志显示计数，后端确实写入名单"
 
   // UI：导入日志里能看到刚导入的文件与计数
   await page.goto("/dashboard/roster")
-  await expect(page.getByRole("heading", { name: "名单管理" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "用户与名单" })).toBeVisible()
   const logRow = page
     .locator('[data-testid="data-row"]')
     .filter({ hasText: imported.file_name })
@@ -174,7 +174,7 @@ test("④ UI：管理员在后台用户页点按禁用 → 后端 status=DISABLE
 
   // UI：用户管理 → 搜索学生 → 设置 → 状态改「已禁用」→ 保存
   await page.goto("/dashboard/users")
-  await expect(page.getByRole("heading", { name: "用户管理" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "用户与名单" })).toBeVisible()
   const keyword = page.locator('input[type="search"]')
   await keyword.fill(STUDENT.username)
   await keyword.press("Enter")

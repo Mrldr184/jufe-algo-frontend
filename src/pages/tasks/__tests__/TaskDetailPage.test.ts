@@ -88,6 +88,7 @@ describe("任务详情（W4-10）", () => {
     // 学生非 staff：不显示统计卡，也没有人工确认 checkbox
     expect(wrapper.find('[data-testid="task-stats"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="task-check"]').length).toBe(0)
+    expect(wrapper.find('[data-testid="task-member-student-id"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -140,6 +141,28 @@ describe("任务详情（W4-10）", () => {
       user_id: TASK_SESSION_USER_ID,
       checked: true,
     })
+    wrapper.unmount()
+  })
+
+  it("staff：学号只透传服务端返回的非空 student_id，null 不显示占位", async () => {
+    seed("ASSISTANT")
+    routeState.id = TASK_ACTIVE.id
+    const staffProgress = {
+      ...TASK_PROGRESS_ACTIVE,
+      members: TASK_PROGRESS_ACTIVE.members.map((member, index) => ({
+        ...member,
+        student_id: index === 0 ? "2202506853" : null,
+      })),
+    }
+    server.use(
+      http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ACTIVE)),
+      http.get("/api/tasks/:id/progress", () => HttpResponse.json(staffProgress)),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("2202506853"))
+    const ids = wrapper.findAll('[data-testid="task-member-student-id"]')
+    expect(ids).toHaveLength(1)
+    expect(ids[0]!.text()).toBe("2202506853")
     wrapper.unmount()
   })
 

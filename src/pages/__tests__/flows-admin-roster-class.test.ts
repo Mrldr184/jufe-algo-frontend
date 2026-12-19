@@ -6,7 +6,7 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
-import AdminRosterPage from "@/pages/admin/roster/AdminRosterPage.vue"
+import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import AdminClassesPage from "@/pages/admin/classes/AdminClassesPage.vue"
 import { ADMIN_CLASS, ROSTER_IMPORT } from "@/test/msw/handlers"
 
@@ -16,7 +16,7 @@ vi.mock("vue-router", async (importOriginal) => {
     ...actual,
     RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
     useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-    useRoute: () => ({ params: {}, query: {} }),
+    useRoute: () => ({ params: {}, query: { tab: "import" } }),
   }
 })
 

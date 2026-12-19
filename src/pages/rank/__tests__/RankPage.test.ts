@@ -20,6 +20,7 @@ vi.mock("vue-router", async (importOriginal) => {
       replace: vi.fn(),
       currentRoute: { value: { name: "Rank" } },
     }),
+    useRoute: () => ({ name: "Rank", path: "/rank", query: {} }),
     RouterLink: { template: "<a><slot /></a>" },
   }
 })
@@ -71,8 +72,8 @@ describe("排行榜页", () => {
     server.use(http.get("/api/rankings", () => HttpResponse.json(rankingsPage(true))))
     const wrapper = mountPage()
     expect(wrapper.get('[data-testid="crumb-current"]').text()).toBe("排行榜")
-    // 面包屑即标题：同一文案只出现一次
-    expect(wrapper.text().split("排行榜").length - 1).toBe(1)
+    expect(wrapper.get('[data-testid="rank-tab-ranking"]').attributes("aria-selected")).toBe("true")
+    expect(wrapper.get('[data-testid="rank-tab-classes"]').exists()).toBe(true)
     await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
     expect(wrapper.text()).toContain("420")
     // 第二条 week_score=null

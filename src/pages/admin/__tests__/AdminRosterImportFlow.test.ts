@@ -13,7 +13,7 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
-import AdminRosterPage from "@/pages/admin/roster/AdminRosterPage.vue"
+import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import { ROSTER_IMPORT, ROSTER_IMPORT_FAILED, problemResponse } from "@/test/msw/handlers"
 
 const routeState = vi.hoisted(() => ({ query: {} as Record<string, string> }))
@@ -81,7 +81,7 @@ const clickUpload = async (wrapper: ReturnType<typeof mountPage>): Promise<void>
 describe("名单导入页 · 上传即导入", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    routeState.query = {}
+    routeState.query = { tab: "import" }
   })
 
   it("上传成功：POST 一次 + 刷新日志；本次计数原样展示；不调用详情/提交接口", async () => {
@@ -239,7 +239,7 @@ describe("名单导入页 · 上传即导入", () => {
 describe("名单导入页 · 日志分页与筛选", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    routeState.query = {}
+    routeState.query = { tab: "import" }
   })
 
   it("下一页/上一页按链接里的游标取数", async () => {
@@ -330,7 +330,7 @@ describe("名单导入页 · 日志分页与筛选", () => {
   })
 
   it("初始 ?status=FAILED 作为筛选条件进首屏请求", async () => {
-    routeState.query = { status: "FAILED" }
+    routeState.query = { tab: "import", status: "FAILED" }
     let captured = ""
     server.use(
       http.get("/api/roster-imports", ({ request }) => {
@@ -374,7 +374,7 @@ describe("名单导入页 · 日志分页与筛选", () => {
 describe("名单导入页 · 模板下载", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    routeState.query = {}
+    routeState.query = { tab: "import" }
   })
 
   it("模板下载跟随类型选择：切到选课班后带 kind=ELECTIVE", async () => {

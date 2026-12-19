@@ -57,6 +57,7 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
     expect(routes).toContain("/me/oj")
     expect(routes).toContain("/me/exports")
     expect(routes).toContain("/userscript")
+    expect(routes).toContain("/rank")
     expect(routes).not.toContain("/coach/overview")
     expect(routes).not.toContain("/dashboard")
     expect(routes).not.toContain("/culture/review")
@@ -69,13 +70,15 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
     expect(routes).toContain("/me/exports")
     expect(routes).toContain("/me/profile")
     expect(routes).toContain("/tasks")
-    expect(routes).toContain("/coach/overview")
+    expect(routes).toContain("/rank")
+    expect(routes).not.toContain("/coach/overview")
     expect(routes).not.toContain("/dashboard")
   })
 
   it("助教看到 staff 菜单但看不到后台", () => {
     const routes = routesOf("ASSISTANT")
-    expect(routes).toContain("/coach/overview")
+    expect(routes).toContain("/rank")
+    expect(routes).not.toContain("/coach/overview")
     expect(routes).toContain("/culture/review")
     expect(routes).not.toContain("/dashboard")
   })
@@ -84,9 +87,8 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
     const routes = routesOf("ADMIN")
     for (const path of [
       "/dashboard",
-      "/dashboard/users",
+      "/dashboard/users-roster",
       "/dashboard/teachers",
-      "/dashboard/roster",
       "/dashboard/classes",
       "/dashboard/teams",
       "/dashboard/culture",
@@ -96,6 +98,22 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
       "/dashboard/sync-jobs",
     ]) {
       expect(routes, "后台菜单缺少 " + path).toContain(path)
+    }
+  })
+
+  it("后台用户管理与名单管理合并为唯一「用户与名单」入口", () => {
+    const admin = NAV_SECTIONS.find((section) => section.key === "admin")
+    expect(admin?.items.slice(0, 3).map((item) => item.key)).toEqual([
+      "admin-home",
+      "admin-users-roster",
+      "admin-teachers",
+    ])
+    expect(admin?.items.find((item) => item.key === "admin-users-roster")?.label).toBe("用户与名单")
+    const adminRoutes = routesOf("ADMIN")
+    expect(adminRoutes).not.toContain("/dashboard/users")
+    expect(adminRoutes).not.toContain("/dashboard/roster")
+    for (const role of ["guest", "STUDENT", "ASSISTANT", "TEACHER"] as const) {
+      expect(routesOf(role), role + " 不应看到用户与名单").not.toContain("/dashboard/users-roster")
     }
   })
 
@@ -126,33 +144,6 @@ describe("群发与私信已下线", () => {
   it("侧栏不再有私信入口（任何角色）", () => {
     for (const role of ["STUDENT", "ASSISTANT", "TEACHER", "ADMIN"] as const) {
       expect(routesOf(role), role + " 仍能进入私信").not.toContain("/messages")
-    }
-  })
-})
-
-describe("枫零基金入口（赞助与经费 / 后台台账）", () => {
-  it("「赞助与经费」登记在社区与内容分组，登录后才可见", () => {
-    // 「社区与内容」= key "community"；只断分组归属与相对位置，不锁整组顺序
-    const community = NAV_SECTIONS.find((section) => section.key === "community")
-    const index = community?.items.findIndex((item) => item.route === "/support") ?? -1
-    const cultureIndex = community?.items.findIndex((item) => item.route === "/culture") ?? -1
-    expect(index, "/support 未登记在社区与内容分组").toBeGreaterThanOrEqual(0)
-    expect(cultureIndex, "/culture 未登记在社区与内容分组").toBeGreaterThanOrEqual(0)
-    expect(index).toBeGreaterThan(cultureIndex)
-    expect(routesOf("guest")).not.toContain("/support")
-    expect(routesOf("STUDENT")).toContain("/support")
-  })
-
-  it("后台「枫零基金」只有管理员可见，且排在后台首页之后", () => {
-    const admin = NAV_SECTIONS.find((section) => section.key === "admin")
-    const index = admin?.items.findIndex((item) => item.route === "/dashboard/foundation") ?? -1
-    const homeIndex = admin?.items.findIndex((item) => item.route === "/dashboard") ?? -1
-    expect(index, "/dashboard/foundation 未登记在后台分组").toBeGreaterThanOrEqual(0)
-    expect(homeIndex, "/dashboard 未登记在后台分组").toBeGreaterThanOrEqual(0)
-    expect(index).toBeGreaterThan(homeIndex)
-    expect(routesOf("ADMIN")).toContain("/dashboard/foundation")
-    for (const role of ["guest", "STUDENT", "ASSISTANT", "TEACHER"] as const) {
-      expect(routesOf(role), role + " 不应看到后台枫零基金").not.toContain("/dashboard/foundation")
     }
   })
 })

@@ -6,7 +6,7 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
-import AdminUsersPage from "@/pages/admin/users/AdminUsersPage.vue"
+import AdminUsersPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import { ADMIN_USER_ROW, SESSION_PAYLOAD, problemResponse, usersPage } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
@@ -16,6 +16,7 @@ vi.mock("vue-router", async (importOriginal) => {
   return {
     ...actual,
     useRouter: () => ({ push: vi.fn(), replace, currentRoute: { value: { name: "AdminUsers" } } }),
+    useRoute: () => ({ query: {} }),
     RouterLink: { template: "<a><slot /></a>" },
   }
 })
@@ -78,7 +79,9 @@ describe("后台用户管理页（W2-18）", () => {
       ),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("只有管理员可以查看用户列表"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
+    )
     expect(replace).not.toHaveBeenCalled()
     wrapper.unmount()
   })
@@ -144,7 +147,9 @@ describe("后台用户管理页（W2-18）", () => {
     expect(auth.isAdmin).toBe(false)
     server.use(http.get("/api/users", () => problemResponse(403, "FORBIDDEN", "无权限。")))
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("无权限"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
+    )
     wrapper.unmount()
   })
 

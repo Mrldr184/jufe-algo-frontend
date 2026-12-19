@@ -20,8 +20,8 @@
 ```text
 src/
 ├── app/          router/index.ts、nav.ts、routePrefetch.ts、routePageCache.ts、layout/、ErrorBoundary.vue
-├── pages/        路由级页面，按目录懒加载（50 条路由 / 49 个页面组件）
-├── features/     17 个域：auth users home org team oj stats rank contest task culture content exports foundation admin-*
+├── pages/        路由级页面，按目录懒加载（66 条路由：46 条页面路由 + 20 条 redirect；45 个页面组件）
+├── features/     16 个域：auth users home team oj stats rank contest task culture content exports admin-*（admin-classes / admin-ops / admin-roster / admin-users）
 ├── shared/       api/ stores/ ui/ utils/
 ├── api/gen/      生成物，禁止手改
 ├── assets/css/   theme.css（唯一调色板）、design-system.css（公共类 / 断点）；table.css、navagation.css 为遗留文件，不再引入
@@ -50,6 +50,8 @@ e2e/                  Playwright：真栈链路 + visual/
 - 公开页只有 `/login`、`/register`，其余先 `auth.ensureInitialized()`，未登录跳登录。
 - `meta.requiresRole: "staff" | "admin"`，不满足跳 `/403`。
 - 后台路由 `/dashboard/*`；旧 `/admin/*` 只留永久 redirect。
+- 排行榜 `/rank` 登录可见，同页两个页签：排行榜（默认）与班级总览（`?tab=classes`，可带 `class=<id>`）；班级总览对所有登录用户公开只读，导出仍仅 staff。旧 `/coach/overview` redirect 到 `/rank?tab=classes`，导航不单列「全组状态」。
+- 后台「用户与名单」`/dashboard/users-roster`（`AdminUsersRoster`，仅 admin）含三个页签：`?tab=users`（默认）、`?tab=import`、`?tab=students`；旧 `/dashboard/users`、`/dashboard/roster*`、`/admin/users`、`/admin/roster*` redirect 到对应页签并保留合法 `status` 与 `tab=students`。侧栏后台管理只留「用户与名单」一个入口。
 - 前端守卫只管显示与路由，数据权限以后端 403/404 为准。
 - 角色判断用 `shared/utils/role.ts` 与 auth store，**禁止手写角色数字**。
 

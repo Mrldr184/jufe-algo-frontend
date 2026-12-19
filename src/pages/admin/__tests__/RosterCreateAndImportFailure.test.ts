@@ -12,7 +12,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse, rosterImportsPage } from "@/test/msw/handlers"
-import AdminRosterPage from "@/pages/admin/roster/AdminRosterPage.vue"
+import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 
 const saveBlobMock = vi.hoisted(() => vi.fn(() => true))
 vi.mock("@/shared/utils/download", async (importOriginal) => {
@@ -154,7 +154,7 @@ describe("名单页 · 单条新增的 422 分支", () => {
 describe("名单页 · 导入 422 的逐行错误与失败后刷新", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    routerState.query = {}
+    routerState.query = { tab: "import" }
   })
 
   it("多行 422：逐行渲染行号与原因；回第 1 页并解开「只看成功」筛选", async () => {
@@ -168,7 +168,7 @@ describe("名单页 · 导入 422 的逐行错误与失败后刷新", () => {
       http.post("/api/roster-imports", () => problemResponse(422, "UNPROCESSABLE", detail)),
     )
 
-    routerState.query = { status: "SUCCEEDED" }
+    routerState.query = { tab: "import", status: "SUCCEEDED" }
     const wrapper = mountPage()
     await vi.waitFor(() => expect(logQueries.length).toBeGreaterThan(0))
     expect(logQueries[0]?.get("status")).toBe("SUCCEEDED")

@@ -70,6 +70,13 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byTestId("rank-refresh"),
   },
   {
+    name: "rank-classes",
+    path: "/rank?tab=classes",
+    session: "student",
+    note: "班级总览（公开）：班级列表 + 班级统计 KPI + 班内榜",
+    landmark: byTestId("rank-tab-classes"),
+  },
+  {
     name: "class-detail",
     path: "/classes/" + MOCK_IDS.classId,
     session: "student",
@@ -112,11 +119,11 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byTestId("oj-refresh"),
   },
   {
-    name: "admin-users",
-    path: "/dashboard/users",
+    name: "admin-users-roster",
+    path: "/dashboard/users-roster",
     session: "admin",
-    note: "后台用户表（12 行、角色/状态）· 无邮箱/学号/行政班列",
-    landmark: byHeading("用户管理"),
+    note: "用户与名单 · 用户管理：用户表（12 行、角色/状态）+ 筛选",
+    landmark: byTestId("filter-role-select"),
   },
   {
     name: "admin-teachers",
@@ -126,11 +133,18 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byHeading("教师账号"),
   },
   {
-    name: "admin-roster",
-    path: "/dashboard/roster",
+    name: "admin-users-roster-import",
+    path: "/dashboard/users-roster?tab=import",
     session: "admin",
-    note: "名单导入卡 + 本次导入计数 + 导入日志表",
-    landmark: byHeading("名单管理"),
+    note: "用户与名单 · 导入名单：上传卡 + 导入日志表",
+    landmark: byTestId("roster-log-list"),
+  },
+  {
+    name: "admin-users-roster-students",
+    path: "/dashboard/users-roster?tab=students",
+    session: "admin",
+    note: "用户与名单 · 学生名单：筛选 + 名单表",
+    landmark: byTestId("roster-student-table"),
   },
   {
     name: "admin-classes",
@@ -189,13 +203,6 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byHeading("插件安装说明"),
   },
   {
-    name: "coach-overview",
-    path: "/coach/overview",
-    session: "teacher",
-    note: "全组状态：班级列表 + 班级统计 + 班内榜（staff）",
-    landmark: byHeading("全组状态"),
-  },
-  {
     name: "task-detail",
     path: "/tasks/" + MOCK_IDS.taskId,
     session: "teacher",
@@ -237,20 +244,6 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "任务管理 A09：全部任务 + 归档确认",
     landmark: byTestId("admin-task-refresh"),
-  },
-  {
-    name: "support",
-    path: "/support",
-    session: "student",
-    note: "赞助与经费：资金用途 / 档位卡 + 鸣谢墙（含匿名）+ 经费台账汇总",
-    landmark: byHeading("赞助与经费"),
-  },
-  {
-    name: "dashboard-foundation",
-    path: "/dashboard/foundation",
-    session: "admin",
-    note: "后台枫零基金：赞助记录表 + 支出台账表 + 示例数据提示条",
-    landmark: byTestId("foundation-refresh"),
   },
   {
     name: "forbidden",
@@ -1514,6 +1507,9 @@ const TASK_DETAIL_MEMBERS = Array.from({ length: 80 }, (_, index) => {
     user_id: userId,
     username: "s" + String(2024001 + index),
     name,
+    // 任务详情视觉路由是教师会话：staff 响应可含学号；部分设为 null 覆盖无学号时不占位
+    student_id:
+      index === 0 || index % 11 === 0 ? null : "22025" + String(index + 1).padStart(5, "0"),
     class_name:
       index % 9 === 0
         ? "计算机科学与技术 2402 班（卓越工程师方向·算法竞赛专项）"

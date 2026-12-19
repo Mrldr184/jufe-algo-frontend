@@ -66,7 +66,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "culture", label: "文化天地", route: "/culture" },
       { key: "favorites", label: "我的收藏", route: "/me/favorites" },
       { key: "bulletins", label: "公告", route: "/bulletins" },
-      { key: "support", label: "赞助与经费", route: "/support" },
     ],
   },
   {
@@ -90,7 +89,6 @@ export const NAV_SECTIONS: NavSection[] = [
     role: "staff",
     defaultOpen: true,
     items: [
-      { key: "coach-overview", label: "全组状态", route: "/coach/overview" },
       { key: "culture-review", label: "文化审核", route: "/culture/review" },
       { key: "bulletin-new", label: "发布公告", route: "/bulletins/new" },
     ],
@@ -102,9 +100,8 @@ export const NAV_SECTIONS: NavSection[] = [
     defaultOpen: true,
     items: [
       { key: "admin-home", label: "后台首页", route: "/dashboard" },
-      { key: "admin-users", label: "用户管理", route: "/dashboard/users" },
+      { key: "admin-users-roster", label: "用户与名单", route: "/dashboard/users-roster" },
       { key: "admin-teachers", label: "教师账号", route: "/dashboard/teachers" },
-      { key: "admin-roster", label: "名单管理", route: "/dashboard/roster" },
       { key: "admin-classes", label: "班级管理", route: "/dashboard/classes" },
       { key: "admin-teams", label: "团队管理", route: "/dashboard/teams" },
       { key: "admin-culture", label: "文化管理", route: "/dashboard/culture" },
@@ -113,7 +110,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: "admin-system", label: "运维与系统", route: "/dashboard/system" },
       // 《页面与路由》 未列 A12（W3e-06 已实现同步作业页）；作为 J 缺口扩展入口保留，页头已注明。
       { key: "admin-sync-jobs", label: "同步作业", route: "/dashboard/sync-jobs" },
-      { key: "admin-foundation", label: "枫零基金", route: "/dashboard/foundation" },
     ],
   },
   {
