@@ -359,6 +359,7 @@ interface MockUser {
   admin_class?: { id: string; name: string } | null
   elective_class?: { id: string; name: string } | null
   created_at?: string
+  oj_accounts?: Array<{ platform: string; username: string }>
 }
 
 const SESSION_USER: Record<Exclude<SessionKind, "anonymous">, MockUser> = {
@@ -376,6 +377,14 @@ const SESSION_USER: Record<Exclude<SessionKind, "anonymous">, MockUser> = {
     },
     elective_class: null,
     created_at: "2026-09-01T00:00:00Z",
+    oj_accounts: [
+      { platform: "ATCODER", username: "linxiao" },
+      { platform: "CODEFORCES", username: "linxiao_2024" },
+      { platform: "NOWCODER", username: "12345678" },
+      { platform: "LUOGU", username: "12345" },
+      { platform: "LEETCODE", username: "linxiao" },
+      { platform: "QOJ", username: "linxiao" },
+    ],
   },
   teacher: {
     id: MOCK_IDS.teacher,

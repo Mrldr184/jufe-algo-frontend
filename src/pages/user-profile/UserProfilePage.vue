@@ -74,6 +74,7 @@
                 <dt class="lb">加入时间</dt>
                 <dd class="val num">{{ createdText }}</dd>
               </div>
+              <ProfileOjLinks :accounts="user.oj_accounts ?? []" :display-name="displayName" />
             </dl>
           </div>
         </section>
@@ -171,7 +172,7 @@ import {
   StatsSummaryCard,
   type ClassStatistics,
 } from "@/features/stats"
-import { fetchUser, UserTeamCard, type UserDetail } from "@/features/users"
+import { fetchUser, ProfileOjLinks, UserTeamCard, type UserDetail } from "@/features/users"
 import { problemMessage } from "@/shared/api/problem"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { userRoleLabel, userStatusLabel } from "@/shared/utils/role"

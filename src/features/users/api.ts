@@ -11,6 +11,7 @@ import { toProblem, type Problem } from "@/shared/api/problem"
 import type { components } from "@/api/gen/types"
 
 export type UserDetail = components["schemas"]["UserDetail"]
+export type UserOJAccount = components["schemas"]["UserOJAccount"]
 export type ClassRef = components["schemas"]["ClassRef"]
 export type UserPatchRequest = components["schemas"]["UserPatchRequest"]
 export type UserTeam = components["schemas"]["UserTeam"]
