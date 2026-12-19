@@ -13,6 +13,7 @@ import {
   teamHandlers,
   TEAM_A,
   TEAM_ID_A,
+  TEAM_MEMBERS,
   TEAM_STATISTICS,
   teamApplicationsPage,
   teamWithRole,
@@ -97,6 +98,18 @@ describe("团队详情页（W4-11）", () => {
     )
     expect(headers.join("|")).not.toContain("学号")
     expect(headers.join("|")).not.toContain("邮箱")
+    wrapper.unmount()
+  })
+
+  it("成员姓名后提供进入本站主页的链接", async () => {
+    server.use(teamHandler(TEAM_A))
+    signIn("STUDENT")
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("李四"))
+    for (const member of TEAM_MEMBERS) {
+      const link = wrapper.get(`a[aria-label="查看 ${member.name} 的主页"]`)
+      expect(link.attributes("href")).toBe("/users/" + member.user_id)
+    }
     wrapper.unmount()
   })
 

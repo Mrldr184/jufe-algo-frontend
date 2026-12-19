@@ -12,6 +12,14 @@
     <template #cell-member="{ row }">
       <div class="member-cell">
         <LongText :text="String(row.name ?? '') || String(row.username ?? '')" />
+        <RouterLink
+          v-if="memberId(row)"
+          class="link member-link"
+          :to="memberHref(row)"
+          :aria-label="memberLinkLabel(row)"
+        >
+          主页
+        </RouterLink>
         <span class="muted">@{{ row.username }}</span>
       </div>
     </template>
@@ -61,6 +69,7 @@
  * 操作列只在有治理能力时出现（普通成员的只读视图没有操作列）。
  */
 import { computed } from "vue"
+import { RouterLink } from "vue-router"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
@@ -103,6 +112,13 @@ const columns = computed<TableColumn[]>(() => {
 
 const tableRows = computed(() => props.rows as unknown as Record<string, unknown>[])
 const asMember = (row: Record<string, unknown>): TeamMember => row as unknown as TeamMember
+const memberId = (row: Record<string, unknown>): string => String(row.user_id ?? "").trim()
+const memberName = (row: Record<string, unknown>): string =>
+  String(row.name ?? "") || String(row.username ?? "")
+const memberHref = (row: Record<string, unknown>): string =>
+  "/users/" + encodeURIComponent(memberId(row))
+const memberLinkLabel = (row: Record<string, unknown>): string =>
+  `查看 ${memberName(row) || "成员"} 的主页`
 </script>
 
 <style scoped>
@@ -111,6 +127,10 @@ const asMember = (row: Record<string, unknown>): TeamMember => row as unknown as
   align-items: baseline;
   gap: 8px;
   min-width: 0;
+}
+.member-link {
+  flex: none;
+  white-space: nowrap;
 }
 .acts {
   display: flex;

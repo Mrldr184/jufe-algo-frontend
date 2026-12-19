@@ -29,6 +29,7 @@ const buildRouter = async (path: string) => {
       { path: "/teams", component: { template: "<div />" } },
       { path: "/teams/applications", component: { template: "<div />" } },
       { path: "/teams/:id", component: { template: "<div />" } },
+      { path: "/users/:id", component: { template: "<div />" } },
     ],
   })
   await router.push(path)
