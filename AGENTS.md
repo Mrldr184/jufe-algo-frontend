@@ -20,7 +20,7 @@
 ```text
 src/
 ├── app/          router/index.ts、nav.ts、routePrefetch.ts、routePageCache.ts、layout/、ErrorBoundary.vue
-├── pages/        路由级页面，按目录懒加载（66 条路由：46 条页面路由 + 20 条 redirect；45 个页面组件）
+├── pages/        路由级页面，按目录懒加载（67 条路由：47 条页面路由 + 20 条 redirect；46 个页面组件）
 ├── features/     16 个域：auth users home team oj stats rank contest task culture content exports admin-*（admin-classes / admin-ops / admin-roster / admin-users）
 ├── shared/       api/ stores/ ui/ utils/
 ├── api/gen/      生成物，禁止手改
@@ -43,6 +43,7 @@ e2e/                  Playwright：真栈链路 + visual/
 - 错误统一 problem+json：401 由 client 清 store 跳 `/login?redirect=`；403 用 `NoPermission` / 错误态；4xx/5xx 用错误态或 Toast。
 - 会话是 HttpOnly Cookie（`jufe_sid`），不落浏览器存储；写请求带 CSRF。
 - 洛谷语言名只在 `packages/userscript/src/luoguLanguages.ts` 维护，其它层不硬编码语言枚举；增删语言只改目录并重建发布产物。
+- 周期报告只消费后端 `sections`：数字、百分比、上期 / 变化与空态原因都来自响应，前端只格式化与渲染，不重算、不重排。
 
 ### 3.2 路由与权限
 
@@ -50,6 +51,7 @@ e2e/                  Playwright：真栈链路 + visual/
 - 公开页只有 `/login`、`/register`，其余先 `auth.ensureInitialized()`，未登录跳登录。
 - `meta.requiresRole: "staff" | "admin"`，不满足跳 `/403`。
 - 后台路由 `/dashboard/*`；旧 `/admin/*` 只留永久 redirect。
+- 后台「周报与月报」`/dashboard/reports`（`AdminReportsPage`，仅 `admin`）：URL `?period=WEEK|MONTH&anchor=YYYY-MM-DD` 是状态；后台首页「本周周报」「本月月报」直达并自动生成，周 / 月切换、上一期 / 下一期 / 回到本期 / 日期定位写回 query。报告按 `section.kind`（`METRICS` / `BARS` / `SERIES` / `TABLE`）与 `status=EMPTY` 通用渲染，不按 section key 写分支；表格超过 20 行折叠为 20 行并可展开全部。已有报告时刷新、切期保留旧内容并标 `aria-busy`；失败不保留旧报告；请求序号丢弃旧响应。
 - 排行榜 `/rank` 登录可见，同页两个页签：排行榜（默认）与班级总览（`?tab=classes`，可带 `class=<id>`）；班级总览对所有登录用户公开只读，导出仍仅 staff。旧 `/coach/overview` redirect 到 `/rank?tab=classes`，导航不单列「全组状态」。
 - 后台「用户与名单」`/dashboard/users-roster`（`AdminUsersRoster`，仅 admin）含三个页签：`?tab=users`（默认）、`?tab=import`、`?tab=students`；旧 `/dashboard/users`、`/dashboard/roster*`、`/admin/users`、`/admin/roster*` redirect 到对应页签并保留合法 `status` 与 `tab=students`。侧栏后台管理只留「用户与名单」一个入口。
 - 前端守卫只管显示与路由，数据权限以后端 403/404 为准。
@@ -67,6 +69,7 @@ e2e/                  Playwright：真栈链路 + visual/
 - 加载态延迟揭示：`LoadingState` 挂载后 300ms 内保持不可见但占位（`useDelayedLoading`，阈值 `LOADING_REVEAL_DELAY_MS`），超过阈值才显示；阈值内完成的请求不出现加载提示。
 - 已有数据时刷新、换筛选或翻页不得把内容整块替换成骨架/加载态，保留旧内容到新数据返回。
 - 平台中文名统一 `shared/utils/platform.ts`，OJ 色点用 `--oj-*`。
+- 用户主页 OJ 外链只走 `features/users/ojLinks.ts`：固定平台 https 模板 + 编码后的用户名，`target="_blank"` + `rel="noopener noreferrer"`；未知平台、空白或控制字符、超长或不符平台格式的 handle 不渲染。团队成员表的「主页」链接按 `user_id` 进 `/users/:id`，标识为空不渲染。
 - 页面视觉不写进 `<style scoped>`，scoped 只写布局。
 - 改页面必须过 3 主题 × 1440/390，无页面级横向滚动。
 
