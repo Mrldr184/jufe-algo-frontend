@@ -80,6 +80,10 @@ export const USER_DETAIL = {
   admin_class: { id: "01930000-0000-7000-8000-000000000301", name: "2202 班" },
   elective_class: null,
   created_at: "2026-12-08T10:00:00Z",
+  oj_accounts: [
+    { platform: "CODEFORCES", username: "tourist" },
+    { platform: "ATCODER", username: "chokudai" },
+  ],
 }
 
 /** GET /api/users/{id}/team 的所属团队 fixture */

@@ -5,11 +5,15 @@ export { default as ProfileAccountCard } from "./components/ProfileAccountCard.v
 export { default as ProfileEnrollmentCard } from "./components/ProfileEnrollmentCard.vue"
 export { default as ProfileActionsCard } from "./components/ProfileActionsCard.vue"
 export { default as UserTeamCard } from "./components/UserTeamCard.vue"
+export { default as ProfileOjLinks } from "./components/ProfileOjLinks.vue"
 export { fetchUser, getUserTeam, updateUsername } from "./api"
 export { useUserTeam } from "./useUserTeam"
 export { userTeamRoleLabel } from "./format"
+export { buildOjProfileLinks, ojProfileUrl } from "./ojLinks"
+export type { OjProfileLink } from "./ojLinks"
 export type {
   UserDetail,
+  UserOJAccount,
   ClassRef,
   UserPatchRequest,
   UserTeam,

@@ -251,6 +251,7 @@ export interface paths {
      * 用户详情
      * @description 本人或任意登录用户可读公开字段（《权限与可见性》）。字段可见性：student_id 仅本人/staff；密码与令牌永不返回。
      *     班级以 admin_class/elective_class 返回，没有班级时为 null（前端显示「暂无信息」）。
+     *     oj_accounts 为该用户已绑定的 OJ 平台与用户名（按 platform 升序），供任意登录用户跳转平台用户页；不含同步状态、绑定版本等运维字段，无绑定为空数组。
      */
     get: operations["getUser"]
     put?: never
@@ -966,7 +967,10 @@ export interface paths {
     }
     /**
      * 参赛记录列表
-     * @description 本人或 staff 可查（《权限与可见性》）；按 start_at 倒序 keyset 分页；phase 为计算值（不落库）。
+     * @description 本人或 staff 可查（《权限与可见性》）。未结束（含进行中与未开始）在前，组内按 start_at 升序；
+     *     已结束在后，组内按 start_at 降序；start_at 相同则未结束按 id 升序、已结束按 id 降序。
+     *     phase 为按首访快照时刻计算的值（不落库）。keyset 游标不透明，携带首访快照与所在桶；
+     *     续页沿用同一快照；旧格式、损坏或过期的游标返回 400 INVALID_ARGUMENT。
      */
     get: operations["getContests"]
     put?: never
@@ -1012,7 +1016,10 @@ export interface paths {
      * 比赛赛历
      * @description 平台赛历（ojdata.contest_calendar；只 upsert 不删，过期行保留）。
      *     **分页统一用 keyset 游标**（不沿用 v1 的 limit/offset：契约统一 opaque cursor，避免深分页与总数扫描）；
-     *     排序 start_at ASC，并列 (platform, external_contest_id)。缺省区间 now-7d..now+30d。
+     *     未结束（含进行中与未开始）在前，组内按 (start_at, platform, external_contest_id) 升序；
+     *     已结束在后，组内按同一三元组降序。缺省区间以首访快照时刻为 now 的 now-7d..now+30d。
+     *     排序与 phase 过滤以首访快照时刻为准，续页游标携带首访快照与所在桶；
+     *     旧格式、损坏或过期的游标返回 400 INVALID_ARGUMENT。
      */
     get: operations["getContestCalendar"]
     put?: never
@@ -2693,7 +2700,18 @@ export interface components {
       id: string
       name: string
     }
-    /** @description 用户详情（本人/他人资料页）。不含邮箱；班级整体可空，前端显示「暂无信息」。 */
+    /**
+     * @description OJ 平台（《数据长什么样》 / ADR-018 的 6 平台；力扣只支持中国站 leetcode.cn）。数据库侧为 ojdata.*.platform CHECK 枚举。
+     * @example CODEFORCES
+     * @enum {string}
+     */
+    Platform: "CODEFORCES" | "ATCODER" | "NOWCODER" | "LUOGU" | "QOJ" | "LEETCODE"
+    /** @description 用户公开的 OJ 账号标识：只用平台与用户名拼平台用户页链接，不含同步状态等运维字段。 */
+    UserOJAccount: {
+      platform: components["schemas"]["Platform"]
+      username: string
+    }
+    /** @description 用户详情（本人/他人资料页）。不含邮箱；班级整体可空，前端显示「暂无信息」；oj_accounts 只含公开的平台用户名。 */
     UserDetail: {
       /** Format: uuid */
       id: string
@@ -2711,6 +2729,8 @@ export interface components {
       elective_class: components["schemas"]["ClassRef"] | null
       /** Format: date-time */
       created_at?: string
+      /** @description 该用户已绑定的 OJ 平台与用户名（按 platform 升序）；无绑定为空数组。 */
+      oj_accounts: components["schemas"]["UserOJAccount"][]
     }
     /**
      * @description 用户更新请求。本人可改 username；ADMIN 另可改 role/status。
@@ -3026,12 +3046,6 @@ export interface components {
       /** @description 命中行中已认领（存在未删除账号）的行数，仅供确认展示。 */
       claimed_rows: number
     }
-    /**
-     * @description OJ 平台（《数据长什么样》 / ADR-018 的 6 平台；力扣只支持中国站 leetcode.cn）。数据库侧为 ojdata.*.platform CHECK 枚举。
-     * @example CODEFORCES
-     * @enum {string}
-     */
-    Platform: "CODEFORCES" | "ATCODER" | "NOWCODER" | "LUOGU" | "QOJ" | "LEETCODE"
     /**
      * @description 同步模式（oj.sync_states.mode CHECK）。SERVER=服务端抓取（CF/AtCoder/NowCoder/LEETCODE）；PLUGIN=浏览器插件同步（LUOGU/QOJ）。
      * @example SERVER
