@@ -262,7 +262,7 @@ OJ 平台品牌色（只用于色点、去刷题菜单图标、平台明细，**
 
 | token / 类                         | 值            | 适用页面                                                                                                                                                   |
 | ---------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--w-page-wide` / `.page`          | 1200px        | 首页、我的提交、排行榜（含班级总览）、训练、比赛列表、团队列表、任务列表与详情、他人主页、班级详情、文化列表/荣誉墙、收藏、成就、导出、我的 OJ、后台 10 页 |
+| `--w-page-wide` / `.page`          | 1200px        | 首页、我的提交、排行榜（含班级总览）、训练、比赛列表、团队列表、任务列表与详情、他人主页、班级详情、文化列表/荣誉墙、收藏、成就、导出、我的 OJ、后台 11 页 |
 | `--w-page-mid` / `.page-mid`       | 1040px        | 团队详情、我的入队申请、任务表单（新建/编辑）、比赛详情、公告列表/详情/编辑、文化详情/编辑/审核                                                            |
 | `--w-page-narrow` / `.page-narrow` | 720px         | 我的资料、安装说明、插件授权页、403、404                                                                                                                   |
 | `--w-auth` / `--w-auth-wide`       | 420px / 520px | 登录 / 注册（卡片在内容区水平垂直居中）                                                                                                                    |
@@ -291,22 +291,22 @@ OJ 平台品牌色（只用于色点、去刷题菜单图标、平台明细，**
 
 ### 4.4 组件间距与尺寸
 
-| 组件        | 规格                                                                                                                                         |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 卡片        | 14px 圆角 + 1px `--line` + `--shadow`；不写死 `height`；卡片间距 16px；避免三层嵌套                                                          |
-| 卡头        | `min-height: 48px`，高度自适应，padding `0 16px`（≤640 为 12px），内部 gap 8px；≤640 标题与操作分两行，操作行 `.r` 占满一行右对齐            |
-| 卡体        | `.card-b`：`padding: 0 16px 16px`（≤640 为 `0 12px 12px`）                                                                                   |
-| 卡底        | `.card-foot`：`padding: 12px 16px`；分页 / 说明放这里；数据卡的表格贴卡片左右边缘                                                            |
-| 列表行      | `.row` 44px；`.row.tall` 56px；`.row.s` / `.row.foot` 40px；`.r1` 15/22 `--ink`，`.r2` 13/18 `--ink-2`；行线 `--line-soft`；hover `--card-2` |
-| 资料 / 设置 | `.settings` 200px 左导航 + 内容（≤1024 单列，子导航横向滚动）；`.subnav a` 14/20、高 40px；`.frow` 48px（标签列 96px）                       |
-| OJ 绑定列表 | `.ojl` 44px（表头 `.ojl.oh` 40px），7 列；≤640 改两行 68px、隐藏数值列；`.oj-input` 36px / 15px                                              |
-| 折叠卡      | `.fold-h` 42px；`.fold-b` 15/24；`.chev` 旋转表示开合                                                                                        |
-| 战报条      | `.strip` 最小高 64px；`.m b` 28/36/700；`.strip-seg .t` 高 28px；≤640 分段占满一行、隐藏分隔线                                               |
-| 徽章 / 胶囊 | `.badge` 22px 高 / min-width 40px / 12px 700；`.st` 22px 高 / 12px 600；`.ro` / `.me-tag` 20px 高                                            |
-| 进度条      | `.progress` 高 6px，`--card-2` 底，`.progress-bar` `--accent`                                                                                |
-| 指标块      | `.stat-tile` padding 12px、`--card-2` 底 + 1px `--line-soft` 边；`.stat-label` 13/20；`.stat-value` 20/28/700；`.stat-value-lg` 28/36        |
-| 头像        | `.avatar` 28px（表格/排行），侧栏账号区 32px                                                                                                 |
-| 图表        | `.chart` 整体高 ≤200px（轴区 140 + 数值/月份标签），柱宽 ≤32px、单一 `--accent`；数值/坐标 12px，刻度 `--ink-3`                              |
+| 组件        | 规格                                                                                                                                            |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 卡片        | 14px 圆角 + 1px `--line` + `--shadow`；不写死 `height`；卡片间距 16px；避免三层嵌套                                                             |
+| 卡头        | `min-height: 48px`，高度自适应，padding `0 16px`（≤640 为 12px），内部 gap 8px；≤640 标题与操作分两行，操作行 `.r` 占满一行右对齐               |
+| 卡体        | `.card-b`：`padding: 0 16px 16px`（≤640 为 `0 12px 12px`）                                                                                      |
+| 卡底        | `.card-foot`：`padding: 12px 16px`；分页 / 说明放这里；数据卡的表格贴卡片左右边缘                                                               |
+| 列表行      | `.row` 44px；`.row.tall` 56px；`.row.s` / `.row.foot` 40px；`.r1` 15/22 `--ink`，`.r2` 13/18 `--ink-2`；行线 `--line-soft`；hover `--card-2`    |
+| 资料 / 设置 | `.settings` 200px 左导航 + 内容（≤1024 单列，子导航横向滚动）；`.subnav a` 14/20、高 40px；`.frow` 48px（标签列 96px）                          |
+| OJ 绑定列表 | `.ojl` 44px（表头 `.ojl.oh` 40px），7 列；≤640 改两行 68px、隐藏数值列；`.oj-input` 36px / 15px                                                 |
+| 折叠卡      | `.fold-h` 42px；`.fold-b` 15/24；`.chev` 旋转表示开合                                                                                           |
+| 战报条      | `.strip` 最小高 64px；`.m b` 28/36/700；`.strip-seg .t` 高 28px；≤640 分段占满一行、隐藏分隔线                                                  |
+| 徽章 / 胶囊 | `.badge` 22px 高 / min-width 40px / 12px 700；`.st` 22px 高 / 12px 600；`.ro` / `.me-tag` 20px 高                                               |
+| 进度条      | `.progress` 高 6px，`--card-2` 底，`.progress-bar` `--accent`                                                                                   |
+| 指标块      | `.stat-tile` padding 12px、`--card-2` 底 + 1px `--line-soft` 边；`.stat-label` 13/20；`.stat-value` 20/28/700；`.stat-value-lg` 28/36           |
+| 头像        | `.avatar` 28px（表格/排行），侧栏账号区 32px                                                                                                    |
+| 图表        | `.chart` 整体高 ≤200px（轴区 140 + 数值/月份标签），柱宽 ≤32px、单一 `--accent`；数值/坐标 12px，刻度 `--ink-3`；周期报告日序列复用同一组图表类 |
 
 ### 4.5 断点与移动端（只用 5 档）
 
@@ -346,16 +346,17 @@ OJ 平台品牌色（只用于色点、去刷题菜单图标、平台明细，**
 
 每张表必须有「主列」（≤640 保留）与「次列」（≤640 隐藏或折进主列次行）。**折叠 = 在主标识列下方加一行 13px 次行，不新增请求、不改数据语义。**
 
-| 表格                    | ≤640 保留                           | 次列处理                                                                        |
-| ----------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
-| 我的提交                | 题号、题名、判定                    | 平台进题名次行（带色点）+ 时间；语言 / 提交时间列隐藏                           |
-| 排行榜 / 班级总览班内榜 | 名次、姓名、已解决题数              | 班级 · 团队进姓名次行；本周 / 最近提交隐藏                                      |
-| 团队列表                | 团队名、操作                        | 成员数进次行；成员 / 状态 / 创建时间隐藏                                        |
-| 团队成员 / 入队申请     | 成员或申请人/团队、角色或状态、操作 | 加入时间 / 申请理由 / 申请与审批时间隐藏                                        |
-| 任务列表                | 标题、我的完成、操作                | 布置对象 / 状态进标题次行；题项 / 截止 / 创建者隐藏                             |
-| 后台用户                | 用户名、状态、操作                  | 姓名 · 角色进次行；姓名 / 角色列隐藏                                            |
-| 名单导入日志            | 时间、类型、状态                    | 文件名进次行；总数 / 新增 / 更新 / 未变 / 失败原因隐藏（计数为 4 个独立数值列） |
-| 班级成员榜              | 名次、姓名、累计已解决              | 角色 `.hide-1024`；本周 / 最近提交 `.hide-640`                                  |
+| 表格                    | ≤640 保留                                         | 次列处理                                                                          |
+| ----------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 我的提交                | 题号、题名、判定                                  | 平台进题名次行（带色点）+ 时间；语言 / 提交时间列隐藏                             |
+| 排行榜 / 班级总览班内榜 | 名次、姓名、已解决题数                            | 班级 · 团队进姓名次行；本周 / 最近提交隐藏                                        |
+| 团队列表                | 团队名、操作                                      | 成员数进次行；成员 / 状态 / 创建时间隐藏                                          |
+| 团队成员 / 入队申请     | 成员或申请人/团队、角色或状态、操作               | 加入时间 / 申请理由 / 申请与审批时间隐藏                                          |
+| 任务列表                | 标题、我的完成、操作                              | 布置对象 / 状态进标题次行；题项 / 截止 / 创建者隐藏                               |
+| 后台用户                | 用户名、状态、操作                                | 姓名 · 角色进次行；姓名 / 角色列隐藏                                              |
+| 名单导入日志            | 时间、类型、状态                                  | 文件名进次行；总数 / 新增 / 更新 / 未变 / 失败原因隐藏（计数为 4 个独立数值列）   |
+| 班级成员榜              | 名次、姓名、累计已解决                            | 角色 `.hide-1024`；本周 / 最近提交 `.hide-640`                                    |
+| 周期报告表格            | 首列（名次 / 成员 / 班级 / 团队 / 平台 / 标题等） | 其余列按契约 `align=RIGHT` 右对齐；超过 20 行先显示 20 行并给「展开全部（N 行）」 |
 
 - 1440 下任何表格的最后一列不得被卡片右缘裁切；优先把长文本列折到次行、隐藏全空列、压缩列宽，最后才用卡内横向滚动。
 - 操作列右对齐；最多 1 个 primary，其余 ghost；危险操作降级为 `.text-danger` 文字按钮。
@@ -384,30 +385,31 @@ import AppButton from "@/shared/ui/AppButton.vue"
 
 ### 5.2 公共类速查（`design-system.css` 第 2 段）
 
-| 类别        | 类名                                                                                                                                                                      | 用途                                                                             |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 页面骨架    | `.page` / `.page-mid` / `.page-narrow`、`.toolbar`、`.field`                                                                                                              | 页面容器三档宽度 / 工具条 / 纵向字段                                             |
-| 栅格        | `.grid3` / `.grid2` / `.grid-even2` / `.grid-even3` / `.grid-even4` / `.grid-auto` / `.col` / `.stack`                                                                    | 首页 / 详情 / 指标卡 / 等列                                                      |
-| 卡片        | `.card .card-h .card-t .card-s .r .card-b .card-foot`                                                                                                                     | 所有卡片                                                                         |
-| 表格单元格  | `.cell-main` / `.cell-num` / `.cell-empty` / `.cell-sub`                                                                                                                  | 主标识列 / 数值列 / 空值 / 次行                                                  |
-| 分段切换    | `.seg-tabs > .t(.on)`                                                                                                                                                     | 周期 / 筛选 / 排序 / 登录注册切换；窄屏横向滚动                                  |
-| 列表        | `.rows > .row(.tall/.s/.foot)`、`.grow .r1 .r2 .time .pname .pdot`                                                                                                        | 最近提交 / 平台最近比赛 / 参赛记录                                               |
-| 徽章状态    | `.badge(.ac/.wa/.other)`、`.st(.ok/.wait/.none/.bad)`、`.ro`、`.me-tag`                                                                                                   | 判定徽章 / 状态胶囊 / 只读标记                                                   |
-| 数值与统计  | `.stat-tile .stat-label .stat-value .stat-value-lg .progress .progress-bar`                                                                                               | 指标卡 / 进度条                                                                  |
-| 文本工具    | `.num`（tabular-nums 等宽数字）、`.mono`、`.muted`、`.note`、`.note-bad`、`.foot-note`、`.link`、`.row-link`、`.text-danger`、`.banner-warn`、`.demo-note`、`.cell-empty` | 排版补充                                                                         |
-| 表格        | `AppTable`（内部 `.table-wrap` + `.table`）                                                                                                                               | 后台台账 / 我的提交 / 任务 / 班级；列配置 `primary` / `hide` / `align` / `width` |
-| 表单        | `.fld`、`.inp`、全局 `select`、`.frow .lb .val`、`.frows`                                                                                                                 | 登录 / 注册 / 任务表单 / 资料设置                                                |
-| 排行榜      | `.rank-row .rank-no .rank-name .rank-ac`                                                                                                                                  | 首页 top3                                                                        |
-| 热力图      | `.heat-card .heat-scroll .heat-main .months .heat i.l1-l4 .heat-side .hs-row .hs-legend .sq`                                                                              | 首页 / 训练页共用                                                                |
-| 资料 / 设置 | `.settings .subnav .form .frow .lb .val .hint .ojl .ojn .oju .ojv .ojs .oja .oj-input`                                                                                    | 我的资料                                                                         |
-| 折叠卡      | `.folds .fold .fold-h .fold-b .chev`                                                                                                                                      | 安全 / 偏好 / 隐私                                                               |
-| 战报条      | `.strip .m .sep .strip-seg .gap-cell`                                                                                                                                     | 我的提交力扣汇总条                                                               |
-| 图表        | `.chart .chart-axis .chart-body .chart-col .chart-value .chart-track .chart-bar .chart-label`                                                                             | 训练页月度趋势                                                                   |
-| 比赛详情    | `.cd-top .cd-head .cd-title .cd-meta .cd-right .cd-count`                                                                                                                 | 详情页标题区                                                                     |
-| 训练        | `.rate .rate-row .b .v`                                                                                                                                                   | 训练页进度条                                                                     |
-| 登录注册    | `.auth-wrap`（页面）与 `.fld` / `.inp`                                                                                                                                    | 登录 / 注册页                                                                    |
-| 提示与色调  | `.demo-note`、`.tone-default/.tone-ok/.tone-warn/.tone-accent/.tone-strong`                                                                                               | 中性提示条 / 语义色调（默认、成功、警告、强调、强语气五档）                      |
-| 断点工具    | `.hide-1200 / .hide-1024 / .hide-860 / .hide-640 / .hide-480`、`.only-640`                                                                                                | 隐列 / 仅移动端显示                                                              |
+| 类别        | 类名                                                                                                                                                                      | 用途                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 页面骨架    | `.page` / `.page-mid` / `.page-narrow`、`.toolbar`、`.field`                                                                                                              | 页面容器三档宽度 / 工具条 / 纵向字段                                                        |
+| 栅格        | `.grid3` / `.grid2` / `.grid-even2` / `.grid-even3` / `.grid-even4` / `.grid-auto` / `.col` / `.stack`                                                                    | 首页 / 详情 / 指标卡 / 等列                                                                 |
+| 卡片        | `.card .card-h .card-t .card-s .r .card-b .card-foot`                                                                                                                     | 所有卡片                                                                                    |
+| 表格单元格  | `.cell-main` / `.cell-num` / `.cell-empty` / `.cell-sub`                                                                                                                  | 主标识列 / 数值列 / 空值 / 次行                                                             |
+| 分段切换    | `.seg-tabs > .t(.on)`                                                                                                                                                     | 周期 / 筛选 / 排序 / 登录注册切换；窄屏横向滚动                                             |
+| 列表        | `.rows > .row(.tall/.s/.foot)`、`.grow .r1 .r2 .time .pname .pdot`                                                                                                        | 最近提交 / 平台最近比赛 / 参赛记录                                                          |
+| 徽章状态    | `.badge(.ac/.wa/.other)`、`.st(.ok/.wait/.none/.bad)`、`.ro`、`.me-tag`                                                                                                   | 判定徽章 / 状态胶囊 / 只读标记                                                              |
+| 数值与统计  | `.stat-tile .stat-label .stat-value .stat-value-lg .progress .progress-bar`                                                                                               | 指标卡 / 进度条                                                                             |
+| 文本工具    | `.num`（tabular-nums 等宽数字）、`.mono`、`.muted`、`.note`、`.note-bad`、`.foot-note`、`.link`、`.row-link`、`.text-danger`、`.banner-warn`、`.demo-note`、`.cell-empty` | 排版补充                                                                                    |
+| 表格        | `AppTable`（内部 `.table-wrap` + `.table`）                                                                                                                               | 后台台账 / 我的提交 / 任务 / 班级 / 周期报告；列配置 `primary` / `hide` / `align` / `width` |
+| 表单        | `.fld`、`.inp`、全局 `select`、`.frow .lb .val`、`.frows`                                                                                                                 | 登录 / 注册 / 任务表单 / 资料设置                                                           |
+| 排行榜      | `.rank-row .rank-no .rank-name .rank-ac`                                                                                                                                  | 首页 top3                                                                                   |
+| 热力图      | `.heat-card .heat-scroll .heat-main .months .heat i.l1-l4 .heat-side .hs-row .hs-legend .sq`                                                                              | 首页 / 训练页共用                                                                           |
+| 资料 / 设置 | `.settings .subnav .form .frow .lb .val .hint .ojl .ojn .oju .ojv .ojs .oja .oj-input`                                                                                    | 我的资料                                                                                    |
+| 折叠卡      | `.folds .fold .fold-h .fold-b .chev`                                                                                                                                      | 安全 / 偏好 / 隐私                                                                          |
+| 战报条      | `.strip .m .sep .strip-seg .gap-cell`                                                                                                                                     | 我的提交力扣汇总条                                                                          |
+| 图表        | `.chart .chart-axis .chart-body .chart-col .chart-value .chart-track .chart-bar .chart-label`                                                                             | 训练页月度趋势 / 周期报告每日活跃趋势                                                       |
+| 周期报告    | `ReportSectionCard` / `ReportMetrics` / `ReportBars` / `ReportSeries` / `ReportTable`（`features/admin-ops/components/report/`）                                          | 后台周报与月报的通用段落渲染                                                                |
+| 比赛详情    | `.cd-top .cd-head .cd-title .cd-meta .cd-right .cd-count`                                                                                                                 | 详情页标题区                                                                                |
+| 训练        | `.rate .rate-row .b .v`                                                                                                                                                   | 训练页进度条                                                                                |
+| 登录注册    | `.auth-wrap`（页面）与 `.fld` / `.inp`                                                                                                                                    | 登录 / 注册页                                                                               |
+| 提示与色调  | `.demo-note`、`.tone-default/.tone-ok/.tone-warn/.tone-accent/.tone-strong`                                                                                               | 中性提示条 / 语义色调（默认、成功、警告、强调、强语气五档）                                 |
+| 断点工具    | `.hide-1200 / .hide-1024 / .hide-860 / .hide-640 / .hide-480`、`.only-640`                                                                                                | 隐列 / 仅移动端显示                                                                         |
 
 > 页面 `<style scoped>` 只允许写布局（列宽、栅格、局部间距），**不允许改公共类的颜色、字号、圆角、hover**。
 
@@ -442,6 +444,21 @@ import AppButton from "@/shared/ui/AppButton.vue"
 - 列表里的 `.time` 固定宽 44px + `.num`；表格时间列不换行。
 - 题目名在 ≤480 隐藏（`.qname`），题号本身不截断。
 - 空值统一 `—` + `.cell-empty`（`--ink-3`），不用空白或 0 冒充。
+
+### 5.5 管理员周报 / 月报
+
+`features/admin-ops/components/report/` 只按契约的 `section.kind` 与 `section.status` 分发，不认 `section.key`、不二次计算：
+
+| 部分   | 组件                | 规则                                                                                                                                            |
+| ------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 段落卡 | `ReportSectionCard` | 卡头是段落 `title`；`status=EMPTY` 时卡体只用紧凑 `EmptyState` + `note`，不渲染数据数组；`OK` 时按 `kind` 选下面四种之一并显示 `note`           |
+| 指标   | `ReportMetrics`     | `.grid-even4` 的 `.stat-tile`：值为空显示「—」；上期与变化行仅在后端给出时显示，`PERCENT` 差值写「百分点」，`COUNT` / `DECIMAL` 可带相对变化    |
+| 计数条 | `ReportBars`        | 标签 / 轨道 / 数值三列；条宽只按 value/max 画视觉比例，占比只用后端 `share`；`detail` 放 `title`；≤640 标签列 116px                             |
+| 日序列 | `ReportSeries`      | 复用 `.chart` 系列类：柱高只是 submits 比例，可读数据放在 `<details>` 内的 `AppTable`；≤10 点全显日期，长序列隔日显示                           |
+| 表格   | `ReportTable`       | `AppTable`：首列 `primary`，`align=RIGHT` 右对齐，null 显示「—」；超过 20 行先显示 20 行，按钮「展开全部（N 行）」/「收起」，数据变化时恢复折叠 |
+
+- 报告页 `AdminReportsPage`：`.page` 宽档；页头刷新按钮 + 控制卡（周报 / 月报 `seg-tabs`、上一期 / 下一期 / 回到本期、日期定位）；报告区上方是汇总卡（周期区间、数据截至、是否完整、比较窗口、可统计成员 / 活跃成员 / 不含平台、全局说明）。
+- 状态：首次加载且无报告用 `LoadingState`；已有报告刷新、切周期或切日期时保留旧内容，根节点标 `aria-busy` 并显示「正在更新…」；失败清空旧报告并显示 `ErrorState`（可重试）；403 显示 `NoPermission`。
 
 ## 六、页面结构与写法
 
