@@ -61,6 +61,7 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
     expect(routes).not.toContain("/coach/overview")
     expect(routes).not.toContain("/dashboard")
     expect(routes).not.toContain("/culture/review")
+    expect(routes).not.toContain("/content/reports")
   })
 
   it("教师隐藏 OJ 绑定与插件安装说明，但保留「我的导出」（班级/团队/任务导出要用）", () => {
@@ -73,6 +74,7 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
     expect(routes).toContain("/rank")
     expect(routes).not.toContain("/coach/overview")
     expect(routes).not.toContain("/dashboard")
+    expect(routes).toContain("/content/reports")
   })
 
   it("助教看到 staff 菜单但看不到后台", () => {
@@ -81,13 +83,13 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
     expect(routes).not.toContain("/coach/overview")
     expect(routes).toContain("/culture/review")
     expect(routes).not.toContain("/dashboard")
+    expect(routes).toContain("/content/reports")
   })
 
   it("管理员看到全部后台入口（A01~A11 + J 缺口的同步作业）", () => {
     const routes = routesOf("ADMIN")
     for (const path of [
       "/dashboard",
-      "/dashboard/reports",
       "/dashboard/users-roster",
       "/dashboard/teachers",
       "/dashboard/classes",
@@ -100,26 +102,48 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
     ]) {
       expect(routes, "后台菜单缺少 " + path).toContain(path)
     }
+    expect(routes).toContain("/content/reports")
+    expect(routes).not.toContain("/dashboard/reports")
+  })
+
+  it("周报与月报迁入 staff「内容管理」组：三角色可见、学生/游客不可见，后台组不再重复列", () => {
+    const staff = NAV_SECTIONS.find((section) => section.key === "staff")
+    expect(staff?.label).toBe("内容管理")
+    expect(staff?.role).toBe("staff")
+    expect(staff?.items[0]).toMatchObject({
+      key: "content-reports",
+      label: "周报与月报",
+      route: "/content/reports",
+    })
+    expect(staff?.items.map((item) => item.key)).toEqual([
+      "content-reports",
+      "culture-review",
+      "bulletin-new",
+    ])
+    for (const role of ["ADMIN", "ASSISTANT", "TEACHER"] as const) {
+      expect(routesOf(role), role + " 应看到周报与月报").toContain("/content/reports")
+    }
+    for (const role of ["guest", "STUDENT"] as const) {
+      expect(routesOf(role), role + " 不应看到周报与月报").not.toContain("/content/reports")
+    }
+    const admin = NAV_SECTIONS.find((section) => section.key === "admin")
+    expect(admin?.items.find((item) => item.key === "admin-reports")).toBeUndefined()
+    expect(admin?.items.map((item) => item.route)).not.toContain("/dashboard/reports")
+    expect(admin?.items).toHaveLength(10)
   })
 
   it("后台用户管理与名单管理合并为唯一「用户与名单」入口", () => {
     const admin = NAV_SECTIONS.find((section) => section.key === "admin")
-    expect(admin?.items.slice(0, 3).map((item) => item.key)).toEqual([
+    expect(admin?.items.slice(0, 2).map((item) => item.key)).toEqual([
       "admin-home",
-      "admin-reports",
       "admin-users-roster",
     ])
     expect(admin?.items.find((item) => item.key === "admin-users-roster")?.label).toBe("用户与名单")
-    expect(admin?.items.find((item) => item.key === "admin-reports")?.label).toBe("周报与月报")
-    expect(admin?.items.find((item) => item.key === "admin-reports")?.route).toBe(
-      "/dashboard/reports",
-    )
     const adminRoutes = routesOf("ADMIN")
     expect(adminRoutes).not.toContain("/dashboard/users")
     expect(adminRoutes).not.toContain("/dashboard/roster")
     for (const role of ["guest", "STUDENT", "ASSISTANT", "TEACHER"] as const) {
       expect(routesOf(role), role + " 不应看到用户与名单").not.toContain("/dashboard/users-roster")
-      expect(routesOf(role), role + " 不应看到周报与月报").not.toContain("/dashboard/reports")
     }
   })
 

@@ -4,6 +4,17 @@
       <AppButton size="sm" :disabled="loading" data-testid="report-refresh" @click="refresh">
         刷新
       </AppButton>
+      <AppButton
+        v-if="report && !forbidden"
+        size="sm"
+        variant="primary"
+        :disabled="!canExport"
+        aria-describedby="report-export-hint"
+        data-testid="report-export"
+        @click="exportPdf"
+      >
+        导出 PDF
+      </AppButton>
     </PageHeader>
 
     <section class="card" data-testid="report-controls">
@@ -83,62 +94,71 @@
       </div>
     </section>
 
-    <NoPermission v-if="forbidden" description="只有管理员可以查看周报与月报。" />
+    <p
+      v-if="report && !forbidden"
+      id="report-export-hint"
+      class="meta-text report-export-hint"
+      data-testid="report-export-hint"
+    >
+      将打开打印窗口：目标选「另存为 PDF」。建议用 Chrome/Edge，并关闭浏览器自带的页眉和页脚。
+    </p>
+
+    <NoPermission v-if="forbidden" description="只有管理员、助教和教师可以查看周报与月报。" />
     <ErrorState v-else-if="errorText" title="报告生成失败" :message="errorText" @retry="retry" />
     <LoadingState v-else-if="loading && !report" title="正在汇总报告" subtitle="" :height="160" />
-    <template v-else-if="report">
-      <div class="report-body" :aria-busy="loading ? 'true' : undefined" data-testid="report-body">
-        <section class="card" data-testid="report-summary">
-          <div class="card-h">
-            <div class="card-t">{{ reportTitle }}</div>
-            <div class="card-s">Asia/Shanghai</div>
-          </div>
-          <div class="card-b">
-            <p class="meta-text" data-testid="report-window">{{ windowLine }}</p>
-            <p class="note" data-testid="report-status">{{ statusLine }}</p>
-            <p class="note" data-testid="report-generated">
-              报告生成时间：{{ formatShanghaiDateTime(report.generated_at) }}
-            </p>
-            <p class="note" data-testid="report-scope">{{ scopeLine }}</p>
-            <p
-              v-for="(note, index) in report.notes"
-              :key="index"
-              class="note"
-              data-testid="report-global-note"
-            >
-              {{ note }}
-            </p>
-          </div>
-        </section>
-        <ReportSectionCard
-          v-for="section in report.sections"
-          :key="section.key"
-          :section="section"
-        />
-      </div>
-    </template>
+    <article
+      v-else-if="report"
+      class="report-print-root report-body"
+      data-testid="report-body"
+      :aria-busy="loading ? 'true' : undefined"
+      :data-period="report.period"
+    >
+      <header class="report-print-head" data-testid="report-print-head">
+        <p class="report-print-overline">JUFE Algo</p>
+        <h1 class="report-print-title">{{ formatReportKindLabel(report.period) }}</h1>
+        <p class="report-print-period">{{ printPeriodRange }}</p>
+        <p class="report-print-meta">{{ printMetaLine }}</p>
+        <p class="report-print-meta">{{ printScopeLine }}</p>
+      </header>
+      <section class="card report-summary" data-testid="report-summary">
+        <div class="card-h">
+          <div class="card-t">{{ reportTitle }}</div>
+        </div>
+        <div class="card-b">
+          <p class="meta-text" data-testid="report-window">{{ windowLine }}</p>
+          <p class="note" data-testid="report-comparison">{{ comparisonLine }}</p>
+          <p class="note" data-testid="report-scope">{{ scopeLine }}</p>
+        </div>
+      </section>
+      <ReportSectionCard v-for="section in report.sections" :key="section.key" :section="section" />
+    </article>
     <EmptyState v-else title="暂无报告" description="调整周期或刷新后重试" />
   </section>
 </template>
 
 <script setup lang="ts">
 /**
- * 管理员周报 / 月报（/dashboard/reports）：GET /api/admin/period-reports?period=&anchor=。
+ * 内容管理周报 / 月报（/content/reports，ADMIN / ASSISTANT / TEACHER）：
+ * GET /api/admin/period-reports?period=&anchor=。
  *
  * URL 是唯一状态（period/anchor），控制区用 router.replace 同步 query；
  * 进入/切换/上一期/下一期/定位日期都会重新生成，报告区按服务端 section.kind 通用渲染。
  * 已有报告时刷新保留旧内容并标 aria-busy；失败不保留旧报告（避免误读成当前周期）。
+ * 导出走系统打印：临时换 document.title 作默认文件名，afterprint 恢复；Ctrl+P 同样生效。
  */
-import { computed, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import {
   ReportSectionCard,
   canGoNextPeriod,
-  formatComparisonSummary,
+  formatComparisonLine,
   formatPeriodRange,
+  formatReportDateRange,
+  formatReportExportTitle,
   formatReportKindLabel,
-  formatShanghaiDateTime,
-  formatWindowRange,
+  formatReportPrintMeta,
+  formatReportScopeLine,
+  formatReportWindowLine,
   isCurrentPeriod,
   isValidAnchor,
   normalizePeriodAnchor,
@@ -147,7 +167,6 @@ import {
   usePeriodReport,
   type PeriodReportKind,
 } from "@/features/admin-ops"
-import { platformLabelOf } from "@/shared/utils/platform"
 import AppButton from "@/shared/ui/AppButton.vue"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
@@ -155,7 +174,7 @@ import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 
-const crumbs = [{ label: "后台首页", to: "/dashboard" }, { label: "周报与月报" }]
+const crumbs = [{ label: "内容管理" }, { label: "周报与月报" }]
 
 const firstQueryValue = (value: unknown): string => {
   const raw = Array.isArray(value) ? value[0] : value
@@ -191,6 +210,50 @@ watch(
   { immediate: true },
 )
 
+const canExport = computed(() => report.value !== null && !loading.value && !forbidden.value)
+
+/* ---- 系统打印：document.title 作默认文件名，afterprint 恢复；Ctrl+P 走 beforeprint ---- */
+let savedTitle: string | null = null
+
+const applyExportTitle = (): void => {
+  const current = report.value
+  if (!current || savedTitle !== null) return
+  savedTitle = document.title
+  document.title = formatReportExportTitle(current)
+}
+
+const restoreDocumentTitle = (): void => {
+  if (savedTitle === null) return
+  document.title = savedTitle
+  savedTitle = null
+}
+
+const onBeforePrint = (): void => {
+  if (canExport.value) applyExportTitle()
+}
+
+const onAfterPrint = (): void => {
+  restoreDocumentTitle()
+}
+
+const exportPdf = async (): Promise<void> => {
+  if (!canExport.value) return
+  applyExportTitle()
+  await nextTick()
+  if (typeof window.print === "function") window.print()
+}
+
+onMounted(() => {
+  window.addEventListener("beforeprint", onBeforePrint)
+  window.addEventListener("afterprint", onAfterPrint)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener("beforeprint", onBeforePrint)
+  window.removeEventListener("afterprint", onAfterPrint)
+  restoreDocumentTitle()
+})
+
 const replaceQuery = (nextPeriod: PeriodReportKind, nextAnchor?: string): void => {
   const query: Record<string, string> = { period: nextPeriod }
   if (nextAnchor) query.anchor = nextAnchor
@@ -223,26 +286,18 @@ const onDateChange = (event: Event): void => {
 const reportTitle = computed(() =>
   report.value ? `${formatReportKindLabel(report.value.period)} · ${report.value.anchor_date}` : "",
 )
-const windowLine = computed(() =>
-  report.value
-    ? `周期 ${formatWindowRange(report.value.starts_at, report.value.ends_at)}（Asia/Shanghai） · 数据截至 ${formatShanghaiDateTime(report.value.window_end)}`
-    : "",
+const windowLine = computed(() => (report.value ? formatReportWindowLine(report.value) : ""))
+const comparisonLine = computed(() =>
+  report.value ? formatComparisonLine(report.value.comparison) : "",
 )
-const statusLine = computed(() => {
-  const current = report.value
-  if (!current) return ""
-  const state = current.is_complete ? "本期已结束。" : "本期未结束，稍后刷新可看到更新。"
-  return `${state} ${formatComparisonSummary(current.comparison)}`
-})
-const scopeLine = computed(() => {
-  const current = report.value
-  if (!current) return ""
-  const base = `可统计成员 ${current.scope.eligible_members} 人 · 活跃成员 ${current.scope.active_members} 人`
-  const excluded = current.scope.excluded_platforms
-    .map((platform) => platformLabelOf(platform))
-    .join("、")
-  return excluded ? `${base} · 不含平台：${excluded}` : base
-})
+const scopeLine = computed(() => (report.value ? formatReportScopeLine(report.value.scope) : ""))
+const printPeriodRange = computed(() =>
+  report.value ? formatReportDateRange(report.value.period, report.value.anchor_date) : "",
+)
+const printMetaLine = computed(() => (report.value ? formatReportPrintMeta(report.value) : ""))
+const printScopeLine = computed(() =>
+  report.value ? formatReportScopeLine(report.value.scope) : "",
+)
 </script>
 
 <style scoped>
@@ -277,6 +332,9 @@ const scopeLine = computed(() => {
   width: auto;
   min-width: 148px;
   max-width: 100%;
+}
+.report-export-hint {
+  margin-top: calc(4px - var(--gap));
 }
 .report-body {
   display: flex;

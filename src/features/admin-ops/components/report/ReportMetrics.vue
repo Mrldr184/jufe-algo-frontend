@@ -1,5 +1,5 @@
 <template>
-  <div class="grid-even4" data-testid="report-metrics">
+  <div class="grid-even4 report-metrics" data-testid="report-metrics">
     <div v-for="metric in metrics" :key="metric.key" class="stat-tile metric">
       <div class="stat-label metric-label" :title="metric.label">{{ metric.label }}</div>
       <div class="stat-value stat-value-lg num" data-testid="report-metric-value">

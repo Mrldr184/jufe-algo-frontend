@@ -89,6 +89,7 @@ export const NAV_SECTIONS: NavSection[] = [
     role: "staff",
     defaultOpen: true,
     items: [
+      { key: "content-reports", label: "周报与月报", route: "/content/reports" },
       { key: "culture-review", label: "文化审核", route: "/culture/review" },
       { key: "bulletin-new", label: "发布公告", route: "/bulletins/new" },
     ],
@@ -100,7 +101,6 @@ export const NAV_SECTIONS: NavSection[] = [
     defaultOpen: true,
     items: [
       { key: "admin-home", label: "后台首页", route: "/dashboard" },
-      { key: "admin-reports", label: "周报与月报", route: "/dashboard/reports" },
       { key: "admin-users-roster", label: "用户与名单", route: "/dashboard/users-roster" },
       { key: "admin-teachers", label: "教师账号", route: "/dashboard/teachers" },
       { key: "admin-classes", label: "班级管理", route: "/dashboard/classes" },

@@ -4,7 +4,7 @@
       <font-awesome-icon :icon="iconName" aria-hidden="true" />
     </div>
     <h3>{{ title }}</h3>
-    <p v-if="description">{{ description }}</p>
+    <p v-if="description" :data-testid="descriptionTestId || undefined">{{ description }}</p>
     <div v-if="$slots.default" class="act">
       <slot />
     </div>
@@ -21,11 +21,14 @@ const props = withDefaults(
     icon?: "inbox" | "trophy" | "lock" | "search"
     /** 紧凑态：用于首页右列等高度受限的小卡（图标 24、内边距 12、隐藏说明） */
     compact?: boolean
+    /** 说明文字的 data-testid（供调用方定位，不传则不输出属性） */
+    descriptionTestId?: string
   }>(),
   {
     description: "",
     icon: "inbox",
     compact: false,
+    descriptionTestId: "",
   },
 )
 

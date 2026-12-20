@@ -84,6 +84,8 @@ describe("路由表自洽", () => {
   it("角色守卫统一 meta.requiresRole（staff / admin），后台全部 admin", () => {
     for (const record of ALL_ROUTES) {
       if (record.path === "/dashboard" || record.path.startsWith("/dashboard/")) {
+        // 旧报告路径是 redirect（先落 /content/reports 再走 staff 守卫），不挂组件也不设 meta
+        if (record.redirect) continue
         expect(record.meta?.requiresRole, record.path + " 后台路由必须 requiresRole=admin").toBe(
           "admin",
         )
@@ -91,6 +93,43 @@ describe("路由表自洽", () => {
       if (record.meta?.requiresRole) {
         expect(["staff", "admin"]).toContain(record.meta.requiresRole)
       }
+    }
+  })
+
+  it("周报月报迁入内容管理：/content/reports 为 staff 规范路由，旧 /dashboard/reports 只留 redirect", () => {
+    const page = byPath.get("/content/reports")
+    expect(page?.name).toBe("ContentReports")
+    expect(page?.meta?.requiresRole).toBe("staff")
+    expect(page?.meta?.title).toBe("周报与月报")
+    expect(typeof page?.component).toBe("function")
+    const legacy = byPath.get("/dashboard/reports")
+    expect(legacy?.redirect).toBeTruthy()
+    expect(legacy?.name).toBeUndefined()
+    expect(legacy?.component).toBeUndefined()
+    expect(legacy?.meta).toBeUndefined()
+    const redirect = legacy?.redirect
+    expect(typeof redirect).toBe("function")
+    if (typeof redirect === "function") {
+      expect(
+        redirect({
+          fullPath: "/dashboard/reports?period=MONTH&anchor=2026-12-14&x=1",
+          path: "/dashboard/reports",
+          query: { period: "MONTH", anchor: "2026-12-14", x: ["1", "2"] },
+          hash: "",
+        } as RouteLocationNormalized),
+      ).toEqual({
+        path: "/content/reports",
+        query: { period: "MONTH", anchor: "2026-12-14" },
+        hash: "",
+      })
+      expect(
+        redirect({
+          fullPath: "/dashboard/reports",
+          path: "/dashboard/reports",
+          query: { period: ["WEEK", "MONTH"] as unknown as string[], anchor: "bad" },
+          hash: "",
+        } as unknown as RouteLocationNormalized),
+      ).toEqual({ path: "/content/reports", query: { period: "WEEK", anchor: "bad" }, hash: "" })
     }
   })
 
