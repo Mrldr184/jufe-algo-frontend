@@ -347,7 +347,8 @@ const buildSection = (
   period: PeriodReportKind,
   anchorDate: string,
 ): PeriodReportSection => {
-  const base = { key: def.key, title: def.title, kind: def.kind }
+  // deprecated 兼容占位：契约 required 但恒为 null；前端只展示 comment。
+  const base = { key: def.key, title: def.title, kind: def.kind, note: null }
   if (def.key === "ranking_movement") {
     return {
       ...base,
@@ -441,6 +442,7 @@ export const buildPeriodReport = (
       active_members: 310,
       excluded_platforms: ["LEETCODE"],
     },
+    notes: [],
     sections: buildReportSections(period, anchorDate),
   }
 }
@@ -471,12 +473,14 @@ export const buildAllEmptyPeriodReport = (
       window_end: new Date(bounds.startMs).toISOString(),
     },
     scope: { eligible_members: 0, active_members: 0, excluded_platforms: [] },
+    notes: [],
     sections: SECTION_DEFS.filter((def) => period === "MONTH" || !MONTH_ONLY_KEYS.has(def.key)).map(
       (def) => ({
         key: def.key,
         title: def.title,
         kind: def.kind,
         status: "EMPTY" as const,
+        note: null,
         comment: EMPTY_COMMENTS[def.key] ?? "",
       }),
     ),

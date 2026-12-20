@@ -20,6 +20,7 @@ const base = {
   title: "未来新增的汇总块",
   kind: "METRICS" as const,
   status: "OK" as const,
+  note: null as string | null,
   comment: "这是一条后端下发的数据点评。",
 }
 
@@ -65,6 +66,9 @@ describe("报告通用 section 渲染器", () => {
     const comments = wrapper.findAll('[data-testid="report-section-comment"]')
     expect(comments).toHaveLength(1)
     expect(comments[0]!.text()).toBe(base.comment)
+    // 正常契约值 note:null 不被渲染成字面量
+    expect(wrapper.text()).not.toContain("null")
+    expect(wrapper.text()).not.toContain("[]")
     expect(wrapper.html().indexOf('data-testid="report-metrics"')).toBeLessThan(
       wrapper.html().indexOf('data-testid="report-section-comment"'),
     )
@@ -251,5 +255,50 @@ describe("报告通用 section 渲染器", () => {
       expect(wrapper.text()).not.toContain("暂无")
       expect(wrapper.text()).toContain(section.comment)
     }
+  })
+
+  it("旧字段哨兵：note 非空也不被渲染；不显示哨兵、null、[] 或额外说明行", () => {
+    const okSection: PeriodReportSection = {
+      ...base,
+      note: "旧口径哨兵",
+      comment: "唯一展示的点评。",
+      metrics: [
+        {
+          key: "submits",
+          label: "提交次数",
+          value: 12,
+          unit: "COUNT",
+          previous: 8,
+          delta_absolute: 4,
+          delta_percent: 50.0,
+        },
+      ],
+    }
+    const ok = mountSection(okSection)
+    expect(ok.text()).toContain("唯一展示的点评。")
+    expect(ok.text()).not.toContain("旧口径哨兵")
+    expect(ok.text()).not.toContain("null")
+    expect(ok.text()).not.toContain("[]")
+    expect(countOccurrences(ok.text(), okSection.comment)).toBe(1)
+    expect(ok.findAll('[data-testid="report-section-comment"]')).toHaveLength(1)
+    expect(ok.html()).not.toContain("旧口径哨兵")
+
+    const emptySection: PeriodReportSection = {
+      ...base,
+      status: "EMPTY",
+      note: "旧口径哨兵",
+      comment: "空态仍然只显示这句。",
+      metrics: [],
+    }
+    const empty = mountSection(emptySection)
+    expect(empty.text()).toContain("空态仍然只显示这句。")
+    expect(empty.text()).not.toContain("旧口径哨兵")
+    expect(empty.text()).not.toContain("null")
+    expect(empty.text()).not.toContain("[]")
+    const emptyComments = empty.findAll('[data-testid="report-section-comment"]')
+    expect(emptyComments).toHaveLength(1)
+    expect(emptyComments[0]!.text()).toBe("空态仍然只显示这句。")
+    expect(countOccurrences(empty.text(), "空态仍然只显示这句。")).toBe(1)
+    expect(empty.html()).not.toContain("旧口径哨兵")
   })
 })

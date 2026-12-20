@@ -4,12 +4,15 @@
  * - PERIOD_REPORT_VISUAL_WEEK：周报 32 段（无 submit_weekday_distribution，7 天序列）
  * - PERIOD_REPORT_VISUAL_ALL_EMPTY(_WEEK)：全空报告，每段一条空态点评、scope 人数为 0
  * comment 逐字取自 2026-12-20 文案矩阵（§3 判例 / §1.5 全空库），前端不改写。
+ * 兼容占位：顶层 notes 恒 []、每段 note 恒 null（required deprecated）；仅 comment 被展示。
  */
 interface VisualReportSection {
   key: string
   title: string
   kind: "METRICS" | "BARS" | "SERIES" | "TABLE"
   status: "OK" | "EMPTY"
+  /** deprecated 兼容占位：真实响应恒 null */
+  note: string | null
   comment: string
   metrics?: Array<{
     key: string
@@ -346,7 +349,7 @@ const barsOf = (key: string) => {
 
 const buildSections = (period: "WEEK" | "MONTH"): VisualReportSection[] =>
   SECTION_DEFS.filter((def) => period === "MONTH" || !def.monthOnly).map((def, index) => {
-    const base = { key: def.key, title: def.title, kind: def.kind }
+    const base = { key: def.key, title: def.title, kind: def.kind, note: null }
     if (def.key === "ranking_movement") {
       return {
         ...base,
@@ -376,6 +379,7 @@ const buildEmptySections = (period: "WEEK" | "MONTH"): VisualReportSection[] =>
     title: def.title,
     kind: def.kind,
     status: "EMPTY" as const,
+    note: null,
     comment: EMPTY_COMMENTS[def.key] ?? "",
   }))
 
@@ -394,6 +398,7 @@ const MONTH_BASE = {
     window_end: "2026-11-09T02:00:00Z",
   },
   scope: { eligible_members: 512, active_members: 310, excluded_platforms: ["LEETCODE"] },
+  notes: [] as string[],
 }
 
 const WEEK_BASE = {
@@ -411,6 +416,7 @@ const WEEK_BASE = {
     window_end: "2026-12-01T02:00:00Z",
   },
   scope: { eligible_members: 512, active_members: 310, excluded_platforms: ["LEETCODE"] },
+  notes: [] as string[],
 }
 
 const EMPTY_SCOPE = { eligible_members: 0, active_members: 0, excluded_platforms: [] }
@@ -426,4 +432,17 @@ export const PERIOD_REPORT_VISUAL_ALL_EMPTY_WEEK = {
   ...WEEK_BASE,
   scope: EMPTY_SCOPE,
   sections: buildEmptySections("WEEK"),
+}
+
+/**
+ * 旧字段哨兵（只给 e2e 防回归）：真实响应 notes=[] / note=null；这里故意回传非空旧文案，
+ * 页面、打印媒体与 PDF 都不得出现「旧全局哨兵」「旧口径哨兵」或额外说明行。
+ */
+export const PERIOD_REPORT_VISUAL_LEGACY_SENTINEL = {
+  ...PERIOD_REPORT_VISUAL,
+  notes: ["旧全局哨兵"] as string[],
+  sections: PERIOD_REPORT_VISUAL.sections.map((section) => ({
+    ...section,
+    note: "旧口径哨兵" as string | null,
+  })),
 }

@@ -147,6 +147,9 @@ describe("管理员周报/月报页", () => {
     expect(comments).toHaveLength(WEEK_SECTION_COUNT)
     expect(comments.every((node) => node.text().trim().length > 0)).toBe(true)
     expect(new Set(comments.map((node) => node.text())).size).toBe(WEEK_SECTION_COUNT)
+    // 正常夹具的 notes:[] / note:null 不渲染成字面量
+    expect(wrapper.text()).not.toContain("null")
+    expect(wrapper.text()).not.toContain("[]")
     const ranking = sectionCards(wrapper).find((card) => card.text().includes("名次变化 Top 10"))
     expect(ranking).toBeTruthy()
     expect(ranking!.findAll('[data-testid="report-section-comment"]')).toHaveLength(1)
@@ -473,6 +476,7 @@ describe("管理员周报/月报页", () => {
           title: "未来新增互动指标",
           kind: "METRICS",
           status: "OK",
+          note: null,
           comment: "由后端注册表驱动。",
           metrics: [
             {
@@ -610,5 +614,65 @@ describe("管理员周报/月报页", () => {
         value: originalPrint,
       })
     }
+  })
+
+  it("恢复后的兼容契约：夹具顶层 notes=[]、每段 note=null 且 comment 非空唯一（33/32 段）", () => {
+    const reports: PeriodReport[] = [
+      buildPeriodReport("WEEK"),
+      buildPeriodReport("MONTH"),
+      buildAllEmptyPeriodReport("WEEK"),
+      buildAllEmptyPeriodReport("MONTH"),
+    ]
+    for (const report of reports) {
+      expect(report.notes).toEqual([])
+      expect(report.sections).toHaveLength(report.period === "WEEK" ? WEEK_SECTION_COUNT : 33)
+      expect(report.sections.every((section) => section.note === null)).toBe(true)
+      expect(report.sections.every((section) => section.comment.trim().length > 0)).toBe(true)
+      expect(new Set(report.sections.map((section) => section.comment)).size).toBe(
+        report.sections.length,
+      )
+    }
+  })
+
+  it("旧字段哨兵：后端回传非空 notes/note 时页面与打印标题区 DOM 不渲染，comment 仍每段一次", async () => {
+    let expectedComments: string[] = []
+    serveReports({
+      make: (call) => {
+        const report: PeriodReport = buildPeriodReport(
+          call.period === "MONTH" ? "MONTH" : "WEEK",
+          call.anchor ?? undefined,
+        )
+        report.notes = ["旧全局哨兵"]
+        report.sections[0] = { ...report.sections[0]!, note: "旧口径哨兵" }
+        const emptySection = report.sections.find((section) => section.status === "EMPTY")
+        expect(emptySection, "夹具应含一个 EMPTY 段用于哨兵").toBeTruthy()
+        if (emptySection) emptySection.note = "旧口径哨兵"
+        expectedComments = report.sections.map((section) => section.comment)
+        return HttpResponse.json(report)
+      },
+    })
+    const router = await buildRouter("/content/reports?period=WEEK")
+    const wrapper = mountPage(router)
+    await waitForReport(wrapper, "周报 · 2026-12-14")
+    expect(expectedComments).toHaveLength(WEEK_SECTION_COUNT)
+    const bodyText = wrapper.get('[data-testid="report-body"]').text()
+    const allText = wrapper.text()
+    const printHeadText = wrapper.get('[data-testid="report-print-head"]').text()
+    for (const text of [bodyText, allText, printHeadText]) {
+      expect(text).not.toContain("旧全局哨兵")
+      expect(text).not.toContain("旧口径哨兵")
+      expect(text).not.toContain("null")
+      expect(text).not.toContain("[]")
+    }
+    const comments = wrapper
+      .findAll('[data-testid="report-section-comment"]')
+      .map((node) => node.text())
+    expect(comments).toEqual(expectedComments)
+    expect(new Set(comments).size).toBe(WEEK_SECTION_COUNT)
+    // 页面/打印根均不出现第二套旧说明文本
+    expect(wrapper.findAll('[data-testid="report-section-comment"]')).toHaveLength(
+      WEEK_SECTION_COUNT,
+    )
+    wrapper.unmount()
   })
 })

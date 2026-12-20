@@ -2325,6 +2325,7 @@ export interface paths {
      *     含零活跃成员；力扣没有提交流水，不参与时间窗指标（见 leetcode_snapshots）。
      *     sections 顺序即展示顺序；kind 决定携带的字段：METRICS→metrics；BARS→bars；SERIES→series；TABLE→columns+rows。
      *     status=EMPTY 时对应数组省略。每段必有一条 comment（数据驱动的一句点评；EMPTY 时即空态描述）。
+     *     notes 与 note 为 deprecated 兼容空占位（恒 [] / null），不承载口径说明；每段展示文案只为 comment。
      *     数字由后端唯一计算，客户端不得二次计算。
      */
     get: operations["getPeriodReport"]
@@ -5217,7 +5218,12 @@ export interface components {
       title: string
       kind: components["schemas"]["ReportSectionKind"]
       status: components["schemas"]["ReportSectionStatus"]
-      /** @description 给管理者看的一句数据点评；必填非空、单行纯文本。OK 紧跟数据之后，EMPTY 作空态描述。 */
+      /**
+       * @deprecated
+       * @description 已废弃的兼容占位：恒为 null，不承载任何口径/方法说明；仅为旧客户端可解析而保留，界面与新客户端不得读取/展示。
+       */
+      note: string | null
+      /** @description 给管理者看的一句数据点评；必填非空、单行纯文本。OK 紧跟数据之后，EMPTY 作空态描述；网页/PDF 唯一展示文案。 */
       comment: string
       metrics?: components["schemas"]["ReportMetric"][]
       bars?: components["schemas"]["ReportBar"][]
@@ -5256,6 +5262,11 @@ export interface components {
       generated_at: string
       comparison: components["schemas"]["PeriodReportComparison"]
       scope: components["schemas"]["PeriodReportScope"]
+      /**
+       * @deprecated
+       * @description 已废弃的兼容占位：恒为空数组 []，不承载任何口径/方法说明；仅为旧客户端可解析而保留，界面与新客户端不得展示。
+       */
+      notes: string[]
       sections: components["schemas"]["PeriodReportSection"][]
     }
   }

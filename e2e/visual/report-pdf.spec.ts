@@ -16,6 +16,7 @@ import {
   PERIOD_REPORT_VISUAL,
   PERIOD_REPORT_VISUAL_ALL_EMPTY,
   PERIOD_REPORT_VISUAL_ALL_EMPTY_WEEK,
+  PERIOD_REPORT_VISUAL_LEGACY_SENTINEL,
   PERIOD_REPORT_VISUAL_WEEK,
 } from "./reportMocks"
 
@@ -30,6 +31,8 @@ interface FixtureSection {
   title: string
   kind: string
   status: string
+  /** deprecated 兼容占位：真实响应恒 null，仅 comment 被展示 */
+  note: string | null
   comment: string
   series?: ReadonlyArray<{ date: string }>
 }
@@ -37,6 +40,8 @@ interface FixtureSection {
 interface ReportFixture {
   period: string
   anchor_date: string
+  /** deprecated 兼容占位：真实响应恒 [] */
+  notes: string[]
   sections: ReadonlyArray<FixtureSection>
 }
 
@@ -44,6 +49,7 @@ const FULL_MONTH: ReportFixture = PERIOD_REPORT_VISUAL
 const FULL_WEEK: ReportFixture = PERIOD_REPORT_VISUAL_WEEK
 const EMPTY_MONTH: ReportFixture = PERIOD_REPORT_VISUAL_ALL_EMPTY
 const EMPTY_WEEK: ReportFixture = PERIOD_REPORT_VISUAL_ALL_EMPTY_WEEK
+const LEGACY_SENTINEL: ReportFixture = PERIOD_REPORT_VISUAL_LEGACY_SENTINEL
 
 const squeeze = (text: string): string => text.replace(/\s+/g, "")
 const countOccurrences = (text: string, needle: string): number => text.split(needle).length - 1
@@ -110,6 +116,9 @@ const FORBIDDEN_IN_PDF = [
   "正在汇总",
   "Application error",
   "暂无数据",
+  // deprecated note/notes 哨兵（真实响应恒空，但即使回传非空也绝不能进 PDF）
+  "旧口径",
+  "旧全局",
 ]
 
 /** 公共断言：A4 纵向、全段标题与 comment 恰一次且顺序一致、无屏幕文字、每页页码/页眉、字体嵌入、无整页位图。 */
@@ -564,4 +573,43 @@ test("导出入口状态与访问权限：更新期禁用、点击不发请求�
   await expect(student.getByTestId("report-export")).toHaveCount(0)
   await expect(student.getByTestId("report-section")).toHaveCount(0)
   await student.close()
+})
+
+test("旧字段哨兵：非空 notes/note 不出现在页面、打印媒体与 PDF 文本中（comment 仍每段一次）", async ({
+  page,
+}, testInfo) => {
+  expect(LEGACY_SENTINEL.notes).toEqual(["旧全局哨兵"])
+  expect(LEGACY_SENTINEL.sections.every((section) => section.note === "旧口径哨兵")).toBe(true)
+  await openReport(page, LEGACY_SENTINEL, "/content/reports?period=MONTH")
+  await expect(page.getByTestId("report-section-comment")).toHaveCount(33)
+  const comments = await page.getByTestId("report-section-comment").allTextContents()
+  expect(comments).toEqual(LEGACY_SENTINEL.sections.map((section) => section.comment))
+  expect(new Set(comments).size).toBe(33)
+  const legacyTokens = ["旧全局哨兵", "旧口径哨兵", "null", "[]"]
+  const screenText = (await page.getByTestId("report-body").textContent()) ?? ""
+  for (const token of legacyTokens) {
+    expect(screenText, "屏幕 DOM 不应出现哨兵/空占位字面量：" + token).not.toContain(token)
+  }
+  await stubPrint(page)
+  await page.getByTestId("report-export").click()
+  await expect.poll(async () => (await printTitles(page)).length).toBe(1)
+  expect((await printTitles(page))[0]).toBe("JUFE-Algo_月报_2026-12")
+  await assertPrintChrome(page, { hasTable: true, hasSeries: true })
+  const printText = (await page.getByTestId("report-body").textContent()) ?? ""
+  for (const token of legacyTokens) {
+    expect(printText, "打印媒体 DOM 不应出现哨兵/空占位字面量：" + token).not.toContain(token)
+  }
+  const pdfPath = pdfOutputPath(
+    testInfo,
+    "report-pdf-legacy-sentinel-" + testInfo.project.name + ".pdf",
+  )
+  await page.pdf({ path: pdfPath, printBackground: true, preferCSSPageSize: true })
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+  expect(await page.title()).toBe("周报与月报 · JUFE Algo")
+  // assertCommonPdf 的 FORBIDDEN_IN_PDF 已含「旧口径」「旧全局」，另逐项核对哨兵与空占位字面量
+  const pdf = assertCommonPdf(pdfPath, LEGACY_SENTINEL, "JUFE-Algo_月报_2026-12")
+  for (const token of legacyTokens) {
+    expect(pdf.flat, "PDF 文本不应出现哨兵/空占位字面量：" + token).not.toContain(squeeze(token))
+  }
+  expect(pdf.pages).toBeGreaterThan(0)
 })
