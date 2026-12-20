@@ -51,6 +51,11 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      # 报告导出 PDF 用 Playwright page.pdf() 出真文件，再由 poppler 的 pdfinfo/pdftotext/
+      # pdffonts/pdfimages 断言；fonts-noto-cjk 保证中文可搜索且字体嵌入。缺工具即失败，不 skip。
+      - name: Install PDF inspection tools and CJK fonts
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils fonts-noto-cjk
+
       # W6-05：AXE_STRICT=1 把 color-contrast 纳入 serious/critical 阻断；
       # token 已按 WCAG AA 调整，并由 src/shared/ui/__tests__/theme-contrast.test.ts 兜底。
       - name: Run visual + a11y regression
@@ -71,6 +76,16 @@ jobs:
         with:
           name: playwright-visual-snapshots
           path: e2e/visual/**/*-snapshots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # 真 PDF 与 pdftotext/pdffonts/pdfimages 检查结果：供验收人直接打开核对，不靠截图猜。
+      - name: Upload report PDF outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-pdf-outputs
+          path: test-results/**/report-pdf-*
           if-no-files-found: ignore
           retention-days: 14
 

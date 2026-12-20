@@ -2316,14 +2316,17 @@ export interface paths {
       cookie?: never
     }
     /**
-     * 周期报告（管理员周报 / 月报）
-     * @description 管理员按需生成的周期报告（周报 / 月报）。只读、无副作用；重复请求只有 generated_at 与 window_end 不同。
+     * 周期报告（周报 / 月报；管理员、助教、教师可读）
+     * @description 内容管理按需生成的周期报告（周报 / 月报）。只读、无副作用；重复请求只有 generated_at 与 window_end 不同。
+     *     权限：ADMIN / ASSISTANT / TEACHER 可读，STUDENT 403；HTTP 路径沿用历史 /api/admin 前缀，不代表权限。
      *     周期按 Asia/Shanghai 切分：WEEK=周一 00:00 起 7 天；MONTH=自然月。窗口为半开 [starts_at, ends_at)；
      *     未结束周期的实际取数截止为 window_end=min(generated_at, ends_at)，is_complete=false，比较窗口为上期同样已过时长
      *     （comparison.basis=PREVIOUS_SAME_SPAN）。成员范围与榜单一致（ACTIVE、未删、非 TEACHER、非测试号），
-     *     含零活跃成员；力扣没有提交流水，不参与时间窗指标（见各 section note 与 leetcode_snapshots）。
+     *     含零活跃成员；力扣没有提交流水，不参与时间窗指标（见 leetcode_snapshots）。
      *     sections 顺序即展示顺序；kind 决定携带的字段：METRICS→metrics；BARS→bars；SERIES→series；TABLE→columns+rows。
-     *     status=EMPTY 时对应数组省略，note 给原因。数字由后端唯一计算，客户端不得二次计算。
+     *     status=EMPTY 时对应数组省略。每段必有一条 comment（数据驱动的一句点评；EMPTY 时即空态描述）。
+     *     notes 与 note 为 deprecated 兼容空占位（恒 [] / null），不承载口径说明；每段展示文案只为 comment。
+     *     数字由后端唯一计算，客户端不得二次计算。
      */
     get: operations["getPeriodReport"]
     put?: never
@@ -5156,7 +5159,7 @@ export interface components {
      */
     ReportSectionKind: "METRICS" | "BARS" | "SERIES" | "TABLE"
     /**
-     * @description OK=有数据；EMPTY=窗口内无合格记录（对应数组省略，note 必有原因）。
+     * @description OK=有数据；EMPTY=窗口内无合格记录（对应数组省略，comment 必为对应空态文案）。
      * @example OK
      * @enum {string}
      */
@@ -5215,7 +5218,13 @@ export interface components {
       title: string
       kind: components["schemas"]["ReportSectionKind"]
       status: components["schemas"]["ReportSectionStatus"]
+      /**
+       * @deprecated
+       * @description 已废弃的兼容占位：恒为 null，不承载任何口径/方法说明；仅为旧客户端可解析而保留，界面与新客户端不得读取/展示。
+       */
       note: string | null
+      /** @description 给管理者看的一句数据点评；必填非空、单行纯文本。OK 紧跟数据之后，EMPTY 作空态描述；网页/PDF 唯一展示文案。 */
+      comment: string
       metrics?: components["schemas"]["ReportMetric"][]
       bars?: components["schemas"]["ReportBar"][]
       series?: components["schemas"]["ReportSeriesPoint"][]
@@ -5253,7 +5262,10 @@ export interface components {
       generated_at: string
       comparison: components["schemas"]["PeriodReportComparison"]
       scope: components["schemas"]["PeriodReportScope"]
-      /** @description 全局口径提示；可为空数组。 */
+      /**
+       * @deprecated
+       * @description 已废弃的兼容占位：恒为空数组 []，不承载任何口径/方法说明；仅为旧客户端可解析而保留，界面与新客户端不得展示。
+       */
       notes: string[]
       sections: components["schemas"]["PeriodReportSection"][]
     }

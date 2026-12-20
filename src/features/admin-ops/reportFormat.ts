@@ -4,11 +4,14 @@
  * 数字唯一来源是后端：这里只把契约值转成用户可读文本，不计算指标、不重排。
  * 日历算术用 UTC 正午无关的日历日期（Date.UTC），避免本地时区/DST 偏移。
  */
-import { SHANGHAI_OFFSET_MS, formatShanghaiDate, shanghaiDateParts } from "@/shared/utils/date"
+import { formatShanghaiDate, shanghaiDateParts } from "@/shared/utils/date"
 import { toShanghaiDate } from "@/shared/utils/datetime"
+import { platformLabelOf } from "@/shared/utils/platform"
 import type {
+  PeriodReport,
   PeriodReportComparison,
   PeriodReportKind,
+  PeriodReportScope,
   ReportComparisonBasis,
   ReportMetric,
 } from "./reportApi"
@@ -124,36 +127,79 @@ export const formatShanghaiDateTime = (input: unknown): string => {
   )
 }
 
-const formatBoundary = (input: unknown, isEnd: boolean): string => {
-  const date = toShanghaiDate(input)
-  if (!date) return "—"
-  const shifted = new Date(date.getTime() + SHANGHAI_OFFSET_MS)
-  const isMidnight =
-    shifted.getUTCHours() === 0 &&
-    shifted.getUTCMinutes() === 0 &&
-    shifted.getUTCSeconds() === 0 &&
-    shifted.getUTCMilliseconds() === 0
-  if (isEnd && isMidnight) {
-    const prev = shanghaiDateParts(new Date(date.getTime() - 1))
-    return `${prev.year}-${padTwo(prev.month)}-${padTwo(prev.day)} 24:00`
-  }
-  return formatShanghaiDateTime(input)
-}
-
-/** 周期/比较窗口的一行区间；end 为右开边界，恰为 00:00 时展示为前一日 24:00 */
-export const formatWindowRange = (startsAt: unknown, endsAt: unknown): string =>
-  `${formatBoundary(startsAt, false)} — ${formatBoundary(endsAt, true)}`
-
 export const comparisonBasisLabel = (basis: ReportComparisonBasis | string): string => {
   if (basis === "PREVIOUS_PERIOD") return "上一完整周期"
   if (basis === "PREVIOUS_SAME_SPAN") return "上期同期"
   return basis
 }
 
-export const formatComparisonSummary = (comparison: PeriodReportComparison): string => {
-  const label = comparisonBasisLabel(comparison.basis)
-  const range = formatWindowRange(comparison.starts_at, comparison.window_end)
-  return `比较：${label}（${range}）`
+const shanghaiDayOf = (input: unknown): string => {
+  const date = toShanghaiDate(input)
+  return date ? formatShanghaiDate(date) : "—"
+}
+
+/** 右开边界前 1ms 所在的上海日历日；次日 00:00 的边界不能显示成区间结束日 */
+const shanghaiDayBefore = (input: unknown): string => {
+  const date = toShanghaiDate(input)
+  return date ? formatShanghaiDate(new Date(date.getTime() - 1)) : "—"
+}
+
+/** 对比行：只给基准名与纯日期区间，不带 00:00/24:00 与时区字样。 */
+export const formatComparisonLine = (comparison: PeriodReportComparison): string => {
+  const endBoundary =
+    comparison.basis === "PREVIOUS_SAME_SPAN" ? comparison.window_end : comparison.ends_at
+  const range = `${shanghaiDayOf(comparison.starts_at)} — ${shanghaiDayBefore(endBoundary)}`
+  return `对比${comparisonBasisLabel(comparison.basis)}：${range}`
+}
+
+/** 汇总卡窗口行：状态并入；仅进行中追加数据截至。 */
+export const formatReportWindowLine = (
+  report: Pick<PeriodReport, "period" | "anchor_date" | "is_complete" | "window_end">,
+): string => {
+  const range = formatPeriodRange(report.period, report.anchor_date)
+  if (report.is_complete) return `周期 ${range} · 已结束`
+  return `周期 ${range} · 进行中 · 数据截至 ${formatShanghaiDateTime(report.window_end)}`
+}
+
+/** 打印标题与导出文件名用的纯日期周期（不带星期）。 */
+export const formatReportDateRange = (period: PeriodReportKind, anchor: string): string => {
+  const start = normalizePeriodAnchor(period, anchor)
+  if (!start) return "—"
+  if (period === "MONTH") {
+    const date = parseCalendarDate(start)
+    const end = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0))
+    return `${start} — ${formatCalendarDate(end)}`
+  }
+  return `${start} — ${addCalendarDays(start, 6)}`
+}
+
+/** 系统打印「另存为 PDF」的默认文件名（document.title）；只读报告快照。 */
+export const formatReportExportTitle = (
+  report: Pick<PeriodReport, "period" | "anchor_date">,
+): string => {
+  const start = normalizePeriodAnchor(report.period, report.anchor_date) || report.anchor_date
+  if (report.period === "MONTH") return `JUFE-Algo_月报_${start.slice(0, 7)}`
+  const end = addCalendarDays(start, 6)
+  return end ? `JUFE-Algo_周报_${start}_${end}` : `JUFE-Algo_周报_${start}`
+}
+
+/** 范围行（屏幕汇总卡与 PDF 标题区同词）：excluded_platforms 非空才追加“不含 X”。 */
+export const formatReportScopeLine = (scope: PeriodReportScope): string => {
+  const base = `可统计成员 ${scope.eligible_members} 人 · 活跃成员 ${scope.active_members} 人`
+  const excluded = scope.excluded_platforms
+    .map((platform) => platformLabelOf(platform))
+    .filter((label) => label !== "")
+    .join("、")
+  return excluded ? `${base} · 不含${excluded}` : base
+}
+
+/** PDF 标题区元信息：已结束不带数据截至；生成时刻只在这里出现。 */
+export const formatReportPrintMeta = (
+  report: Pick<PeriodReport, "is_complete" | "window_end" | "generated_at">,
+): string => {
+  const generated = `生成于 ${formatShanghaiDateTime(report.generated_at)}`
+  if (report.is_complete) return `本期已结束 · ${generated}`
+  return `本期进行中 · 数据截至 ${formatShanghaiDateTime(report.window_end)} · ${generated}`
 }
 
 const signedFixed = (value: number, digits: number): string => {

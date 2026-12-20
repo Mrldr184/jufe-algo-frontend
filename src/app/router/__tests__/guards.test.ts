@@ -85,24 +85,67 @@ describe("后台 requiresRole=admin（W6：统一 /dashboard/*）", () => {
     expect(router.currentRoute.value.query.reason).toBe("admin")
   })
 
-  it("管理员访问 /dashboard/reports 放行并保留 query", async () => {
-    mockSession("ADMIN")
-    const router = buildRouter()
-    await router.push("/dashboard/reports?period=MONTH&anchor=2026-12-14")
-    expect(router.currentRoute.value.name).toBe("AdminReports")
-    expect(router.currentRoute.value.path).toBe("/dashboard/reports")
-    expect(router.currentRoute.value.query).toEqual({ period: "MONTH", anchor: "2026-12-14" })
-  })
-
-  it("非管理员访问 /dashboard/reports → /403（不扩大权限）", async () => {
-    for (const role of ["STUDENT", "ASSISTANT", "TEACHER"] as const) {
+  it("ADMIN / ASSISTANT / TEACHER 访问 /content/reports 放行并保留 period/anchor", async () => {
+    for (const role of ["ADMIN", "ASSISTANT", "TEACHER"] as const) {
       setActivePinia(createPinia())
       mockSession(role)
       const router = buildRouter()
-      await router.push("/dashboard/reports")
-      expect(router.currentRoute.value.name).toBe("Forbidden")
-      expect(router.currentRoute.value.query.reason).toBe("admin")
+      await router.push("/content/reports?period=MONTH&anchor=2026-12-14")
+      expect(router.currentRoute.value.name, role).toBe("ContentReports")
+      expect(router.currentRoute.value.path, role).toBe("/content/reports")
+      expect(router.currentRoute.value.query, role).toEqual({
+        period: "MONTH",
+        anchor: "2026-12-14",
+      })
     }
+  })
+
+  it("STUDENT 访问 /content/reports → /403（requiresRole=staff），不扩大权限", async () => {
+    mockSession("STUDENT")
+    const router = buildRouter()
+    await router.push("/content/reports?period=MONTH&anchor=2026-12-14")
+    expect(router.currentRoute.value.name).toBe("Forbidden")
+    expect(router.currentRoute.value.query.reason).toBe("staff")
+    expect(String(router.currentRoute.value.query.from)).toContain("/content/reports")
+  })
+
+  it("旧 /dashboard/reports 永久重定向到 /content/reports，只保留 period/anchor 与 hash", async () => {
+    for (const role of ["ADMIN", "ASSISTANT", "TEACHER"] as const) {
+      setActivePinia(createPinia())
+      mockSession(role)
+      const router = buildRouter()
+      await router.push("/dashboard/reports?period=MONTH&anchor=2026-12-14&x=1#top")
+      expect(router.currentRoute.value.name, role).toBe("ContentReports")
+      expect(router.currentRoute.value.path, role).toBe("/content/reports")
+      expect(router.currentRoute.value.query, role).toEqual({
+        period: "MONTH",
+        anchor: "2026-12-14",
+      })
+      expect(router.currentRoute.value.hash, role).toBe("#top")
+    }
+  })
+
+  it("STUDENT 走旧 /dashboard/reports 最终 /403 reason=staff", async () => {
+    mockSession("STUDENT")
+    const router = buildRouter()
+    await router.push("/dashboard/reports?period=MONTH&anchor=2026-12-14")
+    expect(router.currentRoute.value.name).toBe("Forbidden")
+    expect(router.currentRoute.value.query.reason).toBe("staff")
+  })
+
+  it("未登录访问规范页 / 旧链接 → 登录页，redirect 指向规范页并保留 period/anchor", async () => {
+    const direct = buildRouter()
+    await direct.push("/content/reports?period=MONTH&anchor=2026-12-14")
+    expect(direct.currentRoute.value.name).toBe("Login")
+    expect(direct.currentRoute.value.query.redirect).toBe(
+      "/content/reports?period=MONTH&anchor=2026-12-14",
+    )
+    const legacy = buildRouter()
+    await legacy.push("/dashboard/reports?period=MONTH&anchor=2026-12-14&x=1")
+    expect(legacy.currentRoute.value.name).toBe("Login")
+    expect(legacy.currentRoute.value.query.redirect).toBe(
+      "/content/reports?period=MONTH&anchor=2026-12-14",
+    )
   })
 })
 

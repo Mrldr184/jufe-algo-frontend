@@ -1,5 +1,6 @@
 /**
- * 管理员周报/月报页：URL state、自动/切换/翻页/刷新请求、全量 section 渲染、错误与权限、长表展开。
+ * 内容管理周报/月报页（/content/reports）：URL state、自动/切换/翻页/刷新请求、全量 section 渲染、
+ * 错误与权限、长表展开、comment 单次渲染、全空报告、导出 PDF 的标题/文件名/打印钩子。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -7,22 +8,23 @@ import { createMemoryHistory, createRouter, type Router } from "vue-router"
 import { delay, http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
-import AdminReportsPage from "@/pages/admin/reports/AdminReportsPage.vue"
+import ContentReportsPage from "@/pages/content/reports/ContentReportsPage.vue"
 import {
   ALL_SECTION_DEFS,
   WEEK_SECTION_COUNT,
+  buildAllEmptyPeriodReport,
   buildPeriodReport,
 } from "@/test/msw/periodReportFixture"
 import type { PeriodReport } from "@/features/admin-ops"
 
 const TODAY_ISO = "2026-12-19T10:00:00Z"
 
-const buildRouter = async (path = "/dashboard/reports"): Promise<Router> => {
+const buildRouter = async (path = "/content/reports"): Promise<Router> => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: "/dashboard", name: "AdminHome", component: { template: "<div />" } },
-      { path: "/dashboard/reports", name: "AdminReports", component: { template: "<div />" } },
+      { path: "/content/reports", name: "ContentReports", component: { template: "<div />" } },
     ],
   })
   await router.push(path)
@@ -31,7 +33,7 @@ const buildRouter = async (path = "/dashboard/reports"): Promise<Router> => {
 }
 
 const mountPage = (router: Router) =>
-  mount(AdminReportsPage, {
+  mount(ContentReportsPage, {
     attachTo: document.body,
     global: { plugins: [router], stubs: { "font-awesome-icon": true } },
   })
@@ -87,27 +89,45 @@ describe("管理员周报/月报页", () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    document.title = ""
   })
 
-  it("默认进入自动请求 WEEK（无 anchor）并展示报告头、口径与全部 32 个 section", async () => {
+  it("默认进入自动请求 WEEK（无 anchor）并展示领导版报告头与全部 32 个 section", async () => {
     const calls = serveReports()
     const router = await buildRouter()
     const wrapper = mountPage(router)
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="report-export"]').exists()).toBe(false)
     await waitForReport(wrapper, "周报 · 2026-12-14")
     expect(calls).toEqual([{ period: "WEEK", anchor: null }])
     expect(wrapper.get('[data-testid="crumb-current"]').text()).toBe("周报与月报")
-    expect(wrapper.find('a[href="/dashboard"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain("内容管理")
+    expect(wrapper.find('a[href="/dashboard"]').exists()).toBe(false)
     const summary = wrapper.get('[data-testid="report-summary"]')
-    expect(summary.text()).toContain(
-      "周期 2026-12-14 00:00 — 2026-12-20 24:00（Asia/Shanghai） · 数据截至 2026-12-19 18:05",
+    expect(wrapper.get('[data-testid="report-window"]').text()).toBe(
+      "周期 2026-12-14 周一 — 2026-12-20 周日 · 进行中 · 数据截至 2026-12-19 18:05",
     )
-    expect(summary.text()).toContain("本期未结束")
-    expect(summary.text()).toContain("比较：上期同期")
-    expect(summary.text()).toContain("可统计成员 512 人")
-    expect(summary.text()).toContain("活跃成员 310 人")
-    expect(summary.text()).toContain("不含平台：力扣")
-    expect(summary.text()).toContain("时间窗统计不含力扣")
+    expect(wrapper.get('[data-testid="report-comparison"]').text()).toBe(
+      "对比上期同期：2026-12-07 — 2026-12-12",
+    )
+    expect(wrapper.get('[data-testid="report-scope"]').text()).toBe(
+      "可统计成员 512 人 · 活跃成员 310 人 · 不含力扣",
+    )
+    const summaryText = summary.text()
+    for (const forbidden of [
+      "Asia/Shanghai",
+      "报告生成时间",
+      "比较：",
+      "00:00",
+      "24:00",
+      "时间窗统计不含力扣",
+      "不含平台：",
+    ]) {
+      expect(summaryText, "屏幕汇总卡不应出现旧小字：" + forbidden).not.toContain(forbidden)
+    }
+    expect(wrapper.find('[data-testid="report-generated"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="report-global-note"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="report-status"]').exists()).toBe(false)
     expect(sectionCards(wrapper)).toHaveLength(WEEK_SECTION_COUNT)
     const text = wrapper.text()
     let after = -1
@@ -121,7 +141,31 @@ describe("管理员周报/月报页", () => {
     expect(wrapper.find('[data-testid="report-series-chart"]').exists()).toBe(true)
     expect(wrapper.findAll('[data-testid="data-row"]').length).toBeGreaterThan(0)
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain("本期名次较上期没有上升或新上榜成员")
+    expect(wrapper.text()).toContain("本期还没有人上榜，名次变化先留白")
+    // 每段一条 comment：OK 在数据之后，EMPTY 只在空态描述里出现一次
+    const comments = wrapper.findAll('[data-testid="report-section-comment"]')
+    expect(comments).toHaveLength(WEEK_SECTION_COUNT)
+    expect(comments.every((node) => node.text().trim().length > 0)).toBe(true)
+    expect(new Set(comments.map((node) => node.text())).size).toBe(WEEK_SECTION_COUNT)
+    // 正常夹具的 notes:[] / note:null 不渲染成字面量
+    expect(wrapper.text()).not.toContain("null")
+    expect(wrapper.text()).not.toContain("[]")
+    const ranking = sectionCards(wrapper).find((card) => card.text().includes("名次变化 Top 10"))
+    expect(ranking).toBeTruthy()
+    expect(ranking!.findAll('[data-testid="report-section-comment"]')).toHaveLength(1)
+    expect(
+      ranking!.text().split("本期还没有人上榜，名次变化先留白，等第一位同学来破局。"),
+    ).toHaveLength(2)
+    // 打印标题区（屏幕隐藏）：周报纯日期周期、状态/截至/生成于、scope；不含时区/比较/notes
+    const printHead = wrapper.get('[data-testid="report-print-head"]').text()
+    expect(printHead).toContain("JUFE Algo")
+    expect(printHead).toContain("周报")
+    expect(printHead).toContain("2026-12-14 — 2026-12-20")
+    expect(printHead).toContain("本期进行中 · 数据截至 2026-12-19 18:05 · 生成于 2026-12-19 18:05")
+    expect(printHead).toContain("可统计成员 512 人 · 活跃成员 310 人 · 不含力扣")
+    expect(printHead).not.toContain("Asia/Shanghai")
+    expect(printHead).not.toContain("比较")
+    expect(printHead).not.toContain("周一")
     const metricValues = wrapper
       .findAll('[data-testid="report-metric-value"]')
       .map((node) => node.text())
@@ -133,7 +177,7 @@ describe("管理员周报/月报页", () => {
 
   it("深链 ?period=MONTH&anchor= 直接请求并显示 33 个 section；切换周报同步 URL 与请求", async () => {
     const calls = serveReports()
-    const router = await buildRouter("/dashboard/reports?period=MONTH&anchor=2026-12-16")
+    const router = await buildRouter("/content/reports?period=MONTH&anchor=2026-12-16")
     const wrapper = mountPage(router)
     await waitForReport(wrapper, "月报 · 2026-12-01")
     expect(calls).toEqual([{ period: "MONTH", anchor: "2026-12-16" }])
@@ -147,12 +191,14 @@ describe("管理员周报/月报页", () => {
     )
     await wrapper.get('[data-testid="report-tab-week"]').trigger("click")
     await vi.waitFor(() => expect(calls.length).toBe(2))
-    expect(router.currentRoute.value.path).toBe("/dashboard/reports")
+    expect(router.currentRoute.value.path).toBe("/content/reports")
     expect(router.currentRoute.value.query).toEqual({ period: "WEEK", anchor: "2026-12-16" })
     expect(calls[1]).toEqual({ period: "WEEK", anchor: "2026-12-16" })
     await waitForReport(wrapper, "周报 · 2026-12-14")
     expect(wrapper.get('[data-testid="report-tab-week"]').attributes("aria-selected")).toBe("true")
     expect(sectionCards(wrapper)).toHaveLength(WEEK_SECTION_COUNT)
+    expect(wrapper.get('[data-testid="report-window"]').text()).toContain("进行中")
+    expect(wrapper.get('[data-testid="report-comparison"]').text()).toContain("对比上期同期")
     expect(wrapper.get('[data-testid="report-range"]').text()).toBe(
       "2026-12-14 周一 — 2026-12-20 周日",
     )
@@ -161,7 +207,7 @@ describe("管理员周报/月报页", () => {
 
   it("非法 period/anchor 回退默认；默认无 anchor 切换月报只带 period", async () => {
     const calls = serveReports()
-    const router = await buildRouter("/dashboard/reports?period=YEAR&anchor=2026-02-30")
+    const router = await buildRouter("/content/reports?period=YEAR&anchor=2026-02-30")
     const wrapper = mountPage(router)
     await waitForReport(wrapper, "周报 · 2026-12-14")
     expect(calls).toEqual([{ period: "WEEK", anchor: null }])
@@ -183,7 +229,7 @@ describe("管理员周报/月报页", () => {
 
   it("上一期/下一期/回到本期/日期定位更新 URL 并重新请求；当前周期下一期禁用", async () => {
     const calls = serveReports()
-    const router = await buildRouter("/dashboard/reports?period=WEEK")
+    const router = await buildRouter("/content/reports?period=WEEK")
     const wrapper = mountPage(router)
     await waitForReport(wrapper, "周报 · 2026-12-14")
     expect(calls).toEqual([{ period: "WEEK", anchor: null }])
@@ -198,14 +244,21 @@ describe("管理员周报/月报页", () => {
     expect(wrapper.get('[data-testid="report-range"]').text()).toBe(
       "2026-12-07 周一 — 2026-12-13 周日",
     )
-    expect(wrapper.get('[data-testid="report-summary"]').text()).toContain("本期已结束")
-    expect(wrapper.get('[data-testid="report-summary"]').text()).toContain("比较：上一完整周期")
-    expect(wrapper.get('[data-testid="report-generated"]').text()).toContain(
-      "报告生成时间：2026-12-19 18:05",
+    const doneSummary = wrapper.get('[data-testid="report-summary"]').text()
+    expect(doneSummary).toContain("已结束")
+    expect(doneSummary).not.toContain("数据截至")
+    expect(doneSummary).not.toContain("报告生成时间")
+    expect(wrapper.get('[data-testid="report-window"]').text()).toBe(
+      "周期 2026-12-07 周一 — 2026-12-13 周日 · 已结束",
     )
-    expect(wrapper.get('[data-testid="report-window"]').text()).toContain(
-      "数据截至 2026-12-14 00:00",
+    expect(wrapper.get('[data-testid="report-comparison"]').text()).toBe(
+      "对比上一完整周期：2026-11-30 — 2026-12-06",
     )
+    expect(wrapper.find('[data-testid="report-generated"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="report-print-head"]').text()).toContain(
+      "本期已结束 · 生成于 2026-12-19 18:05",
+    )
+    expect(wrapper.get('[data-testid="report-print-head"]').text()).not.toContain("数据截至")
     expect(wrapper.get('[data-testid="report-next"]').attributes("disabled")).toBeUndefined()
     expect(wrapper.find('[data-testid="report-current"]').exists()).toBe(true)
 
@@ -250,7 +303,7 @@ describe("管理员周报/月报页", () => {
         if (count === 1) return HttpResponse.json(report)
         report.sections[0] = {
           ...report.sections[0]!,
-          note: "刷新后的新口径",
+          comment: "刷新后的新点评。",
           metrics: [
             {
               key: "submits",
@@ -267,7 +320,7 @@ describe("管理员周报/月报页", () => {
         return HttpResponse.json(report)
       }),
     )
-    const router = await buildRouter("/dashboard/reports?period=WEEK")
+    const router = await buildRouter("/content/reports?period=WEEK")
     const wrapper = mountPage(router)
     await waitForReport(wrapper, "周报 · 2026-12-14")
     expect(wrapper.findAll('[data-testid="report-metric-value"]')[0]!.text()).toBe("4321")
@@ -278,6 +331,7 @@ describe("管理员周报/月报页", () => {
     )
     expect(wrapper.get('[data-testid="report-body"]').attributes("aria-busy")).toBe("true")
     expect(wrapper.get('[data-testid="report-refresh"]').attributes("disabled")).toBeDefined()
+    expect(wrapper.get('[data-testid="report-export"]').attributes("disabled")).toBeDefined()
     expect(sectionCards(wrapper)).toHaveLength(WEEK_SECTION_COUNT)
     expect(wrapper.findAll('[data-testid="report-metric-value"]')[0]!.text()).toBe("4321")
     expect(router.currentRoute.value.fullPath).toBe(pathBefore)
@@ -286,7 +340,8 @@ describe("管理员周报/月报页", () => {
     )
     expect(wrapper.find('[data-testid="report-updating"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="report-body"]').attributes("aria-busy")).toBeUndefined()
-    expect(wrapper.text()).toContain("刷新后的新口径")
+    expect(wrapper.text()).toContain("刷新后的新点评。")
+    expect(wrapper.get('[data-testid="report-export"]').attributes("disabled")).toBeUndefined()
     expect(router.currentRoute.value.fullPath).toBe(pathBefore)
     wrapper.unmount()
   })
@@ -298,7 +353,7 @@ describe("管理员周报/月报页", () => {
         count += 1
         if (count === 2) return problemResponse(500, "INTERNAL", "汇总服务暂时不可用")
         const report: PeriodReport = buildPeriodReport("WEEK", undefined)
-        if (count >= 3) report.sections[0]!.note = "重试成功"
+        if (count >= 3) report.sections[0]!.comment = "重试成功的点评。"
         return HttpResponse.json(report)
       }),
     )
@@ -310,10 +365,11 @@ describe("管理员周报/月报页", () => {
     expect(wrapper.text()).toContain("汇总服务暂时不可用")
     expect(wrapper.find('[data-testid="report-summary"]').exists()).toBe(false)
     expect(sectionCards(wrapper)).toHaveLength(0)
+    expect(wrapper.find('[data-testid="report-export"]').exists()).toBe(false)
     await wrapper.get('[data-testid="error-retry"]').trigger("click")
     await waitForReport(wrapper, "周报 · 2026-12-14")
     expect(count).toBe(3)
-    expect(wrapper.text()).toContain("重试成功")
+    expect(wrapper.text()).toContain("重试成功的点评。")
     wrapper.unmount()
   })
 
@@ -332,7 +388,7 @@ describe("管理员周报/月报页", () => {
         return HttpResponse.json(buildPeriodReport("WEEK", anchor))
       }),
     )
-    const router = await buildRouter("/dashboard/reports?period=WEEK")
+    const router = await buildRouter("/content/reports?period=WEEK")
     const wrapper = mountPage(router)
     await vi.waitFor(() => expect(calls.length).toBe(1))
     await wrapper.get('[data-testid="report-prev"]').trigger("click")
@@ -349,53 +405,62 @@ describe("管理员周报/月报页", () => {
 
   it("403 → NoPermission 不渲染任何数据", async () => {
     serveReports({ make: () => problemResponse(403, "PERMISSION_DENIED", "仅管理员可查看") })
-    const router = await buildRouter("/dashboard/reports?period=WEEK")
+    const router = await buildRouter("/content/reports?period=WEEK")
     const wrapper = mountPage(router)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
     )
-    expect(wrapper.text()).toContain("只有管理员可以查看周报与月报")
+    expect(wrapper.text()).toContain("只有管理员、助教和教师可以查看周报与月报。")
     expect(wrapper.find('[data-testid="report-summary"]').exists()).toBe(false)
     expect(sectionCards(wrapper)).toHaveLength(0)
     expect(wrapper.find('[data-testid="report-controls"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="report-export"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
   it("400 → ErrorState 显示后端原因且不渲染旧/伪数据", async () => {
     serveReports({ make: () => problemResponse(400, "INVALID_ARGUMENT", "不能生成未来周期") })
-    const router = await buildRouter("/dashboard/reports?period=WEEK&anchor=2026-12-28")
+    const router = await buildRouter("/content/reports?period=WEEK&anchor=2026-12-28")
     const wrapper = mountPage(router)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
     expect(wrapper.text()).toContain("报告生成失败")
     expect(wrapper.text()).toContain("不能生成未来周期")
     expect(wrapper.find('[data-testid="report-summary"]').exists()).toBe(false)
     expect(sectionCards(wrapper)).toHaveLength(0)
+    expect(wrapper.find('[data-testid="report-export"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it("成员一览长表默认 20 行，可展开全量并收起，顺序不变", async () => {
+  it("成员一览长表：25 行常驻 DOM，屏幕默认折叠第 21 行起，可展开全量并收起", async () => {
     serveReports()
     const router = await buildRouter()
     const wrapper = mountPage(router)
     await waitForReport(wrapper, "周报 · 2026-12-14")
     const members = sectionCards(wrapper).find((card) => card.text().includes("成员一览"))
     expect(members, "未找到成员一览卡").toBeTruthy()
-    expect(members!.findAll('[data-testid="data-row"]')).toHaveLength(20)
+    const hiddenRows = () =>
+      members!
+        .findAll('[data-testid="data-row"]')
+        .filter((row) => row.classes("report-row--after-preview"))
+    expect(members!.findAll('[data-testid="data-row"]')).toHaveLength(25)
+    expect(hiddenRows()).toHaveLength(5)
     expect(members!.text()).toContain("成员 01")
-    expect(members!.text()).not.toContain("成员 25")
+    expect(members!.text()).toContain("成员 25")
     const toggle = members!.get('[data-testid="report-table-toggle"]')
     expect(toggle.attributes("aria-expanded")).toBe("false")
     expect(toggle.text()).toContain("展开全部（25 行）")
     await toggle.trigger("click")
     const rows = members!.findAll('[data-testid="data-row"]')
     expect(rows).toHaveLength(25)
+    expect(hiddenRows()).toHaveLength(0)
     expect(rows[0]!.text()).toContain("成员 01")
     expect(rows[24]!.text()).toContain("成员 25")
     expect(members!.get('[data-testid="report-table-toggle"]').attributes("aria-expanded")).toBe(
       "true",
     )
     await members!.get('[data-testid="report-table-toggle"]').trigger("click")
-    expect(members!.findAll('[data-testid="data-row"]')).toHaveLength(20)
+    expect(members!.findAll('[data-testid="data-row"]')).toHaveLength(25)
+    expect(hiddenRows()).toHaveLength(5)
     wrapper.unmount()
   })
 
@@ -411,7 +476,8 @@ describe("管理员周报/月报页", () => {
           title: "未来新增互动指标",
           kind: "METRICS",
           status: "OK",
-          note: "由后端注册表驱动",
+          note: null,
+          comment: "由后端注册表驱动。",
           metrics: [
             {
               key: "likes",
@@ -434,6 +500,179 @@ describe("管理员周报/月报页", () => {
     expect(cards).toHaveLength(WEEK_SECTION_COUNT + 1)
     expect(cards.at(-1)!.text()).toContain("未来新增互动指标")
     expect(wrapper.text()).toContain("上期 80.0 · +19.9（+24.9%）")
+    wrapper.unmount()
+  })
+
+  it("全空报告（MONTH 33 / WEEK 32）：全部段正常显示，每段恰一条空态 comment，导出可用", async () => {
+    for (const [period, count] of [
+      ["MONTH", 33],
+      ["WEEK", 32],
+    ] as const) {
+      serveReports({
+        make: (call) =>
+          HttpResponse.json(buildAllEmptyPeriodReport(period, call.anchor ?? undefined)),
+      })
+      const router = await buildRouter(`/content/reports?period=${period}`)
+      const wrapper = mountPage(router)
+      await waitForReport(wrapper, period === "MONTH" ? "月报 · 2026-12-01" : "周报 · 2026-12-14")
+      expect(sectionCards(wrapper)).toHaveLength(count)
+      expect(wrapper.findAll('[data-testid="empty-state"]')).toHaveLength(count)
+      const comments = wrapper.findAll('[data-testid="report-section-comment"]')
+      expect(comments).toHaveLength(count)
+      expect(new Set(comments.map((node) => node.text())).size).toBe(count)
+      expect(wrapper.get('[data-testid="report-scope"]').text()).toBe(
+        "可统计成员 0 人 · 活跃成员 0 人",
+      )
+      expect(wrapper.text()).not.toContain("暂无数据")
+      expect(wrapper.text()).not.toContain("加载失败")
+      expect(wrapper.get('[data-testid="report-export"]').attributes("disabled")).toBeUndefined()
+      const printHead = wrapper.get('[data-testid="report-print-head"]').text()
+      expect(printHead).toContain("可统计成员 0 人 · 活跃成员 0 人")
+      expect(printHead).not.toContain("不含")
+      expect(printHead).not.toContain("· 生成于 2026-12-19 18:05 · 生成于")
+      wrapper.unmount()
+    }
+  })
+
+  it("ADMIN / ASSISTANT / TEACHER 访问报告时按同一响应正常渲染（页面不按角色写分支）", async () => {
+    for (const role of ["ADMIN", "ASSISTANT", "TEACHER"] as const) {
+      serveReports()
+      const router = await buildRouter("/content/reports?period=WEEK")
+      const wrapper = mountPage(router)
+      await waitForReport(wrapper, "周报 · 2026-12-14")
+      expect(sectionCards(wrapper), role).toHaveLength(WEEK_SECTION_COUNT)
+      expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="report-export"]').exists()).toBe(true)
+      wrapper.unmount()
+    }
+  })
+
+  it("导出 PDF：点击临时换文件名并调用 window.print，afterprint 恢复；Ctrl+P 同样换名并恢复", async () => {
+    serveReports()
+    const router = await buildRouter("/content/reports?period=WEEK")
+    document.title = "周报与月报 · JUFE Algo"
+    const printSpy = vi.fn()
+    const originalPrint = window.print
+    Object.defineProperty(window, "print", { configurable: true, writable: true, value: printSpy })
+    try {
+      const wrapper = mountPage(router)
+      await waitForReport(wrapper, "周报 · 2026-12-14")
+      const button = wrapper.get('[data-testid="report-export"]')
+      expect(button.attributes("disabled")).toBeUndefined()
+      const hint = wrapper.get('[data-testid="report-export-hint"]')
+      expect(hint.text()).toContain("另存为 PDF")
+      expect(button.attributes("aria-describedby")).toBe(hint.attributes("id"))
+      await button.trigger("click")
+      await vi.waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1))
+      expect(document.title).toBe("JUFE-Algo_周报_2026-12-14_2026-12-20")
+      window.dispatchEvent(new Event("afterprint"))
+      expect(document.title).toBe("周报与月报 · JUFE Algo")
+      // Ctrl+P：未点按钮也临时换名，afterprint 恢复
+      window.dispatchEvent(new Event("beforeprint"))
+      expect(document.title).toBe("JUFE-Algo_周报_2026-12-14_2026-12-20")
+      window.dispatchEvent(new Event("afterprint"))
+      expect(document.title).toBe("周报与月报 · JUFE Algo")
+      expect(printSpy).toHaveBeenCalledTimes(1)
+      wrapper.unmount()
+      // 卸载后移除监听：不再改标题
+      window.dispatchEvent(new Event("beforeprint"))
+      expect(document.title).toBe("周报与月报 · JUFE Algo")
+    } finally {
+      Object.defineProperty(window, "print", {
+        configurable: true,
+        writable: true,
+        value: originalPrint,
+      })
+    }
+  })
+
+  it("月报导出：默认文件名到月份；打印标题区是纯日期周期 + 生成于，不含星期", async () => {
+    serveReports()
+    const router = await buildRouter("/content/reports?period=MONTH&anchor=2026-12-16")
+    document.title = "周报与月报 · JUFE Algo"
+    const printSpy = vi.fn()
+    const originalPrint = window.print
+    Object.defineProperty(window, "print", { configurable: true, writable: true, value: printSpy })
+    try {
+      const wrapper = mountPage(router)
+      await waitForReport(wrapper, "月报 · 2026-12-01")
+      const printHead = wrapper.get('[data-testid="report-print-head"]').text()
+      expect(printHead).toContain("月报")
+      expect(printHead).toContain("2026-12-01 — 2026-12-31")
+      expect(printHead).toContain("生成于 2026-12-19 18:05")
+      expect(printHead).not.toContain("周")
+      await wrapper.get('[data-testid="report-export"]').trigger("click")
+      await vi.waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1))
+      expect(document.title).toBe("JUFE-Algo_月报_2026-12")
+      window.dispatchEvent(new Event("afterprint"))
+      expect(document.title).toBe("周报与月报 · JUFE Algo")
+      wrapper.unmount()
+    } finally {
+      Object.defineProperty(window, "print", {
+        configurable: true,
+        writable: true,
+        value: originalPrint,
+      })
+    }
+  })
+
+  it("恢复后的兼容契约：夹具顶层 notes=[]、每段 note=null 且 comment 非空唯一（33/32 段）", () => {
+    const reports: PeriodReport[] = [
+      buildPeriodReport("WEEK"),
+      buildPeriodReport("MONTH"),
+      buildAllEmptyPeriodReport("WEEK"),
+      buildAllEmptyPeriodReport("MONTH"),
+    ]
+    for (const report of reports) {
+      expect(report.notes).toEqual([])
+      expect(report.sections).toHaveLength(report.period === "WEEK" ? WEEK_SECTION_COUNT : 33)
+      expect(report.sections.every((section) => section.note === null)).toBe(true)
+      expect(report.sections.every((section) => section.comment.trim().length > 0)).toBe(true)
+      expect(new Set(report.sections.map((section) => section.comment)).size).toBe(
+        report.sections.length,
+      )
+    }
+  })
+
+  it("旧字段哨兵：后端回传非空 notes/note 时页面与打印标题区 DOM 不渲染，comment 仍每段一次", async () => {
+    let expectedComments: string[] = []
+    serveReports({
+      make: (call) => {
+        const report: PeriodReport = buildPeriodReport(
+          call.period === "MONTH" ? "MONTH" : "WEEK",
+          call.anchor ?? undefined,
+        )
+        report.notes = ["旧全局哨兵"]
+        report.sections[0] = { ...report.sections[0]!, note: "旧口径哨兵" }
+        const emptySection = report.sections.find((section) => section.status === "EMPTY")
+        expect(emptySection, "夹具应含一个 EMPTY 段用于哨兵").toBeTruthy()
+        if (emptySection) emptySection.note = "旧口径哨兵"
+        expectedComments = report.sections.map((section) => section.comment)
+        return HttpResponse.json(report)
+      },
+    })
+    const router = await buildRouter("/content/reports?period=WEEK")
+    const wrapper = mountPage(router)
+    await waitForReport(wrapper, "周报 · 2026-12-14")
+    expect(expectedComments).toHaveLength(WEEK_SECTION_COUNT)
+    const bodyText = wrapper.get('[data-testid="report-body"]').text()
+    const allText = wrapper.text()
+    const printHeadText = wrapper.get('[data-testid="report-print-head"]').text()
+    for (const text of [bodyText, allText, printHeadText]) {
+      expect(text).not.toContain("旧全局哨兵")
+      expect(text).not.toContain("旧口径哨兵")
+      expect(text).not.toContain("null")
+      expect(text).not.toContain("[]")
+    }
+    const comments = wrapper
+      .findAll('[data-testid="report-section-comment"]')
+      .map((node) => node.text())
+    expect(comments).toEqual(expectedComments)
+    expect(new Set(comments).size).toBe(WEEK_SECTION_COUNT)
+    // 页面/打印根均不出现第二套旧说明文本
+    expect(wrapper.findAll('[data-testid="report-section-comment"]')).toHaveLength(
+      WEEK_SECTION_COUNT,
+    )
     wrapper.unmount()
   })
 })

@@ -49,7 +49,13 @@
             </EmptyState>
           </td>
         </tr>
-        <tr v-for="(row, index) in rows" v-else :key="rowKey(row, index)" data-testid="data-row">
+        <tr
+          v-for="(row, index) in rows"
+          v-else
+          :key="rowKey(row, index)"
+          :class="rowClass ? rowClass(row, index) : undefined"
+          data-testid="data-row"
+        >
           <td
             v-for="col in columns"
             :key="col.key"
@@ -114,6 +120,8 @@ const props = withDefaults(
     errorTitle?: string
     emptyTitle?: string
     emptyDescription?: string
+    /** 给数据行加 class（仅屏幕/打印样式钩子，不改变排序或内容） */
+    rowClass?: (row: Row, index: number) => string
   }>(),
   {
     loading: false,
@@ -123,6 +131,7 @@ const props = withDefaults(
     emptyTitle: "暂无数据",
     emptyDescription: "",
     rowKey: undefined,
+    rowClass: undefined,
   },
 )
 

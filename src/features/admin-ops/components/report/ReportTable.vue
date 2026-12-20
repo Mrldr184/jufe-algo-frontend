@@ -1,6 +1,6 @@
 <template>
   <div class="report-table">
-    <AppTable :columns="tableColumns" :rows="visibleRows" :row-key="rowKey" />
+    <AppTable :columns="tableColumns" :rows="allRows" :row-key="rowKey" :row-class="rowClass" />
     <div v-if="canCollapse" class="table-more">
       <AppButton
         size="sm"
@@ -58,10 +58,11 @@ const allRows = computed<Record<string, unknown>[]>(() =>
   }),
 )
 
+/* 所有行常驻 DOM：第 21 行起只在屏幕折叠时隐藏（@media screen），打印始终全量。 */
+const rowClass = (_row: Record<string, unknown>, index: number): string =>
+  index >= PREVIEW_ROWS && !expanded.value ? "report-row--after-preview" : ""
+
 const canCollapse = computed(() => props.rows.length > PREVIEW_ROWS)
-const visibleRows = computed(() =>
-  expanded.value ? allRows.value : allRows.value.slice(0, PREVIEW_ROWS),
-)
 const rowKey = (_row: Record<string, unknown>, index: number): string => String(index)
 </script>
 

@@ -7,14 +7,18 @@ import {
   canGoNextPeriod,
   comparisonBasisLabel,
   formatCell,
-  formatComparisonSummary,
+  formatComparisonLine,
   formatDelta,
   formatMetricComparison,
   formatMetricValue,
   formatPeriodRange,
+  formatReportDateRange,
+  formatReportExportTitle,
   formatReportKindLabel,
+  formatReportPrintMeta,
+  formatReportScopeLine,
+  formatReportWindowLine,
   formatShanghaiDateTime,
-  formatWindowRange,
   isCurrentPeriod,
   isValidAnchor,
   normalizePeriodAnchor,
@@ -103,30 +107,123 @@ describe("周期锚点算术", () => {
 })
 
 describe("窗口与比较文案", () => {
-  it("RFC3339 转上海时间；右开边界恰为 00:00 显示前一日 24:00", () => {
+  it("RFC3339 转上海时刻（仅数值，不带时区字样）", () => {
     expect(formatShanghaiDateTime("2026-12-19T10:05:00Z")).toBe("2026-12-19 18:05")
     expect(formatShanghaiDateTime("2026-12-13T16:00:00Z")).toBe("2026-12-14 00:00")
     expect(formatShanghaiDateTime("bad")).toBe("—")
-    expect(formatWindowRange("2026-12-13T16:00:00Z", "2026-12-20T16:00:00Z")).toBe(
-      "2026-12-14 00:00 — 2026-12-20 24:00",
-    )
-    expect(formatWindowRange("2026-12-06T16:00:00Z", "2026-12-13T10:05:00Z")).toBe(
-      "2026-12-07 00:00 — 2026-12-13 18:05",
-    )
   })
 
-  it("比较口径两态与比较窗口", () => {
+  it("比较口径两态与纯日期区间：右开边界不把次日算进上期", () => {
     expect(comparisonBasisLabel("PREVIOUS_PERIOD")).toBe("上一完整周期")
     expect(comparisonBasisLabel("PREVIOUS_SAME_SPAN")).toBe("上期同期")
     expect(comparisonBasisLabel("FUTURE_BASIS")).toBe("FUTURE_BASIS")
     expect(
-      formatComparisonSummary({
+      formatComparisonLine({
         basis: "PREVIOUS_SAME_SPAN",
         starts_at: "2026-12-06T16:00:00Z",
         ends_at: "2026-12-13T16:00:00Z",
         window_end: "2026-12-13T10:05:00Z",
       }),
-    ).toBe("比较：上期同期（2026-12-07 00:00 — 2026-12-13 18:05）")
+    ).toBe("对比上期同期：2026-12-07 — 2026-12-13")
+    expect(
+      formatComparisonLine({
+        basis: "PREVIOUS_PERIOD",
+        starts_at: "2026-11-29T16:00:00Z",
+        ends_at: "2026-12-06T16:00:00Z",
+        window_end: "2026-12-06T16:00:00Z",
+      }),
+    ).toBe("对比上一完整周期：2026-11-30 — 2026-12-06")
+    expect(
+      formatComparisonLine({
+        basis: "PREVIOUS_SAME_SPAN",
+        starts_at: "bad",
+        ends_at: "bad",
+        window_end: "bad",
+      }),
+    ).toBe("对比上期同期：— — —")
+  })
+
+  it("汇总卡窗口行：状态并入，仅进行中追加数据截至", () => {
+    expect(
+      formatReportWindowLine({
+        period: "WEEK",
+        anchor_date: "2026-12-14",
+        is_complete: false,
+        window_end: "2026-12-19T10:05:00Z",
+      }),
+    ).toBe("周期 2026-12-14 周一 — 2026-12-20 周日 · 进行中 · 数据截至 2026-12-19 18:05")
+    expect(
+      formatReportWindowLine({
+        period: "WEEK",
+        anchor_date: "2026-12-07",
+        is_complete: true,
+        window_end: "2026-12-14T00:00:00+08:00",
+      }),
+    ).toBe("周期 2026-12-07 周一 — 2026-12-13 周日 · 已结束")
+    expect(
+      formatReportWindowLine({
+        period: "MONTH",
+        anchor_date: "2026-12-01",
+        is_complete: true,
+        window_end: "2026-12-31T16:00:00Z",
+      }),
+    ).toBe("周期 2026-12-01 — 2026-12-31 · 已结束")
+  })
+})
+
+describe("打印标题区 / 导出文件名", () => {
+  it("周 / 月周期纯日期区间（跨年、闰年）", () => {
+    expect(formatReportDateRange("WEEK", "2026-12-14")).toBe("2026-12-14 — 2026-12-20")
+    expect(formatReportDateRange("WEEK", "2026-12-28")).toBe("2026-12-28 — 2027-01-03")
+    expect(formatReportDateRange("WEEK", "2027-01-01")).toBe("2026-12-28 — 2027-01-03")
+    expect(formatReportDateRange("MONTH", "2026-12-16")).toBe("2026-12-01 — 2026-12-31")
+    expect(formatReportDateRange("MONTH", "2024-02-10")).toBe("2024-02-01 — 2024-02-29")
+    expect(formatReportDateRange("WEEK", "bad")).toBe("—")
+  })
+
+  it("导出默认文件名：只读报告快照里的 period + anchor_date", () => {
+    expect(formatReportExportTitle({ period: "WEEK", anchor_date: "2026-12-14" })).toBe(
+      "JUFE-Algo_周报_2026-12-14_2026-12-20",
+    )
+    expect(formatReportExportTitle({ period: "WEEK", anchor_date: "2026-12-28" })).toBe(
+      "JUFE-Algo_周报_2026-12-28_2027-01-03",
+    )
+    expect(formatReportExportTitle({ period: "MONTH", anchor_date: "2026-12-01" })).toBe(
+      "JUFE-Algo_月报_2026-12",
+    )
+    expect(formatReportExportTitle({ period: "MONTH", anchor_date: "2024-02-01" })).toBe(
+      "JUFE-Algo_月报_2024-02",
+    )
+  })
+
+  it("范围行：可统计成员 / 活跃成员 / 仅非空 excluded_platforms 追加不含 X", () => {
+    expect(
+      formatReportScopeLine({
+        eligible_members: 512,
+        active_members: 310,
+        excluded_platforms: ["LEETCODE"],
+      }),
+    ).toBe("可统计成员 512 人 · 活跃成员 310 人 · 不含力扣")
+    expect(
+      formatReportScopeLine({ eligible_members: 0, active_members: 0, excluded_platforms: [] }),
+    ).toBe("可统计成员 0 人 · 活跃成员 0 人")
+  })
+
+  it("打印元信息：已结束不带数据截至；进行中含数据截至与生成于", () => {
+    expect(
+      formatReportPrintMeta({
+        is_complete: true,
+        window_end: "2026-12-14T00:00:00+08:00",
+        generated_at: "2026-12-19T10:05:00Z",
+      }),
+    ).toBe("本期已结束 · 生成于 2026-12-19 18:05")
+    expect(
+      formatReportPrintMeta({
+        is_complete: false,
+        window_end: "2026-12-19T10:05:00Z",
+        generated_at: "2026-12-19T10:05:00Z",
+      }),
+    ).toBe("本期进行中 · 数据截至 2026-12-19 18:05 · 生成于 2026-12-19 18:05")
   })
 })
 

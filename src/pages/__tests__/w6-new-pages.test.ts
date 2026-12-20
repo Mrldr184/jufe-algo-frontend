@@ -575,12 +575,12 @@ describe("A01 后台首页 /dashboard", () => {
     expect(shortcuts.text()).toContain("本月月报")
     await wrapper.get('[data-testid="admin-home-report-week"]').trigger("click")
     expect(routerState.push).toHaveBeenLastCalledWith({
-      path: "/dashboard/reports",
+      path: "/content/reports",
       query: { period: "WEEK" },
     })
     await wrapper.get('[data-testid="admin-home-report-month"]').trigger("click")
     expect(routerState.push).toHaveBeenLastCalledWith({
-      path: "/dashboard/reports",
+      path: "/content/reports",
       query: { period: "MONTH" },
     })
     await wrapper.get('[data-testid="admin-home-users-roster-link"]').trigger("click")

@@ -57,6 +57,16 @@ const legacyUsersRedirect = (): RouteLocationRaw => ({
   query: { tab: "users" },
 })
 
+/** 旧后台周报路径 → 内容管理规范页；只保留 period/anchor，其余 query 丢弃 */
+const legacyReportsRedirect = (to: RouteLocation): RouteLocationRaw => {
+  const query: Record<string, string> = {}
+  for (const key of ["period", "anchor"] as const) {
+    const value = firstQueryValue(to.query[key])
+    if (value !== "") query[key] = value
+  }
+  return { path: "/content/reports", query, hash: to.hash }
+}
+
 /** 页面按目录懒加载（pages 下每个目录一个路由级页面） */
 export const routes: RouteRecordRaw[] = [
   {
@@ -295,6 +305,12 @@ export const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: "/content/reports",
+    name: "ContentReports",
+    component: () => import("@/pages/content/reports/ContentReportsPage.vue"),
+    meta: { requiresRole: "staff", title: "周报与月报" },
+  },
+  {
     // 会话消息已从产品下线：旧列表链接回主页，不留空白页
     path: "/messages",
     redirect: "/",
@@ -330,9 +346,8 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     path: "/dashboard/reports",
-    name: "AdminReports",
-    component: () => import("@/pages/admin/reports/AdminReportsPage.vue"),
-    meta: { requiresRole: "admin", title: "周报与月报" },
+    // 报告已迁入内容管理（staff）；旧链接先落到规范页再走 staff 守卫
+    redirect: legacyReportsRedirect,
   },
   {
     path: "/dashboard/users-roster",

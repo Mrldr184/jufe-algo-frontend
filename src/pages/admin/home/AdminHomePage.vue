@@ -201,7 +201,7 @@ const goRoster = (): void => {
   })
 }
 const goReport = (period: "WEEK" | "MONTH"): void => {
-  void router.push({ path: "/dashboard/reports", query: { period } })
+  void router.push({ path: "/content/reports", query: { period } })
 }
 
 onMounted(() => {

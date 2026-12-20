@@ -1,5 +1,10 @@
 <template>
-  <div v-if="series.length" class="series" data-testid="report-series">
+  <div
+    v-if="series.length"
+    class="series report-series"
+    :class="{ 'series--dense': series.length > 10 }"
+    data-testid="report-series"
+  >
     <div class="chart">
       <div class="chart-axis" aria-hidden="true">
         <span>{{ maxSubmits }}</span>
@@ -34,22 +39,38 @@
         </div>
       </div>
     </div>
-    <details class="series-details" data-testid="report-series-details">
-      <summary>查看每日数据表</summary>
-      <AppTable :columns="tableColumns" :rows="tableRows" :row-key="rowKey" />
-    </details>
+    <div class="series-details" data-testid="report-series-details">
+      <AppButton
+        size="sm"
+        variant="ghost"
+        class="series-toggle"
+        :aria-expanded="detailOpen"
+        data-testid="report-series-toggle"
+        @click="detailOpen = !detailOpen"
+      >
+        查看每日数据表
+      </AppButton>
+      <div
+        class="series-table"
+        :class="{ 'series-table--collapsed': !detailOpen }"
+        data-testid="report-series-table"
+      >
+        <AppTable :columns="tableColumns" :rows="tableRows" :row-key="rowKey" />
+      </div>
+    </div>
   </div>
-  <EmptyState v-else compact title="暂无趋势数据" />
 </template>
 
 <script setup lang="ts">
-/** 每日活跃趋势：柱高仅为 submits 的视觉比例；可读数据放在 details 内的表格。 */
-import { computed } from "vue"
+/** 每日活跃趋势：柱高仅为 submits 的视觉比例；每日数据表常驻 DOM，仅屏幕折叠。 */
+import { computed, ref } from "vue"
+import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
-import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import type { ReportSeriesPoint } from "../../reportApi"
 
 const props = defineProps<{ series: readonly ReportSeriesPoint[]; title: string }>()
+
+const detailOpen = ref(false)
 
 const maxSubmits = computed(() => Math.max(1, ...props.series.map((point) => point.submits)))
 const axisMid = computed(() => Math.ceil(maxSubmits.value / 2))
@@ -97,13 +118,16 @@ const rowKey = (row: Record<string, unknown>): string => String(row.date ?? "")
   margin-top: var(--sp-3);
   min-width: 0;
 }
-.series-details summary {
-  cursor: pointer;
+.series-toggle {
   color: var(--ink-2);
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
 }
-.series-details[open] summary {
-  margin-bottom: var(--sp-2);
+.series-table {
+  margin-top: var(--sp-2);
+  min-width: 0;
+}
+@media screen {
+  .series-table--collapsed {
+    display: none;
+  }
 }
 </style>

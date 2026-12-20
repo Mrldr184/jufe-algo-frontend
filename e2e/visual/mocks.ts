@@ -218,10 +218,10 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     landmark: byHeading("后台首页"),
   },
   {
-    name: "dashboard-reports",
-    path: "/dashboard/reports?period=MONTH",
+    name: "content-reports",
+    path: "/content/reports?period=MONTH",
     session: "admin",
-    note: "管理员周报/月报 A12：控制区 + 报告头 + 33 个 section（4 kind + EMPTY + 长表）",
+    note: "内容管理周报/月报：控制区 + 报告头 + 33 个 section（4 kind + EMPTY + 长表）+ 导出 PDF",
     landmark: byTestId("report-summary"),
   },
   {
@@ -1641,7 +1641,17 @@ const unknownFallback = (method: string, path: string): PageEnvelope => {
  *
  * 用法：await installApiMocks(page, "student")（必须在 page.goto 之前调用）。
  */
-export async function installApiMocks(page: Page, session: SessionKind): Promise<void> {
+export interface ApiMockOptions {
+  /** 覆盖 /api/admin/period-reports 响应（PDF 用例切月/周/全空 fixture；默认月报全量） */
+  periodReport?: unknown
+}
+
+export async function installApiMocks(
+  page: Page,
+  session: SessionKind,
+  options: ApiMockOptions = {},
+): Promise<void> {
+  const periodReport = options.periodReport ?? PERIOD_REPORT_VISUAL
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
     async (route) => {
@@ -1939,7 +1949,7 @@ export async function installApiMocks(page: Page, session: SessionKind): Promise
       }
 
       if (path === "/api/admin/period-reports") {
-        return sendJson(200, PERIOD_REPORT_VISUAL)
+        return sendJson(200, periodReport)
       }
 
       if (path === "/api/operation-logs") {
