@@ -20,7 +20,7 @@
 ```text
 src/
 ├── app/          router/index.ts、nav.ts、routePrefetch.ts、routePageCache.ts、layout/、ErrorBoundary.vue
-├── pages/        路由级页面，按目录懒加载（67 条路由：47 条页面路由 + 20 条 redirect；46 个页面组件）
+├── pages/        路由级页面，按目录懒加载（68 条路由：47 条页面路由 + 21 条 redirect；46 个页面组件）
 ├── features/     16 个域：auth users home team oj stats rank contest task culture content exports admin-*（admin-classes / admin-ops / admin-roster / admin-users）
 ├── shared/       api/ stores/ ui/ utils/
 ├── api/gen/      生成物，禁止手改
@@ -43,7 +43,7 @@ e2e/                  Playwright：真栈链路 + visual/
 - 错误统一 problem+json：401 由 client 清 store 跳 `/login?redirect=`；403 用 `NoPermission` / 错误态；4xx/5xx 用错误态或 Toast。
 - 会话是 HttpOnly Cookie（`jufe_sid`），不落浏览器存储；写请求带 CSRF。
 - 洛谷语言名只在 `packages/userscript/src/luoguLanguages.ts` 维护，其它层不硬编码语言枚举；增删语言只改目录并重建发布产物。
-- 周期报告只消费后端 `sections`：数字、百分比、上期 / 变化与空态原因都来自响应，前端只格式化与渲染，不重算、不重排。
+- 周期报告只消费后端 `sections`：数字、百分比、上期 / 变化、点评与空态描述都来自响应，前端只格式化与渲染，不重算、不重排。
 
 ### 3.2 路由与权限
 
@@ -51,7 +51,8 @@ e2e/                  Playwright：真栈链路 + visual/
 - 公开页只有 `/login`、`/register`，其余先 `auth.ensureInitialized()`，未登录跳登录。
 - `meta.requiresRole: "staff" | "admin"`，不满足跳 `/403`。
 - 后台路由 `/dashboard/*`；旧 `/admin/*` 只留永久 redirect。
-- 后台「周报与月报」`/dashboard/reports`（`AdminReportsPage`，仅 `admin`）：URL `?period=WEEK|MONTH&anchor=YYYY-MM-DD` 是状态；后台首页「本周周报」「本月月报」直达并自动生成，周 / 月切换、上一期 / 下一期 / 回到本期 / 日期定位写回 query。报告按 `section.kind`（`METRICS` / `BARS` / `SERIES` / `TABLE`）与 `status=EMPTY` 通用渲染，不按 section key 写分支；表格超过 20 行折叠为 20 行并可展开全部。已有报告时刷新、切期保留旧内容并标 `aria-busy`；失败不保留旧报告；请求序号丢弃旧响应。
+- 内容管理「周报与月报」`/content/reports`（`ContentReportsPage`，`requiresRole: "staff"`：管理员 / 助教 / 教师；学生跳 `/403`）：侧栏「内容管理」组入口，后台管理组不再列；旧 `/dashboard/reports` 永久 redirect 到新路径并只保留 `period` / `anchor`（其余 query 丢弃）；后台首页「本周周报」「本月月报」仍直达新路径并自动生成。URL `?period=WEEK|MONTH&anchor=YYYY-MM-DD` 是唯一状态，周 / 月切换、上一期 / 下一期 / 回到本期 / 日期定位用 `router.replace` 写回 query。报告按 `section.kind`（`METRICS` / `BARS` / `SERIES` / `TABLE`）与 `status=EMPTY` 通用渲染，不按 section key 写分支、不二次计算；每段唯一展示文案是必填非空的 `comment`（OK 数据后一行，EMPTY 紧凑空态的 description 只渲染一次），deprecated 的 `note`（恒 `null`）/ `notes`（恒 `[]`）不读取、不展示。屏幕不显示时区、报告生成时间、全局口径说明或方法小字，必要含义折进汇总行、标签与列头。表格超过 20 行在屏幕上折叠为 20 行并可展开全部（全量行常驻 DOM）；SERIES 每日数据表常驻 DOM，按钮只切换屏幕折叠。已有报告时刷新、切期保留旧内容并标 `aria-busy`；失败不保留旧报告；请求序号丢弃旧响应。
+- 报告「导出 PDF」走浏览器原生打印另存为，不新增接口、作业或依赖：已有报告且非加载 / 更新中才可点；点击时以导出名临时设置 `document.title`，`afterprint` / 卸载恢复，Ctrl+P 同样生效。打印样式只在全局 `src/assets/css/report-print.css`（`main.ts` 最后引入），须保持 A4 纵向、三主题白底、隐藏导航与控件、打印标题区、全 32 / 33 段、全量表格行与 SERIES 每日表、页眉页码。
 - 排行榜 `/rank` 登录可见，同页两个页签：排行榜（默认）与班级总览（`?tab=classes`，可带 `class=<id>`）；班级总览对所有登录用户公开只读，导出仍仅 staff。旧 `/coach/overview` redirect 到 `/rank?tab=classes`，导航不单列「全组状态」。
 - 后台「用户与名单」`/dashboard/users-roster`（`AdminUsersRoster`，仅 admin）含三个页签：`?tab=users`（默认）、`?tab=import`、`?tab=students`；旧 `/dashboard/users`、`/dashboard/roster*`、`/admin/users`、`/admin/roster*` redirect 到对应页签并保留合法 `status` 与 `tab=students`。侧栏后台管理只留「用户与名单」一个入口。
 - 前端守卫只管显示与路由，数据权限以后端 403/404 为准。
