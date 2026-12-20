@@ -404,7 +404,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 | 折叠卡      | `.folds .fold .fold-h .fold-b .chev`                                                                                                                                      | 安全 / 偏好 / 隐私                                                                          |
 | 战报条      | `.strip .m .sep .strip-seg .gap-cell`                                                                                                                                     | 我的提交力扣汇总条                                                                          |
 | 图表        | `.chart .chart-axis .chart-body .chart-col .chart-value .chart-track .chart-bar .chart-label`                                                                             | 训练页月度趋势 / 周期报告每日活跃趋势                                                       |
-| 周期报告    | `ReportSectionCard` / `ReportMetrics` / `ReportBars` / `ReportSeries` / `ReportTable`（`features/admin-ops/components/report/`）                                          | 后台周报与月报的通用段落渲染                                                                |
+| 周期报告    | `ReportSectionCard` / `ReportMetrics` / `ReportBars` / `ReportSeries` / `ReportTable`（`features/admin-ops/components/report/`）                                          | 内容管理周报与月报的通用段落渲染与导出 PDF（原生打印）                                      |
 | 比赛详情    | `.cd-top .cd-head .cd-title .cd-meta .cd-right .cd-count`                                                                                                                 | 详情页标题区                                                                                |
 | 训练        | `.rate .rate-row .b .v`                                                                                                                                                   | 训练页进度条                                                                                |
 | 登录注册    | `.auth-wrap`（页面）与 `.fld` / `.inp`                                                                                                                                    | 登录 / 注册页                                                                               |
@@ -445,20 +445,29 @@ import AppButton from "@/shared/ui/AppButton.vue"
 - 题目名在 ≤480 隐藏（`.qname`），题号本身不截断。
 - 空值统一 `—` + `.cell-empty`（`--ink-3`），不用空白或 0 冒充。
 
-### 5.5 管理员周报 / 月报
+### 5.5 内容管理周报 / 月报
 
-`features/admin-ops/components/report/` 只按契约的 `section.kind` 与 `section.status` 分发，不认 `section.key`、不二次计算：
+`features/admin-ops/components/report/` 只按契约的 `section.kind` 与 `section.status` 分发，不认 `section.key`、不二次计算；每段唯一展示文案是必填非空的 `section.comment`，`note`（恒 `null`）/ `notes`（恒 `[]`）是 deprecated 兼容空占位，不读取、不展示：
 
-| 部分   | 组件                | 规则                                                                                                                                            |
-| ------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 段落卡 | `ReportSectionCard` | 卡头是段落 `title`；`status=EMPTY` 时卡体只用紧凑 `EmptyState` + `note`，不渲染数据数组；`OK` 时按 `kind` 选下面四种之一并显示 `note`           |
-| 指标   | `ReportMetrics`     | `.grid-even4` 的 `.stat-tile`：值为空显示「—」；上期与变化行仅在后端给出时显示，`PERCENT` 差值写「百分点」，`COUNT` / `DECIMAL` 可带相对变化    |
-| 计数条 | `ReportBars`        | 标签 / 轨道 / 数值三列；条宽只按 value/max 画视觉比例，占比只用后端 `share`；`detail` 放 `title`；≤640 标签列 116px                             |
-| 日序列 | `ReportSeries`      | 复用 `.chart` 系列类：柱高只是 submits 比例，可读数据放在 `<details>` 内的 `AppTable`；≤10 点全显日期，长序列隔日显示                           |
-| 表格   | `ReportTable`       | `AppTable`：首列 `primary`，`align=RIGHT` 右对齐，null 显示「—」；超过 20 行先显示 20 行，按钮「展开全部（N 行）」/「收起」，数据变化时恢复折叠 |
+| 部分   | 组件                | 规则                                                                                                                                                                                                          |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 段落卡 | `ReportSectionCard` | 卡头是段落 `title`；`status=EMPTY` 时卡体只用紧凑 `EmptyState`，`description` 即 `comment` 且只渲染一次，不渲染数据数组；`OK` 时按 `kind` 选下面四种之一，并在数据之后显示一行 `comment`（`.report-comment`） |
+| 指标   | `ReportMetrics`     | `.grid-even4` 的 `.stat-tile`：值为空显示「—」；上期与变化行仅在后端给出时显示，`PERCENT` 差值写「百分点」，`COUNT` / `DECIMAL` 可带相对变化                                                                  |
+| 计数条 | `ReportBars`        | 标签 / 轨道 / 数值三列；条宽只按 value/max 画视觉比例，占比只用后端 `share`；`detail` 放 `title`；≤640 标签列 116px                                                                                           |
+| 日序列 | `ReportSeries`      | 复用 `.chart` 系列类：柱高只是 submits 比例；每日数据表常驻 DOM，按钮「查看每日数据表」只切换屏幕折叠，打印必显；≤10 点全显日期，长序列隔日显示                                                               |
+| 表格   | `ReportTable`       | `AppTable`：首列 `primary`，`align=RIGHT` 右对齐，null 显示「—」；全部行常驻 DOM，屏幕超过 20 行只显示前 20 行并提供「展开全部（N 行）」/「收起」，数据变化时恢复折叠；打印输出全量行、全列折行、表头跨页重复 |
 
-- 报告页 `AdminReportsPage`：`.page` 宽档；页头刷新按钮 + 控制卡（周报 / 月报 `seg-tabs`、上一期 / 下一期 / 回到本期、日期定位）；报告区上方是汇总卡（周期区间、数据截至、是否完整、比较窗口、可统计成员 / 活跃成员 / 不含平台、全局说明）。
+- 报告页 `ContentReportsPage`（`/content/reports`，内容管理，管理员 / 助教 / 教师可见）：`.page` 宽档；页头有「刷新」与主按钮「导出 PDF」（已有报告且非加载 / 更新中才可点）；按钮下方一行同屏提示「将打开打印窗口：目标选「另存为 PDF」。建议用 Chrome/Edge，并关闭浏览器自带的页眉和页脚。」；控制卡含周报 / 月报 `seg-tabs`、上一期 / 下一期 / 回到本期、日期定位。汇总卡卡头为「周报 / 月报 · 日期」，卡体只显示周期区间与状态（进行中追加数据截至）、对比行（`对比上一完整周期：…` / `对比上期同期：…`，纯日期）与范围行（可统计成员 / 活跃成员 / 不含力扣），不再显示时区、报告生成时间或全局口径说明。无权限文案：「只有管理员、助教和教师可以查看周报与月报。」
 - 状态：首次加载且无报告用 `LoadingState`；已有报告刷新、切周期或切日期时保留旧内容，根节点标 `aria-busy` 并显示「正在更新…」；失败清空旧报告并显示 `ErrorState`（可重试）；403 显示 `NoPermission`。
+
+**打印 / 导出 PDF**（全局 `src/assets/css/report-print.css`，在 `main.ts` 最后引入；只在打印介质生效，不改屏幕主题）：
+
+- 版式：`@page` A4 纵向（上 16 mm / 左右 14 mm / 下 18 mm）；三主题（light / dark / jufe）在纸面统一白底深色字与深色细边，字号用 pt（正文 9pt、表格 8.5pt、点评 9.5pt，最小 7pt），不加载 webfont。
+- 纸面只留报告：隐藏侧栏、抽屉遮罩、页脚、Toast、按钮、控制卡、导出提示与屏幕汇总卡；改用 print-only 标题区（品牌、周报 / 月报、纯日期周期、状态与数据截至 / 生成时间、范围行）。
+- 段落：按响应顺序全量输出周报 32 / 月报 33 段，序号由打印 CSS counter 生成（01…33），标题不截断；每段标题、数据、`comment` 各一次，`EMPTY` 只保留标题与 `comment`（不打印图标、不重复标题）；指标 4 列白底细边卡，计数条全部打印（含 0），标签可折行；标题不与数据分离，指标块、单条数据、点评与空段不拆页。
+- 长表与日序列：`ReportTable` 全部行、全部列打印，单元格折行不裁切，`thead` 跨页重复，行不拆；`ReportSeries` 的 CSS 柱状图固定高度且整图不拆页，每日数据表打印必显（屏幕折叠不删 DOM）；点多（>10）时隐藏柱顶数值以免叠字，精确值由数据表给出。
+- 页眉页码：页脚每页「第 N 页 / 共 M 页」；页眉从第 2 页起「JUFE Algo · 周期报告」，首页不重复。依赖 `@page` margin box 与 `counter()`，Chrome/Edge ≥131 支持；Firefox/Safari 降级为没有自绘页眉页码，正文、分页与点评仍完整。
+- 标题与文件名：导出时 `document.title` 临时改为 `JUFE-Algo_周报_YYYY-MM-DD_YYYY-MM-DD` / `JUFE-Algo_月报_YYYY-MM` 作为默认文件名，`afterprint` 恢复；Ctrl+P 经 `beforeprint` 同样生效，页面卸载清理监听。全空报告照常打印全部段落与各段空态点评。
 
 ## 六、页面结构与写法
 
