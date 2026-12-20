@@ -185,7 +185,8 @@ const MEMBER_COLUMNS = [
 ]
 
 const MEMBER_ROWS = Array.from({ length: 25 }, (_, index) => {
-  const seq = pad(index + 1)
+  // 与 report-pdf.spec 的哨兵断言一致：长表序号统一三位补零（右列-025 / 长表成员-003）
+  const seq = String(index + 1).padStart(3, "0")
   const member =
     index === 0 ? "长表首行-成员-001" : index === 24 ? "长表末行-成员-025" : "长表成员-" + seq
   return {
