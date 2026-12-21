@@ -213,7 +213,7 @@ export function describeSyncError(error: unknown, nowMs: number = Date.now()): S
   if (error instanceof PluginApiError) {
     if (error.kind === "unauthorized") {
       return {
-        message: "同步凭据已失效：请回到 JUFE Algo 网页重新授权。",
+        message: "同步凭据或会话已失效：请再点一次同步；仍失败请回到网页重新授权。",
         errorCode: error.code ?? "UNAUTHORIZED",
         cooldown: false,
       }

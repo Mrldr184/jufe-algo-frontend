@@ -851,3 +851,51 @@ describe("ojpages：QOJ 当前用户与请求 URL 校验", () => {
     expect(challengeFetcher).toHaveBeenCalledTimes(1)
   })
 })
+
+describe("ojpages：QOJ 畸形数据行不静默丢弃", () => {
+  it("有效行混排含数据锚点的畸形行：一律抛 LAYOUT_CHANGED，不返回部分记录", () => {
+    const malformedRows = [
+      // 缺提交者/字段的提交行
+      '<tr><td><a href="/submission/9999">#9999</a></td><td><a href="/problem/7000">#7000. Broken</a></td></tr>',
+      // 只有 profile 锚点，缺提交号/题号
+      '<tr><td><a href="/user/profile/alice">alice</a></td></tr>',
+      // 只有 span.uoj-username
+      '<tr><td><span class="uoj-username">alice</span></td></tr>',
+      // 只有 uoj-score 锚点
+      '<tr><td><a href="/submission/9998" class="uoj-score">100</a></td></tr>',
+      // 只有 problem 锚点
+      '<tr><td><a href="/problem/7001">Broken Problem</a></td></tr>',
+    ]
+    for (const malformed of malformedRows) {
+      for (const rows of [
+        [qojNewRow(), malformed],
+        [malformed, qojNewRow()],
+      ]) {
+        const html = qojNewHtml(rows)
+        expect(
+          ojErrorCode(() => parseQojRecordPage(html, { expectedUsername: "Qingyu", page: 1 })),
+          malformed,
+        ).toBe("LAYOUT_CHANGED")
+      }
+    }
+  })
+
+  it("有效行混排明确表头/空行/分页占位行：只跳过非数据行，有效记录完整解析", () => {
+    const nonDataRows = [
+      "<tr><th>#</th><th>Problem</th><th>Submitter</th></tr>",
+      '<tr><td colspan="9">None</td></tr>',
+      '<tr><td colspan="9">无</td></tr>',
+      "<tr><td></td><td></td><td></td></tr>",
+      '<tr><td colspan="9"><a href="/submissions?page=2">Next</a></td></tr>',
+    ]
+    const html = qojNewHtml([qojNewRow(), ...nonDataRows], true)
+    const page = parseQojRecordPage(html, { expectedUsername: "Qingyu", page: 1 })
+    expect(page.records).toHaveLength(1)
+    expect(page.records[0]).toMatchObject({
+      external_submit_id: "9003",
+      problem_key: "7060",
+      verdict: "AC",
+    })
+    expect(page.hasNext).toBe(true)
+  })
+})
