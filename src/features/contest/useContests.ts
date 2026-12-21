@@ -6,8 +6,8 @@ import { fetchContestMatrix, fetchContests, type ContestMatrix, type ContestsQue
 import { problemMessage } from "@/shared/api/problem"
 import { useCursorList } from "@/shared/composables/useCursorList"
 
-export const useContests = () => {
-  const query = ref<ContestsQuery>({ limit: 20 })
+export const useContests = (initial: Partial<ContestsQuery> = {}) => {
+  const query = ref<ContestsQuery>({ limit: 20, ...initial })
   const list = useCursorList({
     fetchPage: (cursor) => fetchContests({ ...query.value, ...(cursor ? { cursor } : {}) }),
   })

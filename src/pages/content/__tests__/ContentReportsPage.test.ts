@@ -11,6 +11,7 @@ import { problemResponse } from "@/test/msw/handlers"
 import ContentReportsPage from "@/pages/content/reports/ContentReportsPage.vue"
 import {
   ALL_SECTION_DEFS,
+  MONTH_SECTION_COUNT,
   WEEK_SECTION_COUNT,
   buildAllEmptyPeriodReport,
   buildPeriodReport,
@@ -92,7 +93,7 @@ describe("管理员周报/月报页", () => {
     document.title = ""
   })
 
-  it("默认进入自动请求 WEEK（无 anchor）并展示领导版报告头与全部 32 个 section", async () => {
+  it("默认进入自动请求 WEEK（无 anchor）并展示领导版报告头与全部 30 个 section", async () => {
     const calls = serveReports()
     const router = await buildRouter()
     const wrapper = mountPage(router)
@@ -175,7 +176,7 @@ describe("管理员周报/月报页", () => {
     wrapper.unmount()
   })
 
-  it("深链 ?period=MONTH&anchor= 直接请求并显示 33 个 section；切换周报同步 URL 与请求", async () => {
+  it("深链 ?period=MONTH&anchor= 直接请求并显示 31 个 section；切换周报同步 URL 与请求", async () => {
     const calls = serveReports()
     const router = await buildRouter("/content/reports?period=MONTH&anchor=2026-12-16")
     const wrapper = mountPage(router)
@@ -183,7 +184,7 @@ describe("管理员周报/月报页", () => {
     expect(calls).toEqual([{ period: "MONTH", anchor: "2026-12-16" }])
     expect(wrapper.get('[data-testid="report-tab-month"]').attributes("aria-selected")).toBe("true")
     expect(wrapper.get('[data-testid="report-tab-week"]').attributes("aria-selected")).toBe("false")
-    expect(sectionCards(wrapper)).toHaveLength(33)
+    expect(sectionCards(wrapper)).toHaveLength(MONTH_SECTION_COUNT)
     expect(wrapper.text()).toContain("提交星期分布")
     expect(wrapper.get('[data-testid="report-range"]').text()).toBe("2026-12-01 — 2026-12-31")
     expect((wrapper.get('[data-testid="report-date"]').element as HTMLInputElement).value).toBe(
@@ -223,7 +224,7 @@ describe("管理员周报/月报页", () => {
     expect(router.currentRoute.value.query).toEqual({ period: "MONTH" })
     expect(calls[1]).toEqual({ period: "MONTH", anchor: null })
     await waitForReport(wrapper, "月报 · 2026-12-01")
-    expect(sectionCards(wrapper)).toHaveLength(33)
+    expect(sectionCards(wrapper)).toHaveLength(MONTH_SECTION_COUNT)
     wrapper.unmount()
   })
 
@@ -431,6 +432,46 @@ describe("管理员周报/月报页", () => {
     wrapper.unmount()
   })
 
+  it("周报按新分节展示行政班与选课班，已移除的运维三节与旧班级表现不再出现", async () => {
+    serveReports()
+    const router = await buildRouter()
+    const wrapper = mountPage(router)
+    await waitForReport(wrapper, "周报 · 2026-12-14")
+    const cards = sectionCards(wrapper)
+    const titles = cards.map((card) => card.find(".report-section-title").text())
+    expect(titles).toContain("行政班")
+    expect(titles).toContain("选课班")
+    expect(titles.indexOf("选课班")).toBe(titles.indexOf("行政班") + 1)
+    for (const removed of ["班级表现", "导出作业", "操作日志分布", "上游数据源新鲜度"]) {
+      expect(titles).not.toContain(removed)
+      expect(wrapper.text()).not.toContain(removed)
+    }
+    const admin = cards.find((card) => card.find(".report-section-title").text() === "行政班")!
+    const elective = cards.find((card) => card.find(".report-section-title").text() === "选课班")!
+    const expectedColumns = [
+      "班级",
+      "可统计成员",
+      "活跃成员",
+      "活跃率",
+      "提交次数",
+      "AC 次数",
+      "去重 AC 题次",
+    ]
+    expect(admin.findAll('[data-testid="data-header"]').map((node) => node.text())).toEqual(
+      expectedColumns,
+    )
+    expect(elective.findAll('[data-testid="data-header"]').map((node) => node.text())).toEqual(
+      expectedColumns,
+    )
+    expect(admin.findAll('[data-testid="data-row"]')).toHaveLength(2)
+    expect(elective.findAll('[data-testid="data-row"]')).toHaveLength(3)
+    expect(admin.text()).toContain("计算机科学与技术 2401 班")
+    expect(admin.text()).not.toContain("算法设计与分析选修班")
+    expect(elective.text()).toContain("算法设计与分析选修班")
+    expect(elective.text()).not.toContain("计算机科学与技术 2401 班")
+    wrapper.unmount()
+  })
+
   it("周报榜单夹具：成员一览只渲染服务端给出的前 10 行；零活跃成员列学号/行政班/最近一次提交，空学号显示「—」", async () => {
     serveReports()
     const router = await buildRouter()
@@ -566,10 +607,10 @@ describe("管理员周报/月报页", () => {
     wrapper.unmount()
   })
 
-  it("全空报告（MONTH 33 / WEEK 32）：全部段正常显示，每段恰一条空态 comment，导出可用", async () => {
+  it("全空报告（MONTH 31 / WEEK 30）：全部段正常显示，每段恰一条空态 comment，导出可用", async () => {
     for (const [period, count] of [
-      ["MONTH", 33],
-      ["WEEK", 32],
+      ["MONTH", MONTH_SECTION_COUNT],
+      ["WEEK", WEEK_SECTION_COUNT],
     ] as const) {
       serveReports({
         make: (call) =>
@@ -679,7 +720,7 @@ describe("管理员周报/月报页", () => {
     }
   })
 
-  it("恢复后的兼容契约：夹具顶层 notes=[]、每段 note=null 且 comment 非空唯一（33/32 段）", () => {
+  it("恢复后的兼容契约：夹具顶层 notes=[]、每段 note=null 且 comment 非空唯一（31/30 段）", () => {
     const reports: PeriodReport[] = [
       buildPeriodReport("WEEK"),
       buildPeriodReport("MONTH"),
@@ -688,7 +729,9 @@ describe("管理员周报/月报页", () => {
     ]
     for (const report of reports) {
       expect(report.notes).toEqual([])
-      expect(report.sections).toHaveLength(report.period === "WEEK" ? WEEK_SECTION_COUNT : 33)
+      expect(report.sections).toHaveLength(
+        report.period === "WEEK" ? WEEK_SECTION_COUNT : MONTH_SECTION_COUNT,
+      )
       expect(report.sections.every((section) => section.note === null)).toBe(true)
       expect(report.sections.every((section) => section.comment.trim().length > 0)).toBe(true)
       expect(new Set(report.sections.map((section) => section.comment)).size).toBe(
