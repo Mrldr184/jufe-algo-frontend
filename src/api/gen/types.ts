@@ -2533,7 +2533,7 @@ export interface components {
       risk_version?: string
     }
     /**
-     * @description 支持浏览器插件同步的平台（oj.plugin_authorizations.platform CHECK；洛谷/QOJ/AtCoder，均不走服务端抓取）。
+     * @description 支持浏览器插件同步的平台（oj.plugin_authorizations.platform CHECK；洛谷/QOJ/AtCoder，均不走服务端抓取）。平台词表按设计可增长，新增平台不算破坏性变更。
      * @example LUOGU
      * @enum {string}
      */
@@ -2623,6 +2623,21 @@ export interface components {
       completed: boolean
       next_expected_page?: number
       checkpoint?: string | null
+    }
+    /** @description 会话状态（完成后可幂等读取）。 */
+    PluginSyncSessionState: {
+      /** Format: uuid */
+      session_id: string
+      platform: components["schemas"]["PluginPlatform"]
+      status: components["schemas"]["PluginSyncSessionStatus"]
+      pages_received: number
+      records_received: number
+      expected_page: number
+      completed: boolean
+      checkpoint?: string | null
+      /** Format: date-time */
+      expires_at: string
+      last_error?: string | null
     }
     /**
      * @description 用户状态（iam.users.status CHECK）。ACTIVE=在校可用；LEFT=离校；GRADUATED=毕业；DISABLED=禁用。
@@ -5755,7 +5770,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["PluginSyncSessionStatus"]
+          "application/json": components["schemas"]["PluginSyncSessionState"]
         }
       }
       400: components["responses"]["BadRequest"]
