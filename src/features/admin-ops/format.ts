@@ -184,7 +184,7 @@ const DETAIL_KEY_TEXT: Record<string, string> = {
   bytes: "文件字节数",
   targetType: "目标类型",
   format: "导出格式",
-  idempotentReplay: "幂等重放",
+  idempotentReplay: "重复请求",
   deleted: "删除数量",
   title: "标题",
   creatorId: "创建者 ID",
