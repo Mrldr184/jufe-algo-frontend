@@ -1,6 +1,6 @@
 /**
  * 周期报告视觉 / 打印 PDF fixture（固定 2026-12-09 10:00 上海）。
- * - PERIOD_REPORT_VISUAL：月报 33 段（4 种 kind、EMPTY、null/0、25 行长表、31 天序列）
+ * - PERIOD_REPORT_VISUAL：月报 33 段（4 种 kind、EMPTY、null/0、25 行班级长表、10 行榜单、31 天序列）
  * - PERIOD_REPORT_VISUAL_WEEK：周报 32 段（无 submit_weekday_distribution，7 天序列）
  * - PERIOD_REPORT_VISUAL_ALL_EMPTY(_WEEK)：全空报告，每段一条空态点评、scope 人数为 0
  * comment 逐字取自 2026-12-20 文案矩阵（§3 判例 / §1.5 全空库），前端不改写。
@@ -176,30 +176,73 @@ const seriesBetween = (start: string, days: number): NonNullable<VisualReportSec
 const SERIES_31 = seriesBetween("2026-12-01", 31)
 const SERIES_7 = seriesBetween("2026-12-07", 7)
 
-/** 长表 25 行：首行/末行/最右列有唯一文本，用于 PDF 断言跨页后仍全量可见。 */
+/** 榜单只列上榜前 10（保留姓名）；用于验证新口径下表不再被当成全量名册。 */
 const MEMBER_COLUMNS = [
   { key: "rank", label: "本期名次", align: "RIGHT" as const },
   { key: "name", label: "成员", align: "LEFT" as const },
   { key: "admin_class", label: "行政班", align: "LEFT" as const },
   { key: "submits", label: "本期提交", align: "RIGHT" as const },
+  { key: "ac_submits", label: "AC 次数", align: "RIGHT" as const },
   { key: "solved_pairs", label: "去重 AC", align: "RIGHT" as const },
+  { key: "active_days", label: "活跃天数", align: "RIGHT" as const },
+  { key: "prev_rank", label: "上期名次", align: "RIGHT" as const },
   { key: "rank_change", label: "名次变化", align: "RIGHT" as const },
+]
+
+const MEMBER_ROWS = Array.from({ length: 10 }, (_, index) => ({
+  cells: [
+    String(index + 1),
+    "上榜成员 " + String(index + 1).padStart(2, "0"),
+    index % 4 === 0 ? null : "计算机科学与技术 2401 班（算法方向示范班）",
+    String(96 - index),
+    String(40 - (index % 15)),
+    String(30 - (index % 12)),
+    String(7 - (index % 5)),
+    index === 0 ? null : String(index + 2),
+    index === 0 ? "新上榜" : "+" + String(1 + (index % 3)),
+  ],
+}))
+
+/** 零活跃成员只列学号/行政班/最近一次提交；学号可空（展示为「—」），不含姓名。 */
+const INACTIVE_COLUMNS = [
+  { key: "student_id", label: "学号", align: "LEFT" as const },
+  { key: "admin_class", label: "行政班", align: "LEFT" as const },
+  { key: "last_submit", label: "最近一次提交", align: "RIGHT" as const },
+]
+
+const INACTIVE_ROWS = [
+  { cells: ["2026120001", "计算机科学与技术 2401 班（算法方向示范班）", "2026-12-08 20:15:00"] },
+  { cells: [null, "软件工程 2402 班", "2026-11-30 09:20:00"] },
+]
+
+/** 班级表现长表 25 行：首行/末行/最右列有唯一文本，用于 PDF 断言跨页后仍全量可见。 */
+const CLASS_COLUMNS = [
+  { key: "name", label: "班级", align: "LEFT" as const },
+  { key: "type", label: "类型", align: "LEFT" as const },
+  { key: "members", label: "可统计成员", align: "RIGHT" as const },
+  { key: "active_members", label: "活跃成员", align: "RIGHT" as const },
+  { key: "active_rate", label: "活跃率", align: "RIGHT" as const },
+  { key: "submits", label: "提交次数", align: "RIGHT" as const },
+  { key: "ac_submits", label: "AC 次数", align: "RIGHT" as const },
+  { key: "solved_pairs", label: "去重 AC 题次", align: "RIGHT" as const },
   { key: "tail", label: "最右列", align: "LEFT" as const },
 ]
 
-const MEMBER_ROWS = Array.from({ length: 25 }, (_, index) => {
-  // 与 report-pdf.spec 的哨兵断言一致：长表序号统一三位补零（右列-025 / 长表成员-003）
+const CLASS_ROWS = Array.from({ length: 25 }, (_, index) => {
+  // 与 report-pdf.spec 的哨兵断言一致：长表序号统一三位补零（右列-025 / 长表班级-003）
   const seq = String(index + 1).padStart(3, "0")
-  const member =
-    index === 0 ? "长表首行-成员-001" : index === 24 ? "长表末行-成员-025" : "长表成员-" + seq
+  const className =
+    index === 0 ? "长表首行-班级-001" : index === 24 ? "长表末行-班级-025" : "长表班级-" + seq
   return {
     cells: [
-      index < 23 ? String(index + 1) : null,
-      member,
-      index % 4 === 0 ? null : "计算机科学与技术 2401 班（算法方向示范班）",
+      className,
+      index % 2 === 0 ? "行政班" : "选修班",
       String(96 - index),
-      String(30 - (index % 15)),
-      index === 0 ? "新上榜" : "+" + String(1 + (index % 3)),
+      String(70 - index),
+      index % 6 === 0 ? null : "82.5%",
+      String(180 - index * 3),
+      String(60 - index),
+      String(24 - (index % 12)),
       "右列-" + seq,
     ],
   }
@@ -369,6 +412,12 @@ const buildSections = (period: "WEEK" | "MONTH"): VisualReportSection[] =>
     }
     if (def.key === "members") {
       return { ...base, status: "OK", comment, columns: MEMBER_COLUMNS, rows: MEMBER_ROWS }
+    }
+    if (def.key === "inactive_members") {
+      return { ...base, status: "OK", comment, columns: INACTIVE_COLUMNS, rows: INACTIVE_ROWS }
+    }
+    if (def.key === "classes") {
+      return { ...base, status: "OK", comment, columns: CLASS_COLUMNS, rows: CLASS_ROWS }
     }
     return { ...base, status: "OK", comment, columns: GENERIC_COLUMNS, rows: GENERIC_ROWS }
   })
