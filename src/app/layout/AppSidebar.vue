@@ -1,0 +1,229 @@
+<template>
+  <aside
+    class="sidebar"
+    :class="{ 'is-open': open, 'is-collapsed': collapsed }"
+    aria-label="侧栏"
+    data-testid="app-sidebar"
+  >
+    <div class="sb-head">
+      <!-- 折叠态：只留 logo，点它直接展开（一步；图标是 button，不导航） -->
+      <button
+        v-if="collapsed"
+        class="sb-logo"
+        type="button"
+        aria-label="展开侧栏菜单"
+        title="展开侧栏菜单"
+        data-testid="sidebar-logo"
+        @click="emit('expand')"
+      >
+        <img class="brand-img" :src="logoUrl" alt="" />
+      </button>
+      <RouterLink v-else class="sb-brand" to="/" data-testid="sidebar-brand">
+        <img class="brand-img" :src="logoUrl" alt="" />
+        <span class="brand-txt">JUFE Algo</span>
+      </RouterLink>
+
+      <button
+        v-if="!collapsed"
+        ref="collapseToggleEl"
+        class="sb-toggle"
+        type="button"
+        aria-label="折叠侧栏"
+        data-testid="sidebar-collapse"
+        @click="emit('collapse')"
+      >
+        «
+      </button>
+    </div>
+
+    <AppSidebarNav
+      v-if="!collapsed"
+      :sections="navSections"
+      :is-group-open="isGroupOpen"
+      :toggle-group="toggleGroup"
+      :badge-text="badgeText"
+      :badge-test-id="badgeTestId"
+      :badge-title="badgeTitle"
+    />
+
+    <AppAccountMenu
+      v-if="!collapsed"
+      :account-open="accountOpen"
+      :theme-label="themeLabel"
+      :display-name="displayName"
+      :avatar-initial="avatarInitial"
+      @toggle-account="emit('toggleAccount')"
+      @close-account="emit('closeAccount')"
+      @cycle-theme="emit('cycleTheme')"
+      @logout="emit('logout')"
+    />
+  </aside>
+</template>
+
+<script setup lang="ts">
+import { nextTick, ref, watch } from "vue"
+import { RouterLink } from "vue-router"
+import type { NavBadgeKey, NavSection } from "@/app/nav"
+import AppAccountMenu from "./AppAccountMenu.vue"
+import AppSidebarNav from "./AppSidebarNav.vue"
+
+const props = defineProps<{
+  open: boolean
+  collapsed: boolean
+  accountOpen: boolean
+  navSections: NavSection[]
+  isGroupOpen: (section: NavSection) => boolean
+  toggleGroup: (section: NavSection) => void
+  badgeText: (key: NavBadgeKey) => string
+  badgeTestId: (key: NavBadgeKey) => string
+  badgeTitle: (key: NavBadgeKey) => string
+  displayName: string
+  avatarInitial: string
+  themeLabel: string
+}>()
+const emit = defineEmits<{
+  expand: []
+  collapse: []
+  toggleAccount: []
+  closeAccount: []
+  cycleTheme: []
+  logout: []
+}>()
+
+/** public 静态资源用字符串绑定，避免被当作模块解析（vite/vitest 下更稳） */
+const logoUrl = "/jufe-emblem.png"
+/** 展开态「折叠侧栏」按钮：展开后把焦点放回这里，键盘用户不用从文档头重新 Tab */
+const collapseToggleEl = ref<HTMLButtonElement | null>(null)
+
+watch(
+  () => props.collapsed,
+  (now, before) => {
+    if (before && !now) {
+      // 折叠态 logo 与展开态按钮是不同节点：展开后主动把焦点放到「折叠侧栏」。
+      void nextTick(() => {
+        collapseToggleEl.value?.focus()
+      })
+    }
+  },
+)
+</script>
+
+<style scoped>
+/* ---------------- 侧栏：固定 260，自身滚动，不随内容区滚动 ---------------- */
+.sidebar {
+  flex: 0 0 260px;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 16px;
+  border-right: 1px solid var(--line);
+  background: var(--bg-2);
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition:
+    width 0.16s ease,
+    flex-basis 0.16s ease;
+}
+.sidebar.is-collapsed {
+  flex-basis: 72px;
+  width: 72px;
+  padding: 12px 8px 16px;
+}
+.sb-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding-bottom: 8px;
+}
+.sb-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.brand-img {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: var(--r-ctl);
+  background: var(--card);
+  object-fit: contain;
+}
+.brand-txt {
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.2px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* 折叠态整条 rail 都能点：热区从 40×40 扩到 rail 宽，降低「点不准」 */
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  cursor: pointer;
+}
+.sb-logo:hover {
+  background: var(--card-2);
+}
+
+.sb-toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sb-toggle:hover {
+  background: var(--card-2);
+  color: var(--ink);
+}
+.sb-toggle:focus-visible,
+.sb-logo:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 860px) {
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: 260px;
+    flex-basis: 260px;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+  .sidebar.is-open {
+    transform: translateX(0);
+  }
+  /* 抽屉头让开固定菜单按钮，logo 落在按钮右侧 */
+  .sb-head {
+    padding-left: 44px;
+  }
+}
+</style>
