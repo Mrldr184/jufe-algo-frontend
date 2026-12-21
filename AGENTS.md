@@ -26,7 +26,7 @@ src/
 ├── api/gen/      生成物，禁止手改
 ├── assets/css/   theme.css（唯一调色板）、design-system.css（公共类 / 断点）；table.css、navagation.css 为遗留文件，不再引入
 └── test/         Vitest setup + MSW
-packages/userscript/  洛谷 / QOJ 油猴脚本
+packages/userscript/  洛谷 / QOJ / AtCoder 油猴脚本
 e2e/                  Playwright：真栈链路 + visual/
 ```
 
