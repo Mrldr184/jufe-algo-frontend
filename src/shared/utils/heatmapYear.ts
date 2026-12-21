@@ -67,6 +67,12 @@ export const buildYearHeatmapCells = (
   data?: readonly HeatmapDatum[] | null,
 ): Array<HeatmapCell | null> => {
   const counts = buildCountMap(data)
+  // 负数是展示层约定的「每日明细不可用」占位（AC 模式的力扣），不能被折算成 0
+  const unavailable = new Set<string>()
+  for (const item of data ?? []) {
+    if (!item || typeof item.date !== "string" || !item.date) continue
+    if (Number(item.count) < 0) unavailable.add(item.date)
+  }
   const leading = firstWeekdayMondayIndex(year)
   const days = daysInYear(year)
   const weeks = Math.ceil((leading + days) / 7)
@@ -79,13 +85,36 @@ export const buildYearHeatmapCells = (
       continue
     }
     const date = dateKeyOfYearDay(year, dayIndex)
-    const count = counts.get(date) ?? 0
+    const count = unavailable.has(date) ? -1 : (counts.get(date) ?? 0)
     cells.push({ date, count, level: heatmapLevel4(count) })
   }
   return cells
 }
 
 /** 活跃天数：当天提交数 > 0 的天数 */
+export interface HeatmapMonthLabel {
+  /** 1-12 */
+  month: number
+  /** 该月 1 日所在周列（1 起，对应 grid 列） */
+  column: number
+}
+
+/** 12 个月标签各自的起始周列（按真实日期对齐，不再均分 12 份）。 */
+export const heatmapMonthLabels = (
+  cells: ReadonlyArray<HeatmapCell | null>,
+): HeatmapMonthLabel[] => {
+  const columns = new Map<number, number>()
+  cells.forEach((cell, index) => {
+    if (!cell) return
+    const month = Number(cell.date.slice(5, 7))
+    if (!Number.isInteger(month) || month < 1 || month > 12) return
+    if (!columns.has(month)) columns.set(month, Math.floor(index / 7) + 1)
+  })
+  return [...columns.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([month, column]) => ({ month, column }))
+}
+
 export const heatmapActiveDays = (cells: ReadonlyArray<HeatmapCell | null>): number =>
   cells.reduce((sum, cell) => (cell && cell.count > 0 ? sum + 1 : sum), 0)
 

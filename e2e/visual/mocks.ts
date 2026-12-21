@@ -549,6 +549,23 @@ const statistics = (userId: string, period = "CAREER") => ({
   availability,
 })
 
+const overview = (userId: string) => ({
+  user_id: userId,
+  career_ac_submits: 712,
+  career_solved_problems: 642,
+  today_ac_submits: 31,
+  year: {
+    ac_submits: 236,
+    previous_ac_submits: 200,
+    delta: 36,
+    delta_percent: 18,
+    direction: "UP",
+  },
+  month: { ac_submits: 80, previous_ac_submits: 80, delta: 0, delta_percent: 0, direction: "FLAT" },
+  week: { ac_submits: 12, previous_ac_submits: 0, delta: 12, delta_percent: null, direction: "UP" },
+  availability,
+})
+
 const heatmapDayCounts = (index: number) => ({
   submits: [0, 2, 1, 4, 3, 0, 5, 2, 7, 1, 0, 3][index % 12],
   ac: index % 9 === 0 ? null : [0, 1, 0, 2, 1, 0, 3, 1, 4, 0, 0, 2][index % 12],
@@ -1812,6 +1829,11 @@ export async function installApiMocks(
           200,
           statistics(userStatistics[1], url.searchParams.get("period") ?? "CAREER"),
         )
+      }
+
+      const userOverview = matches(path, /^\/api\/users\/([^/]+)\/statistics\/overview$/)
+      if (userOverview) {
+        return sendJson(200, overview(userOverview[1]))
       }
 
       const heatmap = matches(path, /^\/api\/users\/([^/]+)\/statistics\/heatmap$/)
