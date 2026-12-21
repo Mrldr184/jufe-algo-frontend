@@ -3,17 +3,19 @@
 // @name:zh-CN   JUFE Algo 同步插件
 // @name:en      JUFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.4.2
-// @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUFE Algo
+// @version      0.4.3
+// @description  在当前洛谷、QOJ 或 AtCoder 登录态下手动同步提交记录到 JUFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
 // @match        https://qoj.ac/*
+// @match        https://atcoder.jp/*
 // @noframes
 // @updateURL    https://47.98.117.254/userscript/jufe-algo-sync.meta.js
 // @downloadURL  https://47.98.117.254/userscript/jufe-algo-sync.user.js
 // @connect      47.98.117.254
 // @connect      www.luogu.com.cn
 // @connect      qoj.ac
+// @connect      atcoder.jp
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -27,7 +29,7 @@
 
   // packages/userscript/src/config.ts
   var DEFAULT_API_ORIGIN = "https://47.98.117.254";
-  var USERSCRIPT_VERSION = "0.4.2";
+  var USERSCRIPT_VERSION = "0.4.3";
 
   // packages/userscript/src/protocol.ts
   var PLUGIN_PROTOCOL_VERSION = 1;
@@ -56,7 +58,8 @@
   var PLUGIN_MAX_RECORDS_PER_PAGE = 100;
   var PLUGIN_PER_PAGE_LIMITS = {
     LUOGU: 20,
-    QOJ: 100
+    QOJ: 100,
+    ATCODER: 100
   };
   var DIGEST_FIELD_SEPARATOR = "";
   var DIGEST_RECORD_SEPARATOR = "";
@@ -99,7 +102,7 @@
   var MAX_REQUEST_ID_LENGTH = 64;
   var MAX_REMOTE_COUNT = 1e7;
   var DIGEST_HEX_PATTERN = /^[0-9a-f]{64}$/;
-  var PLUGIN_PLATFORMS = ["LUOGU", "QOJ"];
+  var PLUGIN_PLATFORMS = ["LUOGU", "QOJ", "ATCODER"];
   function invalidInput(context, detail) {
     return new PluginApiError({ kind: "invalid-input", message: context + "失败：" + detail });
   }
@@ -188,7 +191,7 @@
   }
   function normalizePlatform(value) {
     if (!PLUGIN_PLATFORMS.includes(value)) {
-      throw invalidInput("创建同步会话", "平台只能是 LUOGU 或 QOJ。");
+      throw invalidInput("创建同步会话", "平台只能是 LUOGU、QOJ 或 ATCODER。");
     }
     return value;
   }
@@ -396,16 +399,26 @@
       per_page: requireNumber(record, "per_page", context)
     };
   }
+  var SYNC_SESSION_STATUSES = ["ACTIVE", "DONE", "TERMINATED"];
   function toSyncSession(body, context) {
     const record = asRecord(body, context);
-    return {
+    const rawStatus = record.status;
+    const status = typeof rawStatus === "string" && SYNC_SESSION_STATUSES.includes(rawStatus) ? rawStatus : void 0;
+    const rawToken = record.session_token;
+    const sessionToken = typeof rawToken === "string" ? rawToken : "";
+    if ((status === void 0 || status === "ACTIVE") && sessionToken === "") {
+      requireString(record, "session_token", context);
+    }
+    const session = {
       session_id: requireString(record, "session_id", context),
-      session_token: requireString(record, "session_token", context),
+      session_token: sessionToken,
       expected_page: requireNumber(record, "expected_page", context),
       page_delay_seconds: requireNumber(record, "page_delay_seconds", context),
       expires_at: requireString(record, "expires_at", context),
       limits: toSyncLimits(record.limits, context)
     };
+    if (status !== void 0) session.status = status;
+    return session;
   }
   function toPageReceipt(body, context) {
     const record = asRecord(body, context);
@@ -739,7 +752,7 @@
   function normalizePluginPlatformName(value) {
     if (typeof value !== "string") return null;
     const text = value.trim().toUpperCase();
-    return text === "LUOGU" || text === "QOJ" ? text : null;
+    return text === "LUOGU" || text === "QOJ" || text === "ATCODER" ? text : null;
   }
   function evaluateAuthorizeMessage(input) {
     const event = input.event ?? {};
@@ -1055,7 +1068,7 @@
     };
     const platformHint = snapshot.platform;
     if (!platformHint) {
-      for (const platform of ["LUOGU", "QOJ"]) {
+      for (const platform of ["LUOGU", "QOJ", "ATCODER"]) {
         const stored = flow.token(platform);
         if (stored) {
           snapshot = {
@@ -1167,8 +1180,7 @@
       save: (platform, token) => store.set(key(platform), token),
       clear: (platform) => store.remove(key(platform)),
       clearAll: () => {
-        store.remove(key("LUOGU"));
-        store.remove(key("QOJ"));
+        for (const platform of ["LUOGU", "QOJ", "ATCODER"]) store.remove(key(platform));
       }
     };
   }
@@ -1323,11 +1335,13 @@
   };
   var OJ_ORIGINS = {
     LUOGU: ["https://www.luogu.com.cn", "https://luogu.com.cn"],
-    QOJ: ["https://qoj.ac"]
+    QOJ: ["https://qoj.ac"],
+    ATCODER: ["https://atcoder.jp"]
   };
   var OJ_MAX_PAGES = {
     LUOGU: 500,
-    QOJ: 200
+    QOJ: 200,
+    ATCODER: 2e3
   };
   function asRecord2(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
@@ -1364,20 +1378,6 @@
       default:
         return "UNKNOWN";
     }
-  }
-  function qojVerdictFromText(value) {
-    const text = value.trim().toLowerCase();
-    if (!text) return "UNKNOWN";
-    if (text === "accepted" || text === "ac") return "AC";
-    if (text.startsWith("wrong answer") || text.startsWith("wrong")) return "WRONG_ANSWER";
-    if (text.startsWith("time limit")) return "TIME_LIMIT_EXCEEDED";
-    if (text.startsWith("memory limit")) return "MEMORY_LIMIT_EXCEEDED";
-    if (text.startsWith("runtime error")) return "RUNTIME_ERROR";
-    if (text.startsWith("compil")) return "COMPILE_ERROR";
-    if (text.startsWith("output limit")) return "OUTPUT_LIMIT_EXCEEDED";
-    if (text.startsWith("presentation")) return "PRESENTATION_ERROR";
-    if (text.startsWith("unaccepted") || text.startsWith("fail")) return "WRONG_ANSWER";
-    return "UNKNOWN";
   }
   function extractLuoguContext(html) {
     if (/<title[^>]*>[^<]*(?:登录|login)[^<]*<\/title>/i.test(html)) {
@@ -1515,6 +1515,68 @@
       html
     );
   }
+  function decodeHtmlEntities(value) {
+    const codePoint = (code, whole) => Number.isInteger(code) && code >= 0 && code <= 1114111 ? String.fromCodePoint(code) : whole;
+    return value.replace(/&nbsp;/gi, " ").replace(
+      /&#x([0-9a-f]+);/gi,
+      (whole, hex) => codePoint(Number.parseInt(hex, 16), whole)
+    ).replace(/&#(d+);/g, (whole, decimal) => codePoint(Number.parseInt(decimal, 10), whole)).replace(/&apos;|&#39;/gi, "'").replace(/&quot;/gi, '"').replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&amp;/gi, "&");
+  }
+  function safeDecodeUriComponent(value) {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  }
+  function htmlText(value) {
+    return decodeHtmlEntities(value.replace(/<[^>]*>/g, " ")).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function htmlRawText(value) {
+    return decodeHtmlEntities(value.replace(/<[^>]*>/g, " ")).replace(/\u00a0/g, " ").trim();
+  }
+  function decodeQojLinkUsername(raw) {
+    return safeDecodeUriComponent(decodeHtmlEntities(raw)).trim();
+  }
+  function decodeQojDisplayUsername(raw) {
+    return htmlRawText(raw);
+  }
+  function sameQojUsername(left, right) {
+    const a = left.trim();
+    const b = right.trim();
+    return a === b || a.toLowerCase() === b.toLowerCase();
+  }
+  var QOJ_USERNAME_ELEMENT_PATTERN = /<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*\bclass=["'][^"']*\buoj-username\b[^"']*["'][^>]*>([\s\S]*?)<\/\1\s*>/i;
+  function qojUsernameElementText(html) {
+    const inner = QOJ_USERNAME_ELEMENT_PATTERN.exec(html)?.[2];
+    if (inner === void 0) return void 0;
+    const name = decodeQojDisplayUsername(inner);
+    return name || void 0;
+  }
+  function qojProfileLinks(html) {
+    const links = [];
+    for (const match of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+      const hrefRaw = /\bhref\s*=\s*["']([^"']*)["']/i.exec(match[1] ?? "")?.[1];
+      if (!hrefRaw) continue;
+      const href = decodeHtmlEntities(hrefRaw);
+      const raw = /\/user\/profile\/([^"'/?#<>\s]+)/i.exec(href)?.[1];
+      if (!raw) continue;
+      const username = decodeQojLinkUsername(raw);
+      if (!username) continue;
+      links.push({ index: match.index ?? 0, username });
+    }
+    return links;
+  }
+  function qojProfileLinkInNav(html, index) {
+    const before = html.slice(Math.max(0, index - 4e3), index).toLowerCase();
+    const lastNavOpen = Math.max(before.lastIndexOf("<nav"), before.lastIndexOf("<header"));
+    const lastNavClose = Math.max(before.lastIndexOf("</nav>"), before.lastIndexOf("</header"));
+    if (lastNavOpen > lastNavClose) return true;
+    const tail = lastNavClose >= 0 ? before.slice(lastNavClose) : before;
+    return /\b(?:class|id)\s*=\s*["'][^"']*(?:navbar|nav-item|nav-link|dropdown|navigation|uoj-navbar|menu)[^"']*["']/i.test(
+      tail
+    );
+  }
   function parseQojCurrentUsername(html) {
     if (isQojChallenge(html)) {
       throw new OjPageError(
@@ -1522,31 +1584,346 @@
         "QOJ 触发了人机验证：请先在浏览器里手动完成验证，再点重试（不会自动重试）。"
       );
     }
-    const logoutAt = html.search(/href=["'][^"']*\/logout(?:\?|["'])/i);
+    const logoutAt = html.search(/href\s*=\s*["'][^"']*\/logout(?:[?"'])/i);
     if (logoutAt < 0) throw new OjPageError("LOGIN_REQUIRED", "请先在 QOJ 登录后再同步。");
-    const profiles = [
-      ...html.slice(0, logoutAt).matchAll(/href=["'][^"']*\/user\/profile\/([A-Za-z0-9_]{1,64})["']/gi)
-    ];
-    const username = profiles.at(-1)?.[1];
-    if (!username) throw new OjPageError("LOGIN_REQUIRED", "请先在 QOJ 登录后再同步。");
-    return username;
-  }
-  function htmlText(value) {
-    return value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+    const prefix = html.slice(0, logoutAt);
+    const profiles = qojProfileLinks(prefix);
+    const navProfile = profiles.filter((link) => qojProfileLinkInNav(prefix, link.index)).at(-1);
+    if (navProfile) return navProfile.username;
+    const spanName = qojUsernameElementText(prefix);
+    if (spanName) return spanName;
+    const fallback = profiles.at(-1);
+    if (fallback) return fallback.username;
+    throw new OjPageError("LOGIN_REQUIRED", "请先在 QOJ 登录后再同步。");
   }
   function qojTimeToIso(value) {
-    const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(value.trim());
-    if (!match) return void 0;
-    const [, year, month, day, hour, minute, second] = match;
-    const milliseconds = Date.UTC(
-      Number(year),
-      Number(month) - 1,
-      Number(day),
-      Number(hour) - 8,
-      Number(minute),
-      Number(second)
+    const text = decodeHtmlEntities(value).replace(/\u00a0/g, " ").trim();
+    if (!text) return void 0;
+    const validParts = (year2, month2, day2, hour2, minute2, second2) => {
+      if (year2 < 1e3 || year2 > 9999) return false;
+      if (month2 < 1 || month2 > 12 || hour2 < 0 || hour2 > 23) return false;
+      if (minute2 < 0 || minute2 > 59 || second2 < 0 || second2 > 59) return false;
+      const daysInMonth = new Date(Date.UTC(year2, month2, 0)).getUTCDate();
+      return day2 >= 1 && day2 <= daysInMonth;
+    };
+    const zoned = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})$/i.exec(
+      text
     );
+    if (zoned) {
+      const [year2, month2, day2, hour2, minute2, second2] = zoned.slice(1, 7).map((part) => Number(part ?? 0));
+      if (!validParts(year2, month2, day2, hour2, minute2, second2 ?? 0)) return void 0;
+      const normalized = text.replace(" ", "T").replace(/z$/i, "Z").replace(/([+-]\d{2})(\d{2})$/, "$1:$2");
+      const milliseconds2 = Date.parse(normalized);
+      return Number.isFinite(milliseconds2) ? new Date(milliseconds2).toISOString() : void 0;
+    }
+    const local = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(text);
+    if (!local) return void 0;
+    const [, year, month, day, hour, minute, second] = local.map((part) => Number(part));
+    if (!validParts(year, month, day, hour, minute, second)) return void 0;
+    const milliseconds = Date.UTC(year, month - 1, day, hour - 8, minute, second);
     return Number.isFinite(milliseconds) ? new Date(milliseconds).toISOString() : void 0;
+  }
+  function qojVerdictFromText(value) {
+    let text = decodeHtmlEntities(value).replace(/\u00a0/g, " ").trim();
+    let acceptedMark = false;
+    const stripped = text.replace(/[✓✔✅]+\s*$/, "");
+    if (stripped !== text) {
+      acceptedMark = true;
+      text = stripped.trim();
+    }
+    const lower = text.toLowerCase();
+    if (!lower) return "UNKNOWN";
+    if (acceptedMark && /^100(?:\.0+)?$/.test(lower)) return "AC";
+    if (lower === "accepted" || lower === "ac") return "AC";
+    if (lower.startsWith("wrong answer") || lower.startsWith("wrong")) return "WRONG_ANSWER";
+    if (lower.startsWith("time limit")) return "TIME_LIMIT_EXCEEDED";
+    if (lower.startsWith("memory limit")) return "MEMORY_LIMIT_EXCEEDED";
+    if (lower.startsWith("runtime error")) return "RUNTIME_ERROR";
+    if (lower.startsWith("compil")) return "COMPILE_ERROR";
+    if (lower.startsWith("output limit")) return "OUTPUT_LIMIT_EXCEEDED";
+    if (lower.startsWith("presentation")) return "PRESENTATION_ERROR";
+    if (lower.startsWith("unaccepted") || lower.startsWith("fail")) return "WRONG_ANSWER";
+    return "UNKNOWN";
+  }
+  function parseQojCells(rowHtml) {
+    return [...rowHtml.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td\s*>/gi)].map((match) => {
+      const html = match[2] ?? "";
+      return { attrs: match[1] ?? "", html, text: htmlText(html) };
+    });
+  }
+  function parseQojHeader(html) {
+    const thead = /<thead\b[^>]*>([\s\S]*?)<\/thead\s*>/i.exec(html)?.[1];
+    let headerHtml = thead;
+    if (!headerHtml) {
+      const firstRow = /<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/i.exec(html)?.[1];
+      if (firstRow && /<th\b/i.test(firstRow)) headerHtml = firstRow;
+    }
+    if (!headerHtml) return {};
+    const labels = [...headerHtml.matchAll(/<(?:th|td)\b([^>]*)>([\s\S]*?)<\/(?:th|td)\s*>/gi)].map(
+      (match) => htmlText(match[2] ?? "").toLowerCase()
+    );
+    const map = {};
+    labels.forEach((raw, index) => {
+      const label = raw.replace(/\s+/g, " ").trim();
+      if (map.language === void 0 && /^(?:language|lang|语言|語言)$/.test(label)) {
+        map.language = index;
+      }
+      if (map.time === void 0 && /^(?:time|submit time|submitted|submitted at|submission time|提交时间|时间)$/.test(label)) {
+        map.time = index;
+      }
+      if (map.verdict === void 0 && /^(?:result|verdict|status|判题结果|结果|状态)$/.test(label)) {
+        map.verdict = index;
+      }
+      if (map.score === void 0 && /^(?:score|分数|得分)$/.test(label)) map.score = index;
+    });
+    return map;
+  }
+  function isQojEmptyRow(row) {
+    if (row.cells.length !== 1) return false;
+    const cell = row.cells[0];
+    if (!/\bcolspan\s*=/i.test(cell.attrs)) return false;
+    const text = cell.text.trim().toLowerCase();
+    return text === "" || text === "none" || text === "无";
+  }
+  function hasQojDataAnchor(rowHtml) {
+    return /\/submission\/\d+|\/user\/profile\/|\/problem\/\d+|\buoj-username\b|\buoj-score\b|<time\b/i.test(
+      rowHtml
+    );
+  }
+  function isQojNonDataRow(row) {
+    if (row.cells.length === 0) return true;
+    if (isQojEmptyRow(row)) return true;
+    if (/<th\b/i.test(row.rowHtml)) return true;
+    if (hasQojDataAnchor(row.rowHtml)) return false;
+    if (/<a\b[^>]*\bhref\s*=\s*["'][^"']*[?&](?:amp;)?page=\d+/i.test(row.rowHtml)) return true;
+    if (row.cells.every(
+      (cell) => cell.text.trim() === "" && !/<(?:img|svg|input|button)\b/i.test(cell.html)
+    )) {
+      return true;
+    }
+    return false;
+  }
+  var QOJ_LANGUAGE_TOKENS = [
+    "c",
+    "c++",
+    "g++",
+    "gcc",
+    "clang",
+    "clang++",
+    "msvc",
+    "vc++",
+    "python",
+    "pypy",
+    "cpython",
+    "py",
+    "java",
+    "openjdk",
+    "kotlin",
+    "scala",
+    "rust",
+    "go",
+    "golang",
+    "pascal",
+    "delphi",
+    "fpc",
+    "c#",
+    "csharp",
+    "mono",
+    "dotnet",
+    ".net",
+    "vb",
+    "visual basic",
+    "javascript",
+    "node",
+    "nodejs",
+    "typescript",
+    "js",
+    "ts",
+    "php",
+    "ruby",
+    "perl",
+    "haskell",
+    "ghc",
+    "swift",
+    "dart",
+    "lua",
+    "ocaml",
+    "f#",
+    "fsharp",
+    "zig",
+    "nim",
+    "crystal",
+    "julia",
+    "fortran",
+    "coffeescript",
+    "octave",
+    "prolog",
+    "erlang",
+    "elixir",
+    "racket",
+    "scheme",
+    "clojure",
+    "groovy",
+    "vala",
+    "d",
+    "r",
+    "objective-c",
+    "objc",
+    "haxe",
+    "dlang",
+    "brainfuck",
+    "text",
+    "common lisp",
+    "cobol",
+    "sql",
+    "bash",
+    "shell",
+    "awk",
+    "sed",
+    "tcl",
+    "verilog",
+    "vhdl",
+    "vim"
+  ];
+  function isQojLanguageText(value) {
+    const text = decodeHtmlEntities(value).replace(/\u00a0/g, " ").trim().toLowerCase().replace(/\s+/g, " ");
+    if (!text) return false;
+    const candidates = text.startsWith("gnu ") ? [text, text.slice(4)] : [text];
+    for (const candidate of candidates) {
+      for (const token of QOJ_LANGUAGE_TOKENS) {
+        if (!candidate.startsWith(token)) continue;
+        const rest = candidate.slice(token.length);
+        if (rest === "" || /^\s/.test(rest) || /^[\d(+._#-]/.test(rest)) return true;
+      }
+    }
+    return false;
+  }
+  function looksLikeQojMetric(text) {
+    const value = text.trim();
+    if (!value) return true;
+    if (qojTimeToIso(value)) return true;
+    if (/^\d+(?:\.\d+)?\s*(?:ms|s|sec|secs|seconds?|mb|kb|gb|b|bytes?|kib|mib|gib|kb|kbytes?)?$/i.test(
+      value
+    )) {
+      return true;
+    }
+    return /^\d{4}-\d{2}-\d{2}/.test(value);
+  }
+  function qojUsernameFromCell(cell) {
+    const href = /\/user\/profile\/([^"'/?#<>\s]+)/i.exec(cell.html)?.[1];
+    if (href) {
+      const name = decodeQojLinkUsername(href);
+      if (name) return name;
+    }
+    if (/\buoj-username\b/i.test(cell.attrs)) {
+      const name = decodeQojDisplayUsername(cell.html);
+      if (name) return name;
+    }
+    if (/\buoj-username\b/i.test(cell.html)) {
+      const name = qojUsernameElementText(cell.html);
+      if (name) return name;
+    }
+    return void 0;
+  }
+  function extractQojProblem(rowHtml) {
+    for (const match of rowHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+      const hrefRaw = /\bhref\s*=\s*["']([^"']*)["']/i.exec(match[1] ?? "")?.[1];
+      if (!hrefRaw) continue;
+      const pid2 = /\/problem\/(\d+)/i.exec(decodeHtmlEntities(hrefRaw))?.[1];
+      if (!pid2) continue;
+      return { pid: pid2, label: htmlText(match[2] ?? "") };
+    }
+    const pid = /\/problem\/(\d+)/i.exec(rowHtml)?.[1];
+    if (pid) return { pid, label: "" };
+    throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少题号，插件已停止解析。");
+  }
+  function extractQojScoreText(rowHtml) {
+    const match = /<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*\bclass\s*=\s*["'][^"']*\buoj-score\b[^"']*["'][^>]*>([\s\S]*?)<\/\1\s*>/i.exec(
+      rowHtml
+    );
+    if (!match) return void 0;
+    return htmlText(match[2] ?? "");
+  }
+  function extractQojTimeFromCell(cellHtml) {
+    for (const match of cellHtml.matchAll(/<time\b([^>]*)>([\s\S]*?)<\/time\s*>/gi)) {
+      const datetime = /\bdatetime\s*=\s*["']([^"']+)["']/i.exec(match[1] ?? "")?.[1];
+      if (datetime) {
+        const iso2 = qojTimeToIso(decodeHtmlEntities(datetime));
+        if (iso2) return iso2;
+      }
+      const iso = qojTimeToIso(htmlText(match[2] ?? ""));
+      if (iso) return iso;
+    }
+    return qojTimeToIso(htmlText(cellHtml));
+  }
+  function extractQojSubmittedAt(rowHtml, cells, header) {
+    if (header.time !== void 0) {
+      const mapped = extractQojTimeFromCell(cells[header.time]?.html ?? "");
+      if (mapped) return mapped;
+    }
+    for (const match of rowHtml.matchAll(/<time\b([^>]*)>/gi)) {
+      const datetime = /\bdatetime\s*=\s*["']([^"']+)["']/i.exec(match[1] ?? "")?.[1];
+      if (!datetime) continue;
+      const iso = qojTimeToIso(decodeHtmlEntities(datetime));
+      if (iso) return iso;
+    }
+    for (const match of rowHtml.matchAll(/<time\b[^>]*>([\s\S]*?)<\/time\s*>/gi)) {
+      const iso = qojTimeToIso(htmlText(match[1] ?? ""));
+      if (iso) return iso;
+    }
+    for (const cell of cells) {
+      const iso = qojTimeToIso(cell.text);
+      if (iso) return iso;
+    }
+    return void 0;
+  }
+  function extractQojLanguage(cells, header, submitterIndex, verdictIndex) {
+    if (header.language !== void 0) {
+      const mapped = cells[header.language]?.text ?? "";
+      if (mapped && !looksLikeQojMetric(mapped)) return mapped;
+    }
+    for (let index = 0; index < cells.length; index += 1) {
+      if (index === submitterIndex || index === verdictIndex) continue;
+      const cell = cells[index];
+      if (/\/problem\/\d+/i.test(cell.html)) continue;
+      if (/\/user\/profile\//i.test(cell.html) || /\buoj-username\b/i.test(cell.html)) continue;
+      if (/\buoj-score\b/i.test(cell.html) || /\buoj-score\b/i.test(cell.attrs)) continue;
+      if (isQojLanguageText(cell.text)) return cell.text;
+    }
+    const fallbackIndex = submitterIndex + 4;
+    const fallbackCell = cells[fallbackIndex];
+    if (fallbackCell && fallbackIndex !== submitterIndex && fallbackIndex !== verdictIndex && !/\/problem\/\d+/i.test(fallbackCell.html) && !/\buoj-score\b/i.test(fallbackCell.html) && !looksLikeQojMetric(fallbackCell.text)) {
+      return fallbackCell.text;
+    }
+    return "";
+  }
+  function assertQojRecordUrl(raw, options) {
+    let parsed;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new OjPageError("PAGE_UNAVAILABLE", "QOJ 同步请求地址不合法，已停止同步。");
+    }
+    if (parsed.origin !== "https://qoj.ac") {
+      throw new OjPageError("PAGE_UNAVAILABLE", "QOJ 页面跳转到了非预期站点，已停止同步。");
+    }
+    const path = parsed.pathname.replace(/\/+$/, "") || "/";
+    if (path === "/login") {
+      throw new OjPageError("LOGIN_REQUIRED", "请先在 QOJ 登录后再同步。");
+    }
+    if (path !== "/submissions") {
+      throw new OjPageError("PAGE_UNAVAILABLE", "QOJ 页面跳转到了非提交记录页，已停止同步。");
+    }
+    if (parsed.searchParams.get("page") !== String(options.page)) {
+      throw new OjPageError("PAGE_UNAVAILABLE", "QOJ 返回的页码与请求不一致，已停止同步。");
+    }
+    const submitter = parsed.searchParams.get("submitter");
+    if (submitter === null || !sameQojUsername(submitter, options.expectedUsername)) {
+      throw new OjPageError(
+        "ACCOUNT_MISMATCH",
+        "当前 QOJ 账号与同步账号不一致，已停止同步（不会写入数据）。"
+      );
+    }
   }
   function parseQojRecordPage(html, options) {
     if (isQojChallenge(html)) {
@@ -1558,65 +1935,101 @@
     if (/\/login(?:\?|["'])/i.test(html) && !/\/logout(?:\?|["'])/i.test(html)) {
       throw new OjPageError("LOGIN_REQUIRED", "请先在 QOJ 登录后再同步。");
     }
-    const tbody = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i.exec(html)?.[1];
-    if (!tbody) {
-      throw new OjPageError(
-        "LAYOUT_CHANGED",
-        "QOJ 提交页结构发生变化，插件无法解析；请升级插件版本。"
-      );
+    if (options.requestedUrl !== void 0) assertQojRecordUrl(options.requestedUrl, options);
+    if (options.finalUrl !== void 0) assertQojRecordUrl(options.finalUrl, options);
+    const layoutChanged = () => new OjPageError("LAYOUT_CHANGED", "QOJ 提交页结构发生变化，插件无法解析；请升级插件版本。");
+    const emptyPage = () => ({
+      remoteCount: 0,
+      perPage: 1,
+      records: [],
+      hasNext: false
+    });
+    const tbodyMatch = /<tbody\b[^>]*>([\s\S]*?)<\/tbody\s*>/i.exec(html);
+    const tbody = tbodyMatch ? tbodyMatch[1] ?? "" : void 0;
+    const container = tbody ?? html;
+    const rawRows = [...container.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)].map(
+      (match) => match[1] ?? ""
+    );
+    const rows = rawRows.map((rowHtml) => ({ rowHtml, cells: parseQojCells(rowHtml) })).filter((row) => row.cells.length > 0);
+    if (rows.length === 0) {
+      if (tbody !== void 0 && options.page === 1) return emptyPage();
+      throw layoutChanged();
     }
-    const rows = [...tbody.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
+    if (rows.length === 1 && isQojEmptyRow(rows[0])) {
+      if (options.page === 1) return emptyPage();
+      throw layoutChanged();
+    }
+    const dataRows = rows.filter((row) => !isQojNonDataRow(row));
+    if (dataRows.length === 0) throw layoutChanged();
+    const header = parseQojHeader(html);
     const records = [];
     const seen = /* @__PURE__ */ new Set();
-    for (const row of rows) {
-      const rowHtml = row[1] ?? "";
-      const cells = [...rowHtml.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/gi)];
-      if (cells.length < 9) {
-        throw new OjPageError(
-          "LAYOUT_CHANGED",
-          "QOJ 提交页结构发生变化，插件无法解析；请升级插件版本。"
-        );
+    for (const row of dataRows) {
+      const { rowHtml, cells } = row;
+      let submitterIndex = -1;
+      let submitter = "";
+      for (let index = 0; index < cells.length; index += 1) {
+        const name = qojUsernameFromCell(cells[index]);
+        if (name) {
+          submitterIndex = index;
+          submitter = name;
+          break;
+        }
       }
-      const submitterIndex = cells.findIndex((cell) => /\/user\/profile\//i.test(cell[2] ?? ""));
-      if (submitterIndex < 0) {
-        throw new OjPageError(
-          "LAYOUT_CHANGED",
-          "QOJ 提交页结构发生变化，插件无法解析；请升级插件版本。"
-        );
+      if (submitterIndex < 0 || !submitter) throw layoutChanged();
+      const submitId = /\/submission\/(\d+)/i.exec(rowHtml)?.[1] ?? htmlText(cells[0]?.html ?? "").replace(/^#/, "").replace(/\s+/g, "");
+      if (!/^[1-9][0-9]*$/.test(submitId)) {
+        throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少提交号，插件已停止解析。");
       }
-      const submitter = /\/user\/profile\/([A-Za-z0-9_]{1,64})/i.exec(
-        cells[submitterIndex]?.[2] ?? ""
-      )?.[1];
-      if (!submitter) {
-        throw new OjPageError(
-          "LAYOUT_CHANGED",
-          "QOJ 提交页结构发生变化，插件无法解析；请升级插件版本。"
-        );
+      const { pid, label } = extractQojProblem(rowHtml);
+      const verdictIndex = header.verdict ?? header.score ?? submitterIndex + 1;
+      let verdict;
+      let verdictPresent = false;
+      const scoreText = extractQojScoreText(rowHtml);
+      if (scoreText) {
+        const numeric = Number(scoreText.replace(/,/g, ""));
+        if (Number.isFinite(numeric)) {
+          verdict = numeric >= 100 ? "AC" : "UNKNOWN";
+          verdictPresent = true;
+        }
       }
-      if (submitter !== options.expectedUsername) {
+      if (!verdictPresent) {
+        const primaryText = cells[verdictIndex]?.text ?? "";
+        if (primaryText) {
+          verdictPresent = true;
+          verdict = qojVerdictFromText(primaryText);
+        }
+        if (!verdict || verdict === "UNKNOWN") {
+          for (let index = 0; index < cells.length; index += 1) {
+            if (index === submitterIndex || index === verdictIndex) continue;
+            const cell = cells[index];
+            if (/\/problem\/\d+/i.test(cell.html)) continue;
+            if (/\buoj-score\b/i.test(cell.html)) continue;
+            const candidate = qojVerdictFromText(cell.text);
+            if (candidate !== "UNKNOWN") {
+              verdict = candidate;
+              verdictPresent = true;
+              break;
+            }
+          }
+        }
+      }
+      if (!verdictPresent || !verdict) {
+        throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少判题结果，插件已停止解析。");
+      }
+      const languageName = extractQojLanguage(cells, header, submitterIndex, verdictIndex);
+      if (!languageName) {
+        throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少语言信息，插件已停止解析。");
+      }
+      const submittedAt = extractQojSubmittedAt(rowHtml, cells, header);
+      if (!submittedAt) {
+        throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少合法的提交时间，插件已停止解析。");
+      }
+      if (!sameQojUsername(submitter, options.expectedUsername)) {
         throw new OjPageError(
           "ACCOUNT_MISMATCH",
           "当前 QOJ 账号与同步账号不一致，已停止同步（不会写入数据）。"
         );
-      }
-      const submitId = /\/submission\/(\d+)/i.exec(rowHtml)?.[1] ?? htmlText(cells[0]?.[2] ?? "").replace(/^#/, "");
-      if (!/^[1-9][0-9]*$/.test(submitId)) {
-        throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少提交号，插件已停止解析。");
-      }
-      const problemCell = cells[submitterIndex - 1]?.[2] ?? rowHtml;
-      const pid = /href=["'][^"']*\/problem\/(\d+)["']/i.exec(problemCell)?.[1];
-      if (!pid) {
-        throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少题号，插件已停止解析。");
-      }
-      const labelText = htmlText(
-        /href=["'][^"']*\/problem\/\d+["'][^>]*>([\s\S]*?)<\/a>/i.exec(problemCell)?.[1] ?? ""
-      );
-      const verdictText = htmlText(cells[submitterIndex + 1]?.[2] ?? "");
-      const languageName = htmlText(cells[submitterIndex + 4]?.[2] ?? "");
-      const timeText = htmlText(cells[submitterIndex + 6]?.[2] ?? "");
-      const submittedAt = qojTimeToIso(timeText);
-      if (!verdictText || !languageName || !submittedAt) {
-        throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页字段不完整，插件已停止解析。");
       }
       if (seen.has(submitId)) {
         throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页出现重复提交号，插件已停止解析。");
@@ -1625,8 +2038,8 @@
       records.push({
         external_submit_id: submitId,
         problem_key: pid,
-        problem_name: (labelText && labelText !== pid ? labelText : "#" + pid).slice(0, 200),
-        verdict: qojVerdictFromText(verdictText),
+        problem_name: (label && label !== pid ? label : "#" + pid).slice(0, 200),
+        verdict,
         language: languageName,
         submitted_at: submittedAt
       });
@@ -1635,6 +2048,739 @@
       html
     );
     return { remoteCount: records.length, perPage: Math.max(1, records.length), records, hasNext };
+  }
+  function isAtCoderChallenge(html) {
+    return /Just a moment|cf-chl-|challenge-platform|cf-browser-verification|Attention Required|Sorry, you have been blocked|Checking your browser/i.test(
+      html
+    );
+  }
+  function isAtCoderLoginPage(html) {
+    if (/<form\b[^>]*\baction\s*=\s*["'][^"']*\/login(?:\?[^"']*)?["']/i.test(html)) return true;
+    if (/<title\b[^>]*>[^<]*(?:ログイン|Login|Sign in)[^<]*<\/title>/i.test(html)) return true;
+    if (/<input\b[^>]*\bname\s*=\s*["']username["']/i.test(html) && /<input\b[^>]*\bname\s*=\s*["']password["']/i.test(html)) {
+      return true;
+    }
+    return false;
+  }
+  function atCoderLoginError() {
+    return new OjPageError("LOGIN_REQUIRED", "请先在 AtCoder 登录后再同步。");
+  }
+  function atCoderChallengeError() {
+    return new OjPageError(
+      "CHALLENGE",
+      "AtCoder 触发了人机验证：请先在浏览器里手动完成验证，再点重试（不会自动重试）。"
+    );
+  }
+  function decodeAtCoderSegment(raw) {
+    return safeDecodeUriComponent(decodeHtmlEntities(raw)).trim();
+  }
+  function atcoderTimeToIso(value) {
+    const text = decodeHtmlEntities(value).replace(/\u00a0/g, " ").trim();
+    if (!text) return void 0;
+    const validParts = (year2, month2, day2, hour2, minute2, second2) => {
+      if (year2 < 1e3 || year2 > 9999) return false;
+      if (month2 < 1 || month2 > 12 || hour2 < 0 || hour2 > 23) return false;
+      if (minute2 < 0 || minute2 > 59 || second2 < 0 || second2 > 59) return false;
+      const daysInMonth = new Date(Date.UTC(year2, month2, 0)).getUTCDate();
+      return day2 >= 1 && day2 <= daysInMonth;
+    };
+    const zoned = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?\s*(Z|[+-]\d{2}:?\d{2})$/i.exec(
+      text
+    );
+    if (zoned) {
+      const year2 = Number(zoned[1]);
+      const month2 = Number(zoned[2]);
+      const day2 = Number(zoned[3]);
+      const hour2 = Number(zoned[4]);
+      const minute2 = Number(zoned[5]);
+      const second2 = Number(zoned[6]);
+      if (!validParts(year2, month2, day2, hour2, minute2, second2)) return void 0;
+      const millis = zoned[7] ? "." + zoned[7].padEnd(3, "0") : "";
+      const rawOffset = zoned[8].toUpperCase();
+      const offset = rawOffset === "Z" ? "Z" : rawOffset.includes(":") ? rawOffset : rawOffset.slice(0, 3) + ":" + rawOffset.slice(3);
+      const normalized = zoned[1] + "-" + zoned[2] + "-" + zoned[3] + "T" + zoned[4] + ":" + zoned[5] + ":" + zoned[6] + millis + offset;
+      const milliseconds2 = Date.parse(normalized);
+      return Number.isFinite(milliseconds2) ? new Date(milliseconds2).toISOString() : void 0;
+    }
+    const local = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(text);
+    if (!local) return void 0;
+    const year = Number(local[1]);
+    const month = Number(local[2]);
+    const day = Number(local[3]);
+    const hour = Number(local[4]);
+    const minute = Number(local[5]);
+    const second = Number(local[6]);
+    if (!validParts(year, month, day, hour, minute, second)) return void 0;
+    const milliseconds = Date.UTC(year, month - 1, day, hour - 9, minute, second);
+    return Number.isFinite(milliseconds) ? new Date(milliseconds).toISOString() : void 0;
+  }
+  var ATCODER_VERDICT_WORDS = {
+    AC: "AC",
+    ACCEPTED: "AC",
+    WA: "WRONG_ANSWER",
+    "WRONG ANSWER": "WRONG_ANSWER",
+    TLE: "TIME_LIMIT_EXCEEDED",
+    "TIME LIMIT EXCEEDED": "TIME_LIMIT_EXCEEDED",
+    MLE: "MEMORY_LIMIT_EXCEEDED",
+    "MEMORY LIMIT EXCEEDED": "MEMORY_LIMIT_EXCEEDED",
+    OLE: "OUTPUT_LIMIT_EXCEEDED",
+    "OUTPUT LIMIT EXCEEDED": "OUTPUT_LIMIT_EXCEEDED",
+    PE: "PRESENTATION_ERROR",
+    "PRESENTATION ERROR": "PRESENTATION_ERROR",
+    RE: "RUNTIME_ERROR",
+    "RUNTIME ERROR": "RUNTIME_ERROR",
+    CE: "COMPILE_ERROR",
+    "COMPILE ERROR": "COMPILE_ERROR",
+    "COMPILATION ERROR": "COMPILE_ERROR",
+    WJ: "UNKNOWN",
+    WR: "UNKNOWN",
+    JUDGING: "UNKNOWN",
+    "WAITING FOR JUDGING": "UNKNOWN",
+    "IN QUEUE": "UNKNOWN",
+    QUEUED: "UNKNOWN",
+    PENDING: "UNKNOWN",
+    IE: "UNKNOWN"
+  };
+  function classifyAtCoderVerdict(value) {
+    const text = decodeHtmlEntities(value).replace(/\u00a0/g, " ").trim().replace(/\s+/g, " ").toUpperCase();
+    if (!text) return { verdict: "UNKNOWN", recognized: false };
+    if (Object.prototype.hasOwnProperty.call(ATCODER_VERDICT_WORDS, text)) {
+      return { verdict: ATCODER_VERDICT_WORDS[text], recognized: true };
+    }
+    return { verdict: "UNKNOWN", recognized: false };
+  }
+  function parseAtCoderHeader(html) {
+    const thead = /<thead\b[^>]*>([\s\S]*?)<\/thead\s*>/i.exec(html)?.[1];
+    let headerHtml = thead;
+    if (!headerHtml) {
+      const firstRow = /<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/i.exec(html)?.[1];
+      if (firstRow && /<th\b/i.test(firstRow)) headerHtml = firstRow;
+    }
+    if (!headerHtml) return {};
+    const labels = [...headerHtml.matchAll(/<(?:th|td)\b([^>]*)>([\s\S]*?)<\/(?:th|td)\s*>/gi)].map(
+      (match) => htmlText(match[2] ?? "").toLowerCase()
+    );
+    const map = {};
+    labels.forEach((raw, index) => {
+      const label = raw.replace(/\s+/g, " ").trim();
+      if (map.time === void 0 && /^(?:submission time|submit time|time|提出日時|提出時間|時間)$/.test(label)) {
+        map.time = index;
+      }
+      if (map.task === void 0 && /^(?:task|problem|問題|タスク)$/.test(label)) map.task = index;
+      if (map.user === void 0 && /^(?:user|username|ユーザー|ユーザ|提出者)$/.test(label)) {
+        map.user = index;
+      }
+      if (map.language === void 0 && /^(?:language|言語)$/.test(label)) map.language = index;
+      if (map.verdict === void 0 && /^(?:status|result|verdict|judge|結果|ステータス|判定)$/.test(label)) {
+        map.verdict = index;
+      }
+    });
+    return map;
+  }
+  function atCoderAnchors(html) {
+    const anchors = [];
+    for (const match of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+      const hrefRaw = /\bhref\s*=\s*["']([^"']*)["']/i.exec(match[1] ?? "")?.[1];
+      if (!hrefRaw) continue;
+      anchors.push({
+        attrs: match[1] ?? "",
+        href: decodeHtmlEntities(hrefRaw),
+        text: htmlText(match[2] ?? "")
+      });
+    }
+    return anchors;
+  }
+  function atCoderRows(html) {
+    const tbodies = [...html.matchAll(/<tbody\b[^>]*>([\s\S]*?)<\/tbody\s*>/gi)].map(
+      (match) => match[1] ?? ""
+    );
+    const containers = tbodies.length > 0 ? tbodies : [html];
+    const rows = [];
+    for (const container of containers) {
+      for (const match of container.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)) {
+        rows.push(match[1] ?? "");
+      }
+    }
+    return rows;
+  }
+  function atCoderHasNextPage(html, page) {
+    const target = page + 1;
+    for (const match of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>/gi)) {
+      const href = decodeHtmlEntities(match[1] ?? "");
+      try {
+        const url = new URL(href, "https://atcoder.jp");
+        if (url.origin !== "https://atcoder.jp") continue;
+        if (!/\/submissions\/?$/.test(url.pathname)) continue;
+        if (url.searchParams.get("page") === String(target)) return true;
+      } catch {
+      }
+    }
+    return new RegExp("(?:[?&]|&amp;)page=" + target + "(?:[^0-9]|$)", "i").test(html);
+  }
+  function parseAtCoderHistoryContests(html) {
+    if (isAtCoderChallenge(html)) throw atCoderChallengeError();
+    if (isAtCoderLoginPage(html)) throw atCoderLoginError();
+    const contests = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const anchor of atCoderAnchors(html)) {
+      let url;
+      try {
+        url = new URL(anchor.href, "https://atcoder.jp");
+      } catch {
+        continue;
+      }
+      if (url.origin !== "https://atcoder.jp") continue;
+      const match = /^\/contests\/([^/]+)(?:\/submissions)?\/?$/.exec(url.pathname);
+      if (!match) continue;
+      const contest = decodeAtCoderSegment(match[1] ?? "");
+      if (!contest) continue;
+      if (contest.toLowerCase() === "archive") continue;
+      if (seen.has(contest)) continue;
+      seen.add(contest);
+      contests.push(contest);
+    }
+    return contests;
+  }
+  function parseAtCoderCurrentUsername(html) {
+    if (isAtCoderChallenge(html)) throw atCoderChallengeError();
+    if (isAtCoderLoginPage(html)) throw atCoderLoginError();
+    const candidates = [];
+    const lowerHtml = html.toLowerCase();
+    for (const match of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+      const hrefRaw = /\bhref\s*=\s*["']([^"']*)["']/i.exec(match[1] ?? "")?.[1];
+      if (!hrefRaw) continue;
+      const href = decodeHtmlEntities(hrefRaw);
+      const raw = /(?:^|\/)users\/([^"'/?#<>\s]+)/i.exec(href)?.[1];
+      if (!raw) continue;
+      const name = decodeAtCoderSegment(raw);
+      if (!name) continue;
+      const index = match.index ?? 0;
+      const before = lowerHtml.slice(Math.max(0, index - 4e3), index);
+      const lastNavOpen = Math.max(before.lastIndexOf("<nav"), before.lastIndexOf("<header"));
+      const lastNavClose = Math.max(before.lastIndexOf("</nav>"), before.lastIndexOf("</header"));
+      let priority = 0;
+      if (lastNavOpen > lastNavClose) {
+        priority = 4;
+      } else {
+        const lastClose = Math.max(
+          before.lastIndexOf("</div>"),
+          before.lastIndexOf("</ul>"),
+          before.lastIndexOf("</section>"),
+          before.lastIndexOf("</aside>"),
+          lastNavClose
+        );
+        const tail = lastClose >= 0 ? before.slice(lastClose) : before;
+        if (/\b(?:class|id)\s*=\s*["'][^"']*(?:navbar|nav-item|nav-link|navigation)[^"']*["']/i.test(
+          tail
+        )) {
+          priority = 4;
+        } else if (/\b(?:class|id)\s*=\s*["'][^"']*(?:dropdown|settings|account|user-menu|profile-menu)[^"']*["']/i.test(
+          tail
+        )) {
+          priority = 3;
+        } else if (/\b(?:class|id)\s*=\s*["'][^"']*staff[^"']*["']/i.test(tail)) {
+          priority = 2;
+        }
+      }
+      if (priority > 0) candidates.push({ name, priority, index });
+    }
+    if (candidates.length === 0) throw atCoderLoginError();
+    const bestPriority = Math.max(...candidates.map((item) => item.priority));
+    const best = candidates.filter((item) => item.priority === bestPriority).at(-1);
+    if (!best) throw atCoderLoginError();
+    return best.name;
+  }
+  function fnv1a32Hex(input) {
+    let hash = 2166136261;
+    for (let index = 0; index < input.length; index += 1) {
+      hash ^= input.charCodeAt(index);
+      hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    return hash.toString(16).padStart(8, "0");
+  }
+  function atCoderFallbackSubmitId(contest, taskId, submittedAt, occurrence) {
+    const base = contest + ":" + taskId + ":" + submittedAt + ":" + String(occurrence);
+    const readable = "atc:" + contest + ":" + taskId + ":" + String(Math.floor(Date.parse(submittedAt) / 1e3)) + ":" + String(occurrence);
+    if (readable.length <= 64) return readable;
+    return "atc:" + fnv1a32Hex(base + "#0") + ":" + fnv1a32Hex(base + "#1") + ":" + String(occurrence);
+  }
+  function assertAtCoderSubmissionUrl(raw, options) {
+    let parsed;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 同步请求地址不合法，已停止同步。");
+    }
+    if (parsed.origin !== "https://atcoder.jp") {
+      throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 页面跳转到了非预期站点，已停止同步。");
+    }
+    const path = parsed.pathname.replace(/\/+$/, "");
+    if (path === "/login") throw atCoderLoginError();
+    const expectedPath = "/contests/" + encodeURIComponent(options.contest) + "/submissions";
+    const decodedPath = safeDecodeUriComponent(path);
+    if (decodedPath !== expectedPath) {
+      throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 页面跳转到了非提交记录页，已停止同步。");
+    }
+    const pageParam = parsed.searchParams.get("page");
+    if (options.page > 1) {
+      if (pageParam !== String(options.page)) {
+        throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 返回的页码与请求不一致，已停止同步。");
+      }
+    } else if (pageParam !== null && pageParam !== "1") {
+      throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 返回的页码与请求不一致，已停止同步。");
+    }
+    const submitter = parsed.searchParams.get("f.User");
+    if (submitter === null || !sameQojUsername(submitter, options.expectedUsername)) {
+      throw new OjPageError(
+        "ACCOUNT_MISMATCH",
+        "当前 AtCoder 账号与同步账号不一致，已停止同步（不会写入数据）。"
+      );
+    }
+  }
+  function parseAtCoderSubmissionsPage(html, options) {
+    if (isAtCoderChallenge(html)) throw atCoderChallengeError();
+    if (isAtCoderLoginPage(html)) throw atCoderLoginError();
+    const page = options.page ?? 1;
+    if (options.requestedUrl !== void 0) {
+      assertAtCoderSubmissionUrl(options.requestedUrl, {
+        contest: options.contest,
+        expectedUsername: options.expectedUsername,
+        page
+      });
+    }
+    if (options.finalUrl !== void 0) {
+      assertAtCoderSubmissionUrl(options.finalUrl, {
+        contest: options.contest,
+        expectedUsername: options.expectedUsername,
+        page
+      });
+    }
+    const header = parseAtCoderHeader(html);
+    const rows = atCoderRows(html).map((rowHtml) => ({ rowHtml, cells: parseQojCells(rowHtml) })).filter((row) => row.cells.length > 0);
+    const dataRows = rows.filter(
+      (row) => /\/contests\/[^"'\s]+\/tasks\/[^"'\s]+|\/submissions\/\d+|\/users\/[^"'\s]+/i.test(row.rowHtml)
+    );
+    if (dataRows.length === 0) return { records: [], hasNext: false };
+    const records = [];
+    const seen = /* @__PURE__ */ new Set();
+    const tupleCounts = /* @__PURE__ */ new Map();
+    for (const { rowHtml, cells } of dataRows) {
+      let submitter = "";
+      if (header.user !== void 0) {
+        const cell = cells[header.user];
+        if (cell) {
+          const href = atCoderAnchors(cell.html).map((anchor) => /\/users\/([^"'/?#<>\s]+)/i.exec(anchor.href)?.[1]).find((value) => value !== void 0);
+          if (href) submitter = decodeAtCoderSegment(href);
+        }
+      }
+      if (!submitter) {
+        const href = atCoderAnchors(rowHtml).map((anchor) => /\/users\/([^"'/?#<>\s]+)/i.exec(anchor.href)?.[1]).find((value) => value !== void 0);
+        if (href) submitter = decodeAtCoderSegment(href);
+      }
+      if (!submitter) {
+        throw new OjPageError("LAYOUT_CHANGED", "AtCoder 提交页缺少提交者，插件已停止解析。");
+      }
+      if (!sameQojUsername(submitter, options.expectedUsername)) {
+        throw new OjPageError(
+          "ACCOUNT_MISMATCH",
+          "当前 AtCoder 账号与同步账号不一致，已停止同步（不会写入数据）。"
+        );
+      }
+      let taskId = "";
+      let contest = "";
+      let label = "";
+      const taskSources = header.task !== void 0 && cells[header.task] ? [cells[header.task].html, rowHtml] : [rowHtml];
+      let foundTask = false;
+      for (const source of taskSources) {
+        for (const anchor of atCoderAnchors(source)) {
+          const match = /\/contests\/([^/?#]+)\/tasks\/([^/?#]+)/i.exec(anchor.href);
+          if (!match) continue;
+          contest = decodeAtCoderSegment(match[1] ?? "");
+          taskId = decodeAtCoderSegment(match[2] ?? "");
+          label = anchor.text;
+          if (taskId) {
+            foundTask = true;
+            break;
+          }
+        }
+        if (foundTask) break;
+      }
+      if (!foundTask || !taskId) {
+        throw new OjPageError("LAYOUT_CHANGED", "AtCoder 提交页缺少题目链接，插件已停止解析。");
+      }
+      if (!contest) contest = options.contest;
+      let submittedAt;
+      const timeCell = header.time !== void 0 ? cells[header.time] : void 0;
+      if (timeCell) submittedAt = atCoderTimeFromCell(timeCell.html);
+      if (!submittedAt) {
+        for (const match of rowHtml.matchAll(/<time\b([^>]*)>/gi)) {
+          const datetime = /\bdatetime\s*=\s*["']([^"']+)["']/i.exec(match[1] ?? "")?.[1];
+          if (!datetime) continue;
+          submittedAt = atcoderTimeToIso(datetime);
+          if (submittedAt) break;
+        }
+      }
+      if (!submittedAt) {
+        for (const match of rowHtml.matchAll(/<time\b[^>]*>([\s\S]*?)<\/time\s*>/gi)) {
+          submittedAt = atcoderTimeToIso(htmlText(match[1] ?? ""));
+          if (submittedAt) break;
+        }
+      }
+      if (!submittedAt) {
+        for (const cell of cells) {
+          submittedAt = atcoderTimeToIso(cell.text);
+          if (submittedAt) break;
+        }
+      }
+      if (!submittedAt) {
+        throw new OjPageError("LAYOUT_CHANGED", "AtCoder 提交页缺少合法的提交时间，插件已停止解析。");
+      }
+      let verdict;
+      if (/<[a-zA-Z][^>]*\bclass\s*=\s*["'][^"']*\blabel-success\b[^"']*["'][^>]*>/i.test(rowHtml)) {
+        verdict = "AC";
+      }
+      if (!verdict && header.verdict !== void 0) {
+        const classified = classifyAtCoderVerdict(cells[header.verdict]?.text ?? "");
+        if (classified.recognized) verdict = classified.verdict;
+      }
+      if (!verdict) {
+        for (const cell of cells) {
+          if (/\/tasks\//i.test(cell.html) || /\/users\//i.test(cell.html)) continue;
+          if (/<time\b/i.test(cell.html)) continue;
+          const classified = classifyAtCoderVerdict(cell.text);
+          if (classified.recognized) {
+            verdict = classified.verdict;
+            break;
+          }
+        }
+      }
+      if (!verdict) {
+        for (const match of rowHtml.matchAll(
+          /<span\b[^>]*\bclass\s*=\s*["'][^"']*\blabel\b[^"']*["'][^>]*>([\s\S]*?)<\/span\s*>/gi
+        )) {
+          const classified = classifyAtCoderVerdict(htmlText(match[1] ?? ""));
+          if (classified.recognized) {
+            verdict = classified.verdict;
+            break;
+          }
+        }
+      }
+      if (!verdict) {
+        throw new OjPageError("LAYOUT_CHANGED", "AtCoder 提交页缺少判题结果，插件已停止解析。");
+      }
+      const numericSubmitId = /\/submissions\/(\d+)/i.exec(rowHtml)?.[1];
+      let languageName = "";
+      if (header.language !== void 0) languageName = cells[header.language]?.text ?? "";
+      if (!languageName) {
+        for (const anchor of atCoderAnchors(rowHtml)) {
+          if (!/\/submissions\/\d+(?:[/?#]|$)/i.test(anchor.href)) continue;
+          const text = anchor.text;
+          if (!text) continue;
+          if (/^(?:detail|詳細|submission|提出)$/i.test(text)) continue;
+          if (atcoderTimeToIso(text)) continue;
+          if (numericSubmitId && text === numericSubmitId) continue;
+          languageName = text;
+          break;
+        }
+      }
+      if (!languageName) {
+        const excluded = /* @__PURE__ */ new Set();
+        if (header.task !== void 0) excluded.add(header.task);
+        if (header.user !== void 0) excluded.add(header.user);
+        if (header.verdict !== void 0) excluded.add(header.verdict);
+        if (header.time !== void 0) excluded.add(header.time);
+        for (let index = 0; index < cells.length; index += 1) {
+          if (excluded.has(index)) continue;
+          const cell = cells[index];
+          if (/\/tasks\//i.test(cell.html) || /\/users\//i.test(cell.html) || /<time\b/i.test(cell.html)) {
+            continue;
+          }
+          const text = cell.text;
+          if (!text) continue;
+          if (/\d+\s*(?:ms|s|sec|seconds?|mb|kb|gb|b|bytes?|kib|mib|pts?)?$/i.test(text)) continue;
+          if (/^(?:detail|詳細)$/i.test(text)) continue;
+          if (label && text === label) continue;
+          if (numericSubmitId && text === numericSubmitId) continue;
+          if (classifyAtCoderVerdict(text).recognized) continue;
+          languageName = text;
+          break;
+        }
+      }
+      if (!languageName) {
+        throw new OjPageError("LAYOUT_CHANGED", "AtCoder 提交页缺少语言信息，插件已停止解析。");
+      }
+      const tupleKey = contest + ":" + taskId + ":" + submittedAt;
+      const occurrence = tupleCounts.get(tupleKey) ?? 0;
+      tupleCounts.set(tupleKey, occurrence + 1);
+      let externalId = numericSubmitId ?? atCoderFallbackSubmitId(contest, taskId, submittedAt, occurrence);
+      if (externalId.length > 64) {
+        externalId = atCoderFallbackSubmitId(contest, taskId, submittedAt, occurrence);
+      }
+      if (seen.has(externalId)) continue;
+      seen.add(externalId);
+      const record = {
+        external_submit_id: externalId,
+        problem_key: taskId,
+        verdict,
+        language: languageName,
+        submitted_at: submittedAt
+      };
+      if (label) record.problem_name = label.slice(0, 200);
+      records.push(record);
+    }
+    const hasNext = records.length > 0 && atCoderHasNextPage(html, page);
+    return { records, hasNext };
+  }
+  function atCoderTimeFromCell(cellHtml) {
+    for (const match of cellHtml.matchAll(/<time\b([^>]*)>/gi)) {
+      const datetime = /\bdatetime\s*=\s*["']([^"']+)["']/i.exec(match[1] ?? "")?.[1];
+      if (!datetime) continue;
+      const iso = atcoderTimeToIso(datetime);
+      if (iso) return iso;
+    }
+    for (const match of cellHtml.matchAll(/<time\b[^>]*>([\s\S]*?)<\/time\s*>/gi)) {
+      const iso = atcoderTimeToIso(htmlText(match[1] ?? ""));
+      if (iso) return iso;
+    }
+    return atcoderTimeToIso(htmlText(cellHtml));
+  }
+  function buildAtCoderHistoryUrl(origin, account) {
+    const base = assertOjOrigin("ATCODER", origin);
+    return base + "/users/" + encodeURIComponent(account) + "/history";
+  }
+  function buildAtCoderSubmissionsUrl(origin, contest, account, page) {
+    const base = assertOjOrigin("ATCODER", origin);
+    const stem = base + "/contests/" + encodeURIComponent(contest) + "/submissions";
+    const query = "?f.User=" + encodeURIComponent(account);
+    return page > 1 ? stem + query + "&page=" + String(page) : stem + query;
+  }
+  function createAtCoderOjPageSource(options) {
+    const origin = assertOjOrigin("ATCODER", options.origin);
+    const account = options.account.trim();
+    if (!account) {
+      throw new OjPageError("LOGIN_REQUIRED", "请先在 AtCoder 登录后再同步。");
+    }
+    const perPage = options.perPage ?? PLUGIN_PER_PAGE_LIMITS.ATCODER;
+    const maxPages = OJ_MAX_PAGES.ATCODER;
+    const retrySleep = options.retrySleep ?? defaultRetrySleep;
+    const freshState = () => ({
+      contests: null,
+      contestIndex: 0,
+      currentContest: null,
+      contestPage: 1,
+      buffer: [],
+      seenIds: /* @__PURE__ */ new Set(),
+      exhausted: false
+    });
+    let state = freshState();
+    let generation = 0;
+    let queue = Promise.resolve();
+    const pages = /* @__PURE__ */ new Map();
+    const pending = /* @__PURE__ */ new Map();
+    const stale = () => new OjPageError("PAGE_UNAVAILABLE", "AtCoder 提交页抓取已重置，请重试。");
+    const fetchHtmlOnce = async (url) => {
+      const response = await options.fetchPage(url);
+      const html = response.text;
+      if (isAtCoderChallenge(html)) throw atCoderChallengeError();
+      const finalUrl = response.url || url;
+      let parsed;
+      try {
+        parsed = new URL(finalUrl);
+      } catch {
+        parsed = void 0;
+      }
+      if (parsed) {
+        if (parsed.origin !== "https://atcoder.jp") {
+          throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 页面跳转到了非预期站点，已停止同步。");
+        }
+        const path = parsed.pathname.replace(/\/+$/, "") || "/";
+        if (path === "/login" || path.startsWith("/login/")) throw atCoderLoginError();
+      }
+      if (isAtCoderLoginPage(html)) throw atCoderLoginError();
+      if (response.status === 401 || response.status === 403) {
+        throw new OjPageError(
+          "LOGIN_REQUIRED",
+          "AtCoder 登录态已失效或访问被拒绝，请重新登录后再同步。"
+        );
+      }
+      if (response.status === 404) {
+        throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 记录页暂时不可用，请稍后重试。");
+      }
+      if (response.status < 200 || response.status >= 300) {
+        throw new OjPageError(
+          "PAGE_UNAVAILABLE",
+          "AtCoder 记录页返回 HTTP " + response.status + "，请稍后重试。"
+        );
+      }
+      return { html, finalUrl };
+    };
+    const fetchHtmlWithRetry = async (url) => {
+      let retries = 0;
+      for (; ; ) {
+        try {
+          return await fetchHtmlOnce(url);
+        } catch (error) {
+          if (!isTransientFetchError(error) || retries >= PLUGIN_PAGE_FETCH_RETRIES) throw error;
+          retries += 1;
+          await retrySleep(PLUGIN_PAGE_RETRY_BASE_MS * 2 ** (retries - 1));
+        }
+      }
+    };
+    const assertGeneration = (gen) => {
+      if (gen !== generation) throw stale();
+    };
+    const loadContests = async (currentState, gen) => {
+      if (currentState.contests !== null) return currentState.contests;
+      const url = buildAtCoderHistoryUrl(origin, account);
+      const { html, finalUrl } = await fetchHtmlWithRetry(url);
+      assertGeneration(gen);
+      let parsedFinal;
+      try {
+        parsedFinal = new URL(finalUrl);
+      } catch {
+        parsedFinal = void 0;
+      }
+      if (parsedFinal) {
+        const expectedPath = "/users/" + encodeURIComponent(account) + "/history";
+        if (safeDecodeUriComponent(parsedFinal.pathname.replace(/\/+$/, "")) !== expectedPath) {
+          throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 历史页跳转到了非预期地址，已停止同步。");
+        }
+      }
+      const contests = parseAtCoderHistoryContests(html);
+      assertGeneration(gen);
+      currentState.contests = contests;
+      return contests;
+    };
+    const fetchNextRawBatch = async (currentState, gen) => {
+      const contests = await loadContests(currentState, gen);
+      assertGeneration(gen);
+      while (currentState.contestIndex < contests.length) {
+        const contest = contests[currentState.contestIndex];
+        if (currentState.currentContest !== contest) {
+          currentState.currentContest = contest;
+          currentState.contestPage = 1;
+        }
+        const page = currentState.contestPage;
+        const url = buildAtCoderSubmissionsUrl(origin, contest, account, page);
+        const { html, finalUrl } = await fetchHtmlWithRetry(url);
+        assertGeneration(gen);
+        const parsed = parseAtCoderSubmissionsPage(html, {
+          expectedUsername: account,
+          contest,
+          page,
+          requestedUrl: url,
+          finalUrl
+        });
+        assertGeneration(gen);
+        if (parsed.records.length === 0) {
+          currentState.contestIndex += 1;
+          currentState.currentContest = null;
+          currentState.contestPage = 1;
+          if (currentState.contestIndex >= contests.length) currentState.exhausted = true;
+          continue;
+        }
+        if (parsed.hasNext) {
+          currentState.contestPage = page + 1;
+        } else {
+          currentState.contestIndex += 1;
+          currentState.currentContest = null;
+          currentState.contestPage = 1;
+          if (currentState.contestIndex >= contests.length) currentState.exhausted = true;
+        }
+        return parsed.records;
+      }
+      currentState.exhausted = true;
+      return [];
+    };
+    const generateLogicalPage = async (currentState, gen) => {
+      const records = [];
+      while (records.length < perPage) {
+        if (currentState.buffer.length > 0) {
+          records.push(currentState.buffer.shift());
+          continue;
+        }
+        if (currentState.exhausted) break;
+        const raw = await fetchNextRawBatch(currentState, gen);
+        assertGeneration(gen);
+        for (const record of raw) {
+          if (currentState.seenIds.has(record.external_submit_id)) continue;
+          currentState.seenIds.add(record.external_submit_id);
+          currentState.buffer.push(record);
+        }
+      }
+      const hasNext = records.length > 0 && (currentState.buffer.length > 0 || !currentState.exhausted);
+      return { records, hasNext };
+    };
+    const load = (page) => {
+      const cached = pages.get(page);
+      if (cached) return Promise.resolve(cached);
+      const inFlight = pending.get(page);
+      if (inFlight) return inFlight;
+      const gen = generation;
+      const stateForGen = state;
+      const previous = queue;
+      const task = previous.catch(() => void 0).then(async () => {
+        assertGeneration(gen);
+        while (pages.size < page) {
+          const nextPage = pages.size + 1;
+          const slice = await generateLogicalPage(stateForGen, gen);
+          assertGeneration(gen);
+          pages.set(nextPage, slice);
+          if (slice.records.length === 0 && !slice.hasNext) {
+            while (pages.size < page) {
+              pages.set(pages.size + 1, { records: [], hasNext: false });
+            }
+          }
+        }
+        return pages.get(page);
+      });
+      const wrapped = task.then(
+        (slice) => {
+          if (pending.get(page) === wrapped) pending.delete(page);
+          return slice;
+        },
+        (error) => {
+          if (pending.get(page) === wrapped) pending.delete(page);
+          throw error;
+        }
+      );
+      pending.set(page, wrapped);
+      queue = wrapped.then(
+        () => void 0,
+        () => void 0
+      );
+      return wrapped;
+    };
+    return {
+      platform: "ATCODER",
+      perPage,
+      async remoteCount() {
+        return 0;
+      },
+      async fetchPage(page) {
+        if (!Number.isInteger(page) || page < 1 || page > maxPages) {
+          throw new OjPageError(
+            "PAGE_LIMIT",
+            "AtCoder 提交记录超过单次同步页数上限（" + maxPages + " 页），本次已停止。"
+          );
+        }
+        return load(page);
+      },
+      prefetch(page) {
+        if (!Number.isInteger(page) || page < 1 || page > maxPages) return;
+        if (page > pages.size + 1) return;
+        if (pages.has(page) || pending.has(page)) return;
+        void load(page).catch(() => {
+        });
+      },
+      reset() {
+        generation += 1;
+        state = freshState();
+        pages.clear();
+        pending.clear();
+        queue = Promise.resolve();
+      }
+    };
   }
   function assertOjOrigin(platform, origin) {
     let parsed;
@@ -1653,6 +2799,9 @@
     if (platform === "LUOGU") {
       return base + "/record/list?user=" + encodeURIComponent(account) + "&page=" + String(page);
     }
+    if (platform === "ATCODER") {
+      return base + "/users/" + encodeURIComponent(account) + "/history";
+    }
     return base + "/submissions?page=" + String(page) + "&submitter=" + encodeURIComponent(account);
   }
   var PLUGIN_PAGE_FETCH_RETRIES = 3;
@@ -1663,6 +2812,7 @@
     return true;
   }
   function createOjPageSource(options) {
+    if (options.platform === "ATCODER") return createAtCoderOjPageSource(options);
     const platform = options.platform;
     const perPage = options.perPage ?? PLUGIN_PER_PAGE_LIMITS[platform];
     const maxPages = OJ_MAX_PAGES[platform];
@@ -1674,6 +2824,12 @@
     const fetchOnce = async (page) => {
       const requestedUrl = buildOjRecordUrl(platform, options.origin, options.account, page);
       const response = await options.fetchPage(requestedUrl);
+      if (platform === "QOJ" && isQojChallenge(response.text)) {
+        throw new OjPageError(
+          "CHALLENGE",
+          "QOJ 触发了人机验证：请先在浏览器里手动完成验证，再点重试（不会自动重试）。"
+        );
+      }
       if (response.status === 401 || response.status === 403) {
         throw new OjPageError("LOGIN_REQUIRED", "OJ 登录态已失效，请重新登录后再同步。");
       }
@@ -1766,6 +2922,39 @@
         throw new OjPageError("PAGE_UNAVAILABLE", "OJ 页面暂时无法访问，请稍后重试。");
       }
       return parseLuoguCurrentUid(response2.text);
+    }
+    if (input.platform === "ATCODER") {
+      if (input.currentPageHtml) {
+        try {
+          return parseAtCoderCurrentUsername(input.currentPageHtml);
+        } catch (error) {
+          if (error instanceof OjPageError && error.code === "CHALLENGE") throw error;
+        }
+      }
+      const homeUrl = base + "/";
+      const response2 = await input.fetchPage(homeUrl);
+      const html = response2.text;
+      if (isAtCoderChallenge(html)) {
+        throw new OjPageError(
+          "CHALLENGE",
+          "AtCoder 触发了人机验证：请先在浏览器里手动完成验证，再点重试（不会自动重试）。"
+        );
+      }
+      let finalPath = "";
+      try {
+        finalPath = new URL(response2.url || homeUrl).pathname.replace(/\/+$/, "") || "/";
+      } catch {
+      }
+      if (finalPath === "/login" || isAtCoderLoginPage(html)) {
+        throw new OjPageError("LOGIN_REQUIRED", "请先在 AtCoder 登录后再同步。");
+      }
+      if (response2.status === 401 || response2.status === 403) {
+        throw new OjPageError("LOGIN_REQUIRED", "请先在 AtCoder 登录后再同步。");
+      }
+      if (response2.status < 200 || response2.status >= 300) {
+        throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 页面暂时无法访问，请稍后重试。");
+      }
+      return parseAtCoderCurrentUsername(html);
     }
     const response = await input.fetchPage(base + "/submissions");
     if (response.status < 200 || response.status >= 300) {
@@ -1979,7 +3168,7 @@
     if (error instanceof PluginApiError) {
       if (error.kind === "unauthorized") {
         return {
-          message: "同步凭据已失效：请回到 JUFE Algo 网页重新授权。",
+          message: "同步凭据或会话已失效：请再点一次同步；仍失败请回到网页重新授权。",
           errorCode: error.code ?? "UNAUTHORIZED",
           cooldown: false
         };
@@ -2082,6 +3271,13 @@
           perPage,
           remoteCount
         });
+        const sessionStatus = started.session.status;
+        if (sessionStatus !== void 0 && sessionStatus !== "ACTIVE") {
+          throw new SyncRunError(
+            "SYNC_SESSION_ENDED",
+            "上次同步会话已结束，将用新的同步请求重新开始。"
+          );
+        }
         const limits = started.session.limits;
         const maxPages = limits.max_pages > 0 ? limits.max_pages : pages;
         if (pages > maxPages) {
@@ -2228,6 +3424,7 @@
         });
       }
     } catch (error) {
+      if (error instanceof SyncRunError && error.code === "SYNC_SESSION_ENDED") throw error;
       if (error instanceof SyncRunError && error.code === "PAUSED") {
         const paused = emit({
           phase: "paused",
@@ -2794,15 +3991,21 @@
     /** 面板位置（胶囊吸附左侧/右侧 + offsetY，JSON）。 */
     panelPosition: "jufe-algo.panel-position"
   };
-  var PLATFORM_LABEL = { LUOGU: "洛谷", QOJ: "QOJ" };
+  var PLATFORM_LABEL = {
+    LUOGU: "洛谷",
+    QOJ: "QOJ",
+    ATCODER: "AtCoder"
+  };
   var PLATFORM_ORIGIN = {
     LUOGU: "https://www.luogu.com.cn",
-    QOJ: "https://qoj.ac"
+    QOJ: "https://qoj.ac",
+    ATCODER: "https://atcoder.jp"
   };
   function detectPlatform(location) {
     const host = (location?.hostname ?? "").toLowerCase();
     if (host === "www.luogu.com.cn" || host === "luogu.com.cn") return "LUOGU";
     if (host === "qoj.ac") return "QOJ";
+    if (host === "atcoder.jp") return "ATCODER";
     return null;
   }
   function resolveApiOrigin(store, fallback = DEFAULT_API_ORIGIN) {
@@ -2976,37 +4179,61 @@
         if (reason) progress = { ...progress, message: reason };
         const origin = PLATFORM_ORIGIN[platform];
         const fetchPage = createBrowserOjFetcher(gm);
-        const account = await discoverOjAccount({
-          platform,
-          origin,
-          fetchPage,
-          currentPageHtml: document.documentElement.outerHTML,
-          cookie: document.cookie
-        });
-        const source = createOjPageSource({ platform, account, origin, fetchPage });
-        const result = await runSync({
-          client,
-          token,
-          source,
-          requestId: ensureRequestId(),
-          session: continuation,
-          onProgress: (next) => {
-            progress = next;
-            render();
-          },
-          shouldPause: () => pauseRequested,
-          isCancelled: () => cancelled
-        });
-        if (result.status === "completed") {
-          store.set(lastSuccessKey, Date.now());
-          clearRequestId();
-        } else {
-          continuation = result.continuation;
-          progress = result.progress;
+        let retriedEndedSession = false;
+        for (; ; ) {
+          try {
+            const account = await discoverOjAccount({
+              platform,
+              origin,
+              fetchPage,
+              currentPageHtml: document.documentElement.outerHTML,
+              cookie: document.cookie
+            });
+            const source = createOjPageSource({ platform, account, origin, fetchPage });
+            const result = await runSync({
+              client,
+              token,
+              source,
+              requestId: ensureRequestId(),
+              session: continuation,
+              onProgress: (next) => {
+                progress = next;
+                render();
+              },
+              shouldPause: () => pauseRequested,
+              isCancelled: () => cancelled
+            });
+            if (result.status === "completed") {
+              store.set(lastSuccessKey, Date.now());
+              clearRequestId();
+            } else {
+              continuation = result.continuation;
+              progress = result.progress;
+            }
+            break;
+          } catch (error) {
+            if (error instanceof SyncRunError && error.code === "SYNC_SESSION_ENDED") {
+              clearRequestId();
+              continuation = null;
+              if (!retriedEndedSession) {
+                retriedEndedSession = true;
+                progress = {
+                  ...progress,
+                  phase: "starting",
+                  message: "上次同步会话已结束，正在用新的同步请求重新开始…"
+                };
+                render();
+                continue;
+              }
+            }
+            throw error;
+          }
         }
       } catch (error) {
-        const message = error instanceof Error ? error.message : "同步失败，请稍后重试。";
-        progress = { ...progress, phase: "error", message };
+        if (error instanceof PluginApiError && error.kind === "unauthorized") clearRequestId();
+        const info = describeSyncError(error);
+        const errorCode = error instanceof SyncRunError || error instanceof PluginApiError ? error.code ?? info.errorCode : info.errorCode;
+        progress = { ...progress, phase: "error", message: info.message, errorCode };
         continuation = null;
       } finally {
         running = false;

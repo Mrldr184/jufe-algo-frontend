@@ -57,7 +57,7 @@
       <section class="card" data-testid="plugin-install-hint">
         <div class="card-b">
           <p>
-            洛谷 / QOJ 的授权不用在这里发起：打开洛谷 / QOJ 页面，点右侧「JUFE
+            {{ PLUGIN_PLATFORM_LIST_TEXT }} 的授权不用在这里发起：打开对应 OJ 页面，点右侧「JUFE
             同步」小胶囊，再点「连接 JUFE Algo」按引导授权一次即可；授权成功后平台会自动记为已绑定。
           </p>
           <p>
@@ -120,7 +120,7 @@
  *   并提示插件授权会立即失效、需要重新授权。
  * - 撤销插件授权与 /plugin/authorize 同一口径：先确认再 DELETE。
  * - 同步进度来自 OJI sync-state 轮询；面板只展示状态、上次成功与失败原因。
- * - 插件授权：在插件内完成（洛谷 / QOJ 页面右侧面板），本页只展示授权列表与撤销，
+ * - 插件授权：在插件内完成（洛谷 / QOJ / AtCoder 页面右侧面板），本页只展示授权列表与撤销，
  *   不再提供「发起授权」入口 —— 从这里发起会把人带到领取码兜底路径。
  */
 import { computed, onMounted, ref } from "vue"
@@ -129,6 +129,7 @@ import {
   OjAccountTable,
   OjBindDialog,
   PLATFORM_META,
+  PLUGIN_PLATFORM_LIST_TEXT,
   PluginAuthorizationList,
   REVOKE_AUTH_CONFIRM,
   SyncStatePanel,

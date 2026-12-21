@@ -413,6 +413,7 @@
   }
 
   /* ---- SERIES：CSS 柱状图；每日数据表打印必显、可跨页 ---- */
+  /* 轴与柱共享固定行高：值行 3mm + 行隙 0.8mm → 轨道顶 3.8mm；轨道高 26mm；标签行 3mm。 */
   .report-print-root .report-series {
     min-width: 0 !important;
   }
@@ -432,10 +433,12 @@
     flex-direction: column !important;
     justify-content: space-between !important;
     width: 10mm !important;
-    height: 42mm !important;
-    padding-top: 4mm !important;
+    height: 26mm !important;
+    margin-top: 3.8mm !important;
+    padding-top: 0 !important;
     font-size: 8pt !important;
-    line-height: 1.2 !important;
+    line-height: 3mm !important;
+    font-variant-numeric: tabular-nums !important;
     color: #4b5563 !important;
     text-align: right !important;
   }
@@ -443,8 +446,8 @@
   .report-print-root .report-series .chart-body {
     flex: 1 1 auto !important;
     display: flex !important;
-    align-items: flex-end !important;
-    gap: 0.8mm !important;
+    align-items: flex-start !important;
+    gap: 1.2mm !important;
     min-width: 0 !important;
     padding-bottom: 0 !important;
     overflow: visible !important;
@@ -454,47 +457,86 @@
     flex: 1 1 0 !important;
     min-width: 0 !important;
     max-width: none !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    gap: 0.6mm !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: 3mm 26mm 3mm !important;
+    row-gap: 0.8mm !important;
+    align-items: end !important;
+    justify-items: center !important;
   }
 
   .report-print-root .report-series .chart-value {
+    grid-row: 1 !important;
+    display: block !important;
+    height: 3mm !important;
     font-size: 7pt !important;
-    line-height: 1.2 !important;
+    line-height: 3mm !important;
+    font-variant-numeric: tabular-nums !important;
     color: #374151 !important;
+    white-space: nowrap !important;
   }
 
-  /* 点多时柱顶数值会叠字：隐藏柱顶值，精确值由下方每日数据表提供。 */
+  /* 密排时柱顶值 6pt 仍放得下三位数；更长的数字保留行高但不出字，精确值由每日数据表给出。 */
   .report-print-root .report-series.series--dense .chart-value {
-    display: none !important;
+    font-size: 6pt !important;
+  }
+
+  .report-print-root .report-series.series--dense .chart-value--wide {
+    visibility: hidden !important;
   }
 
   .report-print-root .report-series .chart-track {
+    grid-row: 2 !important;
     width: 100% !important;
-    max-width: none !important;
-    height: 32mm !important;
+    max-width: 10mm !important;
+    height: 26mm !important;
     display: flex !important;
     align-items: flex-end !important;
-    border-radius: 0.6mm !important;
-    background: #f3f4f6 !important;
+    justify-content: center !important;
+    margin-inline: auto !important;
+    border-radius: 0.5mm 0.5mm 0 0 !important;
+    background: #eef2f6 !important;
     overflow: hidden !important;
   }
 
   .report-print-root .report-series .chart-bar {
     display: block !important;
-    width: 100% !important;
-    min-height: 0.4mm !important;
-    border-radius: 0.6mm 0.6mm 0 0 !important;
-    background: #1f2937 !important;
+    width: 60% !important;
+    min-height: 0.6mm !important;
+    margin-inline: auto !important;
+    border-radius: 0.5mm 0.5mm 0 0 !important;
+    background: #475569 !important;
   }
 
   .report-print-root .report-series .chart-label {
-    font-size: 7.5pt !important;
-    line-height: 1.2 !important;
+    grid-row: 3 !important;
+    display: block !important;
+    height: 3mm !important;
+    font-size: 7pt !important;
+    line-height: 3mm !important;
     color: #4b5563 !important;
     white-space: nowrap !important;
+    text-align: center !important;
+  }
+
+  /* 密排：屏幕用的隔日标签不进纸面，改用组件按密度算出的稀疏打印标签（首尾 + 每 3/4/5 天）。 */
+  .report-print-root .report-series.series--dense .chart-label--screen {
+    display: none !important;
+  }
+
+  .report-print-root .report-series .chart-label--print {
+    display: block !important;
+  }
+
+  /* 首尾标签贴齐柱区两侧，避免居中外溢到页边或轴区。 */
+  .report-print-root .report-series .chart-col:first-child .chart-label--print {
+    justify-self: start !important;
+    text-align: left !important;
+  }
+
+  .report-print-root .report-series .chart-col:last-child .chart-label--print {
+    justify-self: end !important;
+    text-align: right !important;
   }
 
   .report-print-root .report-series .series-details {

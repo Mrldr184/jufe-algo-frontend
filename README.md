@@ -6,7 +6,7 @@
 [![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-> **校队算法训练数据平台（JUFE Algo / 枫零社）前端**：Vue 3 + TypeScript + Vite，展示 6 个 OJ 的刷题统计 / 热力图 / 排行榜（含班级总览）/ 班级与团队 / 任务 / 比赛 / 文化 / 公告与后台管理，并承载洛谷 / QOJ 插件授权页。**前端不直接抓任何 OJ。**
+> **校队算法训练数据平台（JUFE Algo / 枫零社）前端**：Vue 3 + TypeScript + Vite，展示 6 个 OJ 的刷题统计 / 热力图 / 排行榜（含班级总览）/ 班级与团队 / 任务 / 比赛 / 文化 / 公告与后台管理，并承载洛谷 / QOJ / AtCoder 插件授权页。**前端不直接抓任何 OJ。**
 >
 > 版本记录：[CHANGELOG.md](./CHANGELOG.md)
 
@@ -36,11 +36,13 @@
 
 个人资料页（`/me/profile`）用户名可自行修改、姓名只读、不显示邮箱；他人资料页的班级空值显示“暂无信息”，团队归属显示队名 / 角色 / 加入时间。
 
-用户主页显示该成员在服务端绑定的 OJ 平台与用户名，点平台名在新窗口打开对应平台用户页；覆盖 Codeforces、AtCoder、牛客、力扣，洛谷 / QOJ 走插件授权、不在主页列出，未绑定或用户名无法构成有效链接时不显示。团队成员表的成员姓名后提供「主页」链接，进入站内用户主页。
+用户主页显示该成员在服务端绑定的 OJ 平台与用户名，点平台名在新窗口打开对应平台用户页；覆盖 Codeforces、牛客、力扣，洛谷 / QOJ / AtCoder 走插件授权、不在主页列出，未绑定或用户名无法构成有效链接时不显示。团队成员表的成员姓名后提供「主页」链接，进入站内用户主页。后台「操作日志」把动作、目标类型与常见详情键显示为中文（原始动作码、目标类型码与完整 ID 保留在提示与详情中，未知值原样回退），目标类型筛选与中文映射同源并覆盖插件授权、OJ 绑定、名单等类型；同步作业页支持按用户 ID（完整 UUID）精确筛选，列表新增用户列，详情展示完整作业与用户 ID，失败原因显示中文并在旁边保留原始机器码；「运维与系统」仅在接口返回非空的 `sources` 时显示上游数据源新鲜度。
 
-内容管理「周报与月报」（`/content/reports`，管理员、助教和教师可见）可按需生成周报 / 月报：从侧栏「内容管理」进入，后台首页的「本周周报」「本月月报」直达，旧 `/dashboard/reports` 自动跳到新地址并保留周期与日期；页内可切换周报 / 月报、上一期 / 下一期 / 回到本期与按日期定位。报告按上海时区的自然周 / 自然月汇总现有数据，按板块通用展示指标、计数条、每日活跃趋势与表格（周报 32 个、月报 33 个板块），每块附一句随数据状态生成的点评（必填非空的唯一展示文案来自接口 `comment`；旧 `note`（恒 `null`）/ `notes`（恒 `[]`）是 deprecated 兼容空占位，不读取、不展示），空板块也有空态说明；数字、占比、上期与变化由后端统一计算，表格超过 20 行可展开全部；已有报告刷新时保留旧内容并提示正在更新。页头「导出 PDF」通过浏览器打印另存为 PDF：A4 纵向白底，包含全部板块、全部表格行、每日活跃趋势的数据表与每段点评，并带页眉与页码（自绘页眉页码需 Chrome/Edge 131+，其他浏览器保留完整正文）。
+内容管理「周报与月报」（`/content/reports`，管理员、助教和教师可见）可按需生成周报 / 月报：从侧栏「内容管理」进入，后台首页的「本周周报」「本月月报」直达，旧 `/dashboard/reports` 自动跳到新地址并保留周期与日期；页内可切换周报 / 月报、上一期 / 下一期 / 回到本期与按日期定位。报告按上海时区的自然周 / 自然月汇总现有数据，按板块通用展示指标、计数条、每日活跃趋势与表格（周报 32 个、月报 33 个板块），每块附一句随数据状态生成的点评（必填非空的唯一展示文案来自接口 `comment`；旧 `note`（恒 `null`）/ `notes`（恒 `[]`）是 deprecated 兼容空占位，不读取、不展示），空板块也有空态说明；数字、占比、上期与变化由后端统一计算，表格超过 20 行可展开全部；已有报告刷新时保留旧内容并提示正在更新。成员一览只列周期榜上榜前 10（保留姓名），名次变化只列上升与新上榜 Top 10，零活跃名单只列最久未提交前 10（学号、行政班、最近一次提交；学号为空显示「—」，不出现姓名）；学号只在零活跃名单这一处出现，其余报告段落不含学号。页头「导出 PDF」通过浏览器打印另存为 PDF：A4 纵向白底，包含全部板块、全部表格行、每日活跃趋势的数据表与每段点评，并带页眉与页码（自绘页眉页码需 Chrome/Edge 131+，其他浏览器保留完整正文）。打印的每日活跃趋势柱图使用固定网格：柱宽为轨道 60% 且居中、轨道上限 10mm、浅底中深灰柱，数值 / 轨道 / 标签行对齐；密排时柱顶数值 6pt、四位及以上数字隐藏，x 轴日期改用稀疏打印锚点（首尾必显），精确值始终由每日数据表兜底。
 
 比赛列表与赛历由后端按快照排序展示：未结束的比赛（未开始与进行中）在前、按开始时间正序，已结束的比赛在后、按开始时间倒序；同一时间的顺序稳定。翻页沿用打开第一页时的快照，翻页途中比赛开赛或结束不会跳桶、不会重复或遗漏。
+
+浏览器插件平台为洛谷、QOJ、AtCoder（`LUOGU` / `QOJ` / `ATCODER`）：`/userscript` 插件安装说明页、`/me/oj` 账号页与 `/plugin/authorize` 授权页均按同一平台列表展示；账号页 AtCoder 标为「需插件」、改为插件来源说明，授权页平台下拉可选 AtCoder，opener 白名单包含 `atcoder.jp`；授权后平台记为已绑定，撤销授权后失效。当前公开脚本版本 **0.4.3**（`packages/userscript/package.json` 单一来源，`public/userscript/` 产物同步），支持三平台：QOJ 按语义锚点兼容新旧提交页模板与空页、解码并校验用户名和请求 URL；会话终态或过期重放时脚本自动清旧 `request_id` 换新并最多重开一次，401 也清旧 id；AtCoder 从官方用户历史页发现参赛场次并逐场读取提交页、按逻辑页上报。脚本版本、权限红线与测试口径见 [`packages/userscript/README.md`](./packages/userscript/README.md)。
 
 ## 技术栈
 
@@ -63,7 +65,7 @@
 | `src/shared/`          | `api/`（openapi-fetch client + problem/CSRF/401）、`stores/`、`ui/`（AppButton / 五态）、`utils/`                                                                                                                                           |
 | `src/api/gen/`         | openapi-typescript 生成类型（禁止手改）                                                                                                                                                                                                     |
 | `src/assets/css/`      | `theme.css`（唯一调色板）、`design-system.css`（公共类 / 断点）；`table.css` / `navagation.css` 为遗留文件，不再引入                                                                                                                        |
-| `packages/userscript/` | 洛谷 / QOJ 油猴脚本源码、构建与模拟（独立 package）                                                                                                                                                                                         |
+| `packages/userscript/` | 洛谷 / QOJ / AtCoder 油猴脚本源码、构建与模拟（独立 package；当前 0.4.3）                                                                                                                                                                   |
 | `e2e/`                 | Playwright：真栈链路 + `visual/` 视觉 / a11y                                                                                                                                                                                                |
 | `deploy/`              | 前端部署脚本                                                                                                                                                                                                                                |
 | `docs/screenshots/`    | README 预览截图（不参与打包）                                                                                                                                                                                                               |
@@ -104,6 +106,7 @@ npm run dev     # http://127.0.0.1:3000
 
 - **Vitest + MSW**：组件 / 纯函数 / 流程；测试文件在 `src/**/__tests__`。
 - **Playwright**：`e2e/` 跑真栈关键链路（登录 / 任务 / 团队 / 名单等；先 `npm run e2e:stack -- up`，再按脚本提示带 `E2E_*` 环境变量跑 `npx playwright test`）；`e2e/visual/` 跑三主题 × 1440 / 390 截图与 axe a11y，用 `playwright.visual.config.ts`，只 mock 页面 API、不依赖后端。真栈 e2e 归 CI nightly / 发布前。
+- **验证边界**：报告打印柱图的新布局已同步到全局 `src/assets/css/report-print.css`、`ReportSeries.vue` 与 `e2e/visual/report-pdf.spec.ts` / 夹具，但真实 Chromium / PDF 打印输出未在本机跑通，以 CI 与真机打印为准；插件的 QOJ 新旧模板与 AtCoder 历史 / 提交页解析由 `src/shared/utils/__tests__/pluginSyncOjPage.test.ts`、`pluginSyncAtCoderPage.test.ts` 的夹具单测覆盖，尚无真实登录页面 DOM 实测；会话终态自愈由 `src/__tests__/userscript/syncSessionSelfHeal.test.ts` 覆盖。
 
 ### 代码生成
 
@@ -115,7 +118,7 @@ npm run dev     # http://127.0.0.1:3000
 
 - 前端 `dist/` 随发布脚本一起构建与发布；站点配置由发布仓模板渲染，**不要上服务器手改 `/etc/nginx`**。
 - 同源部署：`/api/*` 原样反代到 `127.0.0.1:8000`；SPA 用 `try_files ... /index.html`。
-- 油猴脚本随版本构建，静态发布到 `/userscript/`（`packages/userscript/build.mjs --release`，需 bump 版本）。
+- 油猴脚本随版本构建，静态发布到 `/userscript/`（`packages/userscript/build.mjs --release`，需 bump 版本）；当前版本 0.4.3，产物含洛谷 / QOJ / AtCoder 三平台 `@match` 与 `@connect`。
 - 部署细节见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
 
 ## 其他文档

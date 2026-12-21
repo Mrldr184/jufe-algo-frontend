@@ -2,7 +2,7 @@
   <OpsDrawer
     :open="open"
     title="操作详情"
-    :subtitle="log ? log.action : ''"
+    :subtitle="log ? actionLabel(log.action) : ''"
     @close="$emit('close')"
   >
     <div v-if="log" class="body" data-testid="log-detail">
@@ -24,11 +24,24 @@
         </div>
         <div class="f">
           <dt>动作</dt>
-          <dd class="mono break">{{ log.action }}</dd>
+          <dd class="break" data-testid="log-detail-action">
+            {{ actionLabel(log.action) || "—" }}
+          </dd>
+        </div>
+        <div class="f">
+          <dt>动作代码</dt>
+          <dd class="mono break" data-testid="log-detail-action-code">{{ log.action || "—" }}</dd>
         </div>
         <div class="f">
           <dt>目标类型</dt>
-          <dd class="mono break">{{ targetTypeText(log.target_type) || "—" }}</dd>
+          <dd class="break">
+            {{ targetTypeText(log.target_type) || "—" }}
+            <span
+              v-if="log.target_type && targetTypeText(log.target_type) !== log.target_type"
+              class="mono raw-code"
+              >{{ log.target_type }}</span
+            >
+          </dd>
         </div>
         <div class="f">
           <dt>目标 ID</dt>
@@ -48,7 +61,10 @@
         <h3 class="detail-t">附加信息（已脱敏）</h3>
         <dl v-if="entries.length" class="kv">
           <div v-for="[key, value] in entries" :key="key" class="kv-row">
-            <dt class="mono">{{ key }}</dt>
+            <dt>
+              <span :class="{ mono: detailKeyLabel(key) === key }">{{ detailKeyLabel(key) }}</span>
+              <span v-if="detailKeyLabel(key) !== key" class="mono key-code">{{ key }}</span>
+            </dt>
             <dd class="break">{{ formatDetailValue(value) }}</dd>
           </div>
         </dl>
@@ -71,9 +87,11 @@ import { computed } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import OpsDrawer from "./OpsDrawer.vue"
 import {
+  actionLabel,
   actorName,
   actorRoleLabel,
   detailEntries,
+  detailKeyLabel,
   formatAuditTime,
   formatDetailValue,
   targetTypeText,
@@ -147,8 +165,19 @@ const entries = computed(() => detailEntries(props.log))
   background: var(--card-2);
 }
 .kv-row dt {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
   font-size: 12px;
   color: var(--ink-3);
+}
+.key-code,
+.raw-code {
+  color: var(--ink-3);
+}
+.raw-code {
+  margin-left: 6px;
 }
 .kv-row dd {
   margin: 0;

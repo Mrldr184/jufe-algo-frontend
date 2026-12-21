@@ -31,12 +31,15 @@ export {
 export {
   PLATFORM_META,
   PLUGIN_PLATFORMS,
+  PLUGIN_PLATFORM_LIST_TEXT,
   platformMetaOf,
   pluginPlatformLabel,
   syncStatusText,
   syncStatusTone,
   syncModeText,
   syncFailureText,
+  syncFailureReason,
+  shortUuid,
   isSyncing,
   authStatusText,
   authStatusTone,
@@ -48,6 +51,7 @@ export {
   type RebindConfirmInput,
   type UnbindConfirmInput,
   type PlatformMeta,
+  type SyncFailureReason,
 } from "./constants"
 export {
   listOjAccounts,

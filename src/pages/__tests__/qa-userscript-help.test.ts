@@ -22,7 +22,7 @@ vi.mock("vue-router", async (importOriginal) => {
 const mountPage = () => mount(UserscriptHelpPage, { attachTo: document.body })
 
 describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () => {
-  it("三步按顺序：安装篡改猴 → 安装同步脚本 → 去洛谷 / QOJ 授权并同步", () => {
+  it("三步按顺序：安装篡改猴 → 安装同步脚本 → 去洛谷 / QOJ / AtCoder 授权并同步", () => {
     const wrapper = mountPage()
     const steps = wrapper.findAll('[data-testid^="userscript-step-"]')
     expect(steps.map((step) => step.attributes("data-testid"))).toEqual([
@@ -36,6 +36,7 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
     expect(headings[1]).toContain("安装同步脚本")
     expect(headings[2]).toContain("洛谷")
     expect(headings[2]).toContain("QOJ")
+    expect(headings[2]).toContain("AtCoder")
     expect(headings[2]).toContain("授权")
 
     // 第 3 步必须给出真实存在的两步动作（连接 → 授权页发起），
@@ -47,13 +48,14 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
     wrapper.unmount()
   })
 
-  it("页面标题与范围说明：只有洛谷 / QOJ 需要插件，其他 OJ 不用装", () => {
+  it("页面标题与范围说明：只有洛谷 / QOJ / AtCoder 需要插件，其他 OJ 不用装", () => {
     const wrapper = mountPage()
     expect(wrapper.get('[data-testid="crumb-current"]').text()).toBe("插件安装说明")
 
     const scope = wrapper.get('[data-testid="userscript-scope"]').text()
     expect(scope).toContain("洛谷")
     expect(scope).toContain("QOJ")
+    expect(scope).toContain("AtCoder")
     expect(scope).toContain("不用装插件")
 
     // 隐私承诺是这条链路的前提：只上报提交记录，不读取账号凭据。

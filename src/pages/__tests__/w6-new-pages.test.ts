@@ -642,6 +642,69 @@ describe("A11 运维与系统 /dashboard/system", () => {
     // 日志/配置分区照常可用
     expect(wrapper.find('[data-testid="system-tab-logs"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="system-tab-config"]').exists()).toBe(true)
+    // 响应没有 sources 时不渲染数据源新鲜度区
+    expect(wrapper.find('[data-testid="system-health-sources"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("健康接口带 sources：显示平台中文名、状态中文、最近上游数据时间、连续空窗与最近异常", async () => {
+    seed("ADMIN")
+    server.use(
+      http.get("/api/admin/system/health", () =>
+        HttpResponse.json({
+          status: "degraded",
+          db: "ok",
+          migration: { version: 20261201000000, ok: true },
+          river: { queued: 3 },
+          version: "v0.4.0",
+          sources: [
+            {
+              platform: "CODEFORCES",
+              status: "ok",
+              last_upstream_at: "2026-12-08T02:15:00Z",
+              checked_at: "2026-12-08T02:20:00Z",
+              consecutive_empty: 0,
+              last_error: null,
+            },
+            {
+              platform: "ATCODER",
+              status: "stale",
+              last_upstream_at: null,
+              checked_at: "2026-12-08T02:20:00Z",
+              consecutive_empty: 3,
+              last_error: "上游数据源已停更。",
+            },
+            {
+              platform: "LUOGU",
+              status: "unknown",
+              last_upstream_at: null,
+              checked_at: null,
+              consecutive_empty: 0,
+              last_error: null,
+            },
+          ],
+        }),
+      ),
+      http.get("/api/operation-logs", () => HttpResponse.json(HEALTH_LOG_PAGE)),
+    )
+    const wrapper = mountPage(AdminSystemPage)
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="system-health-sources"]').exists()).toBe(true),
+    )
+    const sources = wrapper.findAll('[data-testid="system-health-source"]')
+    expect(sources).toHaveLength(3)
+    const text = wrapper.find('[data-testid="system-health-sources"]').text()
+    expect(text).toContain("CodeForces")
+    expect(text).toContain("AtCoder")
+    expect(text).toContain("洛谷")
+    expect(sources[0]!.text()).toContain("正常")
+    expect(sources[0]!.text()).toContain("2026-12-08 10:15")
+    expect(sources[1]!.text()).toContain("停更")
+    expect(sources[1]!.text()).toContain("3 次")
+    expect(sources[1]!.text()).toContain("上游数据源已停更")
+    expect(sources[2]!.text()).toContain("未知")
+    // 服务状态仍是降级，不因只读展示吞掉整体状态
+    expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("降级")
     wrapper.unmount()
   })
 

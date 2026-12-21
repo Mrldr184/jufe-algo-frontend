@@ -77,6 +77,27 @@ describe("usePluginAuthorizations（I-172：verifier/claim 发给 opener）", ()
     expect(flow.grantWarning.value).toBe("")
   })
 
+  it("AtCoder 授权：候选 opener 只有 https://atcoder.jp，消息平台为 ATCODER", async () => {
+    const postMessage = vi.fn()
+    setOpener({ postMessage })
+    setSearch("")
+    const flow = usePluginAuthorizations()
+    await flow.create("ATCODER")
+    expect(postMessage.mock.calls.map((call) => call[1])).toEqual([
+      "https://atcoder.jp",
+      "https://atcoder.jp",
+    ])
+    expect(postMessage.mock.calls[0]?.[0]).toMatchObject({
+      type: "jufe-algo:plugin-pkce",
+      platform: "ATCODER",
+    })
+    expect(postMessage.mock.calls[1]?.[0]).toMatchObject({
+      type: "jufe-algo:plugin-claim",
+      platform: "ATCODER",
+    })
+    expect(flow.grantWarning.value).toBe("")
+  })
+
   it("没有 opener（直接访问本页）时不发任何消息，并给出可见提示", async () => {
     const flow = usePluginAuthorizations()
     await flow.create("QOJ")

@@ -10,7 +10,7 @@
 import { execFileSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import { expect, test, type Page, type TestInfo } from "@playwright/test"
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test"
 import { installApiMocks } from "./mocks"
 import {
   PERIOD_REPORT_VISUAL,
@@ -199,7 +199,7 @@ const assertCommonPdf = (
   return { ...pdf, pageTexts }
 }
 
-const MEMBER_TITLE = "成员一览"
+const LONG_TABLE_TITLE = "班级表现"
 
 const openReport = async (page: Page, fixture: ReportFixture, path: string): Promise<void> => {
   await page.emulateMedia({ media: "screen" })
@@ -295,6 +295,127 @@ const assertPrintChrome = async (
   }
 }
 
+/**
+ * 打印态 SERIES 几何：柱形不与相邻柱粘连、柱顶值可读、x 标签不重叠不出界、y 轴与柱顶/柱底对齐。
+ * 不锁具体 DOM 结构/class 以外的东西，只读布局矩形与计算样式。
+ */
+const assertSeriesPrintGeometry = async (series: Locator): Promise<void> => {
+  const geometry = await series.evaluate((root) => {
+    const rectOf = (el: Element): DOMRect => el.getBoundingClientRect()
+    const chart = root.querySelector(".chart")
+    const axis = root.querySelector(".chart-axis")
+    const body = root.querySelector(".chart-body")
+    if (!chart || !axis || !body) return null
+    const tracks = Array.from(root.querySelectorAll(".chart-track")).map(rectOf)
+    const bars = Array.from(root.querySelectorAll(".chart-bar")).map(rectOf)
+    const visibleLabels = Array.from(root.querySelectorAll(".chart-label"))
+      .filter((el) => {
+        const style = getComputedStyle(el)
+        return (
+          style.display !== "none" &&
+          style.visibility !== "hidden" &&
+          (el.textContent ?? "").trim() !== ""
+        )
+      })
+      .map((el) => ({ text: (el.textContent ?? "").trim(), rect: rectOf(el) }))
+    const visibleValues = Array.from(root.querySelectorAll(".chart-value")).filter((el) => {
+      const style = getComputedStyle(el)
+      return style.display !== "none" && style.visibility !== "hidden"
+    })
+    const firstBar = root.querySelector(".chart-bar")
+    const firstTrack = root.querySelector(".chart-track")
+    return {
+      axis: rectOf(axis),
+      body: rectOf(body),
+      tracks,
+      bars,
+      labels: visibleLabels,
+      valueCount: visibleValues.length,
+      valueFontPx: visibleValues[0]
+        ? Number.parseFloat(getComputedStyle(visibleValues[0]).fontSize)
+        : 0,
+      barColor: firstBar ? getComputedStyle(firstBar).backgroundColor : "",
+      trackColor: firstTrack ? getComputedStyle(firstTrack).backgroundColor : "",
+      axisTicks: Array.from(axis.querySelectorAll("span")).map((el) => ({
+        text: (el.textContent ?? "").trim(),
+        rect: rectOf(el),
+      })),
+      columnCount: root.querySelectorAll(".chart-col").length,
+    }
+  })
+  expect(geometry, "未找到打印态 SERIES 图表").not.toBeNull()
+  const g = geometry!
+  expect(g.columnCount).toBeGreaterThan(0)
+  expect(g.tracks).toHaveLength(g.columnCount)
+  expect(g.bars.length).toBeGreaterThan(0)
+
+  // 柱宽有上限且居中在浅色轨道里，相邻柱间保留明显白缝（不糊成整块深色）
+  for (const bar of g.bars) {
+    const track = g.tracks.find(
+      (item) => bar.left >= item.left - 0.5 && bar.right <= item.right + 0.5,
+    )
+    expect(track, "柱应落在自身轨道范围内").toBeTruthy()
+    expect(bar.width).toBeGreaterThan(0)
+    expect(bar.width, "柱宽不超过轨道的 70%").toBeLessThanOrEqual(track!.width * 0.7 + 0.5)
+  }
+  for (let index = 1; index < g.tracks.length; index += 1) {
+    const gap = g.tracks[index]!.left - g.tracks[index - 1]!.right
+    expect(gap, "相邻柱应留白缝").toBeGreaterThanOrEqual((1.2 * 96) / 25.4 - 0.5)
+  }
+  const colorChannels = (value: string): number[] =>
+    (value.match(/\d+(?:\.\d+)?/g) ?? []).slice(0, 3).map(Number)
+  const luminance = (value: string): number => {
+    const [red = 0, green = 0, blue = 0] = colorChannels(value).map((channel) => {
+      const scaled = channel / 255
+      return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+  }
+  const barLuminance = luminance(g.barColor)
+  const trackLuminance = luminance(g.trackColor)
+  expect(g.barColor).not.toBe(g.trackColor)
+  expect(
+    (Math.max(barLuminance, trackLuminance) + 0.05) /
+      (Math.min(barLuminance, trackLuminance) + 0.05),
+    "柱色与浅底对比应清晰（>= 4.5）",
+  ).toBeGreaterThanOrEqual(4.5)
+
+  // y 轴：顶/底与轨道对齐；最下方 0 刻度与柱底对齐
+  const firstTrack = g.tracks[0]!
+  const lastTrack = g.tracks[g.tracks.length - 1]!
+  expect(Math.abs(g.axis.top - firstTrack.top), "y 轴顶与柱顶对齐").toBeLessThanOrEqual(1.5)
+  expect(Math.abs(g.axis.bottom - lastTrack.bottom), "y 轴底与柱底对齐").toBeLessThanOrEqual(1.5)
+  const zeroTick = g.axisTicks.at(-1)
+  expect(zeroTick?.text).toBe("0")
+  const lastBar = g.bars[g.bars.length - 1]!
+  expect(Math.abs(zeroTick!.rect.bottom - lastBar.bottom), "0 刻度与柱底对齐").toBeLessThanOrEqual(
+    2,
+  )
+
+  // 柱顶数值可见且字号可读
+  expect(g.valueCount).toBeGreaterThan(0)
+  expect(g.valueFontPx, "柱顶值字号不应小到不可读").toBeGreaterThanOrEqual(7.5)
+
+  // x 标签：在柱区内、两两不重叠
+  const sorted = [...g.labels].sort((a, b) => a.rect.left - b.rect.left)
+  expect(sorted.length, "至少应有首尾日期标签").toBeGreaterThanOrEqual(2)
+  for (let index = 0; index < sorted.length; index += 1) {
+    const current = sorted[index]!
+    expect(current.rect.left, "x 标签不出左边界：" + current.text).toBeGreaterThanOrEqual(
+      g.body.left - 1,
+    )
+    expect(current.rect.right, "x 标签不出右边界：" + current.text).toBeLessThanOrEqual(
+      g.body.right + 1,
+    )
+    if (index > 0) {
+      expect(
+        current.rect.left,
+        "x 标签不重叠：" + sorted[index - 1]!.text + " / " + current.text,
+      ).toBeGreaterThanOrEqual(sorted[index - 1]!.rect.right - 0.5)
+    }
+  }
+}
+
 test("月报 33 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头重复、SERIES 31 天每日表、页眉页码、字体嵌入", async ({
   page,
 }, testInfo) => {
@@ -315,18 +436,20 @@ test("月报 33 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头�
   expect(sectionTexts).toEqual(FULL_MONTH.sections.map((section) => section.status))
   expect(FULL_MONTH.sections.filter((section) => section.status === "EMPTY")).toHaveLength(1)
 
-  // 屏幕：长表 25 行都在 DOM，但默认折叠第 21 行起；展开/收起可用
-  const membersIndex = FULL_MONTH.sections.findIndex((section) => section.title === MEMBER_TITLE)
-  expect(membersIndex).toBeGreaterThanOrEqual(0)
-  const members = page.getByTestId("report-section").nth(membersIndex)
-  const memberRows = members.getByTestId("data-row")
-  await expect(memberRows).toHaveCount(25)
-  const lastRow = memberRows.nth(24)
-  await expect(lastRow).toContainText("长表末行-成员-025")
+  // 屏幕：25 行班级长表都在 DOM，但默认折叠第 21 行起；展开/收起可用
+  const longTableIndex = FULL_MONTH.sections.findIndex(
+    (section) => section.title === LONG_TABLE_TITLE,
+  )
+  expect(longTableIndex).toBeGreaterThanOrEqual(0)
+  const longTable = page.getByTestId("report-section").nth(longTableIndex)
+  const longRows = longTable.getByTestId("data-row")
+  await expect(longRows).toHaveCount(25)
+  const lastRow = longRows.nth(24)
+  await expect(lastRow).toContainText("长表末行-班级-025")
   await expect(lastRow).toContainText("右列-025")
   await expect(lastRow).toBeHidden()
-  await expect(memberRows.nth(19)).toBeVisible()
-  const tableToggle = members.getByTestId("report-table-toggle")
+  await expect(longRows.nth(19)).toBeVisible()
+  const tableToggle = longTable.getByTestId("report-table-toggle")
   await expect(tableToggle).toHaveAttribute("aria-expanded", "false")
   await tableToggle.click()
   await expect(tableToggle).toHaveAttribute("aria-expanded", "true")
@@ -360,17 +483,13 @@ test("月报 33 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头�
   await assertPrintChrome(page, { hasTable: true, hasSeries: true })
   // 打印态不依赖屏幕展开状态：折叠着的第 25 行与 SERIES 每日表都可见
   await expect(
-    page.getByTestId("report-section").nth(membersIndex).getByTestId("data-row"),
+    page.getByTestId("report-section").nth(longTableIndex).getByTestId("data-row"),
   ).toHaveCount(25)
   await expect(lastRow).toBeVisible()
   await expect(series.getByTestId("report-series-table")).toBeVisible()
   await expect(series.getByTestId("report-series-table").getByTestId("data-row")).toHaveCount(31)
-  // 长序列打印隐藏柱顶数字（精确值由每日表提供）
-  const chartValueDisplay = await series
-    .locator(".chart-value")
-    .first()
-    .evaluate((node) => getComputedStyle(node).display)
-  expect(chartValueDisplay).toBe("none")
+  // 月报 31 点：柱顶三位数值仍可见、柱形不粘连、标签不重叠、轴与柱底顶对齐
+  await assertSeriesPrintGeometry(series)
 
   const pdfPath = pdfOutputPath(testInfo, "report-pdf-month-full-" + testInfo.project.name + ".pdf")
   await page.pdf({ path: pdfPath, printBackground: true, preferCSSPageSize: true })
@@ -382,12 +501,12 @@ test("月报 33 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头�
   expect(pdf.pages, "33 段报告应跨多页").toBeGreaterThan(1)
 
   const flat = pdf.flat
-  expect(flat).toContain(squeeze("长表首行-成员-001"))
-  expect(flat).toContain(squeeze("长表末行-成员-025"))
+  expect(flat).toContain(squeeze("长表首行-班级-001"))
+  expect(flat).toContain(squeeze("长表末行-班级-025"))
   expect(flat).toContain(squeeze("右列-025"))
   expect(flat).toContain(squeeze("最右列"))
   const lastRowPageIndex = pdf.pageTexts.findIndex((pageText) =>
-    squeeze(pageText).includes(squeeze("长表末行-成员-025")),
+    squeeze(pageText).includes(squeeze("长表末行-班级-025")),
   )
   expect(lastRowPageIndex, "PDF 应包含长表最后一行").toBeGreaterThanOrEqual(0)
   expect(squeeze(pdf.pageTexts[lastRowPageIndex] ?? ""), "长表续页也应重复表头列名").toContain(
@@ -429,6 +548,7 @@ test("周报 32 段导出 PDF：无提交星期分布、7 天 SERIES 每日表�
     .first()
     .evaluate((node) => getComputedStyle(node).display)
   expect(weeklyValueDisplay, "周报 7 点保留柱顶数值").not.toBe("none")
+  await assertSeriesPrintGeometry(page.getByTestId("report-series"))
 
   const pdfPath = pdfOutputPath(testInfo, "report-pdf-week-full-" + testInfo.project.name + ".pdf")
   await page.pdf({ path: pdfPath, printBackground: true, preferCSSPageSize: true })

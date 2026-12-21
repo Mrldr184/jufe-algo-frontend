@@ -132,7 +132,7 @@ export interface BuildAuthorizeUrlInput {
   state: string
   codeChallenge: string
   clientVersion: string
-  /** 运行页 origin（洛谷/QOJ），旧授权页用它计算 postMessage targetOrigin。 */
+  /** 运行页 origin（洛谷/QOJ/AtCoder），旧授权页用它计算 postMessage targetOrigin。 */
   openerOrigin?: string
 }
 
@@ -198,7 +198,7 @@ function isRecordValue(value: unknown): value is Record<string, unknown> {
 function normalizePluginPlatformName(value: unknown): PluginPlatform | null {
   if (typeof value !== "string") return null
   const text = value.trim().toUpperCase()
-  return text === "LUOGU" || text === "QOJ" ? (text as PluginPlatform) : null
+  return text === "LUOGU" || text === "QOJ" || text === "ATCODER" ? (text as PluginPlatform) : null
 }
 
 /**
@@ -648,7 +648,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
   // 初始状态：有本地 token 就显示已连接（不联网校验）
   const platformHint = snapshot.platform
   if (!platformHint) {
-    for (const platform of ["LUOGU", "QOJ"] as const) {
+    for (const platform of ["LUOGU", "QOJ", "ATCODER"] as const) {
       const stored = flow.token(platform)
       if (stored) {
         snapshot = {

@@ -24,7 +24,12 @@
           class="chart-col"
           data-testid="report-series-point"
         >
-          <span class="chart-value">{{ point.submits }}</span>
+          <span
+            class="chart-value"
+            :class="{ 'chart-value--wide': String(point.submits).length > 3 }"
+          >
+            {{ point.submits }}
+          </span>
           <div class="chart-track">
             <span
               v-if="point.submits > 0"
@@ -35,7 +40,16 @@
               aria-hidden="true"
             ></span>
           </div>
-          <span class="chart-label" :title="point.date">{{ labelOf(index) }}</span>
+          <span class="chart-label chart-label--screen" :title="point.date">{{
+            labelOf(index)
+          }}</span>
+          <span
+            v-if="isDense"
+            class="chart-label chart-label--print"
+            :title="point.date"
+            aria-hidden="true"
+            >{{ printLabelOf(index) }}</span
+          >
         </div>
       </div>
     </div>
@@ -75,6 +89,7 @@ const detailOpen = ref(false)
 const maxSubmits = computed(() => Math.max(1, ...props.series.map((point) => point.submits)))
 const axisMid = computed(() => Math.ceil(maxSubmits.value / 2))
 const chartLabel = computed(() => props.title || "每日活跃趋势")
+const isDense = computed(() => props.series.length > 10)
 
 const barHeight = (submits: number): string => {
   if (!Number.isFinite(submits) || submits <= 0) return "0%"
@@ -88,6 +103,28 @@ const labelOf = (index: number): string => {
     return props.series[index]?.date.slice(5) ?? ""
   }
   return ""
+}
+
+/**
+ * 打印标签节流：密排时只保留间隔足够的日期（首尾必显），由全局打印样式切换显示；
+ * 屏幕仍用上面的隔日标签。间隔随列数放宽，尾标签与前一个锚点至少隔两列。
+ */
+const printLabelAnchors = computed<Set<number>>(() => {
+  const total = props.series.length
+  const anchors = new Set<number>()
+  if (total === 0 || total <= 10) return anchors
+  anchors.add(0)
+  anchors.add(total - 1)
+  const step = total >= 25 ? 5 : total >= 19 ? 4 : 3
+  for (let index = step; index < total - 1; index += step) {
+    if (total - 1 - index >= 2) anchors.add(index)
+  }
+  return anchors
+})
+
+const printLabelOf = (index: number): string => {
+  if (!isDense.value || !printLabelAnchors.value.has(index)) return ""
+  return props.series[index]?.date.slice(5) ?? ""
 }
 
 const tableColumns: TableColumn[] = [
@@ -127,6 +164,9 @@ const rowKey = (row: Record<string, unknown>): string => String(row.date ?? "")
 }
 @media screen {
   .series-table--collapsed {
+    display: none;
+  }
+  .chart-label--print {
     display: none;
   }
 }

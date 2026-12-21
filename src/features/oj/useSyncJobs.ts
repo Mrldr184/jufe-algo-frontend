@@ -170,9 +170,13 @@ export const useSyncJobs = (options: { maxPolls?: number } = {}) => {
     await tick(intervalMs)
   }
 
-  /** 换筛选：重置到第 1 页 */
+  /** 换筛选：重置到第 1 页；undefined 的字段从 query 移除（清空用户/状态筛选时不残留旧值） */
   const applyQuery = async (next: Partial<SyncJobsQuery>): Promise<void> => {
-    query.value = { ...query.value, ...next }
+    const merged: SyncJobsQuery = { ...query.value, ...next }
+    for (const key of Object.keys(next) as (keyof SyncJobsQuery)[]) {
+      if (next[key] === undefined) delete merged[key]
+    }
+    query.value = merged
     await list.reload()
   }
 

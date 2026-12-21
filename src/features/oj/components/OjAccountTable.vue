@@ -89,7 +89,7 @@
 <script setup lang="ts">
 /**
  * OJ 绑定列表（W3e-01）：6 平台固定成行，未绑定也展示（带说明）。
- * 洛谷/QOJ 标「需插件」；力扣说明仅中国站 + 仅生涯汇总。
+ * 洛谷/QOJ/AtCoder 标「需插件」；力扣说明仅中国站 + 仅生涯汇总。
  */
 import AppButton from "@/shared/ui/AppButton.vue"
 import { platformColorVarOf } from "@/shared/utils/platform"

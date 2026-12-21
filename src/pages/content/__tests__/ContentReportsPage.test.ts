@@ -431,35 +431,98 @@ describe("管理员周报/月报页", () => {
     wrapper.unmount()
   })
 
-  it("成员一览长表：25 行常驻 DOM，屏幕默认折叠第 21 行起，可展开全量并收起", async () => {
+  it("周报榜单夹具：成员一览只渲染服务端给出的前 10 行；零活跃成员列学号/行政班/最近一次提交，空学号显示「—」", async () => {
     serveReports()
     const router = await buildRouter()
     const wrapper = mountPage(router)
     await waitForReport(wrapper, "周报 · 2026-12-14")
-    const members = sectionCards(wrapper).find((card) => card.text().includes("成员一览"))
+    const cards = sectionCards(wrapper)
+
+    const members = cards.find((card) => card.text().includes("成员一览"))
     expect(members, "未找到成员一览卡").toBeTruthy()
+    const memberRows = members!.findAll('[data-testid="data-row"]')
+    expect(memberRows).toHaveLength(10)
+    expect(memberRows[0]!.text()).toContain("成员 01")
+    expect(memberRows[9]!.text()).toContain("成员 10")
+    expect(members!.text()).not.toContain("成员 11")
+    // 不超过 20 行不出现展开/收起入口（不再宣称周报全量列名单）
+    expect(members!.find('[data-testid="report-table-toggle"]').exists()).toBe(false)
+
+    const inactive = cards.find((card) => card.text().includes("零活跃成员"))
+    expect(inactive, "未找到零活跃成员卡").toBeTruthy()
+    expect(inactive!.findAll('[data-testid="data-header"]').map((node) => node.text())).toEqual([
+      "学号",
+      "行政班",
+      "最近一次提交",
+    ])
+    const inactiveRows = inactive!.findAll('[data-testid="data-row"]')
+    expect(inactiveRows).toHaveLength(2)
+    expect(inactiveRows[0]!.text()).toContain("2026120001")
+    expect(inactiveRows[0]!.text()).toContain("2026-12-10 20:15:00")
+    expect(inactiveRows[1]!.text()).toContain("—")
+    expect(inactiveRows[1]!.text()).toContain("软件工程 2402 班")
+    expect(inactive!.text()).not.toContain("成员 01")
+    wrapper.unmount()
+  })
+
+  it("通用长表：超过 20 行时全量行常驻 DOM，屏幕默认折叠第 21 行起，可展开并收起", async () => {
+    const longRows = Array.from({ length: 25 }, (_, index) => ({
+      cells: [
+        String(index + 1),
+        "长表项目 " + String(index + 1).padStart(2, "0"),
+        index === 1 ? null : "+" + String(index),
+      ],
+    }))
+    serveReports({
+      make: (call) => {
+        const report = buildPeriodReport(
+          call.period === "MONTH" ? "MONTH" : "WEEK",
+          call.anchor ?? undefined,
+        )
+        report.sections.push({
+          key: "future_long_table",
+          title: "自定义长表",
+          kind: "TABLE",
+          status: "OK",
+          note: null,
+          comment: "通用长表点评。",
+          columns: [
+            { key: "rank", label: "序号", align: "RIGHT" },
+            { key: "name", label: "项目", align: "LEFT" },
+            { key: "change", label: "变化", align: "RIGHT" },
+          ],
+          rows: longRows,
+        })
+        return HttpResponse.json(report)
+      },
+    })
+    const router = await buildRouter()
+    const wrapper = mountPage(router)
+    await waitForReport(wrapper, "周报 · 2026-12-14")
+    const longTable = sectionCards(wrapper).find((card) => card.text().includes("自定义长表"))
+    expect(longTable, "未找到长表卡").toBeTruthy()
     const hiddenRows = () =>
-      members!
+      longTable!
         .findAll('[data-testid="data-row"]')
         .filter((row) => row.classes("report-row--after-preview"))
-    expect(members!.findAll('[data-testid="data-row"]')).toHaveLength(25)
+    expect(longTable!.findAll('[data-testid="data-row"]')).toHaveLength(25)
     expect(hiddenRows()).toHaveLength(5)
-    expect(members!.text()).toContain("成员 01")
-    expect(members!.text()).toContain("成员 25")
-    const toggle = members!.get('[data-testid="report-table-toggle"]')
+    expect(longTable!.text()).toContain("长表项目 01")
+    expect(longTable!.text()).toContain("长表项目 25")
+    const toggle = longTable!.get('[data-testid="report-table-toggle"]')
     expect(toggle.attributes("aria-expanded")).toBe("false")
     expect(toggle.text()).toContain("展开全部（25 行）")
     await toggle.trigger("click")
-    const rows = members!.findAll('[data-testid="data-row"]')
+    const rows = longTable!.findAll('[data-testid="data-row"]')
     expect(rows).toHaveLength(25)
     expect(hiddenRows()).toHaveLength(0)
-    expect(rows[0]!.text()).toContain("成员 01")
-    expect(rows[24]!.text()).toContain("成员 25")
-    expect(members!.get('[data-testid="report-table-toggle"]').attributes("aria-expanded")).toBe(
+    expect(rows[0]!.text()).toContain("长表项目 01")
+    expect(rows[24]!.text()).toContain("长表项目 25")
+    expect(longTable!.get('[data-testid="report-table-toggle"]').attributes("aria-expanded")).toBe(
       "true",
     )
-    await members!.get('[data-testid="report-table-toggle"]').trigger("click")
-    expect(members!.findAll('[data-testid="data-row"]')).toHaveLength(25)
+    await longTable!.get('[data-testid="report-table-toggle"]').trigger("click")
+    expect(longTable!.findAll('[data-testid="data-row"]')).toHaveLength(25)
     expect(hiddenRows()).toHaveLength(5)
     wrapper.unmount()
   })

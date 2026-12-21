@@ -9,6 +9,14 @@ export { default as SystemConfigTable } from "./components/SystemConfigTable.vue
 export { default as SystemConfigEditorDrawer } from "./components/SystemConfigEditorDrawer.vue"
 export { default as ReportSectionCard } from "./components/report/ReportSectionCard.vue"
 export { useOperationLogs, emptyOperationLogFilters } from "./useOperationLogs"
+export {
+  AUDIT_TARGET_TYPE_OPTIONS,
+  actionLabel,
+  detailKeyLabel,
+  targetText,
+  targetTitle,
+  targetTypeText,
+} from "./format"
 export { useSystemConfigs } from "./useSystemConfigs"
 export { usePeriodReport } from "./usePeriodReport"
 export { isKnownSystemConfigKey, TEACHER_INVITE_KEY } from "./configValue"

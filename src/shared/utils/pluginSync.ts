@@ -25,32 +25,35 @@ export const PLUGIN_CLIENT_KIND = "userscript"
 export const PLUGIN_USERSCRIPT_URL = "/userscript/jufe-algo-sync.user.js"
 
 /** 当前支持的平台（与后端 platform 枚举一致，注意大小写） */
-export const PLUGIN_PLATFORMS = ["LuoGu", "QOJ"] as const
+export const PLUGIN_PLATFORMS = ["LuoGu", "QOJ", "AtCoder"] as const
 export type PluginPlatform = (typeof PLUGIN_PLATFORMS)[number]
 
 /** 平台中文展示名 */
 export const PLUGIN_PLATFORM_LABELS: Record<PluginPlatform, string> = {
   LuoGu: "洛谷",
   QOJ: "QOJ",
+  AtCoder: "AtCoder",
 }
 
 /**
- * 授权页回传消息的 opener 白名单：只有脚本实际运行的洛谷 / QOJ 域。
+ * 授权页回传消息的 opener 白名单：只有脚本实际运行的洛谷 / QOJ / AtCoder 域。
  *
  * 背景（F6 修 P0）：postMessage 的 targetOrigin 必须是**接收方（opener）**的 origin，
- * 不能是本站 origin（本站与洛谷/QOJ 跨域，传错会被浏览器静默丢弃，授权码永远回不去）。
+ * 不能是本站 origin（本站与洛谷/QOJ/AtCoder 跨域，传错会被浏览器静默丢弃，授权码永远回不去）。
  * 白名单只放这三个精确 origin，任何其它来源都不作为 targetOrigin。
  */
 export const PLUGIN_OPENER_ORIGIN_WHITELIST = [
   "https://www.luogu.com.cn",
   "https://luogu.com.cn",
   "https://qoj.ac",
+  "https://atcoder.jp",
 ] as const
 
 /** 平台 → opener origin 候选：query.origin 与 document.referrer 都不可用时逐个 postMessage（不匹配的自然丢弃）。 */
 export const PLUGIN_OPENER_ORIGIN_CANDIDATES: Record<PluginPlatform, readonly string[]> = {
   LuoGu: ["https://www.luogu.com.cn", "https://luogu.com.cn"],
   QOJ: ["https://qoj.ac"],
+  AtCoder: ["https://atcoder.jp"],
 }
 
 /** 归一化 origin（scheme://host[:port]）；非法 / 空值返回 ""。 */
@@ -123,7 +126,7 @@ export const PLUGIN_ERROR_CODES = {
 
 /** 授权页风险说明（与公告 / 脚本文案保持一致） */
 export const PLUGIN_RISK_POINTS = [
-  "只读取你在洛谷 / QOJ 的本人提交记录（题目、时间、语言、判题结果），不读取题解或代码内容。",
+  "只读取你在洛谷 / QOJ / AtCoder 的本人提交记录（题目、时间、语言、判题结果），不读取题解或代码内容。",
   "只使用你当前浏览器的登录态，插件不会获取、保存或上传你的账号密码。",
   "授权按设备记录，可随时在「修改个人资料 → 浏览器同步插件」里撤销。",
 ] as const
@@ -132,7 +135,7 @@ export const PLUGIN_RISK_POINTS = [
 export const PLUGIN_INSTALL_STEPS = [
   "安装 Tampermonkey（油猴）浏览器扩展。",
   "点「安装 / 更新油猴脚本」链接安装脚本，并确认脚本已启用。",
-  "打开洛谷 / QOJ 页面，点插件悬浮窗的「连接」，在弹窗里确认授权。",
+  "打开洛谷 / QOJ / AtCoder 页面，点插件悬浮窗的「连接」，在弹窗里确认授权。",
 ] as const
 
 /** 授权页 query（兼容 vue-router 的 Record 与 URLSearchParams，便于单测） */
@@ -222,14 +225,19 @@ const STATE_MAX_LENGTH = 256
 const BASE64URL_43_PATTERN = /^[A-Za-z0-9_-]{43}$/
 const LUOGU_UID_PATTERN = /^[1-9][0-9]{0,18}$/
 const QOJ_USERNAME_PATTERN = /^[A-Za-z0-9_]{1,64}$/
+const ATCODER_USERNAME_PATTERN = /^[A-Za-z0-9_]{1,64}$/
 
 /** 与后端 validatePluginState 一致：只校验长度 16~256 */
 const isValidState = (value: string): boolean =>
   value.length >= STATE_MIN_LENGTH && value.length <= STATE_MAX_LENGTH
 
-/** 与后端 validatePluginOjUID 一致：洛谷纯数字 UID，QOJ 字母数字下划线 */
+/** 与后端 validatePluginOjUID 一致：洛谷纯数字 UID，QOJ/AtCoder 字母数字下划线 */
 const isValidOjUid = (platform: PluginPlatform, value: string): boolean =>
-  platform === "LuoGu" ? LUOGU_UID_PATTERN.test(value) : QOJ_USERNAME_PATTERN.test(value)
+  platform === "LuoGu"
+    ? LUOGU_UID_PATTERN.test(value)
+    : platform === "AtCoder"
+      ? ATCODER_USERNAME_PATTERN.test(value)
+      : QOJ_USERNAME_PATTERN.test(value)
 
 /** 读取 query 单个值：数组取第一个，null/undefined 归一为空串，统一 trim */
 const readQueryValue = (query: PluginAuthorizeQuery, key: string): string => {
@@ -295,7 +303,7 @@ export const parsePluginAuthorizeQuery = (
     return parseFailure(
       state,
       PLUGIN_ERROR_CODES.invalidPlatform,
-      "授权请求的平台不受支持（仅支持洛谷 / QOJ），请更新插件后重试。",
+      "授权请求的平台不受支持（仅支持洛谷 / QOJ / AtCoder），请更新插件后重试。",
     )
   }
 
@@ -304,7 +312,7 @@ export const parsePluginAuthorizeQuery = (
     return parseFailure(
       state,
       PLUGIN_ERROR_CODES.connectRequired,
-      "授权请求缺少 OJ 账号，请先在「修改个人资料」绑定洛谷 / QOJ 账号后重试。",
+      "授权请求缺少 OJ 账号，请先在「修改个人资料」绑定洛谷 / QOJ / AtCoder 账号后重试。",
     )
   }
   if (!isValidOjUid(platform, ojUid)) {
@@ -313,7 +321,9 @@ export const parsePluginAuthorizeQuery = (
       PLUGIN_ERROR_CODES.invalidOjUid,
       platform === "LuoGu"
         ? "洛谷账号应为数字 UID，请先在「修改个人资料」重新绑定后再授权。"
-        : "QOJ 用户名只能包含字母、数字、下划线，请先在「修改个人资料」重新绑定后再授权。",
+        : platform === "AtCoder"
+          ? "AtCoder 用户名只能包含字母、数字、下划线，请先在「修改个人资料」重新绑定后再授权。"
+          : "QOJ 用户名只能包含字母、数字、下划线，请先在「修改个人资料」重新绑定后再授权。",
     )
   }
 
@@ -406,7 +416,7 @@ export const buildPluginDeniedMessage = (state: string, code: string): PluginDen
 /**
  * 授权页 → 插件（opener）的现网消息类型（W3d-07 / I-172）。
  *
- * 注意方向：JUFE 授权页把消息发给**打开它的洛谷/QOJ 窗口**，targetOrigin 必须是
+ * 注意方向：JUFE 授权页把消息发给**打开它的洛谷/QOJ/AtCoder 窗口**，targetOrigin 必须是
  * 白名单里的 opener origin；用本站 origin 会被浏览器静默丢弃（I-172 的根因）。
  * 插件侧 packages/userscript/src/auth.ts 的 AUTHORIZE_MESSAGE_PKCE / CLAIM 必须逐字一致。
  */
@@ -414,7 +424,7 @@ export const PLUGIN_PKCE_MESSAGE = "jufe-algo:plugin-pkce"
 export const PLUGIN_CLAIM_MESSAGE = "jufe-algo:plugin-claim"
 
 /** 消息里的平台写法（与后端/插件一致，大写）。 */
-export type PluginMessagePlatform = "LUOGU" | "QOJ"
+export type PluginMessagePlatform = "LUOGU" | "QOJ" | "ATCODER"
 
 /** PKCE verifier 交接消息：插件据此完成 POST /api/plugin/tokens 的 PKCE 校验。 */
 export interface PluginPkceMessage {
@@ -433,6 +443,13 @@ export interface PluginClaimMessage {
 }
 
 export type PluginOpenerMessage = PluginPkceMessage | PluginClaimMessage
+
+/** 后端平台枚举（大写）→ 授权页消息平台键；页面内部混用 LUOGU 与 LuoGu 两种写法。 */
+export const pluginMessagePlatform = (platform: string): PluginMessagePlatform => {
+  const key = platform.trim().toUpperCase()
+  if (key === "LUOGU" || key === "ATCODER") return key
+  return "QOJ"
+}
 
 /** 构造 verifier 交接消息（平台统一大写，字段名与插件解析一致）。 */
 export const buildPluginPkceMessage = (
@@ -549,7 +566,7 @@ export interface PluginMessageTarget {
 
 /**
  * 向脚本回传消息。
- * targetOrigin 必须是**接收方**的精确 origin（opener = 洛谷/QOJ 页面，走 PLUGIN_OPENER_ORIGIN_WHITELIST），
+ * targetOrigin 必须是**接收方**的精确 origin（opener = 洛谷/QOJ/AtCoder 页面，走 PLUGIN_OPENER_ORIGIN_WHITELIST），
  * 不能用本站 origin、也不能用 "*"（F6 修 P0 的根因，勿回退）；无 opener / 无可用 origin 时返回 false，
  * 由页面显示「请从插件面板打开」的提示，绝不静默。
  */
@@ -621,7 +638,7 @@ export const postPluginMessagesToOpener = (
 export const resolvePluginOpenerOriginsFromContext = (input: {
   /** location.search（含前导 ?），空串表示没有 query。 */
   search?: string
-  /** document.referrer（授权页由脚本从洛谷/QOJ 打开，通常带来源页）。 */
+  /** document.referrer（授权页由脚本从洛谷/QOJ/AtCoder 打开，通常带来源页）。 */
   referrer?: string
   /** 平台（接受 LUOGU/QOJ/LuoGu 大小写）。 */
   platform: string

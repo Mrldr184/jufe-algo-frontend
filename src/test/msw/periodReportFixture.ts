@@ -1,6 +1,7 @@
 /**
  * 周期报告测试夹具：覆盖设计里的 33 个 section（WEEK 32 / MONTH 33）、4 种 kind、EMPTY、
- * null/0 值、长标签和超过 20 行的成员表。字段形状严格来自 PeriodReport 契约；
+ * null/0 值与长标签。字段形状严格来自 PeriodReport 契约；members 只列上榜前 10（保留姓名），
+ * inactive_members 只列前 10 零活跃成员（学号/行政班/最近一次提交，学号可空、不出现姓名）。
  * comment 逐字取自 2026-12-20 文案矩阵（§3 判例 / §1.5 全空库），前端不改写。
  */
 import {
@@ -323,23 +324,37 @@ const membersSection = (): ReportTableColumn[] => [
   { key: "rank_change", label: "名次变化", align: "RIGHT" },
 ]
 
+/** 榜单只列上榜前 10：保留姓名与数据列，不做全量名册。 */
 const memberRowsFor = (): ReportTableRow[] =>
-  Array.from({ length: 25 }, (_, index) => {
-    const rank = index < 23 ? String(index + 1) : null
-    return {
-      cells: [
-        rank,
-        `成员 ${String(index + 1).padStart(2, "0")}`,
-        index % 4 === 0 ? null : "计算机科学与技术 2401 班",
-        String(80 - index),
-        String(30 - (index % 15)),
-        String(24 - (index % 12)),
-        String(7 - (index % 5)),
-        index === 0 ? null : String(index + 2),
-        index === 0 ? "新上榜" : `+${1 + (index % 3)}`,
-      ],
-    }
-  })
+  Array.from({ length: 10 }, (_, index) => ({
+    cells: [
+      String(index + 1),
+      `成员 ${String(index + 1).padStart(2, "0")}`,
+      index % 4 === 0 ? null : "计算机科学与技术 2401 班",
+      String(80 - index),
+      String(30 - (index % 15)),
+      String(24 - (index % 12)),
+      String(7 - (index % 5)),
+      index === 0 ? null : String(index + 1),
+      index === 0 ? "新上榜" : `+${1 + (index % 3)}`,
+    ],
+  }))
+
+const inactiveColumns = (): ReportTableColumn[] => [
+  { key: "student_id", label: "学号", align: "LEFT" },
+  { key: "admin_class", label: "行政班", align: "LEFT" },
+  { key: "last_submit", label: "最近一次提交", align: "RIGHT" },
+]
+
+/** 零活跃名单只列学号/行政班/最近一次提交；未绑定学号为空，展示时落成「—」。 */
+const inactiveRows = (): ReportTableRow[] => [
+  {
+    cells: ["2026120001", "计算机科学与技术 2401 班", "2026-12-10 20:15:00"],
+  },
+  {
+    cells: [null, "软件工程 2402 班", "2026-11-28 09:30:00"],
+  },
+]
 
 const buildSection = (
   def: SectionDef,
@@ -388,6 +403,15 @@ const buildSection = (
       comment,
       columns: membersSection(),
       rows: memberRowsFor(),
+    }
+  }
+  if (def.key === "inactive_members") {
+    return {
+      ...base,
+      status: "OK",
+      comment,
+      columns: inactiveColumns(),
+      rows: inactiveRows(),
     }
   }
   return {

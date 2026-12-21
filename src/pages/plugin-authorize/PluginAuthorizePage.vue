@@ -92,7 +92,7 @@
  * 成功后显示「已生效」；领取码/授权链接收进「插件没反应？手动兜底」。
  * 只有非弹窗、拿不到 opener 或超时未领取，才默认展开手动兜底卡。
  *
- * 平台预选：脚本 window.open 本页时会带 ?platform=LUOGU|QOJ（packages/userscript/src/auth.ts
+ * 平台预选：脚本 window.open 本页时会带 ?platform=LUOGU|QOJ|ATCODER（packages/userscript/src/auth.ts
  * buildAuthorizeUrl）。本页把它交给授权面板预选，避免 QOJ 用户忘了切平台、插件按
  * platform_mismatch 丢弃回传消息。参数缺失/非法按 null 处理，界面回到原来的默认值。
  */
@@ -116,12 +116,12 @@ const crumbs = [{ label: "插件授权" }]
 
 /**
  * 授权页 URL 里的平台参数（插件 window.open 时带入）。
- * 只认洛谷 / QOJ（大小写不敏感，query 数组取第一个）；其余一律 null —— 页面不因坏参数报错。
+ * 只认洛谷 / QOJ / AtCoder（大小写不敏感，query 数组取第一个）；其余一律 null —— 页面不因坏参数报错。
  */
 const authorizePlatformFromQuery = (value: unknown): PluginPlatform | null => {
   const raw = Array.isArray(value) ? value[0] : value
   const text = typeof raw === "string" ? raw.trim().toUpperCase() : ""
-  return text === "LUOGU" || text === "QOJ" ? text : null
+  return text === "LUOGU" || text === "QOJ" || text === "ATCODER" ? text : null
 }
 
 const route = useRoute()

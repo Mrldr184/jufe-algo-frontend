@@ -9,7 +9,7 @@
 //   node packages/userscript/build.mjs --check      → 构建到临时文件 + 断言，不碰 public、不留产物
 //
 // 为什么默认不写 public：
-//   public/userscript/ 是已发布产物（当前 0.4.2）；默认构建留在 packages/userscript/dist/，
+//   public/userscript/ 是已发布产物（当前 0.4.3）；默认构建留在 packages/userscript/dist/，
 //   只有显式 --release 才覆盖 public 产物，避免本地构建误发布。
 //
 // 版本与 API 基址的单一配置源是 packages/userscript/package.json：
@@ -120,16 +120,18 @@ const banner = [
   "// @name:en      JUFE Algo Sync Plugin",
   "// @namespace    " + apiOrigin,
   "// @version      " + version,
-  "// @description  在当前洛谷或 QOJ 登录态下手动同步提交记录到 JUFE Algo",
+  "// @description  在当前洛谷、QOJ 或 AtCoder 登录态下手动同步提交记录到 JUFE Algo",
   "// @match        https://www.luogu.com.cn/*",
   "// @match        https://luogu.com.cn/*",
   "// @match        https://qoj.ac/*",
+  "// @match        https://atcoder.jp/*",
   "// @noframes",
   "// @updateURL    " + apiOrigin + "/userscript/jufe-algo-sync.meta.js",
   "// @downloadURL  " + apiOrigin + "/userscript/jufe-algo-sync.user.js",
   "// @connect      " + apiHost,
   "// @connect      www.luogu.com.cn",
   "// @connect      qoj.ac",
+  "// @connect      atcoder.jp",
   "// @grant        GM_getValue",
   "// @grant        GM_setValue",
   "// @grant        GM_deleteValue",
@@ -186,6 +188,10 @@ const checks = [
   ["含授权页 PKCE 消息类型", output.includes("jufe-algo:plugin-pkce")],
   ["含授权页领取码消息类型", output.includes("jufe-algo:plugin-claim")],
   ["含注入的 API 基址", output.includes(apiOrigin)],
+  [
+    "覆盖 AtCoder 页面",
+    output.includes("https://atcoder.jp/*") && output.includes("// @connect      atcoder.jp"),
+  ],
   ["无 localStorage 读写", !/localStorage\s*\.\s*(?:get|set|remove)Item/.test(output)],
   ["无 document.cookie 写入", !/document\s*\.\s*cookie\s*=/.test(output)],
 ]

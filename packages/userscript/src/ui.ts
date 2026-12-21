@@ -40,7 +40,7 @@ export interface SyncPanelView {
   authorized: boolean
   /** 已连接时的过期时间（ISO，可选展示）。 */
   expiresAt?: string
-  /** 当前平台展示名（洛谷 / QOJ）。 */
+  /** 当前平台展示名（洛谷 / QOJ / AtCoder）。 */
   platformLabel?: string
   /** 上次成功同步时间（epoch ms）；无记录时面板隐藏「上次同步」行。 */
   lastSuccessAt?: number

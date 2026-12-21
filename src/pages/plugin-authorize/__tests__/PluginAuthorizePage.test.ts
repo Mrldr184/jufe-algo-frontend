@@ -89,6 +89,30 @@ describe("插件授权页（W3e-02）", () => {
     wrapper.unmount()
   })
 
+  it("插件带 platform=ATCODER 打开：选中 AtCoder，发起授权时提交 ATCODER", async () => {
+    routeState.query = { platform: "ATCODER" }
+    let platformSent = ""
+    server.use(
+      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
+      http.post("/api/plugin-authorizations", async ({ request }) => {
+        const body = (await request.json()) as { platform?: string }
+        platformSent = body.platform ?? ""
+        return HttpResponse.json(PLUGIN_GRANT, { status: 201 })
+      }),
+    )
+    const wrapper = mountPage()
+    const select = (await waitForSelector('[data-testid="auth-platform"]')) as HTMLSelectElement
+    expect(select.value).toBe("ATCODER")
+    const options = [...select.options].map((option) => option.value)
+    expect(options).toEqual(expect.arrayContaining(["LUOGU", "QOJ", "ATCODER"]))
+    expect(document.querySelector('[data-testid="auth-platform-preselected"]')).toBeTruthy()
+    const hint = await waitForSelector('[data-testid="auth-platform-hint"]')
+    expect(hint.textContent ?? "").toContain("AtCoder")
+    await clickAuthCreate()
+    await vi.waitFor(() => expect(platformSent).toBe("ATCODER"))
+    wrapper.unmount()
+  })
+
   it("没有 platform 参数或参数非法：维持默认洛谷，不出现预选提示", async () => {
     for (const query of [{}, { platform: "CODEFORCES" }, { platform: "" }]) {
       routeState.query = query

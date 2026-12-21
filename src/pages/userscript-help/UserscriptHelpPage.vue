@@ -3,8 +3,8 @@
     <PageHeader :crumbs="crumbs" />
 
     <p class="lede" data-testid="userscript-scope">
-      只有<strong>洛谷</strong>和<strong>QOJ</strong>的提交记录需要插件同步；其他 OJ
-      绑定账号后由平台自动抓取，不用装插件。
+      只有<strong>洛谷</strong>、<strong>QOJ</strong>和<strong>AtCoder</strong>的提交记录需要插件同步；其他
+      OJ 绑定账号后由平台自动抓取，不用装插件。
     </p>
 
     <section class="card" data-testid="userscript-steps">
@@ -61,7 +61,7 @@
                 </AppButton>
               </div>
               <p>
-                脚本只在洛谷、QOJ
+                脚本只在洛谷、QOJ、AtCoder
                 页面运行；在其他页面（包括本站）篡改猴显示「此脚本还未被执行」是正常的。
               </p>
               <p>没弹出安装页？先确认篡改猴扩展已启用，再点一次。</p>
@@ -71,18 +71,18 @@
           <li class="step" data-testid="userscript-step-3">
             <span class="no" aria-hidden="true">3</span>
             <div class="step-body">
-              <h3>去洛谷 / QOJ 授权并同步</h3>
-              <p>打开并登录洛谷官网（或 QOJ），然后按顺序做四件事：</p>
+              <h3>去洛谷 / QOJ / AtCoder 授权并同步</h3>
+              <p>打开并登录洛谷官网（或 QOJ、AtCoder），然后按顺序做四件事：</p>
               <ol class="substeps">
                 <li>页面右侧有一个「JUFE 同步」小胶囊，先点它展开同步面板。</li>
                 <li>点面板里的「连接 JUFE Algo」，会弹出授权页。</li>
                 <li>
-                  在授权页确认「平台」选的是你正在用的洛谷 / QOJ（不是就切换），点「发起授权」，
-                  等页面显示「已生效」。
+                  在授权页确认「平台」选的是你正在用的洛谷 / QOJ /
+                  AtCoder（不是就切换），点「发起授权」， 等页面显示「已生效」。
                 </li>
                 <li>回到 OJ 页面：插件会自动开始同步，不用点任何按钮，等面板显示同步完成即可。</li>
               </ol>
-              <p>授权成功后这个平台会自动记为已绑定；以后打开这两个 OJ 也会自动同步。</p>
+              <p>授权成功后这个平台会自动记为已绑定；以后打开这些 OJ 也会自动同步。</p>
             </div>
           </li>
         </ol>
@@ -108,7 +108,10 @@
         </button>
         <div id="userscript-faq-body" class="fold-b">
           <ul class="faq">
-            <li><strong>提示授权已过期</strong>：回到洛谷 / QOJ 页面，在右侧面板重新连接一次。</li>
+            <li>
+              <strong>提示授权已过期</strong>：回到洛谷 / QOJ / AtCoder
+              页面，在右侧面板重新连接一次。
+            </li>
             <li><strong>提示脚本需要更新</strong>：回到第 2 步重新安装一次，覆盖安装即可。</li>
             <li><strong>提示操作太频繁</strong>：等几分钟再试，别连续点授权。</li>
           </ul>

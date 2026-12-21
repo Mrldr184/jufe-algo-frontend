@@ -193,8 +193,8 @@ export function createTokenStore(store: KeyValueStore, apiOrigin: string): Token
     save: (platform, token) => store.set(key(platform), token),
     clear: (platform) => store.remove(key(platform)),
     clearAll: () => {
-      store.remove(key("LUOGU"))
-      store.remove(key("QOJ"))
+      // 每个平台各自一个键：清理全部时逐个删除，不能漏掉 ATCODER，也不动无关键。
+      for (const platform of ["LUOGU", "QOJ", "ATCODER"] as const) store.remove(key(platform))
     },
   }
 }
