@@ -4,13 +4,13 @@
 
 ## 版本与最低支持
 
-| 项                     | 值                                                           | 说明                                                                           |
-| ---------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| 当前脚本版本           | `0.4.3`（`package.json` 的 `version`，单一配置源）           | banner 的 `@version` 与 `client_version` 同源                                  |
-| 插件协议版本           | `1`（`X-Plugin-Protocol-Version`）                           | 服务端版本闸门不匹配时返回 426/兼容                                            |
-| **最低支持的脚本版本** | **`0.2.0`**                                                  | 更低版本只对接旧 GET 端点，**新协议下无法授权**；升级提示由 426 与面板文案兜底 |
-| 支持的平台             | 洛谷（`www.luogu.com.cn` / `luogu.com.cn`）、QOJ（`qoj.ac`）、AtCoder（`atcoder.jp`） | `@match`、`@connect` 与 `src/ojpages.ts` 的 `OJ_ORIGINS` 白名单一致；平台枚举为 `LUOGU` / `QOJ` / `ATCODER` |
-| 每次同步硬上限（服务端下发） | 洛谷 500 页 / 10000 条、每页 ≤20；QOJ 200 页 / 20000 条、每页 ≤100；AtCoder 2000 页 / 200000 条、每页 ≤100 | 超出上限直接报错，不静默截断 |
+| 项                           | 值                                                                                                         | 说明                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 当前脚本版本                 | `0.4.3`（`package.json` 的 `version`，单一配置源）                                                         | banner 的 `@version` 与 `client_version` 同源                                                               |
+| 插件协议版本                 | `1`（`X-Plugin-Protocol-Version`）                                                                         | 服务端版本闸门不匹配时返回 426/兼容                                                                         |
+| **最低支持的脚本版本**       | **`0.2.0`**                                                                                                | 更低版本只对接旧 GET 端点，**新协议下无法授权**；升级提示由 426 与面板文案兜底                              |
+| 支持的平台                   | 洛谷（`www.luogu.com.cn` / `luogu.com.cn`）、QOJ（`qoj.ac`）、AtCoder（`atcoder.jp`）                      | `@match`、`@connect` 与 `src/ojpages.ts` 的 `OJ_ORIGINS` 白名单一致；平台枚举为 `LUOGU` / `QOJ` / `ATCODER` |
+| 每次同步硬上限（服务端下发） | 洛谷 500 页 / 10000 条、每页 ≤20；QOJ 200 页 / 20000 条、每页 ≤100；AtCoder 2000 页 / 200000 条、每页 ≤100 | 超出上限直接报错，不静默截断                                                                                |
 
 > 默认构建只写 `packages/userscript/dist/`，绝不覆盖 `public/`。只有显式 `--release` 且 `package.json` 版本严格大于公开产物现有 `@version` 才会替换公开产物。
 
@@ -48,23 +48,23 @@
 
 ## 目录
 
-| 文件                    | 作用                                                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `src/protocol.ts`       | 纯 HTTP 客户端：claim / token / sync-sessions / pages / status + 中文错误映射 + digest + `PluginSyncSession.status` 解析 |
-| `src/config.ts`         | 构建期注入的 `DEFAULT_API_ORIGIN` / `USERSCRIPT_VERSION`（build.mjs 的 esbuild define）                                   |
+| 文件                    | 作用                                                                                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/protocol.ts`       | 纯 HTTP 客户端：claim / token / sync-sessions / pages / status + 中文错误映射 + digest + `PluginSyncSession.status` 解析                      |
+| `src/config.ts`         | 构建期注入的 `DEFAULT_API_ORIGIN` / `USERSCRIPT_VERSION`（build.mjs 的 esbuild define）                                                       |
 | `src/gm.ts`             | Tampermonkey 适配：GM 存储（缺失降级内存，**绝不用 localStorage**）、device token 按 `apiOrigin + platform` 分键、`GM_xmlhttpRequest → fetch` |
-| `src/auth.ts`           | 授权流程：PKCE、打开 `/plugin/authorize`、接收授权页 postMessage、claim 轮询、token 落 GM；平台接受 `LUOGU` / `QOJ` / `ATCODER` |
-| `src/ojpages.ts`        | 洛谷 / QOJ / AtCoder 的当前账号识别、页面解析与分页数据源（AtCoder 由历史页 + 分场提交页拼逻辑页） |
-| `src/luoguLanguages.ts` | 洛谷语言数字 ID → 官方展示名（唯一维护点；保留停用语言，未知 ID 回落 `Others`）                                           |
-| `src/sync.ts`           | 同步状态机：start → page → status、断点续传、restart 上限 3、page_delay 节流、暂停 / 取消、终态 `SYNC_SESSION_ENDED`     |
-| `src/ui.ts`             | 进度面板（Shadow DOM）：状态、进度条、主按钮、自动同步间隔（0=关闭 / 30 分钟 ~ 6 小时）、上次成功、失败原因、忘记授权    |
-| `src/autosync.ts`       | 自动同步间隔 / 节流 / 页面生命周期（假时钟可测）：30 分钟复查、隐藏 / 关闭前补一次、同平台 ≥30 分钟、每天 ≤24 次           |
-| `src/index.ts`          | 入口串联：平台识别（`www.luogu.com.cn` / `luogu.com.cn` / `qoj.ac` / `atcoder.jp`）、GM 装配、自动同步、面板动作、会话终态自愈、message 监听 |
-| `src/update.ts`         | 面板「检查更新」与 `@updateURL` 版本比对                                                                                  |
-| `scripts/simulate.mjs`  | 模拟全链路（不进生产打包）：fake plugin server + 洛谷 / QOJ 页面夹具；覆盖授权、同步、重试、自动同步与节流                   |
-| `scripts/sim-entry.ts`  | 模拟脚本的打包入口（只 re-export 真实模块）                                                                               |
-| `build.mjs`             | esbuild 构建：banner（含三平台 `@match` / `@connect`）+ 单文件 IIFE + 产物断言 + 版本闸门                                   |
-| `package.json`          | `version` 与 `userscript.apiOrigin` 是**单一配置源**                                                                      |
+| `src/auth.ts`           | 授权流程：PKCE、打开 `/plugin/authorize`、接收授权页 postMessage、claim 轮询、token 落 GM；平台接受 `LUOGU` / `QOJ` / `ATCODER`               |
+| `src/ojpages.ts`        | 洛谷 / QOJ / AtCoder 的当前账号识别、页面解析与分页数据源（AtCoder 由历史页 + 分场提交页拼逻辑页）                                            |
+| `src/luoguLanguages.ts` | 洛谷语言数字 ID → 官方展示名（唯一维护点；保留停用语言，未知 ID 回落 `Others`）                                                               |
+| `src/sync.ts`           | 同步状态机：start → page → status、断点续传、restart 上限 3、page_delay 节流、暂停 / 取消、终态 `SYNC_SESSION_ENDED`                          |
+| `src/ui.ts`             | 进度面板（Shadow DOM）：状态、进度条、主按钮、自动同步间隔（0=关闭 / 30 分钟 ~ 6 小时）、上次成功、失败原因、忘记授权                         |
+| `src/autosync.ts`       | 自动同步间隔 / 节流 / 页面生命周期（假时钟可测）：30 分钟复查、隐藏 / 关闭前补一次、同平台 ≥30 分钟、每天 ≤24 次                              |
+| `src/index.ts`          | 入口串联：平台识别（`www.luogu.com.cn` / `luogu.com.cn` / `qoj.ac` / `atcoder.jp`）、GM 装配、自动同步、面板动作、会话终态自愈、message 监听  |
+| `src/update.ts`         | 面板「检查更新」与 `@updateURL` 版本比对                                                                                                      |
+| `scripts/simulate.mjs`  | 模拟全链路（不进生产打包）：fake plugin server + 洛谷 / QOJ 页面夹具；覆盖授权、同步、重试、自动同步与节流                                    |
+| `scripts/sim-entry.ts`  | 模拟脚本的打包入口（只 re-export 真实模块）                                                                                                   |
+| `build.mjs`             | esbuild 构建：banner（含三平台 `@match` / `@connect`）+ 单文件 IIFE + 产物断言 + 版本闸门                                                     |
+| `package.json`          | `version` 与 `userscript.apiOrigin` 是**单一配置源**                                                                                          |
 
 ## 命令
 
@@ -109,7 +109,7 @@ node packages/userscript/build.mjs --release
 | ------------------- | ------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------ |
 | `claim`             | `POST /api/plugin/claims`                   | 协议版本                            | body `{claim_code}`；200 一次性 `plugin_code`                                              |
 | `exchangeToken`     | `POST /api/plugin/tokens`                   | 协议版本                            | body `{code, code_verifier, client_kind, client_version, risk_version?}`；200 device token |
-| `createSyncSession` | `POST /api/plugin/sync-sessions`            | 协议版本 + `X-Plugin-Token`         | 201 新建 / 200 重放或恢复；返回 `status`、`session_token`（终态为空串）与 `Location`        |
+| `createSyncSession` | `POST /api/plugin/sync-sessions`            | 协议版本 + `X-Plugin-Token`         | 201 新建 / 200 重放或恢复；返回 `status`、`session_token`（终态为空串）与 `Location`       |
 | `submitPage`        | `POST /api/plugin/sync-sessions/{id}/pages` | 协议版本 + `X-Plugin-Session-Token` | 重复页 `duplicated=true`                                                                   |
 | `getSyncSession`    | `GET /api/plugin/sync-sessions/{id}`        | 协议版本 + `X-Plugin-Session-Token` | 完成后可幂等读取                                                                           |
 
