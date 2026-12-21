@@ -299,6 +299,8 @@ describe("会话终态自愈（index.ts / sync.ts / protocol.ts）", () => {
     expect(harness.calls.creates).toHaveLength(1)
     expect(harness.calls.pages).toHaveLength(0)
     expect(harness.runtime.progress().phase).toBe("error")
+    expect(harness.runtime.progress().message).toContain("再点一次同步")
+    expect(harness.runtime.progress().message).toContain("重新授权")
     expect(harness.memory[harness.requestIdKey]).toBeUndefined()
   })
 

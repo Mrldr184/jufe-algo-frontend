@@ -14,6 +14,8 @@ import {
   parseAtCoderHistoryContests,
   parseAtCoderSubmissionsPage,
 } from "../../../../packages/userscript/src/ojpages"
+import { runSync } from "../../../../packages/userscript/src/sync"
+import type { PluginClient } from "../../../../packages/userscript/src/protocol"
 
 const errorCodeOf = (fn: () => unknown): string | undefined => {
   try {
@@ -821,5 +823,218 @@ describe("ojpages：AtCoder 逻辑分页数据源", () => {
       retrySleep: async () => {},
     })
     expect(await errorCodeAsync(loginRedirect.fetchPage(1))).toBe("LOGIN_REQUIRED")
+  })
+})
+
+const resumeFixture = () => {
+  const fetched: string[] = []
+  const history =
+    '<!doctype html><html><head><title>alice - AtCoder</title></head><body><nav class="navbar"><a href="/users/alice">alice</a></nav><table><tbody>' +
+    '<tr><td><a href="/contests/abc001">abc001</a></td></tr>' +
+    '<tr><td><a href="/contests/abc002">abc002</a></td></tr>' +
+    "</tbody></table></body></html>"
+  const responses: Record<string, string> = {
+    "https://atcoder.jp/users/alice/history": history,
+    "https://atcoder.jp/contests/abc001/submissions?f.User=alice": submissionsPage({
+      contest: "abc001",
+      rows: [atCoderRow({ id: "11", contest: "abc001", task: "abc001_a" })],
+      nextPage: 2,
+    }),
+    "https://atcoder.jp/contests/abc001/submissions?f.User=alice&page=2": submissionsPage({
+      contest: "abc001",
+      rows: [atCoderRow({ id: "12", contest: "abc001", task: "abc001_a" })],
+    }),
+    "https://atcoder.jp/contests/abc002/submissions?f.User=alice": submissionsPage({
+      contest: "abc002",
+      rows: [atCoderRow({ id: "21", contest: "abc002", task: "abc002_a" })],
+    }),
+  }
+  const fetcher = vi.fn(async (url: string) => {
+    fetched.push(url)
+    const text = responses[url]
+    if (text === undefined) throw new Error("unexpected AtCoder URL " + url)
+    return { url, status: 200, text }
+  })
+  return { fetched, fetcher }
+}
+
+describe("ojpages：AtCoder 新建 source 从任意逻辑页恢复（断点续传）", () => {
+  it("新 source 直接 fetchPage(2)：同一 contest 多页先顺序重建第 1 页，再返回第 2 页且不重复抓取", async () => {
+    const fixture = resumeFixture()
+    const fresh = createOjPageSource({
+      platform: "ATCODER",
+      account: "alice",
+      origin: "https://atcoder.jp",
+      fetchPage: fixture.fetcher,
+      perPage: 1,
+    })
+    // 恢复时 runSync 先 prefetch(expectedPage=2)：新 source 尚未重建前置页，不跳抓，由 fetchPage 快进。
+    fresh.prefetch?.(2)
+    expect(fixture.fetcher).not.toHaveBeenCalled()
+
+    const page2 = await fresh.fetchPage(2)
+    expect(page2.records.map((record) => record.external_submit_id)).toEqual(["12"])
+    expect(page2.hasNext).toBe(true)
+    expect(fixture.fetched).toEqual([
+      "https://atcoder.jp/users/alice/history",
+      "https://atcoder.jp/contests/abc001/submissions?f.User=alice",
+      "https://atcoder.jp/contests/abc001/submissions?f.User=alice&page=2",
+    ])
+
+    const page3 = await fresh.fetchPage(3)
+    expect(page3.records.map((record) => record.external_submit_id)).toEqual(["21"])
+    expect(page3.hasNext).toBe(false)
+    expect(fixture.fetched).toEqual([
+      "https://atcoder.jp/users/alice/history",
+      "https://atcoder.jp/contests/abc001/submissions?f.User=alice",
+      "https://atcoder.jp/contests/abc001/submissions?f.User=alice&page=2",
+      "https://atcoder.jp/contests/abc002/submissions?f.User=alice",
+    ])
+    // 已重建的第 1 页仍在缓存中，不重新抓取。
+    const page1 = await fresh.fetchPage(1)
+    expect(page1.records.map((record) => record.external_submit_id)).toEqual(["11"])
+    expect(fixture.fetcher).toHaveBeenCalledTimes(4)
+  })
+
+  it("新 source 直接 fetchPage(3)：跨 contest 顺序重建 1..3 页，记录不跳不重", async () => {
+    const fixture = resumeFixture()
+    const fresh = createOjPageSource({
+      platform: "ATCODER",
+      account: "alice",
+      origin: "https://atcoder.jp",
+      fetchPage: fixture.fetcher,
+      perPage: 1,
+    })
+    const page3 = await fresh.fetchPage(3)
+    expect(page3.records.map((record) => record.external_submit_id)).toEqual(["21"])
+    expect(page3.hasNext).toBe(false)
+    expect(fixture.fetched).toEqual([
+      "https://atcoder.jp/users/alice/history",
+      "https://atcoder.jp/contests/abc001/submissions?f.User=alice",
+      "https://atcoder.jp/contests/abc001/submissions?f.User=alice&page=2",
+      "https://atcoder.jp/contests/abc002/submissions?f.User=alice",
+    ])
+    const page2 = await fresh.fetchPage(2)
+    expect(page2.records.map((record) => record.external_submit_id)).toEqual(["12"])
+  })
+
+  it("runSync 暂停后新建 source 续传 expected_page=2：不报 PAGE_UNAVAILABLE，最终 completed 且页序完整", async () => {
+    const fixture = resumeFixture()
+    const submittedPages: number[] = []
+    const submittedIds: string[] = []
+    const client = {
+      baseUrl: "https://example.test",
+      protocolVersion: 1,
+      claim: vi.fn(),
+      exchangeToken: vi.fn(),
+      createSyncSession: vi.fn(async (input: { perPage: number }) => ({
+        session: {
+          session_id: "session-1",
+          session_token: "session-token",
+          expected_page: 1,
+          page_delay_seconds: 0,
+          expires_at: "2099-01-01T00:00:00Z",
+          limits: { max_pages: 2000, max_records: 200000, per_page: input.perPage },
+          status: "ACTIVE",
+        },
+        replayed: false,
+      })),
+      submitPage: vi.fn(
+        async (input: {
+          page: number
+          records: { external_submit_id: string }[]
+          hasNext: boolean
+        }) => {
+          submittedPages.push(input.page)
+          submittedIds.push(...input.records.map((record) => record.external_submit_id))
+          return {
+            page: input.page,
+            accepted: input.records.length,
+            duplicated: false,
+            completed: !input.hasNext,
+            next_expected_page: input.page + 1,
+          }
+        },
+      ),
+      getSyncSession: vi.fn(async () => ({
+        session_id: "session-1",
+        platform: "ATCODER",
+        status: "DONE",
+        pages_received: 3,
+        records_received: 3,
+        expected_page: 4,
+        completed: true,
+        expires_at: "2099-01-01T00:00:00Z",
+        last_error: null,
+      })),
+    } as unknown as PluginClient
+
+    let pause = false
+    const firstSource = createOjPageSource({
+      platform: "ATCODER",
+      account: "alice",
+      origin: "https://atcoder.jp",
+      fetchPage: fixture.fetcher,
+      perPage: 1,
+    })
+    const paused = await runSync({
+      client,
+      token: "device-token",
+      source: firstSource,
+      requestId: "request-atcoder-0001",
+      shouldPause: () => pause,
+      onProgress: (progress) => {
+        if (progress.pagesReceived >= 1) pause = true
+      },
+    })
+    expect(paused.status).toBe("paused")
+    if (paused.status !== "paused") return
+    expect(paused.continuation.expectedPage).toBe(2)
+    expect(submittedPages).toEqual([1])
+
+    // 模拟 startSync 每次新建 source + continuation 从服务端 expected_page=2 续传。
+    const resumedSource = createOjPageSource({
+      platform: "ATCODER",
+      account: "alice",
+      origin: "https://atcoder.jp",
+      fetchPage: fixture.fetcher,
+      perPage: 1,
+    })
+    const resumed = await runSync({
+      client,
+      token: "device-token",
+      source: resumedSource,
+      requestId: "request-atcoder-0001",
+      session: paused.continuation,
+    })
+    expect(resumed.status).toBe("completed")
+    expect(submittedPages).toEqual([1, 2, 3])
+    expect(submittedIds).toEqual(["11", "12", "21"])
+  })
+
+  it("reset 后仍从第 1 页重新开始，并能再次按需重建后续页", async () => {
+    const fixture = resumeFixture()
+    const source = createOjPageSource({
+      platform: "ATCODER",
+      account: "alice",
+      origin: "https://atcoder.jp",
+      fetchPage: fixture.fetcher,
+      perPage: 1,
+    })
+    expect((await source.fetchPage(2)).records.map((record) => record.external_submit_id)).toEqual([
+      "12",
+    ])
+    source.reset?.()
+    fixture.fetched.length = 0
+    expect((await source.fetchPage(1)).records.map((record) => record.external_submit_id)).toEqual([
+      "11",
+    ])
+    expect(fixture.fetched).toEqual([
+      "https://atcoder.jp/users/alice/history",
+      "https://atcoder.jp/contests/abc001/submissions?f.User=alice",
+    ])
+    expect((await source.fetchPage(2)).records.map((record) => record.external_submit_id)).toEqual([
+      "12",
+    ])
   })
 })

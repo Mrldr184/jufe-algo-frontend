@@ -49,6 +49,7 @@ import {
 import {
   SyncRunError,
   createInitialProgress,
+  describeSyncError,
   runSync,
   type SyncContinuation,
   type SyncProgress,
@@ -384,10 +385,13 @@ export async function startUserscript(
     } catch (error) {
       // 401/未授权说明设备会话或旧 request_id 已不可用：清掉持久 request_id，下一轮换新 id。
       if (error instanceof PluginApiError && error.kind === "unauthorized") clearRequestId()
-      const message = error instanceof Error ? error.message : "同步失败，请稍后重试。"
+      // runSync 内部已按 describeSyncError 给出可执行文案；这里不能再用原始 error.message 覆盖它。
+      const info = describeSyncError(error)
       const errorCode =
-        error instanceof SyncRunError || error instanceof PluginApiError ? error.code : undefined
-      progress = { ...progress, phase: "error", message, ...(errorCode ? { errorCode } : {}) }
+        error instanceof SyncRunError || error instanceof PluginApiError
+          ? (error.code ?? info.errorCode)
+          : info.errorCode
+      progress = { ...progress, phase: "error", message: info.message, errorCode }
       continuation = null
     } finally {
       running = false

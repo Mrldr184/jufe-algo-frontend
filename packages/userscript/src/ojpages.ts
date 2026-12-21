@@ -551,10 +551,28 @@ function isQojEmptyRow(row: QojRow): boolean {
   return text === "" || text === "none" || text === "无"
 }
 
-function isQojDataRow(row: QojRow): boolean {
-  if (row.cells.length === 0) return false
-  if (/\/submission\/\d+/i.test(row.rowHtml)) return true
-  return /^#?[1-9]\d*$/.test((row.cells[0]?.text ?? "").replace(/\s+/g, ""))
+/** 行内出现任意提交数据锚点即按数据行处理，不能因为缺字段就静默丢弃。 */
+function hasQojDataAnchor(rowHtml: string): boolean {
+  return /\/submission\/\d+|\/user\/profile\/|\/problem\/\d+|\buoj-username\b|\buoj-score\b|<time\b/i.test(
+    rowHtml,
+  )
+}
+
+/** 只跳过明确的表头、空行（colspan / 全空单元格）与分页行。 */
+function isQojNonDataRow(row: QojRow): boolean {
+  if (row.cells.length === 0) return true
+  if (isQojEmptyRow(row)) return true
+  if (/<th\b/i.test(row.rowHtml)) return true
+  if (hasQojDataAnchor(row.rowHtml)) return false
+  if (/<a\b[^>]*\bhref\s*=\s*["'][^"']*[?&](?:amp;)?page=\d+/i.test(row.rowHtml)) return true
+  if (
+    row.cells.every(
+      (cell) => cell.text.trim() === "" && !/<(?:img|svg|input|button)\b/i.test(cell.html),
+    )
+  ) {
+    return true
+  }
+  return false
 }
 
 const QOJ_LANGUAGE_TOKENS = [
@@ -860,7 +878,8 @@ export function parseQojRecordPage(
     if (options.page === 1) return emptyPage()
     throw layoutChanged()
   }
-  const dataRows = rows.filter((row) => isQojDataRow(row))
+  // 含数据锚点的畸形行必须进入字段校验并抛 LAYOUT_CHANGED，不得被过滤静默少上传。
+  const dataRows = rows.filter((row) => !isQojNonDataRow(row))
   if (dataRows.length === 0) throw layoutChanged()
 
   const header = parseQojHeader(html)
@@ -879,12 +898,6 @@ export function parseQojRecordPage(
       }
     }
     if (submitterIndex < 0 || !submitter) throw layoutChanged()
-    if (!sameQojUsername(submitter, options.expectedUsername)) {
-      throw new OjPageError(
-        "ACCOUNT_MISMATCH",
-        "当前 QOJ 账号与同步账号不一致，已停止同步（不会写入数据）。",
-      )
-    }
     const submitId =
       /\/submission\/(\d+)/i.exec(rowHtml)?.[1] ??
       htmlText(cells[0]?.html ?? "")
@@ -938,6 +951,13 @@ export function parseQojRecordPage(
     const submittedAt = extractQojSubmittedAt(rowHtml, cells, header)
     if (!submittedAt) {
       throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少合法的提交时间，插件已停止解析。")
+    }
+    // 字段齐全后才判账号归属：畸形行优先报结构错误，不把缺字段误报成账号不符。
+    if (!sameQojUsername(submitter, options.expectedUsername)) {
+      throw new OjPageError(
+        "ACCOUNT_MISMATCH",
+        "当前 QOJ 账号与同步账号不一致，已停止同步（不会写入数据）。",
+      )
     }
     if (seen.has(submitId)) {
       throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页出现重复提交号，插件已停止解析。")
@@ -1816,13 +1836,21 @@ function createAtCoderOjPageSource(options: OjPageSourceOptions): PluginPageSour
       .catch(() => undefined)
       .then(async () => {
         assertGeneration(gen)
-        if (page !== pages.size + 1) {
-          throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 同步页序不连续，已停止读取。")
+        // 暂停续传/瞬时错误重试会新建 source 并直接从 expected_page>1 开始：
+        // 顺序重建 1..page 的逻辑页并缓存，不跳过、不重复抓取，再返回目标页。
+        while (pages.size < page) {
+          const nextPage = pages.size + 1
+          const slice = await generateLogicalPage(stateForGen, gen)
+          assertGeneration(gen)
+          pages.set(nextPage, slice)
+          if (slice.records.length === 0 && !slice.hasNext) {
+            // 远端已经没有更多记录：剩余请求页用空页占位，交回执/上层判定，不在这里死循环。
+            while (pages.size < page) {
+              pages.set(pages.size + 1, { records: [], hasNext: false })
+            }
+          }
         }
-        const slice = await generateLogicalPage(stateForGen, gen)
-        assertGeneration(gen)
-        pages.set(page, slice)
-        return slice
+        return pages.get(page)!
       })
     const wrapped = task.then(
       (slice) => {

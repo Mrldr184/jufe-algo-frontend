@@ -1685,10 +1685,23 @@
     const text = cell.text.trim().toLowerCase();
     return text === "" || text === "none" || text === "无";
   }
-  function isQojDataRow(row) {
-    if (row.cells.length === 0) return false;
-    if (/\/submission\/\d+/i.test(row.rowHtml)) return true;
-    return /^#?[1-9]\d*$/.test((row.cells[0]?.text ?? "").replace(/\s+/g, ""));
+  function hasQojDataAnchor(rowHtml) {
+    return /\/submission\/\d+|\/user\/profile\/|\/problem\/\d+|\buoj-username\b|\buoj-score\b|<time\b/i.test(
+      rowHtml
+    );
+  }
+  function isQojNonDataRow(row) {
+    if (row.cells.length === 0) return true;
+    if (isQojEmptyRow(row)) return true;
+    if (/<th\b/i.test(row.rowHtml)) return true;
+    if (hasQojDataAnchor(row.rowHtml)) return false;
+    if (/<a\b[^>]*\bhref\s*=\s*["'][^"']*[?&](?:amp;)?page=\d+/i.test(row.rowHtml)) return true;
+    if (row.cells.every(
+      (cell) => cell.text.trim() === "" && !/<(?:img|svg|input|button)\b/i.test(cell.html)
+    )) {
+      return true;
+    }
+    return false;
   }
   var QOJ_LANGUAGE_TOKENS = [
     "c",
@@ -1946,7 +1959,7 @@
       if (options.page === 1) return emptyPage();
       throw layoutChanged();
     }
-    const dataRows = rows.filter((row) => isQojDataRow(row));
+    const dataRows = rows.filter((row) => !isQojNonDataRow(row));
     if (dataRows.length === 0) throw layoutChanged();
     const header = parseQojHeader(html);
     const records = [];
@@ -1964,12 +1977,6 @@
         }
       }
       if (submitterIndex < 0 || !submitter) throw layoutChanged();
-      if (!sameQojUsername(submitter, options.expectedUsername)) {
-        throw new OjPageError(
-          "ACCOUNT_MISMATCH",
-          "当前 QOJ 账号与同步账号不一致，已停止同步（不会写入数据）。"
-        );
-      }
       const submitId = /\/submission\/(\d+)/i.exec(rowHtml)?.[1] ?? htmlText(cells[0]?.html ?? "").replace(/^#/, "").replace(/\s+/g, "");
       if (!/^[1-9][0-9]*$/.test(submitId)) {
         throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少提交号，插件已停止解析。");
@@ -2017,6 +2024,12 @@
       const submittedAt = extractQojSubmittedAt(rowHtml, cells, header);
       if (!submittedAt) {
         throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少合法的提交时间，插件已停止解析。");
+      }
+      if (!sameQojUsername(submitter, options.expectedUsername)) {
+        throw new OjPageError(
+          "ACCOUNT_MISMATCH",
+          "当前 QOJ 账号与同步账号不一致，已停止同步（不会写入数据）。"
+        );
       }
       if (seen.has(submitId)) {
         throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页出现重复提交号，插件已停止解析。");
@@ -2708,13 +2721,18 @@
       const previous = queue;
       const task = previous.catch(() => void 0).then(async () => {
         assertGeneration(gen);
-        if (page !== pages.size + 1) {
-          throw new OjPageError("PAGE_UNAVAILABLE", "AtCoder 同步页序不连续，已停止读取。");
+        while (pages.size < page) {
+          const nextPage = pages.size + 1;
+          const slice = await generateLogicalPage(stateForGen, gen);
+          assertGeneration(gen);
+          pages.set(nextPage, slice);
+          if (slice.records.length === 0 && !slice.hasNext) {
+            while (pages.size < page) {
+              pages.set(pages.size + 1, { records: [], hasNext: false });
+            }
+          }
         }
-        const slice = await generateLogicalPage(stateForGen, gen);
-        assertGeneration(gen);
-        pages.set(page, slice);
-        return slice;
+        return pages.get(page);
       });
       const wrapped = task.then(
         (slice) => {
@@ -3150,7 +3168,7 @@
     if (error instanceof PluginApiError) {
       if (error.kind === "unauthorized") {
         return {
-          message: "同步凭据已失效：请回到 JUFE Algo 网页重新授权。",
+          message: "同步凭据或会话已失效：请再点一次同步；仍失败请回到网页重新授权。",
           errorCode: error.code ?? "UNAUTHORIZED",
           cooldown: false
         };
@@ -4213,9 +4231,9 @@
         }
       } catch (error) {
         if (error instanceof PluginApiError && error.kind === "unauthorized") clearRequestId();
-        const message = error instanceof Error ? error.message : "同步失败，请稍后重试。";
-        const errorCode = error instanceof SyncRunError || error instanceof PluginApiError ? error.code : void 0;
-        progress = { ...progress, phase: "error", message, ...errorCode ? { errorCode } : {} };
+        const info = describeSyncError(error);
+        const errorCode = error instanceof SyncRunError || error instanceof PluginApiError ? error.code ?? info.errorCode : info.errorCode;
+        progress = { ...progress, phase: "error", message: info.message, errorCode };
         continuation = null;
       } finally {
         running = false;
