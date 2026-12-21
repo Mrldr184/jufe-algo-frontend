@@ -155,6 +155,8 @@ export interface paths {
      * 创建/恢复同步会话
      * @description 公开接口：**不读 Cookie**（security: []）。凭证 = Header `X-Plugin-Token`（device token）。
      *     新建返回 201 + Location；同 request_id 重放或恢复未完成会话返回 200（幂等）。
+     *     命中的已有会话为终态（DONE/TERMINATED）或已过期时，200 只返回该会话当前状态（过期按 TERMINATED）且 session_token 为空串：
+     *     不轮换 token、不续期、不新增运行审计行；客户端应更换 request_id 重新发起。
      *     并发会话存在时按 2 分钟无进展视为 abandoned 后可替换；restart ≤3。
      *     响应给出 expected_page 与 page_delay_seconds，旧协议脚本据此节流。
      */
@@ -182,7 +184,7 @@ export interface paths {
      * @description 公开接口：**不读 Cookie**（security: []）。凭证 = Header `X-Plugin-Session-Token`（30 分钟 TTL）。
      *     校验页大小/顺序/digest 后同事务 ingest + 回执（重复页幂等，返回 duplicate=true）。
      *     只写 ojdata.submissions 一张事实表；三数由视图现算，绝不写任何汇总（《数据从哪里来》）。
-     *     非法页返回 422；超限（洛谷 500 页/10000 条，QOJ 200 页/20000 条）也返回 422。
+     *     非法页返回 422；超限（洛谷 500 页/10000 条，QOJ 200 页/20000 条，AtCoder 2000 页/200000 条）也返回 422。
      */
     post: operations["postPluginSyncSessionPage"]
     delete?: never
@@ -589,7 +591,7 @@ export interface paths {
     put?: never
     /**
      * 绑定 OJ 账号
-     * @description 创建绑定 + sync_states（IDLE；SERVER 平台需服务端可抓，LUOGU/QOJ 为 PLUGIN）。
+     * @description 创建绑定 + sync_states（IDLE；SERVER 平台需服务端可抓，LUOGU/QOJ/ATCODER 为 PLUGIN）。
      *     唯一约束：(user_id, platform) 与 (platform, lower(username))，冲突返回 409。教师角色返回 403。
      */
     post: operations["postOJAccount"]
@@ -2531,32 +2533,39 @@ export interface components {
       risk_version?: string
     }
     /**
-     * @description 支持浏览器插件同步的平台（oj.plugin_authorizations.platform CHECK；洛谷/QOJ 服务端抓取已硬禁用）。
+     * @description 支持浏览器插件同步的平台（oj.plugin_authorizations.platform CHECK；洛谷/QOJ/AtCoder，均不走服务端抓取）。
      * @example LUOGU
      * @enum {string}
      */
-    PluginPlatform: "LUOGU" | "QOJ"
+    PluginPlatform: "LUOGU" | "QOJ" | "ATCODER"
     /** @description 创建/恢复同步会话请求。 */
     PluginSyncSessionCreateRequest: {
       platform: components["schemas"]["PluginPlatform"]
       /** @description 客户端请求 id；同 id 重放返回同一会话（幂等）。 */
       request_id: string
-      /** @description 每页条数（洛谷 ≤20；QOJ ≤100）。 */
+      /** @description 每页条数（洛谷 ≤20；QOJ/AtCoder ≤100）。 */
       per_page: number
       /** @description 远端报告的总条数（服务端据此算 pages=ceil(records/per_page) 并硬校验）。 */
       remote_count: number
     }
-    /** @description 会话硬上限（按平台：洛谷 500 页/10000 条；QOJ 200 页/20000 条）。 */
+    /**
+     * @description 插件同步会话状态（会话表由插件同步作业维护，PG 30min TTL；不进 oj schema 的 CHECK，属运行态）。已过期的 ACTIVE 在创建重放响应中按 TERMINATED 暴露。
+     * @example ACTIVE
+     * @enum {string}
+     */
+    PluginSyncSessionStatus: "ACTIVE" | "DONE" | "TERMINATED"
+    /** @description 会话硬上限（按平台：洛谷 500 页/10000 条；QOJ 200 页/20000 条；AtCoder 2000 页/200000 条）。 */
     PluginSyncLimits: {
       max_pages: number
       max_records: number
       per_page: number
     }
-    /** @description 会话创建/恢复结果。 */
+    /** @description 会话创建/恢复结果。ACTIVE 且本次签发/轮换 token 时 session_token 非空；终态或过期重放时 status 为 DONE/TERMINATED、session_token 为空串且不再续期。 */
     PluginSyncSession: {
       /** Format: uuid */
       session_id: string
-      /** @description 会话 token（仅本次返回；后续分页/状态请求放 X-Plugin-Session-Token）。 */
+      status: components["schemas"]["PluginSyncSessionStatus"]
+      /** @description 会话 token（仅本次签发/轮换时返回；终态或过期重放为空串；后续分页/状态请求放 X-Plugin-Session-Token）。 */
       session_token: string
       expected_page: number
       /** @description 建议的页间延迟（旧脚本据此节流）。 */
@@ -2614,27 +2623,6 @@ export interface components {
       completed: boolean
       next_expected_page?: number
       checkpoint?: string | null
-    }
-    /**
-     * @description 插件同步会话状态（会话表由插件同步作业维护，PG 30min TTL；不进 oj schema 的 CHECK，属运行态）。
-     * @example ACTIVE
-     * @enum {string}
-     */
-    PluginSyncSessionStatus: "ACTIVE" | "DONE" | "TERMINATED"
-    /** @description 会话状态（完成后可幂等读取）。 */
-    "PluginSyncSessionStatus-2": {
-      /** Format: uuid */
-      session_id: string
-      platform: components["schemas"]["PluginPlatform"]
-      status: components["schemas"]["PluginSyncSessionStatus"]
-      pages_received: number
-      records_received: number
-      expected_page: number
-      completed: boolean
-      checkpoint?: string | null
-      /** Format: date-time */
-      expires_at: string
-      last_error?: string | null
     }
     /**
      * @description 用户状态（iam.users.status CHECK）。ACTIVE=在校可用；LEFT=离校；GRADUATED=毕业；DISABLED=禁用。
@@ -3076,7 +3064,7 @@ export interface components {
       claimed_rows: number
     }
     /**
-     * @description 同步模式（oj.sync_states.mode CHECK）。SERVER=服务端抓取（CF/AtCoder/NowCoder/LEETCODE）；PLUGIN=浏览器插件同步（LUOGU/QOJ）。
+     * @description 同步模式（oj.sync_states.mode CHECK）。SERVER=服务端抓取（CF/NowCoder/LEETCODE）；PLUGIN=浏览器插件同步（LUOGU/QOJ/ATCODER）。
      * @example SERVER
      * @enum {string}
      */
@@ -3177,7 +3165,7 @@ export interface components {
       status: components["schemas"]["SyncJobStatus"]
       /**
        * @description 失败原因稳定机器码（成功为 null）。抓取失败按语义分类，不解析文案：
-       *     FETCHER_UNAVAILABLE=抓取器未接入；SYNC_MODE_PLUGIN=该平台只走插件同步；
+       *     FETCHER_UNAVAILABLE=抓取器未接入；SYNC_MODE_PLUGIN=该平台只走插件同步（洛谷/QOJ/AtCoder）；
        *     ACCOUNT_UNBOUND=绑定已被解绑；BINDING_CHANGED=抓取期间换绑；
        *     SYNC_JOB_STATE_CHANGED=作业状态已变化；SYNC_JOB_EXPIRED=作业超时被回收；
        *     SOURCE_STALE=上游数据源停更；FETCH_TIMEOUT=超时/取消；
@@ -5679,7 +5667,7 @@ export interface operations {
       }
     }
     responses: {
-      /** @description 重放/恢复已有会话（不新建） */
+      /** @description 重放/恢复已有会话（不新建）；终态或已过期会话只返回当前 status，session_token 为空串 */
       200: {
         headers: {
           [name: string]: unknown
@@ -5767,7 +5755,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["PluginSyncSessionStatus-2"]
+          "application/json": components["schemas"]["PluginSyncSessionStatus"]
         }
       }
       400: components["responses"]["BadRequest"]
