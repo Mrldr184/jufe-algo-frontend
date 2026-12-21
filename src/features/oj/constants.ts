@@ -175,6 +175,10 @@ const SYNC_FAILURE_CODE_TEXT: Record<string, string> = {
   FETCH_FORBIDDEN: "平台拒绝访问，请稍后在平台网页登录后重试。",
   FETCH_RATE_LIMITED: "平台限流，请稍后重试。",
   FETCH_HANDLE_NOT_FOUND: "平台账号不存在或已改名，请检查绑定的用户名。",
+  FETCH_HANDLE_INVALID: "绑定的用户名格式无效，请换绑正确的用户名。",
+  FETCH_DATA_UNAVAILABLE: "平台暂时没有返回可用数据，请稍后重试。",
+  FETCH_NETWORK: "网络连接失败，请稍后重试。",
+  SOURCE_STALE: "上游数据源已停更，该平台暂停同步。",
   FETCH_PARSE_FAILED: "平台页面解析失败，已保留旧数据，请稍后重试。",
   FETCH_FAILED: "抓取失败，已保留旧数据，请稍后重试。",
   SYNC_JOB_EXPIRED: "同步作业超时未完成，请重新触发。",
@@ -202,13 +206,51 @@ export const syncFailureText = (raw?: string | null): string => {
   if (!text) return ""
   const mapped = failureCodeText(text)
   if (mapped) return mapped
-  if (MACHINE_CODE_RE.test(text)) return GENERIC_FAILURE_TEXT
+  if (MACHINE_CODE_RE.test(text)) return `同步失败（未知错误码 ${text}），请稍后重试。`
   const kept = text
     .split(/[，,；;。]/)
     .map((part) => part.trim())
     .filter((part) => part.length > 0 && !FAILURE_MECHANISM_RE.test(part))
   if (!kept.length) return GENERIC_FAILURE_TEXT
   return kept.join("，") + "。"
+}
+
+/** 作业失败原因：中文说明与可对照日志的原始机器码分开保留，两者都不丢 */
+export interface SyncFailureReason {
+  /** 中文原因；未知机器码且无 error_message 时也明确带上错误码 */
+  text: string
+  /** 原始 error_code（机器码）；没有则为空串 */
+  code: string
+}
+
+/**
+ * 解析作业的 error_code + error_message：
+ * - 已知稳定码 → 字典中文；error_message 无额外信息时优先字典，避免把机制说明带给用户；
+ * - 未知码有中文 error_message → 保留人话，同时把未知码放在 code 里供排障；
+ * - 只有未知码 → 中文明确写「未知错误码 CODE」，code 仍保留。
+ */
+export const syncFailureReason = (
+  errorCode?: string | null,
+  errorMessage?: string | null,
+): SyncFailureReason => {
+  const code = typeof errorCode === "string" ? errorCode.trim() : ""
+  const message = typeof errorMessage === "string" ? errorMessage.trim() : ""
+  if (!code && !message) return { text: "", code: "" }
+  const mapped = code ? failureCodeText(code) : ""
+  if (mapped) return { text: mapped, code }
+  const fromMessage = message ? syncFailureText(message) : ""
+  if (fromMessage) return { text: fromMessage, code }
+  if (code) return { text: `同步失败（未知错误码 ${code}），请稍后重试。`, code }
+  return { text: "", code: "" }
+}
+
+/** UUID 缩略：前 8 位 + 省略号；非 UUID（含空）原样返回 */
+export const shortUuid = (value?: string | null): string => {
+  const text = typeof value === "string" ? value.trim() : ""
+  if (!text) return ""
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text)
+    ? `${text.slice(0, 8)}…`
+    : text
 }
 
 /* ---------------- 危险操作的二次确认口径（/me/oj 与 /plugin/authorize 共用） ---------------- */

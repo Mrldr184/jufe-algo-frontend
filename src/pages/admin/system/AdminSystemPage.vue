@@ -46,6 +46,48 @@
               <dd data-testid="system-health-river">{{ health.river.queued }} 个待处理</dd>
             </div>
           </dl>
+
+          <div
+            v-if="health && (health.sources?.length ?? 0) > 0"
+            class="sources"
+            data-testid="system-health-sources"
+          >
+            <h3 class="sources-t">上游数据源新鲜度</h3>
+            <ul class="source-list">
+              <li
+                v-for="source in health.sources ?? []"
+                :key="source.platform"
+                class="source"
+                data-testid="system-health-source"
+                :data-platform="source.platform"
+              >
+                <div class="source-head">
+                  <span class="source-name">{{ platformLabelOf(source.platform) }}</span>
+                  <span class="st" :class="sourceTone(source.status)">{{
+                    sourceStatusLabel(source.status)
+                  }}</span>
+                </div>
+                <dl class="source-facts">
+                  <div class="fact">
+                    <dt>最近上游数据</dt>
+                    <dd data-testid="source-last-upstream">
+                      {{ formatShanghaiDateTime(source.last_upstream_at) }}
+                    </dd>
+                  </div>
+                  <div class="fact">
+                    <dt>连续空窗</dt>
+                    <dd data-testid="source-consecutive-empty">
+                      {{ source.consecutive_empty }} 次
+                    </dd>
+                  </div>
+                  <div v-if="source.last_error" class="fact fact--wide">
+                    <dt>最近异常</dt>
+                    <dd data-testid="source-last-error">{{ source.last_error }}</dd>
+                  </div>
+                </dl>
+              </li>
+            </ul>
+          </div>
         </template>
       </div>
     </section>
@@ -98,10 +140,11 @@
  */
 import { computed, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import { getSystemHealth, type SystemHealth } from "@/features/admin-ops"
+import { formatShanghaiDateTime, getSystemHealth, type SystemHealth } from "@/features/admin-ops"
 import AppButton from "@/shared/ui/AppButton.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import { problemMessage, type Problem } from "@/shared/api/problem"
+import { platformLabelOf } from "@/shared/utils/platform"
 import AdminOperationLogsPage from "@/pages/admin/operation-logs/AdminOperationLogsPage.vue"
 import AdminSystemConfigsPage from "@/pages/admin/system-configs/AdminSystemConfigsPage.vue"
 import PageHeader from "@/shared/ui/PageHeader.vue"
@@ -153,6 +196,33 @@ const healthTone = computed(() => {
   if (healthState.value === "degraded") return "wait"
   return "bad"
 })
+
+type SourceStatus = "ok" | "stale" | "unknown"
+
+/** 上游数据源新鲜度状态 → 中文（opaque 新枚举原样展示） */
+const sourceStatusLabel = (status?: string | null): string => {
+  switch (status) {
+    case "ok":
+      return "正常"
+    case "stale":
+      return "停更"
+    case "unknown":
+      return "未知"
+    default:
+      return status || "未知"
+  }
+}
+
+const sourceTone = (status?: string | null): "ok" | "wait" | "bad" => {
+  switch (status as SourceStatus | string | null | undefined) {
+    case "ok":
+      return "ok"
+    case "unknown":
+      return "wait"
+    default:
+      return "bad"
+  }
+}
 
 /** 降级时逐项说清是哪一条依赖出问题，不笼统写「服务降级」 */
 const degradedReasons = computed(() => {
@@ -254,6 +324,60 @@ onMounted(() => {
 }
 .fact dd.bad {
   color: var(--bad);
+}
+.sources {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.sources-t {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
+}
+.source-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 16px;
+}
+.source {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-ctl);
+  background: var(--card-2);
+}
+.source-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.source-name {
+  font-size: 13px;
+  font-weight: var(--fw-medium);
+  color: var(--ink);
+}
+.source-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 6px 0 0;
+}
+.fact--wide {
+  flex: 1 1 100%;
+}
+.source-facts .fact dt {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.source-facts .fact dd {
+  font-size: 12px;
+  color: var(--ink);
 }
 .tabs-bar {
   display: flex;

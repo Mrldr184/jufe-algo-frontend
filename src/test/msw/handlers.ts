@@ -610,8 +610,8 @@ export const SYNC_JOB_FAILED = {
   finished_at: "2026-12-08T03:00:20Z",
 }
 
-export const syncJobsPage = () => ({
-  items: [SYNC_JOB_SUCCEEDED, SYNC_JOB_FAILED],
+export const syncJobsPage = (items: unknown[] = [SYNC_JOB_SUCCEEDED, SYNC_JOB_FAILED]) => ({
+  items,
   self: "/api/sync-jobs?limit=20",
   first: "/api/sync-jobs?limit=20",
   prev: null,

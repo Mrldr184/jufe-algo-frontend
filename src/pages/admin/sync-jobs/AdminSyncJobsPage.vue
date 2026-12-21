@@ -24,18 +24,45 @@
       <p v-if="triggerError" class="bad" data-testid="trigger-error">{{ triggerError }}</p>
 
       <div class="card">
-        <div class="card-b filters">
-          <label class="fld">
-            <span>状态</span>
-            <select :value="query.status ?? ''" data-testid="jobs-status" @change="onStatus">
-              <option value="">全部状态</option>
-              <option value="QUEUED">排队中</option>
-              <option value="RUNNING">执行中</option>
-              <option value="SUCCEEDED">成功</option>
-              <option value="FAILED">失败</option>
-              <option value="EXPIRED">已过期</option>
-            </select>
-          </label>
+        <div class="card-b">
+          <form class="filters" data-testid="jobs-filters" @submit.prevent="applyUserFilter">
+            <label class="fld">
+              <span>状态</span>
+              <select :value="query.status ?? ''" data-testid="jobs-status" @change="onStatus">
+                <option value="">全部状态</option>
+                <option value="QUEUED">排队中</option>
+                <option value="RUNNING">执行中</option>
+                <option value="SUCCEEDED">成功</option>
+                <option value="FAILED">失败</option>
+                <option value="EXPIRED">已过期</option>
+              </select>
+            </label>
+            <label class="fld fld--user">
+              <span>用户 ID</span>
+              <input
+                v-model="userIdDraft"
+                type="text"
+                placeholder="完整 UUID；留空查看全部用户"
+                data-testid="jobs-user-id"
+                spellcheck="false"
+                autocomplete="off"
+              />
+            </label>
+            <div class="acts">
+              <AppButton
+                size="sm"
+                variant="primary"
+                type="submit"
+                :disabled="loading"
+                data-testid="jobs-filter-apply"
+              >
+                筛选
+              </AppButton>
+            </div>
+          </form>
+          <p v-if="userFilterError" class="bad filter-error" data-testid="jobs-user-error">
+            {{ userFilterError }}
+          </p>
         </div>
       </div>
 
@@ -118,9 +145,25 @@ const triggering = ref(false)
 const triggerError = ref("")
 const detailOpen = ref(false)
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const userIdDraft = ref("")
+const userFilterError = ref("")
+
 const onStatus = (event: Event): void => {
   const value = (event.target as HTMLSelectElement).value
   void applyQuery({ status: (value || undefined) as never })
+}
+
+/** 按用户 ID 精确筛选：空表示不筛选；非空必须是完整 UUID，避免把注定 400 的请求打给后端 */
+const applyUserFilter = async (): Promise<void> => {
+  const value = userIdDraft.value.trim()
+  if (value && !UUID_RE.test(value)) {
+    userFilterError.value = "用户 ID 需为完整 UUID（例如 01930000-0000-7000-8000-000000000001）。"
+    return
+  }
+  userFilterError.value = ""
+  userIdDraft.value = value
+  await applyQuery({ user_id: (value || undefined) as never })
 }
 
 const triggerJob = async (): Promise<void> => {
@@ -183,7 +226,12 @@ onMounted(() => {
   color: var(--ink-2);
   min-width: 150px;
 }
-select {
+.fld--user {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+select,
+input {
   height: 34px;
   padding: 0 10px;
   border: 1px solid var(--line);
@@ -193,9 +241,25 @@ select {
   font-family: var(--font);
   font-size: 13px;
 }
+input {
+  font-family: var(--mono);
+  min-width: 0;
+}
+select:focus-visible,
+input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.acts {
+  display: flex;
+  gap: 8px;
+}
 .bad {
   margin: 0;
   color: var(--bad);
   font-size: 12px;
+}
+.filter-error {
+  margin-top: 12px;
 }
 </style>

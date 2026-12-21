@@ -37,6 +37,8 @@ export {
   syncStatusTone,
   syncModeText,
   syncFailureText,
+  syncFailureReason,
+  shortUuid,
   isSyncing,
   authStatusText,
   authStatusTone,
@@ -48,6 +50,7 @@ export {
   type RebindConfirmInput,
   type UnbindConfirmInput,
   type PlatformMeta,
+  type SyncFailureReason,
 } from "./constants"
 export {
   listOjAccounts,

@@ -10,6 +10,12 @@
     @retry="$emit('refresh')"
   >
     <template #cell-kind="{ row }">{{ syncJobKindText(String(row.kind ?? "")) }}</template>
+    <template #cell-user="{ row }">
+      <LongText
+        :text="shortUuid(String(row.user_id ?? '')) || '—'"
+        :title="String(row.user_id ?? '')"
+      />
+    </template>
     <template #cell-platform="{ row }">
       {{ row.platform ? platformLabelOf(String(row.platform)) : "全部平台" }}
     </template>
@@ -26,11 +32,21 @@
       <span class="num">{{ syncJobDurationText(asJob(row)) }}</span>
     </template>
     <template #cell-error="{ row }">
-      <LongText
-        :text="
-          syncFailureText(String(row.error_message ?? '') || String(row.error_code ?? '')) || '—'
-        "
-      />
+      <div v-if="failureOf(row).text || failureOf(row).code" class="failure">
+        <LongText
+          block
+          :text="failureOf(row).text || '同步失败'"
+          :title="failureOf(row).text || failureOf(row).code"
+        />
+        <span
+          v-if="failureOf(row).code"
+          class="mono failure-code"
+          data-testid="job-error-code"
+          :title="'错误码 ' + failureOf(row).code"
+          >{{ failureOf(row).code }}</span
+        >
+      </div>
+      <template v-else>—</template>
     </template>
     <template #cell-actions="{ row }">
       <div class="acts">
@@ -63,7 +79,7 @@ import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { platformLabelOf } from "@/shared/utils/platform"
-import { syncFailureText } from "../constants"
+import { shortUuid, syncFailureReason, type SyncFailureReason } from "../constants"
 import {
   isTerminalStatus,
   syncJobDurationText,
@@ -86,6 +102,7 @@ defineEmits<{ refresh: []; detail: [job: SyncJob]; retry: [job: SyncJob] }>()
 
 const columns: TableColumn[] = [
   { key: "kind", title: "类型", primary: true },
+  { key: "user", title: "用户", hide: "640" },
   { key: "platform", title: "平台", hide: "640" },
   { key: "status", title: "状态", width: "88px" },
   { key: "created", title: "创建时间", width: "132px", hide: "640" },
@@ -95,9 +112,24 @@ const columns: TableColumn[] = [
 ]
 
 const asJob = (row: Record<string, unknown>): SyncJob => row as unknown as SyncJob
+
+const failureOf = (row: Record<string, unknown>): SyncFailureReason =>
+  syncFailureReason(String(row.error_code ?? ""), String(row.error_message ?? ""))
 </script>
 
 <style scoped>
+.failure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.failure-code {
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs, 1.4);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
 .acts {
   display: flex;
   flex-wrap: nowrap;
