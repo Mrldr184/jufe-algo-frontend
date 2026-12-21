@@ -20,7 +20,12 @@
 
             <label class="fld">
               <span>动作</span>
-              <input v-model="draft.action" type="text" data-testid="filter-action" />
+              <input
+                v-model="draft.action"
+                type="text"
+                placeholder="动作代码，如 admin.roster.import"
+                data-testid="filter-action"
+              />
             </label>
 
             <label class="fld">
@@ -104,6 +109,7 @@
  */
 import { onMounted, ref } from "vue"
 import {
+  AUDIT_TARGET_TYPE_OPTIONS,
   OperationLogDetailDrawer,
   OperationLogsTable,
   emptyOperationLogFilters,
@@ -121,15 +127,8 @@ const crumbs = [{ label: "后台", to: "/dashboard" }, { label: "操作日志" }
 /** embedded=true 时由父页面（A11 运维页）提供标题，本组件只渲染筛选 + 表格 + 抽屉 */
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
-/** 契约给的 target_type 取值（还有其他后缀由后端演进，留「全部类型」即可） */
-const TARGET_TYPES = [
-  { value: "user", label: "用户" },
-  { value: "class", label: "班级" },
-  { value: "team", label: "团队" },
-  { value: "task", label: "作业/任务" },
-  { value: "export_job", label: "导出作业" },
-  { value: "system_config", label: "系统配置" },
-]
+/** 目标类型下拉：与格式化的 target_type 字典同源（含插件授权、OJ 绑定、名单等实际写入值） */
+const TARGET_TYPES = AUDIT_TARGET_TYPE_OPTIONS
 
 const {
   rows,

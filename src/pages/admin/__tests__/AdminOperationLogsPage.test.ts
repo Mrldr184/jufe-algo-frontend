@@ -63,7 +63,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
   it("成功：渲染时间/操作者/动作/目标/请求 ID，行点击打开详情抽屉", async () => {
     server.use(http.get("/api/operation-logs", () => HttpResponse.json(logsPage())))
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("admin.class.create"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("班级 · 新建班级"))
 
     // 时间按 Asia/Shanghai 显示到秒（10:00Z -> 18:00）
     expect(wrapper.text()).toContain("2026-12-08 18:00:00")
@@ -71,8 +71,12 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     expect(wrapper.text()).toContain("管理员")
     expect(wrapper.text()).toContain("班级 · 01930000…")
     expect(wrapper.text()).toContain("trace-abc123")
+    // 主列是中文动作名；原始动作码保留在可悬停查看的 title 中
+    expect(wrapper.text()).not.toContain("admin.class.create")
+    expect(wrapper.find('[title="admin.class.create"]').exists()).toBe(true)
     // 系统动作：无 actor_name/角色，target_id 与 request_id 为 null -> 显示「—」
-    expect(wrapper.text()).toContain("export.job.cleanup")
+    expect(wrapper.text()).toContain("导出 · 清理导出文件")
+    expect(wrapper.find('[title="export.job.cleanup"]').exists()).toBe(true)
     expect(wrapper.text()).toContain("系统")
     expect(wrapper.text()).toContain("—")
 
@@ -86,13 +90,20 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     const drawer = document.querySelector('[data-testid="log-detail"]') as HTMLElement
     expect(drawer.textContent ?? "").toContain("class_name")
     expect(drawer.textContent ?? "").toContain("2202 班")
+    // 抽屉同时给中文动作名与原始动作码，详情键给中文标签并保留原始 key
+    const detailText = document.querySelector('[aria-label="操作详情"]')?.textContent ?? ""
+    expect(detailText).toContain("班级 · 新建班级")
+    expect(detailText).toContain("动作代码")
+    expect(detailText).toContain("admin.class.create")
+    expect(detailText).toContain("班级")
+    expect(drawer.textContent ?? "").toContain("班级名称")
     wrapper.unmount()
   })
 
   it("空 detail：详情抽屉里显示「—」而不是空块", async () => {
     server.use(http.get("/api/operation-logs", () => HttpResponse.json(logsPage())))
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("export.job.cleanup"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("导出 · 清理导出文件"))
 
     const rows = wrapper.findAll('[data-testid="operation-log-row"]')
     await rows[1]!.trigger("click")
@@ -179,7 +190,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
       }),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("admin.class.create"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("班级 · 新建班级"))
 
     const nextButton = wrapper.find('[data-testid="cursor-next"]')
     expect(nextButton.exists()).toBe(true)
@@ -209,6 +220,92 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("只有管理员可以查看操作日志。"))
     expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it("插件授权日志：目标列显示平台中文而非 UUID，动作/详情键中文可读且原始码可查", async () => {
+    const PLUGIN_LOG = {
+      ...ADMIN_LOG,
+      id: "01930000-0000-7000-8000-000000000a09",
+      action: "oj.plugin.authorization.create",
+      target_type: "plugin_authorization",
+      target_id: "01a297e4-1111-7000-8000-000000000999",
+      detail: { platform: "LUOGU", handle: "luogu_user", status: "PENDING" },
+    }
+    const UNKNOWN_LOG = {
+      ...ADMIN_LOG,
+      id: "01930000-0000-7000-8000-000000000a0a",
+      action: "future.new_action",
+      target_type: "future_target",
+      target_id: "biz-key-42",
+      detail: { future_key: "保留原样" },
+    }
+    server.use(
+      http.get("/api/operation-logs", () => HttpResponse.json(logsPage([PLUGIN_LOG, UNKNOWN_LOG]))),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("插件授权 · 发起授权"))
+
+    const rows = wrapper.findAll('[data-testid="operation-log-row"]')
+    expect(rows).toHaveLength(2)
+    // 主列是中文动作；原始动作码在 title 里可对照日志
+    expect(rows[0]!.text()).toContain("插件授权 · 发起授权")
+    expect(rows[0]!.text()).not.toContain("oj.plugin.authorization.create")
+    expect(rows[0]!.find('[title="oj.plugin.authorization.create"]').exists()).toBe(true)
+    // 目标列：插件授权显示平台中文名，不露短 UUID；完整原始值留在 title
+    expect(rows[0]!.text()).toContain("插件授权 · 洛谷")
+    expect(rows[0]!.text()).not.toContain("01a297e4")
+    const targetCell = rows[0]!.find('[title*="plugin_authorization"]')
+    expect(targetCell.exists()).toBe(true)
+    expect(targetCell.attributes("title")).toContain("01a297e4-1111-7000-8000-000000000999")
+    // 未收录的动作与目标类型原样显示，不吞不空白
+    expect(rows[1]!.text()).toContain("future.new_action")
+    expect(rows[1]!.text()).toContain("future_target · biz-key-42")
+
+    await rows[0]!.trigger("click")
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="log-detail"]')).toBeTruthy(),
+    )
+    const drawer = document.querySelector('[aria-label="操作详情"]') as HTMLElement
+    expect(drawer.textContent ?? "").toContain("插件授权 · 发起授权")
+    expect(drawer.textContent ?? "").toContain("oj.plugin.authorization.create")
+    expect(drawer.textContent ?? "").toContain("插件授权")
+    expect(drawer.textContent ?? "").toContain("01a297e4-1111-7000-8000-000000000999")
+    // 常见 detail 键给中文标签，同时保留原始 key 便于和后端 JSON 对照
+    expect(drawer.textContent ?? "").toContain("平台")
+    expect(drawer.textContent ?? "").toContain("platform")
+    expect(drawer.textContent ?? "").toContain("用户名")
+    expect(drawer.textContent ?? "").toContain("handle")
+    expect(drawer.textContent ?? "").toContain("luogu_user")
+    wrapper.unmount()
+  })
+
+  it("筛选：目标类型下拉含插件授权/OJ绑定/名单等新类型；动作输入提示可填代码", async () => {
+    server.use(http.get("/api/operation-logs", () => HttpResponse.json(logsPage())))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("班级 · 新建班级"))
+    const select = wrapper.get('[data-testid="filter-target-type"]')
+    const options = select.findAll("option")
+    const values = options.map((option) => option.attributes("value"))
+    expect(values).toEqual(
+      expect.arrayContaining([
+        "user",
+        "class",
+        "team",
+        "task",
+        "export_job",
+        "system_config",
+        "plugin_authorization",
+        "oj_account",
+        "roster",
+      ]),
+    )
+    const pluginOption = options.find(
+      (option) => option.attributes("value") === "plugin_authorization",
+    )
+    expect(pluginOption?.text()).toBe("插件授权")
+    const actionInput = wrapper.get('[data-testid="filter-action"]')
+    expect(actionInput.attributes("placeholder") ?? "").toContain("代码")
     wrapper.unmount()
   })
 })

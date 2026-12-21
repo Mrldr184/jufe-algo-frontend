@@ -46,7 +46,9 @@
               <span class="badge other">{{ actorRoleLabel(log) }}</span>
             </span>
           </td>
-          <td><LongText :text="log.action" /></td>
+          <td>
+            <LongText :text="actionLabel(log.action)" :title="log.action" />
+          </td>
           <td class="hide-640">
             <LongText :text="targetText(log)" :title="targetTitle(log)" />
           </td>
@@ -72,7 +74,14 @@ import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
-import { actorName, actorRoleLabel, formatAuditTime, targetText, targetTitle } from "../format"
+import {
+  actionLabel,
+  actorName,
+  actorRoleLabel,
+  formatAuditTime,
+  targetText,
+  targetTitle,
+} from "../format"
 import type { OperationLog } from "../api"
 
 withDefaults(
