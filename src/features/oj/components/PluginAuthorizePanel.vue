@@ -2,7 +2,9 @@
   <section class="card">
     <div class="card-h">
       <div class="card-t">发起插件授权</div>
-      <div class="card-s">洛谷 / QOJ 只能由浏览器插件同步；授权在插件内完成</div>
+      <div class="card-s">
+        {{ PLUGIN_PLATFORM_LIST_TEXT }} 只能由浏览器插件同步；授权在插件内完成
+      </div>
     </div>
     <div class="card-b">
       <ErrorState v-if="errorText" title="发起授权失败" :message="errorText" @retry="submit" />
@@ -18,8 +20,9 @@
           >
         </span>
         <select v-model="platform" :disabled="busy" data-testid="auth-platform">
-          <option value="LUOGU">洛谷</option>
-          <option value="QOJ">QOJ</option>
+          <option v-for="item in PLUGIN_PLATFORMS" :key="item" :value="item">
+            {{ pluginPlatformLabel(item) }}
+          </option>
         </select>
         <em v-if="showPreselectedHint" class="preselected-hint" data-testid="auth-platform-hint">
           插件带入的是「{{ preselectedLabel }}」，不对可以直接改。
@@ -53,7 +56,12 @@
 import { computed, ref } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
-import { platformMetaOf } from "../constants"
+import {
+  PLUGIN_PLATFORMS,
+  PLUGIN_PLATFORM_LIST_TEXT,
+  platformMetaOf,
+  pluginPlatformLabel,
+} from "../constants"
 import type { PluginAuthorizationGrant, PluginPlatform } from "../api"
 
 const props = defineProps<{

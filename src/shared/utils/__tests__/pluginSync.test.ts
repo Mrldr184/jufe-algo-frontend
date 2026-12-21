@@ -130,6 +130,18 @@ describe("pluginSync.parsePluginAuthorizeQuery", () => {
     expect(result.code).toBe(PLUGIN_ERROR_CODES.invalidOjUid)
   })
 
+  it("AtCoder 授权：平台归一为 AtCoder，用户名接受字母数字下划线，非法字符拒绝", () => {
+    const ok = parsePluginAuthorizeQuery(validQuery({ platform: "AtCoder", oj_uid: "chokudai" }))
+    expect(ok.ok).toBe(true)
+    if (!ok.ok) return
+    expect(ok.params.platform).toBe("AtCoder")
+    expect(ok.params.ojUid).toBe("chokudai")
+    const bad = parsePluginAuthorizeQuery(validQuery({ platform: "ATCODER", oj_uid: "bad-name" }))
+    expect(bad.ok).toBe(false)
+    if (bad.ok) return
+    expect(bad.code).toBe(PLUGIN_ERROR_CODES.invalidOjUid)
+  })
+
   it("QOJ oj_uid 含非法字符时返回 INVALID_OJ_UID", () => {
     const result = parsePluginAuthorizeQuery(validQuery({ platform: "QOJ", oj_uid: "alice-x" }))
     expect(result.ok).toBe(false)
@@ -339,8 +351,11 @@ describe("pluginSync 设备列表归一化", () => {
   it("平台归一与判断", () => {
     expect(normalizePluginPlatform("luogu")).toBe("LuoGu")
     expect(normalizePluginPlatform("QOJ")).toBe("QOJ")
-    expect(normalizePluginPlatform("AtCoder")).toBeNull()
+    expect(normalizePluginPlatform("AtCoder")).toBe("AtCoder")
+    expect(normalizePluginPlatform("atcoder")).toBe("AtCoder")
+    expect(normalizePluginPlatform("LeetCode")).toBeNull()
     expect(isPluginPlatform("LuoGu")).toBe(true)
+    expect(isPluginPlatform("AtCoder")).toBe(true)
     expect(isPluginPlatform("LeetCode")).toBe(false)
   })
 
@@ -390,6 +405,10 @@ describe("pluginSync opener origin（F6：postMessage targetOrigin 方向修复�
     const qoj = resolvePluginOpenerOrigins({ platform: "QOJ" })
     expect(qoj.source).toBe("candidates")
     expect(qoj.candidates).toEqual(["https://qoj.ac"])
+
+    const atcoder = resolvePluginOpenerOrigins({ platform: "AtCoder" })
+    expect(atcoder.source).toBe("candidates")
+    expect(atcoder.candidates).toEqual(["https://atcoder.jp"])
   })
 
   it("平台未知且无可用 origin 时返回空候选（页面据此报错，不静默）", () => {
@@ -405,6 +424,9 @@ describe("pluginSync opener origin（F6：postMessage targetOrigin 方向修复�
     expect(isAllowedPluginOpenerOrigin("https://www.luogu.com.cn")).toBe(true)
     expect(isAllowedPluginOpenerOrigin("https://luogu.com.cn/")).toBe(true)
     expect(isAllowedPluginOpenerOrigin("https://qoj.ac")).toBe(true)
+    expect(isAllowedPluginOpenerOrigin("https://atcoder.jp")).toBe(true)
+    expect(isAllowedPluginOpenerOrigin("https://atcoder.jp.evil.example")).toBe(false)
+    expect(isAllowedPluginOpenerOrigin("http://atcoder.jp")).toBe(false)
     expect(isAllowedPluginOpenerOrigin("https://www.luogu.com.cn.evil.example")).toBe(false)
     expect(isAllowedPluginOpenerOrigin("http://www.luogu.com.cn")).toBe(false)
     expect(isAllowedPluginOpenerOrigin("https://47.98.117.254")).toBe(false)

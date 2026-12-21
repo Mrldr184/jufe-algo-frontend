@@ -19,7 +19,7 @@
         :loading="loading"
         :row-key="(row) => String(row.id ?? '')"
         empty-title="还没有插件授权"
-        empty-description="到洛谷 / QOJ 页面点「连接 JUFE Algo」完成授权后，这里会显示已授权的插件"
+        :empty-description="emptyDescription"
       >
         <template #cell-platform="{ row }">{{
           pluginPlatformLabel(String(row.platform ?? ""))
@@ -59,7 +59,12 @@ import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
-import { authStatusText, authStatusTone, pluginPlatformLabel } from "../constants"
+import {
+  PLUGIN_PLATFORM_LIST_TEXT,
+  authStatusText,
+  authStatusTone,
+  pluginPlatformLabel,
+} from "../constants"
 import type { PluginAuthorization } from "../api"
 
 withDefaults(
@@ -72,6 +77,9 @@ withDefaults(
 )
 
 defineEmits<{ reload: []; revoke: [auth: PluginAuthorization] }>()
+
+const emptyDescription =
+  "到" + PLUGIN_PLATFORM_LIST_TEXT + " 页面点「连接 JUFE Algo」完成授权后，这里会显示已授权的插件"
 
 const columns: TableColumn[] = [
   { key: "platform", title: "平台", primary: true },

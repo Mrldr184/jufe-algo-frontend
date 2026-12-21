@@ -31,6 +31,7 @@ export {
 export {
   PLATFORM_META,
   PLUGIN_PLATFORMS,
+  PLUGIN_PLATFORM_LIST_TEXT,
   platformMetaOf,
   pluginPlatformLabel,
   syncStatusText,

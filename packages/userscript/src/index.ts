@@ -29,7 +29,12 @@ import {
   type OjPageFetcher,
   type OjPageResponse,
 } from "./ojpages"
-import { createPluginClient, type PluginClient, type PluginPlatform } from "./protocol"
+import {
+  PluginApiError,
+  createPluginClient,
+  type PluginClient,
+  type PluginPlatform,
+} from "./protocol"
 import {
   AUTO_SYNC_TICK_MS,
   autoSyncPausedNotice,
@@ -41,7 +46,13 @@ import {
   type AutoSyncEventTarget,
   type AutoSyncThrottleState,
 } from "./autosync"
-import { createInitialProgress, runSync, type SyncContinuation, type SyncProgress } from "./sync"
+import {
+  SyncRunError,
+  createInitialProgress,
+  runSync,
+  type SyncContinuation,
+  type SyncProgress,
+} from "./sync"
 import { mountSyncPanel, type SyncPanelHandle } from "./ui"
 import { checkUserscriptUpdate } from "./update"
 
@@ -66,19 +77,25 @@ export const STORAGE_KEYS = {
   panelPosition: "jufe-algo.panel-position",
 } as const
 
-const PLATFORM_LABEL: Record<PluginPlatform, string> = { LUOGU: "洛谷", QOJ: "QOJ" }
+const PLATFORM_LABEL: Record<PluginPlatform, string> = {
+  LUOGU: "洛谷",
+  QOJ: "QOJ",
+  ATCODER: "AtCoder",
+}
 const PLATFORM_ORIGIN: Record<PluginPlatform, string> = {
   LUOGU: "https://www.luogu.com.cn",
   QOJ: "https://qoj.ac",
+  ATCODER: "https://atcoder.jp",
 }
 
-/** 按 hostname 识别当前平台；非洛谷/QOJ 返回 null（脚本不在别处生效）。 */
+/** 按 hostname 识别当前平台；非洛谷/QOJ/AtCoder 返回 null（脚本不在别处生效）。 */
 export function detectPlatform(
   location: { hostname?: string } | null | undefined,
 ): PluginPlatform | null {
   const host = (location?.hostname ?? "").toLowerCase()
   if (host === "www.luogu.com.cn" || host === "luogu.com.cn") return "LUOGU"
   if (host === "qoj.ac") return "QOJ"
+  if (host === "atcoder.jp") return "ATCODER"
   return null
 }
 
@@ -313,37 +330,64 @@ export async function startUserscript(
       if (reason) progress = { ...progress, message: reason }
       const origin = PLATFORM_ORIGIN[platform]
       const fetchPage = createBrowserOjFetcher(gm)
-      const account = await discoverOjAccount({
-        platform,
-        origin,
-        fetchPage,
-        currentPageHtml: document.documentElement.outerHTML,
-        cookie: document.cookie,
-      })
-      const source = createOjPageSource({ platform, account, origin, fetchPage })
-      const result = await runSync({
-        client,
-        token,
-        source,
-        requestId: ensureRequestId(),
-        session: continuation,
-        onProgress: (next) => {
-          progress = next
-          render()
-        },
-        shouldPause: () => pauseRequested,
-        isCancelled: () => cancelled,
-      })
-      if (result.status === "completed") {
-        store.set(lastSuccessKey, Date.now())
-        clearRequestId()
-      } else {
-        continuation = result.continuation
-        progress = result.progress
+      let retriedEndedSession = false
+      for (;;) {
+        try {
+          const account = await discoverOjAccount({
+            platform,
+            origin,
+            fetchPage,
+            currentPageHtml: document.documentElement.outerHTML,
+            cookie: document.cookie,
+          })
+          const source = createOjPageSource({ platform, account, origin, fetchPage })
+          const result = await runSync({
+            client,
+            token,
+            source,
+            requestId: ensureRequestId(),
+            session: continuation,
+            onProgress: (next) => {
+              progress = next
+              render()
+            },
+            shouldPause: () => pauseRequested,
+            isCancelled: () => cancelled,
+          })
+          if (result.status === "completed") {
+            store.set(lastSuccessKey, Date.now())
+            clearRequestId()
+          } else {
+            continuation = result.continuation
+            progress = result.progress
+          }
+          break
+        } catch (error) {
+          if (error instanceof SyncRunError && error.code === "SYNC_SESSION_ENDED") {
+            // 旧 request_id 指向终态会话：清掉持久 id 与内存 continuation，同一轮最多换新 id 重试一次。
+            clearRequestId()
+            continuation = null
+            if (!retriedEndedSession) {
+              retriedEndedSession = true
+              progress = {
+                ...progress,
+                phase: "starting",
+                message: "上次同步会话已结束，正在用新的同步请求重新开始…",
+              }
+              render()
+              continue
+            }
+          }
+          throw error
+        }
       }
     } catch (error) {
+      // 401/未授权说明设备会话或旧 request_id 已不可用：清掉持久 request_id，下一轮换新 id。
+      if (error instanceof PluginApiError && error.kind === "unauthorized") clearRequestId()
       const message = error instanceof Error ? error.message : "同步失败，请稍后重试。"
-      progress = { ...progress, phase: "error", message }
+      const errorCode =
+        error instanceof SyncRunError || error instanceof PluginApiError ? error.code : undefined
+      progress = { ...progress, phase: "error", message, ...(errorCode ? { errorCode } : {}) }
       continuation = null
     } finally {
       running = false
@@ -499,5 +543,5 @@ export function createUserscriptClient(
   return createPluginClient({ ...overrides, fetchImpl: resolveFetchImpl(gm) })
 }
 
-// 自动启动：只在洛谷/QOJ 页面生效；失败静默（面板会显示可读状态，不污染控制台）。
+// 自动启动：只在洛谷/QOJ/AtCoder 页面生效；失败静默（面板会显示可读状态，不污染控制台）。
 void startUserscript()

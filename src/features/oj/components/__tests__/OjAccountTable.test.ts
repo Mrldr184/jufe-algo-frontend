@@ -27,8 +27,8 @@ describe("OJ 绑定表（W6-06）", () => {
     expect(wrapper.text()).toContain("tourist")
     expect(wrapper.text()).toContain("服务端抓取")
     expect(wrapper.text()).toContain("插件同步")
-    // 洛谷/QOJ 两个「需插件」标签
-    expect(wrapper.findAll("[data-testid='needs-plugin']")).toHaveLength(2)
+    // 洛谷/QOJ/AtCoder 三个「需插件」标签
+    expect(wrapper.findAll("[data-testid='needs-plugin']")).toHaveLength(3)
     expect(wrapper.text()).toContain("仅支持中国站")
     expect(wrapper.text()).toContain("等待全量同步")
     // CF 已绑定 → 解绑按钮；AtCoder 未绑定 → 绑定按钮
@@ -58,6 +58,25 @@ describe("OJ 绑定表（W6-06）", () => {
     expect(rowOf("CODEFORCES").find('[data-testid="oj-unbind"]').exists()).toBe(true)
     expect(rowOf("ATCODER").text()).toContain("未绑定")
     expect(rowOf("ATCODER").find('[data-testid="oj-bind"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it("AtCoder 走插件授权：仅生效授权时显示「已绑定 · 插件同步」与管理授权，不给绑定按钮", async () => {
+    const wrapper = mount(OjAccountTable, {
+      props: { rows: rowsOf([], ["ATCODER"]) },
+    })
+    const row = wrapper
+      .findAll('[data-testid="oj-row"]')
+      .find((item) => item.attributes("data-platform") === "ATCODER")!
+    expect(row.find("[data-testid='needs-plugin']").exists()).toBe(true)
+    expect(row.text()).toContain("已绑定 · 插件同步")
+    expect(row.find('[data-testid="oj-bind"]').exists()).toBe(false)
+    const manage = row.find('[data-testid="oj-manage-auth"]')
+    expect(manage.exists()).toBe(true)
+    await manage.trigger("click")
+    expect((wrapper.emitted("manageAuth")?.[0]?.[0] as { platform: string }).platform).toBe(
+      "ATCODER",
+    )
     wrapper.unmount()
   })
 
