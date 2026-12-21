@@ -105,22 +105,6 @@ export function luoguStatusToVerdict(status: number): PluginVerdict {
   }
 }
 
-/** QOJ 文本判题结果 → 统一判题结果（未知文本归 UNKNOWN，不猜）。 */
-export function qojVerdictFromText(value: string): PluginVerdict {
-  const text = value.trim().toLowerCase()
-  if (!text) return "UNKNOWN"
-  if (text === "accepted" || text === "ac") return "AC"
-  if (text.startsWith("wrong answer") || text.startsWith("wrong")) return "WRONG_ANSWER"
-  if (text.startsWith("time limit")) return "TIME_LIMIT_EXCEEDED"
-  if (text.startsWith("memory limit")) return "MEMORY_LIMIT_EXCEEDED"
-  if (text.startsWith("runtime error")) return "RUNTIME_ERROR"
-  if (text.startsWith("compil")) return "COMPILE_ERROR"
-  if (text.startsWith("output limit")) return "OUTPUT_LIMIT_EXCEEDED"
-  if (text.startsWith("presentation")) return "PRESENTATION_ERROR"
-  if (text.startsWith("unaccepted") || text.startsWith("fail")) return "WRONG_ANSWER"
-  return "UNKNOWN"
-}
-
 /**
  * 解析洛谷页面内嵌上下文（lentille / _feInjection），返回 JSON 对象。
  * 结构变化时抛 LAYOUT_CHANGED（不猜 HTML）。
@@ -315,7 +299,102 @@ export function isQojChallenge(html: string): boolean {
   )
 }
 
-/** 从 QOJ 页面读当前登录用户名（未登录抛 LOGIN_REQUIRED）。 */
+function decodeHtmlEntities(value: string): string {
+  const codePoint = (code: number, whole: string): string =>
+    Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole
+  return value
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&#x([0-9a-f]+);/gi, (whole, hex: string) =>
+      codePoint(Number.parseInt(hex, 16), whole),
+    )
+    .replace(/&#(d+);/g, (whole, decimal: string) => codePoint(Number.parseInt(decimal, 10), whole))
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+}
+
+function safeDecodeUriComponent(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+function htmlText(value: string): string {
+  return decodeHtmlEntities(value.replace(/<[^>]*>/g, " "))
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+/** 保留用户名内部空白的文本提取（用于 span.uoj-username）。 */
+function htmlRawText(value: string): string {
+  return decodeHtmlEntities(value.replace(/<[^>]*>/g, " "))
+    .replace(/\u00a0/g, " ")
+    .trim()
+}
+
+function decodeQojLinkUsername(raw: string): string {
+  return safeDecodeUriComponent(decodeHtmlEntities(raw)).trim()
+}
+
+function decodeQojDisplayUsername(raw: string): string {
+  return htmlRawText(raw)
+}
+
+/** QOJ 用户名区分大小写的兜底：先精确，再忽略大小写（登录名展示大小写可能与链接不同）。 */
+function sameQojUsername(left: string, right: string): boolean {
+  const a = left.trim()
+  const b = right.trim()
+  return a === b || a.toLowerCase() === b.toLowerCase()
+}
+
+const QOJ_USERNAME_ELEMENT_PATTERN =
+  /<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*\bclass=["'][^"']*\buoj-username\b[^"']*["'][^>]*>([\s\S]*?)<\/\1\s*>/i
+
+function qojUsernameElementText(html: string): string | undefined {
+  const inner = QOJ_USERNAME_ELEMENT_PATTERN.exec(html)?.[2]
+  if (inner === undefined) return undefined
+  const name = decodeQojDisplayUsername(inner)
+  return name || undefined
+}
+
+interface QojProfileLink {
+  index: number
+  username: string
+}
+
+function qojProfileLinks(html: string): QojProfileLink[] {
+  const links: QojProfileLink[] = []
+  for (const match of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+    const hrefRaw = /\bhref\s*=\s*["']([^"']*)["']/i.exec(match[1] ?? "")?.[1]
+    if (!hrefRaw) continue
+    const href = decodeHtmlEntities(hrefRaw)
+    const raw = /\/user\/profile\/([^"'/?#<>\s]+)/i.exec(href)?.[1]
+    if (!raw) continue
+    const username = decodeQojLinkUsername(raw)
+    if (!username) continue
+    links.push({ index: match.index ?? 0, username })
+  }
+  return links
+}
+
+/** 导航/下拉/设置菜单里的 profile 链接才当作当前登录用户，避免把正文里的他人链接认成自己。 */
+function qojProfileLinkInNav(html: string, index: number): boolean {
+  const before = html.slice(Math.max(0, index - 4000), index).toLowerCase()
+  const lastNavOpen = Math.max(before.lastIndexOf("<nav"), before.lastIndexOf("<header"))
+  const lastNavClose = Math.max(before.lastIndexOf("</nav>"), before.lastIndexOf("</header"))
+  if (lastNavOpen > lastNavClose) return true
+  const tail = lastNavClose >= 0 ? before.slice(lastNavClose) : before
+  return /\b(?:class|id)\s*=\s*["'][^"']*(?:navbar|nav-item|nav-link|dropdown|navigation|uoj-navbar|menu)[^"']*["']/i.test(
+    tail,
+  )
+}
+
+/** 从 QOJ 页面读当前登录用户名（未登录抛 LOGIN_REQUIRED；挑战页抛 CHALLENGE）。 */
 export function parseQojCurrentUsername(html: string): string {
   if (isQojChallenge(html)) {
     throw new OjPageError(
@@ -323,48 +402,419 @@ export function parseQojCurrentUsername(html: string): string {
       "QOJ 触发了人机验证：请先在浏览器里手动完成验证，再点重试（不会自动重试）。",
     )
   }
-  const logoutAt = html.search(/href=["'][^"']*\/logout(?:\?|["'])/i)
+  const logoutAt = html.search(/href\s*=\s*["'][^"']*\/logout(?:[?"'])/i)
   if (logoutAt < 0) throw new OjPageError("LOGIN_REQUIRED", "请先在 QOJ 登录后再同步。")
-  const profiles = [
-    ...html
-      .slice(0, logoutAt)
-      .matchAll(/href=["'][^"']*\/user\/profile\/([A-Za-z0-9_]{1,64})["']/gi),
-  ]
-  const username = profiles.at(-1)?.[1]
-  if (!username) throw new OjPageError("LOGIN_REQUIRED", "请先在 QOJ 登录后再同步。")
-  return username
+  const prefix = html.slice(0, logoutAt)
+  const profiles = qojProfileLinks(prefix)
+  const navProfile = profiles.filter((link) => qojProfileLinkInNav(prefix, link.index)).at(-1)
+  if (navProfile) return navProfile.username
+  const spanName = qojUsernameElementText(prefix)
+  if (spanName) return spanName
+  const fallback = profiles.at(-1)
+  if (fallback) return fallback.username
+  throw new OjPageError("LOGIN_REQUIRED", "请先在 QOJ 登录后再同步。")
 }
 
-function htmlText(value: string): string {
-  return value
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/\s+/g, " ")
-    .trim()
-}
-
-/** QOJ 展示时间按 Asia/Shanghai（UTC+8）解析为 ISO；格式不符返回 undefined。 */
+/** QOJ 展示时间按 Asia/Shanghai（UTC+8）解析；带显式时区的 ISO 按其时区；非法返回 undefined。 */
 export function qojTimeToIso(value: string): string | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(value.trim())
-  if (!match) return undefined
-  const [, year, month, day, hour, minute, second] = match
-  const milliseconds = Date.UTC(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
-    Number(hour) - 8,
-    Number(minute),
-    Number(second),
-  )
+  const text = decodeHtmlEntities(value)
+    .replace(/\u00a0/g, " ")
+    .trim()
+  if (!text) return undefined
+  const validParts = (
+    year: number,
+    month: number,
+    day: number,
+    hour: number,
+    minute: number,
+    second: number,
+  ): boolean => {
+    if (year < 1000 || year > 9999) return false
+    if (month < 1 || month > 12 || hour < 0 || hour > 23) return false
+    if (minute < 0 || minute > 59 || second < 0 || second > 59) return false
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    return day >= 1 && day <= daysInMonth
+  }
+  const zoned =
+    /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})$/i.exec(
+      text,
+    )
+  if (zoned) {
+    const [year, month, day, hour, minute, second] = zoned
+      .slice(1, 7)
+      .map((part) => Number(part ?? 0))
+    if (!validParts(year!, month!, day!, hour!, minute!, second ?? 0)) return undefined
+    const normalized = text
+      .replace(" ", "T")
+      .replace(/z$/i, "Z")
+      .replace(/([+-]\d{2})(\d{2})$/, "$1:$2")
+    const milliseconds = Date.parse(normalized)
+    return Number.isFinite(milliseconds) ? new Date(milliseconds).toISOString() : undefined
+  }
+  const local = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(text)
+  if (!local) return undefined
+  const [, year, month, day, hour, minute, second] = local.map((part) => Number(part))
+  if (!validParts(year!, month!, day!, hour!, minute!, second!)) return undefined
+  const milliseconds = Date.UTC(year!, month! - 1, day!, hour! - 8, minute!, second!)
   return Number.isFinite(milliseconds) ? new Date(milliseconds).toISOString() : undefined
 }
 
-/** 解析 QOJ /submissions 页面（HTML 表格；行顺序即页面顺序）。 */
+/** QOJ 判题文本 → 统一枚举；尾部通过标记（✓/✔/✅）不改变语义，未知文本归 UNKNOWN。 */
+export function qojVerdictFromText(value: string): PluginVerdict {
+  let text = decodeHtmlEntities(value)
+    .replace(/\u00a0/g, " ")
+    .trim()
+  let acceptedMark = false
+  const stripped = text.replace(/[✓✔✅]+\s*$/, "")
+  if (stripped !== text) {
+    acceptedMark = true
+    text = stripped.trim()
+  }
+  const lower = text.toLowerCase()
+  if (!lower) return "UNKNOWN"
+  if (acceptedMark && /^100(?:\.0+)?$/.test(lower)) return "AC"
+  if (lower === "accepted" || lower === "ac") return "AC"
+  if (lower.startsWith("wrong answer") || lower.startsWith("wrong")) return "WRONG_ANSWER"
+  if (lower.startsWith("time limit")) return "TIME_LIMIT_EXCEEDED"
+  if (lower.startsWith("memory limit")) return "MEMORY_LIMIT_EXCEEDED"
+  if (lower.startsWith("runtime error")) return "RUNTIME_ERROR"
+  if (lower.startsWith("compil")) return "COMPILE_ERROR"
+  if (lower.startsWith("output limit")) return "OUTPUT_LIMIT_EXCEEDED"
+  if (lower.startsWith("presentation")) return "PRESENTATION_ERROR"
+  if (lower.startsWith("unaccepted") || lower.startsWith("fail")) return "WRONG_ANSWER"
+  return "UNKNOWN"
+}
+
+interface QojCell {
+  attrs: string
+  html: string
+  text: string
+}
+
+interface QojRow {
+  rowHtml: string
+  cells: QojCell[]
+}
+
+interface QojHeaderMap {
+  language?: number
+  time?: number
+  verdict?: number
+  score?: number
+}
+
+function parseQojCells(rowHtml: string): QojCell[] {
+  return [...rowHtml.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td\s*>/gi)].map((match) => {
+    const html = match[2] ?? ""
+    return { attrs: match[1] ?? "", html, text: htmlText(html) }
+  })
+}
+
+function parseQojHeader(html: string): QojHeaderMap {
+  const thead = /<thead\b[^>]*>([\s\S]*?)<\/thead\s*>/i.exec(html)?.[1]
+  let headerHtml = thead
+  if (!headerHtml) {
+    const firstRow = /<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/i.exec(html)?.[1]
+    if (firstRow && /<th\b/i.test(firstRow)) headerHtml = firstRow
+  }
+  if (!headerHtml) return {}
+  const labels = [...headerHtml.matchAll(/<(?:th|td)\b([^>]*)>([\s\S]*?)<\/(?:th|td)\s*>/gi)].map(
+    (match) => htmlText(match[2] ?? "").toLowerCase(),
+  )
+  const map: QojHeaderMap = {}
+  labels.forEach((raw, index) => {
+    const label = raw.replace(/\s+/g, " ").trim()
+    if (map.language === undefined && /^(?:language|lang|语言|語言)$/.test(label)) {
+      map.language = index
+    }
+    if (
+      map.time === undefined &&
+      /^(?:time|submit time|submitted|submitted at|submission time|提交时间|时间)$/.test(label)
+    ) {
+      map.time = index
+    }
+    if (map.verdict === undefined && /^(?:result|verdict|status|判题结果|结果|状态)$/.test(label)) {
+      map.verdict = index
+    }
+    if (map.score === undefined && /^(?:score|分数|得分)$/.test(label)) map.score = index
+  })
+  return map
+}
+
+function isQojEmptyRow(row: QojRow): boolean {
+  if (row.cells.length !== 1) return false
+  const cell = row.cells[0]!
+  if (!/\bcolspan\s*=/i.test(cell.attrs)) return false
+  const text = cell.text.trim().toLowerCase()
+  return text === "" || text === "none" || text === "无"
+}
+
+function isQojDataRow(row: QojRow): boolean {
+  if (row.cells.length === 0) return false
+  if (/\/submission\/\d+/i.test(row.rowHtml)) return true
+  return /^#?[1-9]\d*$/.test((row.cells[0]?.text ?? "").replace(/\s+/g, ""))
+}
+
+const QOJ_LANGUAGE_TOKENS = [
+  "c",
+  "c++",
+  "g++",
+  "gcc",
+  "clang",
+  "clang++",
+  "msvc",
+  "vc++",
+  "python",
+  "pypy",
+  "cpython",
+  "py",
+  "java",
+  "openjdk",
+  "kotlin",
+  "scala",
+  "rust",
+  "go",
+  "golang",
+  "pascal",
+  "delphi",
+  "fpc",
+  "c#",
+  "csharp",
+  "mono",
+  "dotnet",
+  ".net",
+  "vb",
+  "visual basic",
+  "javascript",
+  "node",
+  "nodejs",
+  "typescript",
+  "js",
+  "ts",
+  "php",
+  "ruby",
+  "perl",
+  "haskell",
+  "ghc",
+  "swift",
+  "dart",
+  "lua",
+  "ocaml",
+  "f#",
+  "fsharp",
+  "zig",
+  "nim",
+  "crystal",
+  "julia",
+  "fortran",
+  "coffeescript",
+  "octave",
+  "prolog",
+  "erlang",
+  "elixir",
+  "racket",
+  "scheme",
+  "clojure",
+  "groovy",
+  "vala",
+  "d",
+  "r",
+  "objective-c",
+  "objc",
+  "haxe",
+  "dlang",
+  "brainfuck",
+  "text",
+  "common lisp",
+  "cobol",
+  "sql",
+  "bash",
+  "shell",
+  "awk",
+  "sed",
+  "tcl",
+  "verilog",
+  "vhdl",
+  "vim",
+] as const
+
+/** 按已知语言族语义识别语言列（不依赖固定列偏移）。 */
+function isQojLanguageText(value: string): boolean {
+  const text = decodeHtmlEntities(value)
+    .replace(/\u00a0/g, " ")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+  if (!text) return false
+  const candidates = text.startsWith("gnu ") ? [text, text.slice(4)] : [text]
+  for (const candidate of candidates) {
+    for (const token of QOJ_LANGUAGE_TOKENS) {
+      if (!candidate.startsWith(token)) continue
+      const rest = candidate.slice(token.length)
+      if (rest === "" || /^\s/.test(rest) || /^[\d(+._#-]/.test(rest)) return true
+    }
+  }
+  return false
+}
+
+function looksLikeQojMetric(text: string): boolean {
+  const value = text.trim()
+  if (!value) return true
+  if (qojTimeToIso(value)) return true
+  if (
+    /^\d+(?:\.\d+)?\s*(?:ms|s|sec|secs|seconds?|mb|kb|gb|b|bytes?|kib|mib|gib|kb|kbytes?)?$/i.test(
+      value,
+    )
+  ) {
+    return true
+  }
+  return /^\d{4}-\d{2}-\d{2}/.test(value)
+}
+
+function qojUsernameFromCell(cell: QojCell): string | undefined {
+  const href = /\/user\/profile\/([^"'/?#<>\s]+)/i.exec(cell.html)?.[1]
+  if (href) {
+    const name = decodeQojLinkUsername(href)
+    if (name) return name
+  }
+  if (/\buoj-username\b/i.test(cell.attrs)) {
+    const name = decodeQojDisplayUsername(cell.html)
+    if (name) return name
+  }
+  if (/\buoj-username\b/i.test(cell.html)) {
+    const name = qojUsernameElementText(cell.html)
+    if (name) return name
+  }
+  return undefined
+}
+
+function extractQojProblem(rowHtml: string): { pid: string; label: string } {
+  for (const match of rowHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+    const hrefRaw = /\bhref\s*=\s*["']([^"']*)["']/i.exec(match[1] ?? "")?.[1]
+    if (!hrefRaw) continue
+    const pid = /\/problem\/(\d+)/i.exec(decodeHtmlEntities(hrefRaw))?.[1]
+    if (!pid) continue
+    return { pid, label: htmlText(match[2] ?? "") }
+  }
+  const pid = /\/problem\/(\d+)/i.exec(rowHtml)?.[1]
+  if (pid) return { pid, label: "" }
+  throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少题号，插件已停止解析。")
+}
+
+function extractQojScoreText(rowHtml: string): string | undefined {
+  const match =
+    /<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*\bclass\s*=\s*["'][^"']*\buoj-score\b[^"']*["'][^>]*>([\s\S]*?)<\/\1\s*>/i.exec(
+      rowHtml,
+    )
+  if (!match) return undefined
+  return htmlText(match[2] ?? "")
+}
+
+function extractQojTimeFromCell(cellHtml: string): string | undefined {
+  for (const match of cellHtml.matchAll(/<time\b([^>]*)>([\s\S]*?)<\/time\s*>/gi)) {
+    const datetime = /\bdatetime\s*=\s*["']([^"']+)["']/i.exec(match[1] ?? "")?.[1]
+    if (datetime) {
+      const iso = qojTimeToIso(decodeHtmlEntities(datetime))
+      if (iso) return iso
+    }
+    const iso = qojTimeToIso(htmlText(match[2] ?? ""))
+    if (iso) return iso
+  }
+  return qojTimeToIso(htmlText(cellHtml))
+}
+
+function extractQojSubmittedAt(
+  rowHtml: string,
+  cells: QojCell[],
+  header: QojHeaderMap,
+): string | undefined {
+  if (header.time !== undefined) {
+    const mapped = extractQojTimeFromCell(cells[header.time]?.html ?? "")
+    if (mapped) return mapped
+  }
+  for (const match of rowHtml.matchAll(/<time\b([^>]*)>/gi)) {
+    const datetime = /\bdatetime\s*=\s*["']([^"']+)["']/i.exec(match[1] ?? "")?.[1]
+    if (!datetime) continue
+    const iso = qojTimeToIso(decodeHtmlEntities(datetime))
+    if (iso) return iso
+  }
+  for (const match of rowHtml.matchAll(/<time\b[^>]*>([\s\S]*?)<\/time\s*>/gi)) {
+    const iso = qojTimeToIso(htmlText(match[1] ?? ""))
+    if (iso) return iso
+  }
+  for (const cell of cells) {
+    const iso = qojTimeToIso(cell.text)
+    if (iso) return iso
+  }
+  return undefined
+}
+
+function extractQojLanguage(
+  cells: QojCell[],
+  header: QojHeaderMap,
+  submitterIndex: number,
+  verdictIndex: number,
+): string {
+  if (header.language !== undefined) {
+    const mapped = cells[header.language]?.text ?? ""
+    if (mapped && !looksLikeQojMetric(mapped)) return mapped
+  }
+  for (let index = 0; index < cells.length; index += 1) {
+    if (index === submitterIndex || index === verdictIndex) continue
+    const cell = cells[index]!
+    if (/\/problem\/\d+/i.test(cell.html)) continue
+    if (/\/user\/profile\//i.test(cell.html) || /\buoj-username\b/i.test(cell.html)) continue
+    if (/\buoj-score\b/i.test(cell.html) || /\buoj-score\b/i.test(cell.attrs)) continue
+    if (isQojLanguageText(cell.text)) return cell.text
+  }
+  const fallbackIndex = submitterIndex + 4
+  const fallbackCell = cells[fallbackIndex]
+  if (
+    fallbackCell &&
+    fallbackIndex !== submitterIndex &&
+    fallbackIndex !== verdictIndex &&
+    !/\/problem\/\d+/i.test(fallbackCell.html) &&
+    !/\buoj-score\b/i.test(fallbackCell.html) &&
+    !looksLikeQojMetric(fallbackCell.text)
+  ) {
+    return fallbackCell.text
+  }
+  return ""
+}
+
+function assertQojRecordUrl(
+  raw: string,
+  options: { expectedUsername: string; page: number },
+): void {
+  let parsed: URL
+  try {
+    parsed = new URL(raw)
+  } catch {
+    throw new OjPageError("PAGE_UNAVAILABLE", "QOJ 同步请求地址不合法，已停止同步。")
+  }
+  if (parsed.origin !== "https://qoj.ac") {
+    throw new OjPageError("PAGE_UNAVAILABLE", "QOJ 页面跳转到了非预期站点，已停止同步。")
+  }
+  const path = parsed.pathname.replace(/\/+$/, "") || "/"
+  if (path === "/login") {
+    throw new OjPageError("LOGIN_REQUIRED", "请先在 QOJ 登录后再同步。")
+  }
+  if (path !== "/submissions") {
+    throw new OjPageError("PAGE_UNAVAILABLE", "QOJ 页面跳转到了非提交记录页，已停止同步。")
+  }
+  if (parsed.searchParams.get("page") !== String(options.page)) {
+    throw new OjPageError("PAGE_UNAVAILABLE", "QOJ 返回的页码与请求不一致，已停止同步。")
+  }
+  const submitter = parsed.searchParams.get("submitter")
+  if (submitter === null || !sameQojUsername(submitter, options.expectedUsername)) {
+    throw new OjPageError(
+      "ACCOUNT_MISMATCH",
+      "当前 QOJ 账号与同步账号不一致，已停止同步（不会写入数据）。",
+    )
+  }
+}
+
+/** 解析 QOJ /submissions 页面（新旧模板语义锚点；行顺序即页面顺序）。 */
 export function parseQojRecordPage(
   html: string,
   options: { expectedUsername: string; page: number; requestedUrl?: string; finalUrl?: string },
@@ -378,66 +828,114 @@ export function parseQojRecordPage(
   if (/\/login(?:\?|["'])/i.test(html) && !/\/logout(?:\?|["'])/i.test(html)) {
     throw new OjPageError("LOGIN_REQUIRED", "请先在 QOJ 登录后再同步。")
   }
-  const tbody = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i.exec(html)?.[1]
-  if (!tbody) {
-    throw new OjPageError(
-      "LAYOUT_CHANGED",
-      "QOJ 提交页结构发生变化，插件无法解析；请升级插件版本。",
-    )
+  if (options.requestedUrl !== undefined) assertQojRecordUrl(options.requestedUrl, options)
+  if (options.finalUrl !== undefined) assertQojRecordUrl(options.finalUrl, options)
+
+  const layoutChanged = (): OjPageError =>
+    new OjPageError("LAYOUT_CHANGED", "QOJ 提交页结构发生变化，插件无法解析；请升级插件版本。")
+  const emptyPage = (): OjRecordPage => ({
+    remoteCount: 0,
+    perPage: 1,
+    records: [],
+    hasNext: false,
+  })
+
+  const tbodyMatch = /<tbody\b[^>]*>([\s\S]*?)<\/tbody\s*>/i.exec(html)
+  const tbody = tbodyMatch ? (tbodyMatch[1] ?? "") : undefined
+  const container = tbody ?? html
+  const rawRows = [...container.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)].map(
+    (match) => match[1] ?? "",
+  )
+  const rows: QojRow[] = rawRows
+    .map((rowHtml) => ({ rowHtml, cells: parseQojCells(rowHtml) }))
+    .filter((row) => row.cells.length > 0)
+
+  if (rows.length === 0) {
+    if (tbody !== undefined && options.page === 1) return emptyPage()
+    throw layoutChanged()
   }
-  const rows = [...tbody.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
+  if (rows.length === 1 && isQojEmptyRow(rows[0]!)) {
+    if (options.page === 1) return emptyPage()
+    throw layoutChanged()
+  }
+  const dataRows = rows.filter((row) => isQojDataRow(row))
+  if (dataRows.length === 0) throw layoutChanged()
+
+  const header = parseQojHeader(html)
   const records: PluginSyncRecord[] = []
   const seen = new Set<string>()
-  for (const row of rows) {
-    const rowHtml = row[1] ?? ""
-    const cells = [...rowHtml.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/gi)]
-    if (cells.length < 9) {
-      throw new OjPageError(
-        "LAYOUT_CHANGED",
-        "QOJ 提交页结构发生变化，插件无法解析；请升级插件版本。",
-      )
+  for (const row of dataRows) {
+    const { rowHtml, cells } = row
+    let submitterIndex = -1
+    let submitter = ""
+    for (let index = 0; index < cells.length; index += 1) {
+      const name = qojUsernameFromCell(cells[index]!)
+      if (name) {
+        submitterIndex = index
+        submitter = name
+        break
+      }
     }
-    const submitterIndex = cells.findIndex((cell) => /\/user\/profile\//i.test(cell[2] ?? ""))
-    if (submitterIndex < 0) {
-      throw new OjPageError(
-        "LAYOUT_CHANGED",
-        "QOJ 提交页结构发生变化，插件无法解析；请升级插件版本。",
-      )
-    }
-    const submitter = /\/user\/profile\/([A-Za-z0-9_]{1,64})/i.exec(
-      cells[submitterIndex]?.[2] ?? "",
-    )?.[1]
-    if (!submitter) {
-      throw new OjPageError(
-        "LAYOUT_CHANGED",
-        "QOJ 提交页结构发生变化，插件无法解析；请升级插件版本。",
-      )
-    }
-    if (submitter !== options.expectedUsername) {
+    if (submitterIndex < 0 || !submitter) throw layoutChanged()
+    if (!sameQojUsername(submitter, options.expectedUsername)) {
       throw new OjPageError(
         "ACCOUNT_MISMATCH",
         "当前 QOJ 账号与同步账号不一致，已停止同步（不会写入数据）。",
       )
     }
     const submitId =
-      /\/submission\/(\d+)/i.exec(rowHtml)?.[1] ?? htmlText(cells[0]?.[2] ?? "").replace(/^#/, "")
+      /\/submission\/(\d+)/i.exec(rowHtml)?.[1] ??
+      htmlText(cells[0]?.html ?? "")
+        .replace(/^#/, "")
+        .replace(/\s+/g, "")
     if (!/^[1-9][0-9]*$/.test(submitId)) {
       throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少提交号，插件已停止解析。")
     }
-    const problemCell = cells[submitterIndex - 1]?.[2] ?? rowHtml
-    const pid = /href=["'][^"']*\/problem\/(\d+)["']/i.exec(problemCell)?.[1]
-    if (!pid) {
-      throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少题号，插件已停止解析。")
+    const { pid, label } = extractQojProblem(rowHtml)
+
+    const verdictIndex = header.verdict ?? header.score ?? submitterIndex + 1
+    let verdict: PluginVerdict | undefined
+    let verdictPresent = false
+    const scoreText = extractQojScoreText(rowHtml)
+    if (scoreText) {
+      const numeric = Number(scoreText.replace(/,/g, ""))
+      if (Number.isFinite(numeric)) {
+        verdict = numeric >= 100 ? "AC" : "UNKNOWN"
+        verdictPresent = true
+      }
     }
-    const labelText = htmlText(
-      /href=["'][^"']*\/problem\/\d+["'][^>]*>([\s\S]*?)<\/a>/i.exec(problemCell)?.[1] ?? "",
-    )
-    const verdictText = htmlText(cells[submitterIndex + 1]?.[2] ?? "")
-    const languageName = htmlText(cells[submitterIndex + 4]?.[2] ?? "")
-    const timeText = htmlText(cells[submitterIndex + 6]?.[2] ?? "")
-    const submittedAt = qojTimeToIso(timeText)
-    if (!verdictText || !languageName || !submittedAt) {
-      throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页字段不完整，插件已停止解析。")
+    if (!verdictPresent) {
+      const primaryText = cells[verdictIndex]?.text ?? ""
+      if (primaryText) {
+        verdictPresent = true
+        verdict = qojVerdictFromText(primaryText)
+      }
+      if (!verdict || verdict === "UNKNOWN") {
+        for (let index = 0; index < cells.length; index += 1) {
+          if (index === submitterIndex || index === verdictIndex) continue
+          const cell = cells[index]!
+          if (/\/problem\/\d+/i.test(cell.html)) continue
+          if (/\buoj-score\b/i.test(cell.html)) continue
+          const candidate = qojVerdictFromText(cell.text)
+          if (candidate !== "UNKNOWN") {
+            verdict = candidate
+            verdictPresent = true
+            break
+          }
+        }
+      }
+    }
+    if (!verdictPresent || !verdict) {
+      throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少判题结果，插件已停止解析。")
+    }
+
+    const languageName = extractQojLanguage(cells, header, submitterIndex, verdictIndex)
+    if (!languageName) {
+      throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少语言信息，插件已停止解析。")
+    }
+    const submittedAt = extractQojSubmittedAt(rowHtml, cells, header)
+    if (!submittedAt) {
+      throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页缺少合法的提交时间，插件已停止解析。")
     }
     if (seen.has(submitId)) {
       throw new OjPageError("LAYOUT_CHANGED", "QOJ 提交页出现重复提交号，插件已停止解析。")
@@ -446,8 +944,8 @@ export function parseQojRecordPage(
     records.push({
       external_submit_id: submitId,
       problem_key: pid,
-      problem_name: (labelText && labelText !== pid ? labelText : "#" + pid).slice(0, 200),
-      verdict: qojVerdictFromText(verdictText),
+      problem_name: (label && label !== pid ? label : "#" + pid).slice(0, 200),
+      verdict,
       language: languageName,
       submitted_at: submittedAt,
     })
@@ -532,6 +1030,13 @@ export function createOjPageSource(options: OjPageSourceOptions): PluginPageSour
   const fetchOnce = async (page: number): Promise<OjRecordPage> => {
     const requestedUrl = buildOjRecordUrl(platform, options.origin, options.account, page)
     const response = await options.fetchPage(requestedUrl)
+    // Cloudflare 挑战常以 403/503 返回：先识别挑战页，避免被误报成登录失效或可重试的临时错误。
+    if (platform === "QOJ" && isQojChallenge(response.text)) {
+      throw new OjPageError(
+        "CHALLENGE",
+        "QOJ 触发了人机验证：请先在浏览器里手动完成验证，再点重试（不会自动重试）。",
+      )
+    }
     if (response.status === 401 || response.status === 403) {
       throw new OjPageError("LOGIN_REQUIRED", "OJ 登录态已失效，请重新登录后再同步。")
     }
