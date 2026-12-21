@@ -55,14 +55,15 @@ export const PLUGIN_MAX_SYNC_RESTARTS = 3
 /** 单页 records 上限（public.yaml 的 maxItems，也是 QOJ 的 per_page 上限）。 */
 export const PLUGIN_MAX_RECORDS_PER_PAGE = 100
 
-/** 按平台的 per_page 上限（洛谷 ≤20；QOJ ≤100，见 public.yaml）。 */
+/** 按平台的 per_page 上限（洛谷 ≤20；QOJ/AtCoder ≤100，见 public.yaml）。 */
 export const PLUGIN_PER_PAGE_LIMITS: Readonly<Record<PluginPlatform, number>> = {
   LUOGU: 20,
   QOJ: 100,
+  ATCODER: 100,
 }
 
 /** 平台枚举（oj.plugin_authorizations.platform CHECK）。 */
-export type PluginPlatform = "LUOGU" | "QOJ"
+export type PluginPlatform = "LUOGU" | "QOJ" | "ATCODER"
 
 /** 判题结果（ojdata.submissions.verdict CHECK）。 */
 export type PluginVerdict =
@@ -109,7 +110,7 @@ export interface PluginTokenResponse {
   risk_version?: string
 }
 
-/** 会话硬上限（按平台：洛谷 500 页/10000 条；QOJ 200 页/20000 条）。 */
+/** 会话硬上限（按平台：洛谷 500 页/10000 条；QOJ 200 页/20000 条；AtCoder 2000 页/200000 条）。 */
 export interface PluginSyncLimits {
   max_pages: number
   max_records: number
@@ -296,7 +297,7 @@ export interface PluginCreateSyncSessionInput {
   platform: PluginPlatform
   /** 客户端请求 id（8..64），同 id 重放返回同一会话。 */
   requestId: string
-  /** 每页条数（洛谷 ≤20；QOJ ≤100）。 */
+  /** 每页条数（洛谷 ≤20；QOJ/AtCoder ≤100）。 */
   perPage: number
   /** 远端报告的总条数（服务端据此算总页数并硬校验）。 */
   remoteCount: number
@@ -368,7 +369,7 @@ const MIN_REQUEST_ID_LENGTH = 8
 const MAX_REQUEST_ID_LENGTH = 64
 const MAX_REMOTE_COUNT = 10_000_000
 const DIGEST_HEX_PATTERN = /^[0-9a-f]{64}$/
-const PLUGIN_PLATFORMS: readonly PluginPlatform[] = ["LUOGU", "QOJ"]
+const PLUGIN_PLATFORMS: readonly PluginPlatform[] = ["LUOGU", "QOJ", "ATCODER"]
 
 function invalidInput(context: string, detail: string): PluginApiError {
   return new PluginApiError({ kind: "invalid-input", message: context + "失败：" + detail })
@@ -479,7 +480,7 @@ function normalizeTimeout(raw: number | undefined): number {
 
 function normalizePlatform(value: PluginPlatform): PluginPlatform {
   if (!PLUGIN_PLATFORMS.includes(value)) {
-    throw invalidInput("创建同步会话", "平台只能是 LUOGU 或 QOJ。")
+    throw invalidInput("创建同步会话", "平台只能是 LUOGU、QOJ 或 ATCODER。")
   }
   return value
 }

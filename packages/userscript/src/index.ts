@@ -77,19 +77,25 @@ export const STORAGE_KEYS = {
   panelPosition: "jufe-algo.panel-position",
 } as const
 
-const PLATFORM_LABEL: Record<PluginPlatform, string> = { LUOGU: "洛谷", QOJ: "QOJ" }
+const PLATFORM_LABEL: Record<PluginPlatform, string> = {
+  LUOGU: "洛谷",
+  QOJ: "QOJ",
+  ATCODER: "AtCoder",
+}
 const PLATFORM_ORIGIN: Record<PluginPlatform, string> = {
   LUOGU: "https://www.luogu.com.cn",
   QOJ: "https://qoj.ac",
+  ATCODER: "https://atcoder.jp",
 }
 
-/** 按 hostname 识别当前平台；非洛谷/QOJ 返回 null（脚本不在别处生效）。 */
+/** 按 hostname 识别当前平台；非洛谷/QOJ/AtCoder 返回 null（脚本不在别处生效）。 */
 export function detectPlatform(
   location: { hostname?: string } | null | undefined,
 ): PluginPlatform | null {
   const host = (location?.hostname ?? "").toLowerCase()
   if (host === "www.luogu.com.cn" || host === "luogu.com.cn") return "LUOGU"
   if (host === "qoj.ac") return "QOJ"
+  if (host === "atcoder.jp") return "ATCODER"
   return null
 }
 
@@ -537,5 +543,5 @@ export function createUserscriptClient(
   return createPluginClient({ ...overrides, fetchImpl: resolveFetchImpl(gm) })
 }
 
-// 自动启动：只在洛谷/QOJ 页面生效；失败静默（面板会显示可读状态，不污染控制台）。
+// 自动启动：只在洛谷/QOJ/AtCoder 页面生效；失败静默（面板会显示可读状态，不污染控制台）。
 void startUserscript()

@@ -2,8 +2,8 @@
  * 油猴脚本安装页（P09）的展示常量与站内产物读取 —— 唯一真相源。
  *
  * 版本事实来源：
- * - 源码包版本 = packages/userscript/package.json 的 version（当前 0.4.2）；
- * - 公开安装产物 = public/userscript/jufe-algo-sync.user.js（由源码 --release 生成，当前 0.4.2；
+ * - 源码包版本 = packages/userscript/package.json 的 version（当前 0.4.3）；
+ * - 公开安装产物 = public/userscript/jufe-algo-sync.user.js（由源码 --release 生成，当前 0.4.3；
  *   新协议要求脚本 ≥ 0.2.0，见 packages/userscript/README.md「版本与最低支持」）；
  * - 插件协议版本 = packages/userscript/src/protocol.ts 的 PLUGIN_PROTOCOL_VERSION（当前 1）。
  *
@@ -12,13 +12,13 @@
  */
 
 /** 仓库内源码包版本（packages/userscript/package.json） */
-export const USERSCRIPT_SOURCE_VERSION = "0.4.2"
+export const USERSCRIPT_SOURCE_VERSION = "0.4.3"
 
 /** 新协议最低支持的脚本版本（0.1.5 只对接旧端点，无法在新协议下授权） */
 export const USERSCRIPT_MIN_SUPPORTED_VERSION = "0.2.0"
 
 /** 当前 public/ 下公开安装产物的版本（由源码 --release 生成） */
-export const USERSCRIPT_PUBLIC_VERSION = "0.4.2"
+export const USERSCRIPT_PUBLIC_VERSION = "0.4.3"
 
 /** 插件协议版本（X-Plugin-Protocol-Version） */
 export const USERSCRIPT_PROTOCOL_VERSION = 1
@@ -48,4 +48,5 @@ export const fetchUserscriptSource = async (): Promise<string> => {
 export const USERSCRIPT_PLATFORMS = [
   { key: "LUOGU", label: "洛谷", hosts: "www.luogu.com.cn / luogu.com.cn" },
   { key: "QOJ", label: "QOJ", hosts: "qoj.ac" },
+  { key: "ATCODER", label: "AtCoder", hosts: "atcoder.jp" },
 ] as const

@@ -68,7 +68,7 @@ export interface PluginPageSlice {
   checkpoint?: string | null
 }
 
-/** OJ 页面端口：真实实现抓洛谷/QOJ，模拟脚本注入 fixture。 */
+/** OJ 页面端口：真实实现抓洛谷/QOJ/AtCoder，模拟脚本注入 fixture。 */
 export interface PluginPageSource {
   readonly platform: PluginPlatform
   readonly perPage: number

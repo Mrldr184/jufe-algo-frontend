@@ -4,7 +4,7 @@
  * 关键约束（契约 + 《数据从哪里来》）：
  * - create 返回的 claim_code **只出现一次**，不回填、不持久化、不写日志；
  * - 领取以 claim-code 轮询为主通道，所以页面要轮询「列表里是否已 ACTIVE」；
- * - PKCE verifier 由授权页生成，只能交给**打开本页的插件窗口**（洛谷/QOJ opener）：
+ * - PKCE verifier 由授权页生成，只能交给**打开本页的插件窗口**（洛谷/QOJ/AtCoder opener）：
  *   targetOrigin 必须是 pluginSync 的 opener 白名单，用本站 origin 会被浏览器静默丢弃（I-172）；
  * - 从插件弹窗进入时（opener 存在）以「等待插件确认」为主路径；拿不到 opener/超时才走手动兜底。
  */
@@ -53,7 +53,7 @@ export interface NotifyOpenerInput extends OpenerContext {
  * 把「PKCE verifier + 领取码」发给打开授权页的插件窗口（I-172 修复点）。
  *
  * targetOrigin 只取 pluginSync 白名单里的 opener origin（query.origin → referrer → 平台候选），
- * 绝不使用 window.location.origin（本站与洛谷/QOJ 跨域，传错会被静默丢弃）。
+ * 绝不使用 window.location.origin（本站与洛谷/QOJ/AtCoder 跨域，传错会被静默丢弃）。
  * 没有 opener（直接访问本页）时不发任何消息，避免 verifier 外泄。
  */
 export const notifyOpenerAuthorization = (input: NotifyOpenerInput): PluginOpenerPostResult => {
