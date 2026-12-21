@@ -339,6 +339,14 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
         perPage,
         remoteCount,
       })
+      // 旧 request_id 命中的会话已是终态：token 已空/失效，不能拿去提交页，也不把它当最终错误展示。
+      const sessionStatus = started.session.status
+      if (sessionStatus !== undefined && sessionStatus !== "ACTIVE") {
+        throw new SyncRunError(
+          "SYNC_SESSION_ENDED",
+          "上次同步会话已结束，将用新的同步请求重新开始。",
+        )
+      }
       const limits = started.session.limits
       const maxPages = limits.max_pages > 0 ? limits.max_pages : pages
       if (pages > maxPages) {
@@ -513,6 +521,8 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
       })
     }
   } catch (error) {
+    // 终态重放交由调用方清理旧 request_id 并重开一轮，不把面板钉在最终错误态。
+    if (error instanceof SyncRunError && error.code === "SYNC_SESSION_ENDED") throw error
     if (error instanceof SyncRunError && error.code === "PAUSED") {
       const paused = emit({
         phase: "paused",

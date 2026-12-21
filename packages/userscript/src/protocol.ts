@@ -119,11 +119,14 @@ export interface PluginSyncLimits {
 /** POST /api/plugin/sync-sessions 的响应体。 */
 export interface PluginSyncSession {
   session_id: string
+  /** 会话 token；DONE/TERMINATED 的终态重放不再下发（空串）。 */
   session_token: string
   expected_page: number
   page_delay_seconds: number
   expires_at: string
   limits: PluginSyncLimits
+  /** 会话状态；旧服务端不返回，缺省按 ACTIVE 处理（兼容旧后端）。 */
+  status?: PluginSyncSessionStatus
 }
 
 /** GET /api/plugin/sync-sessions/{id} 的响应体。 */
@@ -741,16 +744,32 @@ function toSyncLimits(value: unknown, context: string): PluginSyncLimits {
   }
 }
 
+const SYNC_SESSION_STATUSES: readonly PluginSyncSessionStatus[] = ["ACTIVE", "DONE", "TERMINATED"]
+
 function toSyncSession(body: unknown, context: string): PluginSyncSession {
   const record = asRecord(body, context)
-  return {
+  const rawStatus = record.status
+  const status =
+    typeof rawStatus === "string" &&
+    (SYNC_SESSION_STATUSES as readonly string[]).includes(rawStatus)
+      ? (rawStatus as PluginSyncSessionStatus)
+      : undefined
+  const rawToken = record.session_token
+  const sessionToken = typeof rawToken === "string" ? rawToken : ""
+  // 终态重放不再续期、不下发 token；只有 ACTIVE/未标注（旧后端）才要求非空 token。
+  if ((status === undefined || status === "ACTIVE") && sessionToken === "") {
+    requireString(record, "session_token", context)
+  }
+  const session: PluginSyncSession = {
     session_id: requireString(record, "session_id", context),
-    session_token: requireString(record, "session_token", context),
+    session_token: sessionToken,
     expected_page: requireNumber(record, "expected_page", context),
     page_delay_seconds: requireNumber(record, "page_delay_seconds", context),
     expires_at: requireString(record, "expires_at", context),
     limits: toSyncLimits(record.limits, context),
   }
+  if (status !== undefined) session.status = status
+  return session
 }
 
 function toPageReceipt(body: unknown, context: string): PluginSyncPageReceipt {
