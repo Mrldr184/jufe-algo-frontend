@@ -25,6 +25,7 @@ import { installAuthClientHooks, useAuthStore } from "@/shared/stores/auth"
 
 import "./assets/css/theme.css"
 import "./assets/css/design-system.css"
+import "./assets/css/contests.css"
 // 报告打印样式必须全局且最后引入：@page / @media print 覆盖三主题与 app shell。
 import "./assets/css/report-print.css"
 

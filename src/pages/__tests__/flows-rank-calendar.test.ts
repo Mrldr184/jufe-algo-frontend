@@ -135,12 +135,12 @@ describe("比赛页赛历 tab（页面级 MSW）", () => {
     await vi.waitFor(() => expect(queries.length).toBeGreaterThan(0))
     expect(wrapper.text()).toContain("Codeforces Round 1901")
 
-    await wrapper.find("[data-testid='calendar-platform']").setValue("CODEFORCES")
+    await wrapper.find("[data-testid='calendar-platform-codeforces']").trigger("click")
     await vi.waitFor(() =>
       expect(queries.some((q) => q.includes("platform=CODEFORCES"))).toBe(true),
     )
 
-    await wrapper.find("[data-testid='calendar-phase']").setValue("UPCOMING")
+    await wrapper.find("[data-testid='calendar-phase-upcoming']").trigger("click")
     await vi.waitFor(() =>
       expect(
         queries.some((q) => q.includes("platform=CODEFORCES") && q.includes("phase=UPCOMING")),

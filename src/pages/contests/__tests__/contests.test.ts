@@ -1,7 +1,7 @@
 /**
- * 比赛单页（/contests）：三 tab、空态、筛选、游标，以及比赛排行榜的官方名次 null 语义。
+ * 比赛单页（/contests）：比赛记录 / 比赛日历、筛选、空态、游标，以及比赛排行榜的官方名次 null 语义。
  */
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
@@ -56,7 +56,18 @@ const settle = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 20))
 }
 
-describe("比赛单页 tab（我参加过的 / 全部比赛 / 赛历）", () => {
+const captureContestQueries = (): URLSearchParams[] => {
+  const queries: URLSearchParams[] = []
+  server.use(
+    http.get("/api/contests", ({ request }) => {
+      queries.push(new URL(request.url).searchParams)
+      return HttpResponse.json(contestsPage())
+    }),
+  )
+  return queries
+}
+
+describe("比赛记录（默认全部比赛）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     mocks.push.mockClear()
@@ -64,87 +75,327 @@ describe("比赛单页 tab（我参加过的 / 全部比赛 / 赛历）", () => 
     mocks.route.query = {}
   })
 
-  it("默认「我参加过的」只列 rank 非空的行；切到「全部比赛」后两行都在", async () => {
+  it("默认展示全站比赛并带 scope=ALL；卡片显示平台、时间、题数、外链与个人成绩", async () => {
+    const queries = captureContestQueries()
     const wrapper = mountWith(ContestsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
-    // 力扣那场 rank=null：我参加过的里不出现
-    expect(wrapper.text()).not.toContain("LeetCode 周赛 399")
-
-    await wrapper.find('[data-testid="tab-all"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("LeetCode 周赛 399"))
-    expect(mocks.replace).toHaveBeenCalledWith({ path: "/contests", query: { tab: "all" } })
-
-    // 官方名次 / AC 题数为 null 时显示「—」，不是 0
-    const lc = wrapper
-      .findAll('[data-testid="data-row"]')
-      .find((row) => row.text().includes("LeetCode 周赛 399"))
-    expect(lc).toBeTruthy()
-    expect(lc!.text()).toContain("—")
-    expect(lc!.text()).not.toMatch(/(^|\s)0(\s|$)/)
-    await settle()
-    wrapper.unmount()
-  })
-
-  it("tab 由 URL query 决定：?tab=all 直达全部比赛（刷新不丢）", async () => {
-    mocks.route.query = { tab: "all" }
-    const wrapper = mountWith(ContestsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
+    expect(queries[0]!.get("scope")).toBe("ALL")
+    expect(queries[0]!.get("joined")).toBeNull()
+    expect(wrapper.get('[data-testid="tab-records"]').attributes("aria-selected")).toBe("true")
+    expect(wrapper.get('[data-testid="scope-all"]').attributes("aria-selected")).toBe("true")
     expect(wrapper.text()).toContain("LeetCode 周赛 399")
-    expect(wrapper.find('[data-testid="tab-all"]').attributes("aria-selected")).toBe("true")
+
+    const cards = wrapper.findAll('[data-testid="contest-card"]')
+    expect(cards).toHaveLength(2)
+    const cf = cards[0]!
+    expect(cf.text()).toContain("CodeForces")
+    expect(cf.text()).toContain("共 6 题")
+    expect(cf.get('[data-testid="contest-time-text"]').text()).toBe("12-07 20:00 — 12-07 22:15")
+    expect(cf.get('[data-testid="contest-title-link"]').attributes("href")).toBe(
+      "/contests/01930000-0000-7000-8000-000000000901",
+    )
+    expect(cf.get('[data-testid="contest-personal"]').text()).toContain("12")
+    expect(cf.get('[data-testid="contest-personal"]').text()).toContain("3 题")
+    const external = cf.get('[data-testid="contest-external"]')
+    expect(external.attributes("href")).toBe("https://codeforces.com/contest/1900")
+    expect(external.attributes("target")).toBe("_blank")
+    expect(external.attributes("rel")).toContain("noopener")
+
+    // 未参加（rank/ac 都为 null）不展示个人成绩
+    const lc = cards[1]!
+    expect(lc.find('[data-testid="contest-personal"]').exists()).toBe(false)
+    expect(lc.text()).not.toContain("我的名次")
     await settle()
     wrapper.unmount()
   })
 
-  it("空态（我参加过的）：一句人话 + 查看赛历，且不解释官方名次", async () => {
+  it("参加过的比赛 rank 为 null 时显示「—」，AC 仍显示真实值，不冒充 0", async () => {
+    server.use(
+      http.get("/api/contests", () =>
+        HttpResponse.json({
+          ...contestsPage(),
+          items: [{ ...contestsPage().items[1], rank: null, ac_count: 2 }],
+        }),
+      ),
+    )
+    const wrapper = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("LeetCode 周赛 399"))
+    expect(wrapper.get('[data-testid="contest-rank"]').text()).toBe("—")
+    expect(wrapper.get('[data-testid="contest-ac"]').text()).toBe("2 题")
+    expect(wrapper.get('[data-testid="contest-rank"]').text()).not.toBe("0")
+    await settle()
+    wrapper.unmount()
+  })
+
+  it("旧链接 ?tab=joined 落到「我参加的」并传 joined=true；?tab=all 落到全部比赛", async () => {
+    mocks.route.query = { tab: "joined" }
+    const queries = captureContestQueries()
+    const wrapper = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
+    expect(wrapper.get('[data-testid="scope-joined"]').attributes("aria-selected")).toBe("true")
+    expect(queries[0]!.get("scope")).toBe("ALL")
+    expect(queries[0]!.get("joined")).toBe("true")
+    await settle()
+    wrapper.unmount()
+
+    mocks.route.query = { tab: "all" }
+    const allQueries = captureContestQueries()
+    const second = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(second.text()).toContain("Codeforces Round 1900"))
+    expect(second.get('[data-testid="scope-all"]').attributes("aria-selected")).toBe("true")
+    expect(allQueries[0]!.get("joined")).toBeNull()
+    await settle()
+    second.unmount()
+  })
+
+  it("切换到「我参加的」更新 URL 并带 joined=true 重新请求", async () => {
+    const queries: URLSearchParams[] = []
+    server.use(
+      http.get("/api/contests", ({ request }) => {
+        const params = new URL(request.url).searchParams
+        queries.push(params)
+        const page = contestsPage()
+        return HttpResponse.json(
+          params.get("joined") === "true"
+            ? {
+                ...page,
+                items: page.items.filter((item) => item.rank !== null || item.ac_count !== null),
+              }
+            : page,
+        )
+      }),
+    )
+    const wrapper = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("LeetCode 周赛 399"))
+    await wrapper.get('[data-testid="scope-joined"]').trigger("click")
+    expect(mocks.replace).toHaveBeenCalledWith({
+      path: "/contests",
+      query: { tab: "records", scope: "joined" },
+    })
+    await vi.waitFor(() => expect(queries.some((q) => q.get("joined") === "true")).toBe(true))
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain("LeetCode 周赛 399"))
+    expect(wrapper.text()).toContain("Codeforces Round 1900")
+    await settle()
+    wrapper.unmount()
+  })
+
+  it("平台 chips：六个平台齐全，选中态 aria-pressed 明确，点击带 platform 重新请求", async () => {
+    const queries = captureContestQueries()
+    const wrapper = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
+    const labels = ["全部平台", "CodeForces", "AtCoder", "洛谷", "牛客", "力扣", "QOJ"]
+    const platformGroup = wrapper.get('[data-testid="contest-platform"]')
+    expect(platformGroup.findAll("button").map((b) => b.text())).toEqual(labels)
+    expect(
+      platformGroup.get('[data-testid="contest-platform-all"]').attributes("aria-pressed"),
+    ).toBe("true")
+    await wrapper.get('[data-testid="contest-platform-luogu"]').trigger("click")
+    expect(wrapper.get('[data-testid="contest-platform-luogu"]').attributes("aria-pressed")).toBe(
+      "true",
+    )
+    expect(wrapper.get('[data-testid="contest-platform-all"]').attributes("aria-pressed")).toBe(
+      "false",
+    )
+    await vi.waitFor(() => expect(queries.some((q) => q.get("platform") === "LUOGU")).toBe(true))
+    await wrapper.get('[data-testid="contest-platform-all"]').trigger("click")
+    await vi.waitFor(() => expect(queries.some((q) => q.get("platform") === null)).toBe(true))
+    await settle()
+    wrapper.unmount()
+  })
+
+  it("搜索：回车立即请求、清空可操作；输入有防抖", async () => {
+    const queries = captureContestQueries()
+    const wrapper = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
+    const input = wrapper.get('[data-testid="contest-search"]')
+    await input.setValue("round")
+    await input.trigger("keyup.enter")
+    await vi.waitFor(() => expect(queries.some((q) => q.get("q") === "round")).toBe(true))
+    await wrapper.get('[data-testid="contest-search-clear"]').trigger("click")
+    await vi.waitFor(() => expect(queries.some((q) => q.get("q") === null)).toBe(true))
+    expect((input.element as HTMLInputElement).value).toBe("")
+
+    await input.setValue("leetcode")
+    await vi.waitFor(() => expect(queries.some((q) => q.get("q") === "leetcode")).toBe(true), {
+      timeout: 1500,
+    })
+    await settle()
+    wrapper.unmount()
+  })
+
+  it("重置筛选清空平台、时间与关键词并回到第一页", async () => {
+    const queries = captureContestQueries()
+    const wrapper = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
+    await wrapper.get('[data-testid="contest-platform-atcoder"]').trigger("click")
+    await wrapper.get('[data-testid="contest-time-30d"]').trigger("click")
+    const input = wrapper.get('[data-testid="contest-search"]')
+    await input.setValue("abc")
+    await input.trigger("keyup.enter")
+    await vi.waitFor(() =>
+      expect(
+        queries.some(
+          (q) => q.get("platform") === "ATCODER" && q.get("from") !== null && q.get("q") === "abc",
+        ),
+      ).toBe(true),
+    )
+    await wrapper.get('[data-testid="contest-filters-reset"]').trigger("click")
+    await vi.waitFor(() => {
+      const last = queries[queries.length - 1]!
+      expect(last.get("platform")).toBeNull()
+      expect(last.get("from")).toBeNull()
+      expect(last.get("to")).toBeNull()
+      expect(last.get("q")).toBeNull()
+    })
+    expect((input.element as HTMLInputElement).value).toBe("")
+    expect(wrapper.get('[data-testid="contest-platform-all"]').attributes("aria-pressed")).toBe(
+      "true",
+    )
+    expect(wrapper.get('[data-testid="contest-time-all"]').attributes("aria-pressed")).toBe("true")
+    await settle()
+    wrapper.unmount()
+  })
+
+  it("失败：500 → 错误态 + 重试重新请求", async () => {
+    let calls = 0
+    server.use(
+      http.get("/api/contests", () => {
+        calls += 1
+        if (calls === 1) return problemResponse(500, "INTERNAL", "比赛服务暂时不可用")
+        return HttpResponse.json(contestsPage())
+      }),
+    )
+    const wrapper = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("比赛服务暂时不可用"))
+    await wrapper.get('[data-testid="error-retry"]').trigger("click")
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
+    expect(calls).toBe(2)
+    await settle()
+    wrapper.unmount()
+  })
+})
+
+describe("比赛时间筛选（固定当前时刻）", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    mocks.push.mockClear()
+    mocks.replace.mockClear()
+    mocks.route.query = {}
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-12-19T10:00:00Z"))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("预设 chips 转换 RFC3339；自定义起止日期校验并发送上海自然日区间", async () => {
+    const queries = captureContestQueries()
+    const wrapper = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
+    const timeGroup = wrapper.get('[data-testid="contest-time"]')
+    expect(timeGroup.findAll("button").map((b) => b.text())).toEqual([
+      "不限时间",
+      "近7天",
+      "近30天",
+      "近90天",
+      "近一年",
+      "自定义",
+    ])
+    await wrapper.get('[data-testid="contest-time-7d"]').trigger("click")
+    await vi.waitFor(() => {
+      const hit = queries.find((q) => q.get("from") !== null && q.get("to") !== null)
+      expect(hit).toBeTruthy()
+      expect(Date.parse(hit!.get("to")!) - Date.parse(hit!.get("from")!)).toBe(7 * 86400000)
+    })
+    expect(wrapper.get('[data-testid="contest-time-7d"]').attributes("aria-pressed")).toBe("true")
+
+    await wrapper.get('[data-testid="contest-time-custom"]').trigger("click")
+    const from = wrapper.get('[data-testid="contest-time-from"]')
+    const to = wrapper.get('[data-testid="contest-time-to"]')
+    await from.setValue("2026-12-01")
+    expect(wrapper.get('[data-testid="contest-time-error"]').text()).toContain("请选择")
+    await to.setValue("2026-12-10")
+    await vi.waitFor(() => {
+      const hit = queries.find((q) => q.get("from") === "2026-11-30T16:00:00.000Z")
+      expect(hit).toBeTruthy()
+      expect(hit!.get("to")).toBe("2026-12-10T15:59:59.000Z")
+    })
+    expect(wrapper.find('[data-testid="contest-time-error"]').exists()).toBe(false)
+
+    const beforeInvalid = queries.length
+    await to.setValue("2026-11-01")
+    await vi.waitFor(() =>
+      expect(wrapper.get('[data-testid="contest-time-error"]').text()).toContain("不能晚于"),
+    )
+    expect(queries.length).toBe(beforeInvalid)
+    await settle()
+    wrapper.unmount()
+  })
+})
+
+describe("比赛记录空态", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    mocks.push.mockClear()
+    mocks.replace.mockClear()
+    mocks.route.query = {}
+  })
+
+  it("无比赛：提示还没有比赛记录，可去比赛日历", async () => {
     server.use(http.get("/api/contests", () => HttpResponse.json({ ...contestsPage(), items: [] })))
     const wrapper = mountWith(ContestsPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="contest-empty"]').exists()).toBe(true),
     )
-    expect(wrapper.find('[data-testid="contest-empty-calendar"]').exists()).toBe(true)
-
-    await wrapper.find('[data-testid="contest-empty-calendar"]').trigger("click")
+    expect(wrapper.text()).toContain("还没有比赛记录")
+    await wrapper.get('[data-testid="contest-empty-calendar"]').trigger("click")
     expect(mocks.replace).toHaveBeenCalledWith({ path: "/contests", query: { tab: "calendar" } })
     await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1901"))
     await settle()
     wrapper.unmount()
   })
 
-  it("空态（全部比赛）：文案与「我参加过的」不同，同样能去赛历", async () => {
-    mocks.route.query = { tab: "all" }
-    server.use(http.get("/api/contests", () => HttpResponse.json({ ...contestsPage(), items: [] })))
+  it("我参加的为空：提示还没有参加过的比赛，可查看全部比赛", async () => {
+    mocks.route.query = { tab: "joined" }
+    server.use(
+      http.get("/api/contests", ({ request }) => {
+        const joined = new URL(request.url).searchParams.get("joined") === "true"
+        return HttpResponse.json(joined ? { ...contestsPage(), items: [] } : contestsPage())
+      }),
+    )
     const wrapper = mountWith(ContestsPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="contest-empty"]').exists()).toBe(true),
     )
-    expect(wrapper.find('[data-testid="contest-empty-calendar"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain("还没有参加过的比赛")
+    await wrapper.get('[data-testid="contest-empty-all"]').trigger("click")
+    expect(mocks.replace).toHaveBeenCalledWith({ path: "/contests", query: { tab: "records" } })
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
     await settle()
     wrapper.unmount()
   })
 
-  it("筛选：phase 变化会带 phase 参数重新请求（并回第一页）", async () => {
-    const queries: string[] = []
+  it("筛选无匹配：与无比赛文案不同，可重置筛选", async () => {
     server.use(
       http.get("/api/contests", ({ request }) => {
-        queries.push(new URL(request.url).search)
-        return HttpResponse.json(contestsPage())
+        const q = new URL(request.url).searchParams.get("q")
+        return HttpResponse.json(q ? { ...contestsPage(), items: [] } : contestsPage())
       }),
     )
     const wrapper = mountWith(ContestsPage)
-    await vi.waitFor(() => expect(queries.length).toBeGreaterThan(0))
-    await wrapper.find('[data-testid="contest-phase"]').setValue("FINISHED")
-    await vi.waitFor(() => expect(queries.some((q) => q.includes("phase=FINISHED"))).toBe(true))
-    await settle()
-    wrapper.unmount()
-  })
-
-  it("失败：500 → 错误态 + 重试", async () => {
-    server.use(
-      http.get("/api/contests", () => problemResponse(500, "INTERNAL", "比赛服务暂时不可用")),
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
+    const input = wrapper.get('[data-testid="contest-search"]')
+    await input.setValue("zzz")
+    await input.trigger("keyup.enter")
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="contest-empty"]').exists()).toBe(true),
     )
-    const wrapper = mountWith(ContestsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("比赛服务暂时不可用"))
-    expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain("没有符合条件的比赛")
+    expect(wrapper.text()).not.toContain("还没有比赛记录")
+    await wrapper.get('[data-testid="contest-empty-reset"]').trigger("click")
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
+    expect((input.element as HTMLInputElement).value).toBe("")
     await settle()
     wrapper.unmount()
   })
@@ -201,14 +452,13 @@ describe("游标翻页：点过「下一页」后「上一页」可用（后端�
     await vi.waitFor(() => expect(requested.filter((c) => c === null)).toHaveLength(2))
     await vi.waitFor(() => expect(wrapper.text()).toContain("第 1 页"))
     expect(wrapper.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeDefined()
-    // 回到第一页不带 cursor（空串也不行）
     expect(requested).not.toContain("")
     await settle()
     wrapper.unmount()
   })
 })
 
-describe("比赛页赛历 tab", () => {
+describe("比赛日历 tab", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     mocks.push.mockClear()
@@ -216,39 +466,47 @@ describe("比赛页赛历 tab", () => {
     mocks.route.query = { tab: "calendar" }
   })
 
-  it("渲染赛历并显示时长；阶段色点正确", async () => {
-    const wrapper = mountWith(ContestsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1901"))
-    expect(wrapper.text()).toContain("未开始")
-    expect(wrapper.text()).toContain("2 小时 15 分")
-    await settle()
-    wrapper.unmount()
-  })
-
-  it("选平台/阶段分别带 platform、phase 重新请求，并回到第一页", async () => {
-    const queries: string[] = []
+  it("渲染赛历卡片与时长；平台、阶段 chips 筛选并回到第一页", async () => {
+    const queries: URLSearchParams[] = []
     server.use(
       http.get("/api/contest-calendar", ({ request }) => {
-        queries.push(new URL(request.url).search)
+        queries.push(new URL(request.url).searchParams)
         return HttpResponse.json(contestCalendarPage())
       }),
     )
     const wrapper = mountWith(ContestsPage)
-    await vi.waitFor(() => expect(queries.length).toBeGreaterThan(0))
-    expect(queries[0]).toContain("from=")
-    expect(queries[0]).toContain("to=")
-
-    await wrapper.find('[data-testid="calendar-platform"]').setValue("CODEFORCES")
-    await vi.waitFor(() =>
-      expect(queries.some((q) => q.includes("platform=CODEFORCES"))).toBe(true),
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1901"))
+    expect(wrapper.get('[data-testid="tab-calendar"]').attributes("aria-selected")).toBe("true")
+    expect(wrapper.text()).toContain("未开始")
+    expect(wrapper.text()).toContain("时长 2 小时 15 分")
+    expect(wrapper.get('[data-testid="calendar-time-text"]').text()).toBe(
+      "12-10 20:00 — 12-10 22:15",
+    )
+    expect(queries[0]!.get("from")).not.toBeNull()
+    expect(queries[0]!.get("to")).not.toBeNull()
+    const platformGroup = wrapper.get('[data-testid="calendar-platform"]')
+    expect(platformGroup.findAll("button")).toHaveLength(7)
+    expect(wrapper.get('[data-testid="calendar-title-link"]').attributes("href")).toBe(
+      "https://codeforces.com/contest/1901",
     )
 
-    await wrapper.find('[data-testid="calendar-phase"]').setValue("UPCOMING")
+    await wrapper.get('[data-testid="calendar-platform-luogu"]').trigger("click")
+    await vi.waitFor(() => expect(queries.some((q) => q.get("platform") === "LUOGU")).toBe(true))
+    expect(wrapper.get('[data-testid="calendar-platform-luogu"]').attributes("aria-pressed")).toBe(
+      "true",
+    )
+    await wrapper.get('[data-testid="calendar-phase-upcoming"]').trigger("click")
     await vi.waitFor(() =>
       expect(
-        queries.some((q) => q.includes("platform=CODEFORCES") && q.includes("phase=UPCOMING")),
+        queries.some((q) => q.get("platform") === "LUOGU" && q.get("phase") === "UPCOMING"),
       ).toBe(true),
     )
+    await wrapper.get('[data-testid="calendar-filters-reset"]').trigger("click")
+    await vi.waitFor(() => {
+      const last = queries[queries.length - 1]!
+      expect(last.get("platform")).toBeNull()
+      expect(last.get("phase")).toBeNull()
+    })
     await settle()
     wrapper.unmount()
   })
@@ -284,14 +542,20 @@ describe("比赛页赛历 tab", () => {
     wrapper.unmount()
   })
 
-  it("空页：区间内没数据时给空态（不是错误）", async () => {
+  it("空页：区间内没数据时给空态（不是错误），可重置筛选或回比赛记录", async () => {
     server.use(
       http.get("/api/contest-calendar", () =>
         HttpResponse.json({ ...contestCalendarPage(), items: [] }),
       ),
     )
     const wrapper = mountWith(ContestsPage)
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="table-empty"]').exists()).toBe(true))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="calendar-empty"]').exists()).toBe(true),
+    )
+    expect(wrapper.text()).toContain("近期还没有赛程")
+    await wrapper.get('[data-testid="calendar-empty-records"]').trigger("click")
+    expect(mocks.replace).toHaveBeenCalledWith({ path: "/contests", query: { tab: "records" } })
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
     await settle()
     wrapper.unmount()
   })
@@ -325,7 +589,6 @@ describe("比赛排行榜（官方名次 null）", () => {
     expect(ranks).not.toContain("0")
 
     expect(wrapper.find('[data-testid="official-rank-note"]').exists()).toBe(true)
-    // 站内排名是真的数字，必须显示
     expect(wrapper.text()).toContain("站内排名")
     await settle()
     wrapper.unmount()

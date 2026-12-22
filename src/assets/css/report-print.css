@@ -560,6 +560,15 @@
     break-inside: auto !important;
   }
 
+  /* 分节相邻表格（如行政班 / 选课班）：各自成块留白，标题与首张表、表头与首行不拆页。 */
+  .report-print-root .report-table + .report-table {
+    margin-top: 3mm !important;
+  }
+
+  .report-print-root .report-section-head + .report-section-body > .report-table:first-child {
+    break-before: avoid !important;
+  }
+
   .report-print-root .table-wrap {
     width: 100% !important;
     overflow: visible !important;
@@ -576,6 +585,7 @@
 
   .report-print-root thead {
     display: table-header-group !important;
+    break-after: avoid !important;
   }
 
   .report-print-root tbody {
