@@ -64,7 +64,7 @@ const MONTH_ONLY_KEYS = new Set(
   SECTION_DEFS.filter((item) => item.monthOnly).map((item) => item.key),
 )
 
-/** §3 判例：非空段点评（逐字取自文案矩阵，33 段互不相同）。 */
+/** §3 判例：非空段点评（逐字取自文案矩阵，31 段互不相同；周报取其中 30 段）。 */
 const SECTION_COMMENTS: Record<string, string> = {
   overview: "本期提交 110 次，与上期大致相当，热度保持平稳。",
   member_scope: "20 位可统计成员里，13 位已提交，7 位暂未现身。",
@@ -99,7 +99,7 @@ const SECTION_COMMENTS: Record<string, string> = {
   sync_activity: "本期没有新的同步作业，但完成了 3 次绑定或换绑，连接在更新。",
 }
 
-/** §1.5 全空库：33 段显式空态点评（逐字取自文案矩阵）。 */
+/** §1.5 全空库：31 段显式空态点评（逐字取自文案矩阵；周报取其中 30 段）。 */
 const EMPTY_COMMENTS: Record<string, string> = {
   overview: "目前还没有可统计成员，总览先留白，等第一批同学加入后再来填满。",
   member_scope: "平台还没有账号，成员范围先留白，等第一批成员加入后再来盘点。",

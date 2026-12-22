@@ -287,7 +287,7 @@ OJ 平台品牌色（只用于色点、去刷题菜单图标、平台明细，**
 
 - `.col` / `.stack`：纵向卡列（`flex column`，gap 16px）。
 - 指标卡：一行四指标用 `.grid-even4`（禁止 3+1 折行），数字 `--fs-3xl` 28px，标签 13px 在数字上方。
-- 首页由页面自身栅格排版：>860 时仪表盘通栏、我的提交 `minmax(0,1fr)` 在左、公告与最近比赛 340px 在右；≤860 单列。
+- 首页由页面自身栅格排版：六项数据统计通栏在最上；>860 时主栏（年度热力图、我的提交、平台最近比赛）按 `minmax(0,1fr)` 在左，右栏 340px（全站排行榜前 10 窗口、公告）；≤860 单列。
 
 ### 4.4 组件间距与尺寸
 
@@ -398,7 +398,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 | 文本工具    | `.num`（tabular-nums 等宽数字）、`.mono`、`.muted`、`.note`、`.note-bad`、`.foot-note`、`.link`、`.row-link`、`.text-danger`、`.banner-warn`、`.demo-note`、`.cell-empty` | 排版补充                                                                                    |
 | 表格        | `AppTable`（内部 `.table-wrap` + `.table`）                                                                                                                               | 后台台账 / 我的提交 / 任务 / 班级 / 周期报告；列配置 `primary` / `hide` / `align` / `width` |
 | 表单        | `.fld`、`.inp`、全局 `select`、`.frow .lb .val`、`.frows`                                                                                                                 | 登录 / 注册 / 任务表单 / 资料设置                                                           |
-| 排行榜      | `.rank-row .rank-no .rank-name .rank-ac`                                                                                                                                  | 首页 top3                                                                                   |
+| 排行榜      | `.rank-row .rank-no .rank-name .rank-ac`                                                                                                                                  | 首页排行                                                                                    |
 | 热力图      | `.heat-card .heat-scroll .heat-main .months .heat i.l1-l4 .heat-side .hs-row .hs-legend .sq`                                                                              | 首页 / 训练页共用                                                                           |
 | 资料 / 设置 | `.settings .subnav .form .frow .lb .val .hint .ojl .ojn .oju .ojv .ojs .oja .oj-input`                                                                                    | 我的资料                                                                                    |
 | 折叠卡      | `.folds .fold .fold-h .fold-b .chev`                                                                                                                                      | 安全 / 偏好 / 隐私                                                                          |

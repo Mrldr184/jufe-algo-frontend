@@ -60,7 +60,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "home",
     path: "/",
     session: "student",
-    note: "四张可编排卡片（仪表盘 / 公告 / 我的提交 / 平台最近比赛）+ 新手引导",
+    note: "主页：六项数据统计（含上期对比）+ 年度热力图 + 我的提交 / 平台最近比赛 + 全站排行榜前 10 窗口 / 公告 + 新手引导",
     landmark: byTestId("home-dashboard"),
   },
   {
@@ -88,7 +88,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "contests",
     path: "/contests",
     session: "student",
-    note: "比赛单页三 tab（我参加过的 / 全部比赛 / 赛历）· 12 行、长比赛名、官方名次 nullable",
+    note: "比赛页：比赛记录 / 比赛日历两视图；记录默认全部比赛、可搜索与按平台 / 时间筛选并切换我参加的，12 张比赛卡片（长比赛名、平台、时间、题数、外部 OJ 入口、个人名次 nullable）",
     landmark: byTestId("contest-refresh"),
   },
   {
@@ -102,7 +102,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "contests-calendar",
     path: "/contests?tab=calendar",
     session: "student",
-    note: "比赛页赛历 tab（20 行、长标题、时长列）",
+    note: "比赛页比赛日历视图（20 张赛程卡片、长标题、平台 / 阶段筛选、时长）",
     landmark: byTestId("calendar-platform"),
   },
   {
@@ -221,7 +221,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "content-reports",
     path: "/content/reports?period=MONTH",
     session: "admin",
-    note: "内容管理周报/月报：控制区 + 报告头 + 33 个 section（4 kind + EMPTY + 长表）+ 导出 PDF",
+    note: "内容管理周报 / 月报（此处为月报 31 个 section，周报 30 个）：控制区 + 报告头 + 行政班 / 选课班两节 + 4 kind / EMPTY / 长表 + 导出 PDF",
     landmark: byTestId("report-summary"),
   },
   {

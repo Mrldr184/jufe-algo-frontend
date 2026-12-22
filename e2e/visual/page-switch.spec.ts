@@ -40,7 +40,7 @@ const openAccountMenu = async (page: Page): Promise<void> => {
   await page.getByTestId("account-trigger").click()
 }
 
-/** 按 pathname 计数 GET 请求；statistics 按路径尾缀汇总（仪表盘一次三条） */
+/** 按 pathname 计数 GET 请求；statistics 按路径段汇总（主页统计总览与年度热力图） */
 const makeRequestCounter = (page: Page) => {
   const counts = new Map<string, number>()
   page.on("request", (request) => {
@@ -52,7 +52,7 @@ const makeRequestCounter = (page: Page) => {
     count: (pathname: string): number => counts.get(pathname) ?? 0,
     statisticsCount: (): number =>
       [...counts.entries()]
-        .filter(([pathname]) => pathname.endsWith("/statistics"))
+        .filter(([pathname]) => pathname.includes("/statistics"))
         .reduce((sum, [, value]) => sum + value, 0),
   }
 }
@@ -220,7 +220,7 @@ test("回访首页：卡片保留旧内容、无加载态，卡片后台刷新�
     .poll(() => counter.count("/api/contest-calendar"), { message: "赛程卡片激活后应后台刷新" })
     .toBeGreaterThan(before.calendar)
   await expect
-    .poll(() => counter.statisticsCount(), { message: "仪表盘卡片激活后应后台刷新" })
+    .poll(() => counter.statisticsCount(), { message: "主页统计总览与年度热力图激活后应后台刷新" })
     .toBeGreaterThan(before.statistics)
 
   gate.release()
@@ -253,7 +253,7 @@ test("回访排行榜/团队/比赛/文化列表：缓存内容保留、无加�
     {
       href: "/contests",
       endpoint: "/api/contests",
-      content: () => page.getByTestId("data-row").first(),
+      content: () => page.getByTestId("contest-card").first(),
     },
     {
       href: "/culture",
