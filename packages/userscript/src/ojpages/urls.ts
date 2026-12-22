@@ -1,0 +1,33 @@
+import type { PluginPlatform } from "../protocol"
+import { OjPageError, OJ_ORIGINS } from "./types"
+
+/** 校验 origin 属于该平台白名单（防止拼出任意 URL）。 */
+export function assertOjOrigin(platform: PluginPlatform, origin: string): string {
+  let parsed: URL
+  try {
+    parsed = new URL(origin)
+  } catch {
+    throw new OjPageError("PAGE_UNAVAILABLE", "OJ 站点地址不合法，已停止同步。")
+  }
+  if (!OJ_ORIGINS[platform].includes(parsed.origin)) {
+    throw new OjPageError("PAGE_UNAVAILABLE", "OJ 站点不在允许抓取的范围内，已停止同步。")
+  }
+  return parsed.origin
+}
+
+/** 构建记录页 URL（固定模板；参数只来自已校验的账号与页码）。 */
+export function buildOjRecordUrl(
+  platform: PluginPlatform,
+  origin: string,
+  account: string,
+  page: number,
+): string {
+  const base = assertOjOrigin(platform, origin)
+  if (platform === "LUOGU") {
+    return base + "/record/list?user=" + encodeURIComponent(account) + "&page=" + String(page)
+  }
+  if (platform === "ATCODER") {
+    return base + "/users/" + encodeURIComponent(account) + "/history"
+  }
+  return base + "/submissions?page=" + String(page) + "&submitter=" + encodeURIComponent(account)
+}

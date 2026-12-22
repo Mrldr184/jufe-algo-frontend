@@ -3,8 +3,8 @@
  * pdfinfo / pdftotext / pdffonts / pdfimages 检查。CI 安装 poppler-utils、fonts-noto-cjk；
  * 缺少工具直接失败，不 skip、不用 mock 文本代替 PDF。
  *
- * 覆盖：月报 33 段全量（长表 25 行全量 + 最右列 + 重复表头、SERIES 31 天每日表）、
- * 周报 32 段（无提交星期分布）、全空月/周报、三主题白底归一、页眉页码、字体嵌入与可搜索文本、
+ * 覆盖：月报 31 段全量（行政班长表 25 行全量 + 最右列 + 重复表头、选课班次表、SERIES 31 天每日表）、
+ * 周报 30 段（无提交星期分布）、全空月/周报、三主题白底归一、页眉页码、字体嵌入与可搜索文本、
  * 无导航/控件、导出文件名 document.title 与 afterprint 恢复、刷新更新期按钮禁用。
  */
 import { execFileSync } from "node:child_process"
@@ -119,6 +119,10 @@ const FORBIDDEN_IN_PDF = [
   // deprecated note/notes 哨兵（真实响应恒空，但即使回传非空也绝不能进 PDF）
   "旧口径",
   "旧全局",
+  "班级表现",
+  "导出作业",
+  "操作日志分布",
+  "上游数据源新鲜度",
 ]
 
 /** 公共断言：A4 纵向、全段标题与 comment 恰一次且顺序一致、无屏幕文字、每页页码/页眉、字体嵌入、无整页位图。 */
@@ -199,7 +203,7 @@ const assertCommonPdf = (
   return { ...pdf, pageTexts }
 }
 
-const LONG_TABLE_TITLE = "班级表现"
+const LONG_TABLE_TITLE = "行政班"
 
 const openReport = async (page: Page, fixture: ReportFixture, path: string): Promise<void> => {
   await page.emulateMedia({ media: "screen" })
@@ -416,7 +420,7 @@ const assertSeriesPrintGeometry = async (series: Locator): Promise<void> => {
   }
 }
 
-test("月报 33 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头重复、SERIES 31 天每日表、页眉页码、字体嵌入", async ({
+test("月报 31 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头重复、SERIES 31 天每日表、页眉页码、字体嵌入", async ({
   page,
 }, testInfo) => {
   let reportRequests = 0
@@ -498,19 +502,20 @@ test("月报 33 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头�
   expect(reportRequests).toBe(1)
 
   const pdf = assertCommonPdf(pdfPath, FULL_MONTH, "JUFE-Algo_月报_2026-12")
-  expect(pdf.pages, "33 段报告应跨多页").toBeGreaterThan(1)
+  expect(pdf.pages, "31 段报告应跨多页").toBeGreaterThan(1)
 
   const flat = pdf.flat
   expect(flat).toContain(squeeze("长表首行-班级-001"))
   expect(flat).toContain(squeeze("长表末行-班级-025"))
   expect(flat).toContain(squeeze("右列-025"))
-  expect(flat).toContain(squeeze("最右列"))
+  expect(flat).toContain(squeeze("去重 AC 题次"))
+  expect(flat).toContain(squeeze("选课班-算法提高"))
   const lastRowPageIndex = pdf.pageTexts.findIndex((pageText) =>
     squeeze(pageText).includes(squeeze("长表末行-班级-025")),
   )
   expect(lastRowPageIndex, "PDF 应包含长表最后一行").toBeGreaterThanOrEqual(0)
   expect(squeeze(pdf.pageTexts[lastRowPageIndex] ?? ""), "长表续页也应重复表头列名").toContain(
-    squeeze("最右列"),
+    squeeze("去重 AC 题次"),
   )
   // SERIES 每日数据表全部日期都在 PDF 中（31 天，不依赖点击）
   const seriesSection = FULL_MONTH.sections[seriesIndex]
@@ -521,11 +526,11 @@ test("月报 33 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头�
   }
 })
 
-test("周报 32 段导出 PDF：无提交星期分布、7 天 SERIES 每日表、32 条 comment 各一次", async ({
+test("周报 30 段导出 PDF：无提交星期分布、7 天 SERIES 每日表、30 条 comment 各一次", async ({
   page,
 }, testInfo) => {
   await openReport(page, FULL_WEEK, "/content/reports?period=WEEK")
-  expect(FULL_WEEK.sections).toHaveLength(32)
+  expect(FULL_WEEK.sections).toHaveLength(30)
   await expect(page.getByTestId("report-export")).toBeEnabled()
   await expect(
     page.locator('[data-testid="report-section"]', { hasText: "提交星期分布" }),
@@ -562,7 +567,7 @@ test("周报 32 段导出 PDF：无提交星期分布、7 天 SERIES 每日表�
   }
 })
 
-test("全空报告导出 PDF：月报 33 段 / 周报 32 段全在，每段标题 + 专属 comment 一次，无占位吞段", async ({
+test("全空报告导出 PDF：月报 31 段 / 周报 30 段全在，每段标题 + 专属 comment 一次，无占位吞段", async ({
   page,
 }, testInfo) => {
   for (const [fixture, path, exportTitle, fileName] of [
@@ -701,10 +706,10 @@ test("旧字段哨兵：非空 notes/note 不出现在页面、打印媒体与 P
   expect(LEGACY_SENTINEL.notes).toEqual(["旧全局哨兵"])
   expect(LEGACY_SENTINEL.sections.every((section) => section.note === "旧口径哨兵")).toBe(true)
   await openReport(page, LEGACY_SENTINEL, "/content/reports?period=MONTH")
-  await expect(page.getByTestId("report-section-comment")).toHaveCount(33)
+  await expect(page.getByTestId("report-section-comment")).toHaveCount(31)
   const comments = await page.getByTestId("report-section-comment").allTextContents()
   expect(comments).toEqual(LEGACY_SENTINEL.sections.map((section) => section.comment))
-  expect(new Set(comments).size).toBe(33)
+  expect(new Set(comments).size).toBe(31)
   const legacyTokens = ["旧全局哨兵", "旧口径哨兵", "null", "[]"]
   const screenText = (await page.getByTestId("report-body").textContent()) ?? ""
   for (const token of legacyTokens) {

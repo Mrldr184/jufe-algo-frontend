@@ -1,91 +1,86 @@
 <template>
-  <section class="card" data-testid="home-dashboard">
-    <div class="card-h">
-      <div class="card-t">仪表盘</div>
-      <div class="card-s">来自统计服务</div>
+  <section class="home-stats" data-testid="home-dashboard" aria-labelledby="home-stats-title">
+    <div class="home-stats-head">
+      <h2 id="home-stats-title" class="home-stats-title" data-testid="home-stats-title">
+        我的数据统计
+      </h2>
     </div>
-    <div class="card-b">
-      <ErrorState v-if="errorText" title="仪表盘加载失败" :message="errorText" @retry="load" />
 
-      <LoadingState
-        v-else-if="loading && !metrics"
-        title="正在读取仪表盘"
-        subtitle=""
-        :height="72"
-      />
+    <div v-if="errorText" class="card home-stats-state">
+      <ErrorState title="数据统计加载失败" :message="errorText" @retry="load" />
+    </div>
 
+    <div v-else-if="loading && !metrics" class="card home-stats-state">
+      <LoadingState title="正在读取数据统计" subtitle="" :height="72" />
+    </div>
+
+    <div v-else-if="isEmpty" class="card home-stats-state">
       <EmptyState
-        v-else-if="isEmpty"
         title="还没有刷题数据"
-        description="绑定 OJ 账号并同步后，这里会显示你的刷题数据"
+        description="绑定 OJ 账号并同步后，这里会显示你的 AC 数据"
         icon="inbox"
       />
-
-      <template v-else>
-        <div class="metrics grid-even4" data-testid="home-dashboard-metrics">
-          <div v-for="item in metricItems" :key="item.key" class="metric">
-            <span class="stat-label">{{ item.label }}</span>
-            <b class="stat-value stat-value-lg num" :data-testid="item.testId">{{ item.value }}</b>
-          </div>
-        </div>
-        <p v-if="excludedNote" class="note" data-testid="dashboard-availability-note">
-          {{ excludedNote }}
-        </p>
-      </template>
     </div>
+
+    <template v-else-if="metrics">
+      <div
+        class="home-stat-grid"
+        data-testid="home-dashboard-metrics"
+        :aria-busy="loading ? 'true' : undefined"
+      >
+        <article
+          v-for="item in cards"
+          :key="item.key"
+          class="home-stat"
+          tabindex="0"
+          :data-card="item.key"
+          :data-direction="item.comparison?.direction"
+          :aria-label="dashboardAriaLabel(item)"
+        >
+          <span class="home-stat-kicker">{{ item.kicker }}</span>
+          <span class="home-stat-label">{{ item.label }}</span>
+          <b class="home-stat-value num" :data-testid="item.testId" :data-value="item.value ?? ''">
+            {{ item.valueText }}
+          </b>
+          <div v-if="item.comparison" class="home-stat-foot" :title="item.comparison.detail">
+            <span
+              class="home-stat-delta"
+              :data-direction="item.comparison.direction"
+              :data-testid="item.testId + '-delta'"
+            >
+              <span aria-hidden="true">{{ item.comparison.arrow }}</span>
+              <span>{{ item.comparison.percentText }}</span>
+            </span>
+            <span class="home-stat-caption">{{ item.comparison.caption }}</span>
+          </div>
+        </article>
+      </div>
+      <p v-if="excludedNote" class="note" data-testid="dashboard-availability-note">
+        {{ excludedNote }}
+      </p>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
 /**
- * 首页仪表盘卡：只渲染后端返回的字段。
- *
- * 四项 = 今日 / 本周 / 生涯已解决题数 + 本周提交次数，全部是 OJD 现算值；
- * 不再有「本周 AC 率」（通过率整条链路已删）。
- * 缺失字段显示「—」并保留自己的位置：一项没拿到不能让整行少一块，
- * 也不能兜底成 0 冒充「这项是 0」。
+ * 首页「我的数据统计」：六张卡按固定顺序展示生涯 / 今日 / 本年 / 本月 / 本周 AC。
+ * 数据全部来自 /statistics/overview；缺失显示「—」，上期为 0 的对比显示「— 较上期 0 次」。
  */
 import { computed, onMounted } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import { useActivationRefresh } from "@/shared/utils/activationRefresh"
-import { platformLabelOf } from "@/shared/utils/platform"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
+import { availabilityNoteOf, buildDashboardCards, dashboardAriaLabel } from "./format"
 import { useDashboard } from "./useDashboard"
-
-interface MetricItem {
-  key: string
-  label: string
-  value: number | string
-  testId: string
-}
 
 const auth = useAuthStore()
 const { metrics, loading, errorText, isEmpty, load } = useDashboard(() => auth.user?.id ?? null)
 
-const metricItems = computed<MetricItem[]>(() => {
-  const items: MetricItem[] = []
-  // 缺什么就显示「—」，位置照留：同行四个指标不会因为一项没有数据而少一块
-  const push = (key: string, label: string, value: number | null, testId: string): void => {
-    items.push({ key, label, value: value ?? "—", testId })
-  }
-  push("today", "今日已解决题数", metrics.value?.todaySolved ?? null, "dashboard-today-solved")
-  push("week", "本周已解决题数", metrics.value?.weekSolved ?? null, "dashboard-week-solved")
-  // 本周提交次数取 WEEK 响应的 submits；缺失时显示「—」，不当 0
-  push("week-submits", "本周提交次数", metrics.value?.weekSubmits ?? null, "dashboard-week-submits")
-  push("career", "生涯已解决题数", metrics.value?.careerSolved ?? null, "dashboard-career-solved")
-  return items
-})
-
-const excludedNote = computed(() => {
-  const platforms = metrics.value?.excludedPlatforms ?? []
-  if (!platforms.length) return ""
-  return (
-    platforms.map((platform) => platformLabelOf(platform)).join("、") +
-    " 没有提交流水：今日 / 本周的已解决题数与提交次数不含这些平台。"
-  )
-})
+const cards = computed(() => (metrics.value ? buildDashboardCards(metrics.value) : []))
+const excludedNote = computed(() => (metrics.value ? availabilityNoteOf(metrics.value) : ""))
 
 onMounted(() => {
   void load()
@@ -93,12 +88,3 @@ onMounted(() => {
 
 useActivationRefresh(load)
 </script>
-
-<style scoped>
-.metric {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-</style>

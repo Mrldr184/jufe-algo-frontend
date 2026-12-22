@@ -1,0 +1,237 @@
+/*
+ * 比赛页（/contests）公共视觉：视图切换、分区标题、比赛卡片、平台标签与外部 OJ 入口。
+ * 颜色只走 theme.css 变量，三主题自动跟随；scoped 只保留布局，页面视觉集中在这里。
+ * 筛选控件见 contests-filters.css，比赛记录专属见 contests-records.css，比赛日历专属见 contests-calendar.css。
+ */
+
+.ct-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-4);
+  min-width: 0;
+}
+.ct-intro-text {
+  margin: 0;
+  max-width: 720px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.ct-view-tabs {
+  flex: none;
+}
+
+.ct-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+}
+
+.ct-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-3) var(--sp-4);
+  min-width: 0;
+}
+.ct-section-copy {
+  min-width: 0;
+}
+.ct-section-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-lg);
+  font-weight: var(--fw-bold);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.ct-section-desc {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.ct-state-card .card-b {
+  padding-top: var(--sp-4);
+}
+
+.ct-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.ct-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  min-width: 0;
+  transition: border-color 0.16s ease;
+}
+.ct-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+}
+.ct-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ct-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.ct-platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.ct-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.ct-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+  color: var(--ink-2);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
+  font-weight: var(--fw-body);
+  white-space: nowrap;
+}
+.ct-card-title {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--fs-md);
+  line-height: var(--lh-md);
+  font-weight: var(--fw-bold);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.ct-title-link {
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 4px;
+  transition: color 0.16s ease;
+}
+.ct-title-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ct-title-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.ct-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  min-width: 0;
+}
+.ct-meta-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.ct-meta-label {
+  color: var(--ink-3);
+  flex: none;
+}
+
+.ct-card-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  align-self: center;
+}
+.ct-oj-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--ctl-h-sm);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.ct-oj-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--card);
+}
+.ct-oj-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 640px) {
+  .ct-intro {
+    align-items: stretch;
+  }
+  .ct-view-tabs {
+    width: 100%;
+  }
+  .ct-view-tabs .t {
+    flex: 1;
+    justify-content: center;
+  }
+  .ct-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-3);
+    padding: var(--sp-3);
+  }
+  .ct-card-side {
+    width: 100%;
+    align-self: stretch;
+  }
+  .ct-oj-link {
+    width: 100%;
+  }
+}

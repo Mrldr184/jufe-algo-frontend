@@ -1,0 +1,137 @@
+/*
+ * 比赛记录专属视觉：全部比赛 / 我参加的切换、名称搜索、自定义时间范围与个人参赛成绩。
+ * 依赖先引入的 contests.css 与 contests-filters.css 公共类。
+ */
+
+.ct-scope-tabs {
+  flex: none;
+}
+
+.ct-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}
+.ct-search {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+}
+.ct-search-input {
+  width: 100%;
+  padding-right: 36px;
+  background: var(--bg);
+}
+.ct-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+.ct-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-3);
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: 1;
+  cursor: pointer;
+}
+.ct-search-clear:hover {
+  background: var(--card-2);
+  color: var(--ink);
+}
+.ct-search-clear:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ct-custom-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-ctl);
+  background: var(--card-2);
+  min-width: 0;
+}
+.ct-date-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+}
+.ct-date-field .inp {
+  width: auto;
+  min-width: 148px;
+  height: var(--ctl-h-sm);
+  background: var(--card);
+  font-size: var(--fs-xs);
+}
+.ct-range-sep {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+.ct-range-error {
+  margin: 0;
+  flex-basis: 100%;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+
+.ct-personal {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  padding: 4px 10px;
+  border-radius: var(--r-ctl);
+  background: var(--accent-soft);
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+}
+.ct-personal b {
+  color: var(--ink);
+  font-weight: var(--fw-bold);
+}
+
+@media (max-width: 640px) {
+  .ct-scope-tabs {
+    align-self: flex-start;
+  }
+  .ct-search {
+    flex-basis: 100%;
+  }
+  .ct-custom-range {
+    align-items: stretch;
+  }
+  .ct-date-field {
+    flex: 1 1 100%;
+  }
+  .ct-date-field .inp {
+    flex: 1;
+    min-width: 0;
+  }
+  .ct-range-sep {
+    display: none;
+  }
+}

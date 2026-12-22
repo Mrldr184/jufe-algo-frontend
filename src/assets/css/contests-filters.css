@@ -1,0 +1,85 @@
+/*
+ * 比赛页公共筛选控件：筛选卡体、chips、分组标签与提示文案，比赛记录与比赛日历共用。
+ * 颜色只走 theme.css 变量，三主题自动跟随。
+ */
+
+.ct-filter-card .card-b.ct-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-top: var(--sp-4);
+  min-width: 0;
+}
+
+.ct-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}
+.ct-filter-label {
+  flex: none;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.ct-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.ct-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--ink-2);
+  font-family: var(--font);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-body);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.ct-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--card);
+}
+.ct-chip.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--primary-ink);
+  font-weight: var(--fw-medium);
+}
+.ct-chip.on:hover {
+  border-color: var(--accent);
+  color: var(--primary-ink);
+  background: var(--accent);
+  opacity: 0.92;
+}
+.ct-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ct-hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}

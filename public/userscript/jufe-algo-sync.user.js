@@ -1281,6 +1281,40 @@
     throw new Error("当前环境没有可用的网络能力（既没有 GM_xmlhttpRequest 也没有 fetch）");
   }
 
+  // packages/userscript/src/ojpages/types.ts
+  var OjPageError = class extends Error {
+    constructor(code, message) {
+      super(message);
+      __publicField(this, "code");
+      this.name = "OjPageError";
+      this.code = code;
+    }
+  };
+  var OJ_ORIGINS = {
+    LUOGU: ["https://www.luogu.com.cn", "https://luogu.com.cn"],
+    QOJ: ["https://qoj.ac"],
+    ATCODER: ["https://atcoder.jp"]
+  };
+  var OJ_MAX_PAGES = {
+    LUOGU: 500,
+    QOJ: 200,
+    ATCODER: 2e3
+  };
+  function asRecord2(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+  }
+  function positiveInteger(value) {
+    return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : void 0;
+  }
+  function nonNegativeInteger(value) {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : void 0;
+  }
+  function numericUid(value) {
+    if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
+    if (typeof value === "string" && /^[1-9][0-9]*$/.test(value)) return value;
+    return void 0;
+  }
+
   // packages/userscript/src/luoguLanguages.ts
   var LUOGU_LANGUAGE_NAMES = {
     0: "Invalid",
@@ -1324,39 +1358,7 @@
     return LUOGU_LANGUAGE_NAMES[language] ?? LUOGU_LANGUAGE_FALLBACK;
   }
 
-  // packages/userscript/src/ojpages.ts
-  var OjPageError = class extends Error {
-    constructor(code, message) {
-      super(message);
-      __publicField(this, "code");
-      this.name = "OjPageError";
-      this.code = code;
-    }
-  };
-  var OJ_ORIGINS = {
-    LUOGU: ["https://www.luogu.com.cn", "https://luogu.com.cn"],
-    QOJ: ["https://qoj.ac"],
-    ATCODER: ["https://atcoder.jp"]
-  };
-  var OJ_MAX_PAGES = {
-    LUOGU: 500,
-    QOJ: 200,
-    ATCODER: 2e3
-  };
-  function asRecord2(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-  }
-  function positiveInteger(value) {
-    return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : void 0;
-  }
-  function nonNegativeInteger(value) {
-    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : void 0;
-  }
-  function numericUid(value) {
-    if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
-    if (typeof value === "string" && /^[1-9][0-9]*$/.test(value)) return value;
-    return void 0;
-  }
+  // packages/userscript/src/ojpages/luogu.ts
   function luoguStatusToVerdict(status) {
     switch (status) {
       case 12:
@@ -1510,11 +1512,8 @@
       hasNext: options.page * perPage < remoteCount
     };
   }
-  function isQojChallenge(html) {
-    return /Just a moment|cf-chl-|challenge-platform|cf-browser-verification|Attention Required/i.test(
-      html
-    );
-  }
+
+  // packages/userscript/src/ojpages/html.ts
   function decodeHtmlEntities(value) {
     const codePoint = (code, whole) => Number.isInteger(code) && code >= 0 && code <= 1114111 ? String.fromCodePoint(code) : whole;
     return value.replace(/&nbsp;/gi, " ").replace(
@@ -1535,16 +1534,23 @@
   function htmlRawText(value) {
     return decodeHtmlEntities(value.replace(/<[^>]*>/g, " ")).replace(/\u00a0/g, " ").trim();
   }
+  function sameQojUsername(left, right) {
+    const a = left.trim();
+    const b = right.trim();
+    return a === b || a.toLowerCase() === b.toLowerCase();
+  }
+
+  // packages/userscript/src/ojpages/qoj/page.ts
+  function isQojChallenge(html) {
+    return /Just a moment|cf-chl-|challenge-platform|cf-browser-verification|Attention Required/i.test(
+      html
+    );
+  }
   function decodeQojLinkUsername(raw) {
     return safeDecodeUriComponent(decodeHtmlEntities(raw)).trim();
   }
   function decodeQojDisplayUsername(raw) {
     return htmlRawText(raw);
-  }
-  function sameQojUsername(left, right) {
-    const a = left.trim();
-    const b = right.trim();
-    return a === b || a.toLowerCase() === b.toLowerCase();
   }
   var QOJ_USERNAME_ELEMENT_PATTERN = /<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*\bclass=["'][^"']*\buoj-username\b[^"']*["'][^>]*>([\s\S]*?)<\/\1\s*>/i;
   function qojUsernameElementText(html) {
@@ -1645,6 +1651,8 @@
     if (lower.startsWith("unaccepted") || lower.startsWith("fail")) return "WRONG_ANSWER";
     return "UNKNOWN";
   }
+
+  // packages/userscript/src/ojpages/qoj/cells.ts
   function parseQojCells(rowHtml) {
     return [...rowHtml.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td\s*>/gi)].map((match) => {
       const html = match[2] ?? "";
@@ -1825,6 +1833,8 @@
     }
     return void 0;
   }
+
+  // packages/userscript/src/ojpages/qoj/fields.ts
   function extractQojProblem(rowHtml) {
     for (const match of rowHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
       const hrefRaw = /\bhref\s*=\s*["']([^"']*)["']/i.exec(match[1] ?? "")?.[1];
@@ -1925,6 +1935,8 @@
       );
     }
   }
+
+  // packages/userscript/src/ojpages/qoj/record.ts
   function parseQojRecordPage(html, options) {
     if (isQojChallenge(html)) {
       throw new OjPageError(
@@ -2049,6 +2061,8 @@
     );
     return { remoteCount: records.length, perPage: Math.max(1, records.length), records, hasNext };
   }
+
+  // packages/userscript/src/ojpages/atcoder/page.ts
   function isAtCoderChallenge(html) {
     return /Just a moment|cf-chl-|challenge-platform|cf-browser-verification|Attention Required|Sorry, you have been blocked|Checking your browser/i.test(
       html
@@ -2217,6 +2231,8 @@
     }
     return new RegExp("(?:[?&]|&amp;)page=" + target + "(?:[^0-9]|$)", "i").test(html);
   }
+
+  // packages/userscript/src/ojpages/atcoder/profile.ts
   function parseAtCoderHistoryContests(html) {
     if (isAtCoderChallenge(html)) throw atCoderChallengeError();
     if (isAtCoderLoginPage(html)) throw atCoderLoginError();
@@ -2290,6 +2306,8 @@
     if (!best) throw atCoderLoginError();
     return best.name;
   }
+
+  // packages/userscript/src/ojpages/atcoder/submit-id.ts
   function fnv1a32Hex(input) {
     let hash = 2166136261;
     for (let index = 0; index < input.length; index += 1) {
@@ -2304,6 +2322,8 @@
     if (readable.length <= 64) return readable;
     return "atc:" + fnv1a32Hex(base + "#0") + ":" + fnv1a32Hex(base + "#1") + ":" + String(occurrence);
   }
+
+  // packages/userscript/src/ojpages/atcoder/submissions.ts
   function assertAtCoderSubmissionUrl(raw, options) {
     let parsed;
     try {
@@ -2544,6 +2564,32 @@
     }
     return atcoderTimeToIso(htmlText(cellHtml));
   }
+
+  // packages/userscript/src/ojpages/urls.ts
+  function assertOjOrigin(platform, origin) {
+    let parsed;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new OjPageError("PAGE_UNAVAILABLE", "OJ 站点地址不合法，已停止同步。");
+    }
+    if (!OJ_ORIGINS[platform].includes(parsed.origin)) {
+      throw new OjPageError("PAGE_UNAVAILABLE", "OJ 站点不在允许抓取的范围内，已停止同步。");
+    }
+    return parsed.origin;
+  }
+  function buildOjRecordUrl(platform, origin, account, page) {
+    const base = assertOjOrigin(platform, origin);
+    if (platform === "LUOGU") {
+      return base + "/record/list?user=" + encodeURIComponent(account) + "&page=" + String(page);
+    }
+    if (platform === "ATCODER") {
+      return base + "/users/" + encodeURIComponent(account) + "/history";
+    }
+    return base + "/submissions?page=" + String(page) + "&submitter=" + encodeURIComponent(account);
+  }
+
+  // packages/userscript/src/ojpages/atcoder/urls.ts
   function buildAtCoderHistoryUrl(origin, account) {
     const base = assertOjOrigin("ATCODER", origin);
     return base + "/users/" + encodeURIComponent(account) + "/history";
@@ -2554,6 +2600,17 @@
     const query = "?f.User=" + encodeURIComponent(account);
     return page > 1 ? stem + query + "&page=" + String(page) : stem + query;
   }
+
+  // packages/userscript/src/ojpages/source-options.ts
+  var PLUGIN_PAGE_FETCH_RETRIES = 3;
+  var PLUGIN_PAGE_RETRY_BASE_MS = 500;
+  var defaultRetrySleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+  function isTransientFetchError(error) {
+    if (error instanceof OjPageError) return error.code === "PAGE_UNAVAILABLE";
+    return true;
+  }
+
+  // packages/userscript/src/ojpages/atcoder/source.ts
   function createAtCoderOjPageSource(options) {
     const origin = assertOjOrigin("ATCODER", options.origin);
     const account = options.account.trim();
@@ -2782,35 +2839,8 @@
       }
     };
   }
-  function assertOjOrigin(platform, origin) {
-    let parsed;
-    try {
-      parsed = new URL(origin);
-    } catch {
-      throw new OjPageError("PAGE_UNAVAILABLE", "OJ 站点地址不合法，已停止同步。");
-    }
-    if (!OJ_ORIGINS[platform].includes(parsed.origin)) {
-      throw new OjPageError("PAGE_UNAVAILABLE", "OJ 站点不在允许抓取的范围内，已停止同步。");
-    }
-    return parsed.origin;
-  }
-  function buildOjRecordUrl(platform, origin, account, page) {
-    const base = assertOjOrigin(platform, origin);
-    if (platform === "LUOGU") {
-      return base + "/record/list?user=" + encodeURIComponent(account) + "&page=" + String(page);
-    }
-    if (platform === "ATCODER") {
-      return base + "/users/" + encodeURIComponent(account) + "/history";
-    }
-    return base + "/submissions?page=" + String(page) + "&submitter=" + encodeURIComponent(account);
-  }
-  var PLUGIN_PAGE_FETCH_RETRIES = 3;
-  var PLUGIN_PAGE_RETRY_BASE_MS = 500;
-  var defaultRetrySleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-  function isTransientFetchError(error) {
-    if (error instanceof OjPageError) return error.code === "PAGE_UNAVAILABLE";
-    return true;
-  }
+
+  // packages/userscript/src/ojpages/source.ts
   function createOjPageSource(options) {
     if (options.platform === "ATCODER") return createAtCoderOjPageSource(options);
     const platform = options.platform;
@@ -2910,6 +2940,8 @@
       }
     };
   }
+
+  // packages/userscript/src/ojpages/discover.ts
   async function discoverOjAccount(input) {
     const base = assertOjOrigin(input.platform, input.origin);
     if (input.platform === "LUOGU") {

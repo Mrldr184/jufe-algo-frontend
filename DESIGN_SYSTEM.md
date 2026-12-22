@@ -287,7 +287,7 @@ OJ 平台品牌色（只用于色点、去刷题菜单图标、平台明细，**
 
 - `.col` / `.stack`：纵向卡列（`flex column`，gap 16px）。
 - 指标卡：一行四指标用 `.grid-even4`（禁止 3+1 折行），数字 `--fs-3xl` 28px，标签 13px 在数字上方。
-- 首页由页面自身栅格排版：>860 时仪表盘通栏、我的提交 `minmax(0,1fr)` 在左、公告与最近比赛 340px 在右；≤860 单列。
+- 首页由页面自身栅格排版：六项数据统计通栏在最上；>860 时主栏（年度热力图、我的提交、平台最近比赛）按 `minmax(0,1fr)` 在左，右栏 340px（全站排行榜前 10 窗口、公告）；≤860 单列。
 
 ### 4.4 组件间距与尺寸
 
@@ -398,7 +398,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 | 文本工具    | `.num`（tabular-nums 等宽数字）、`.mono`、`.muted`、`.note`、`.note-bad`、`.foot-note`、`.link`、`.row-link`、`.text-danger`、`.banner-warn`、`.demo-note`、`.cell-empty` | 排版补充                                                                                    |
 | 表格        | `AppTable`（内部 `.table-wrap` + `.table`）                                                                                                                               | 后台台账 / 我的提交 / 任务 / 班级 / 周期报告；列配置 `primary` / `hide` / `align` / `width` |
 | 表单        | `.fld`、`.inp`、全局 `select`、`.frow .lb .val`、`.frows`                                                                                                                 | 登录 / 注册 / 任务表单 / 资料设置                                                           |
-| 排行榜      | `.rank-row .rank-no .rank-name .rank-ac`                                                                                                                                  | 首页 top3                                                                                   |
+| 排行榜      | `.rank-row .rank-no .rank-name .rank-ac`                                                                                                                                  | 首页排行                                                                                    |
 | 热力图      | `.heat-card .heat-scroll .heat-main .months .heat i.l1-l4 .heat-side .hs-row .hs-legend .sq`                                                                              | 首页 / 训练页共用                                                                           |
 | 资料 / 设置 | `.settings .subnav .form .frow .lb .val .hint .ojl .ojn .oju .ojv .ojs .oja .oj-input`                                                                                    | 我的资料                                                                                    |
 | 折叠卡      | `.folds .fold .fold-h .fold-b .chev`                                                                                                                                      | 安全 / 偏好 / 隐私                                                                          |
@@ -464,7 +464,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 
 - 版式：`@page` A4 纵向（上 16 mm / 左右 14 mm / 下 18 mm）；三主题（light / dark / jufe）在纸面统一白底深色字与深色细边，字号用 pt（正文 9pt、表格 8.5pt、点评 9.5pt，最小 7pt），不加载 webfont。
 - 纸面只留报告：隐藏侧栏、抽屉遮罩、页脚、Toast、按钮、控制卡、导出提示与屏幕汇总卡；改用 print-only 标题区（品牌、周报 / 月报、纯日期周期、状态与数据截至 / 生成时间、范围行）。
-- 段落：按响应顺序全量输出周报 32 / 月报 33 段，序号由打印 CSS counter 生成（01…33），标题不截断；每段标题、数据、`comment` 各一次，`EMPTY` 只保留标题与 `comment`（不打印图标、不重复标题）；指标 4 列白底细边卡，计数条全部打印（含 0），标签可折行；标题不与数据分离，指标块、单条数据、点评与空段不拆页。
+- 段落：按响应顺序全量输出周报 30 / 月报 31 段，序号由打印 CSS counter 生成（01…31），标题不截断；每段标题、数据、`comment` 各一次，`EMPTY` 只保留标题与 `comment`（不打印图标、不重复标题）；指标 4 列白底细边卡，计数条全部打印（含 0），标签可折行；标题不与数据分离，指标块、单条数据、点评与空段不拆页。
 - 长表与日序列：`ReportTable` 全部行、全部列打印，单元格折行不裁切，`thead` 跨页重复，行不拆；`ReportSeries` 的 CSS 柱状图按固定三行网格（数值行 3mm + 行隙 0.8mm + 轨道 26mm + 标签行 3mm）对齐且整图不拆页：轨道宽上限 10mm、浅底（`#eef2f6`），柱宽为轨道 60% 居中、中深灰（`#475569`）；柱顶数值在稀疏序列 7pt、密排（>10 点）6pt，密排时四位及以上数字隐藏（保留行高），精确值由每日数据表给出；x 轴标签密排时屏幕隔日标签不打印，改用稀疏打印锚点（首尾必显，间隔按点数 3 / 4 / 5 天，尾标签与前锚点至少隔两列）。每日数据表打印必显（屏幕折叠不删 DOM）。
 - 页眉页码：页脚每页「第 N 页 / 共 M 页」；页眉从第 2 页起「JUFE Algo · 周期报告」，首页不重复。依赖 `@page` margin box 与 `counter()`，Chrome/Edge ≥131 支持；Firefox/Safari 降级为没有自绘页眉页码，正文、分页与点评仍完整。
 - 标题与文件名：导出时 `document.title` 临时改为 `JUFE-Algo_周报_YYYY-MM-DD_YYYY-MM-DD` / `JUFE-Algo_月报_YYYY-MM` 作为默认文件名，`afterprint` 恢复；Ctrl+P 经 `beforeprint` 同样生效，页面卸载清理监听。全空报告照常打印全部段落与各段空态点评。

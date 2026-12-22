@@ -1,0 +1,13 @@
+/*
+ * 比赛日历专属视觉：筛选区底部提示与重置按钮的排布。
+ * 筛选项与赛程卡片沿用 contests-filters.css / contests.css 的公共类。
+ */
+
+.ct-filter-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}

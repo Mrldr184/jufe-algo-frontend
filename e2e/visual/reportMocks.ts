@@ -1,7 +1,7 @@
 /**
  * 周期报告视觉 / 打印 PDF fixture（固定 2026-12-09 10:00 上海）。
- * - PERIOD_REPORT_VISUAL：月报 33 段（4 种 kind、EMPTY、null/0、25 行班级长表、10 行榜单、31 天序列）
- * - PERIOD_REPORT_VISUAL_WEEK：周报 32 段（无 submit_weekday_distribution，7 天序列）
+ * - PERIOD_REPORT_VISUAL：月报 31 段（4 种 kind、EMPTY、null/0、25 行行政班长表、10 行榜单、31 天序列）
+ * - PERIOD_REPORT_VISUAL_WEEK：周报 30 段（无 submit_weekday_distribution，7 天序列）
  * - PERIOD_REPORT_VISUAL_ALL_EMPTY(_WEEK)：全空报告，每段一条空态点评、scope 人数为 0
  * comment 逐字取自 2026-12-20 文案矩阵（§3 判例 / §1.5 全空库），前端不改写。
  * 兼容占位：顶层 notes 恒 []、每段 note 恒 null（required deprecated）；仅 comment 被展示。
@@ -62,7 +62,8 @@ const SECTION_DEFS: Array<{
   { key: "members", title: "成员一览", kind: "TABLE" },
   { key: "ranking_movement", title: "名次变化 Top 10", kind: "TABLE" },
   { key: "inactive_members", title: "零活跃成员", kind: "TABLE" },
-  { key: "classes", title: "班级表现", kind: "TABLE" },
+  { key: "admin_classes", title: "行政班", kind: "TABLE" },
+  { key: "elective_classes", title: "选课班", kind: "TABLE" },
   { key: "teams", title: "团队表现", kind: "TABLE" },
   { key: "team_activity", title: "团队动态", kind: "METRICS" },
   { key: "task_overview", title: "任务概览", kind: "METRICS" },
@@ -77,12 +78,9 @@ const SECTION_DEFS: Array<{
   { key: "organization", title: "组织与名单概况", kind: "METRICS" },
   { key: "oj_bindings", title: "平台绑定覆盖", kind: "TABLE" },
   { key: "sync_activity", title: "同步作业", kind: "METRICS" },
-  { key: "export_activity", title: "导出作业", kind: "METRICS" },
-  { key: "ops_actions", title: "操作日志分布", kind: "BARS" },
-  { key: "source_health", title: "上游数据源新鲜度", kind: "TABLE" },
 ]
 
-/** §3 判例：非空段点评（逐字取自文案矩阵，33 段互不相同）。 */
+/** §3 判例：非空段点评（逐字取自文案矩阵，31 段互不相同）。 */
 const CHOSEN_COMMENTS: Record<string, string> = {
   overview: "本期提交 110 次，与上期大致相当，热度保持平稳。",
   member_scope: "20 位可统计成员里，13 位已提交，7 位暂未现身。",
@@ -99,7 +97,8 @@ const CHOSEN_COMMENTS: Record<string, string> = {
   members: "本期 4 人提交过，3 人上榜，1 人还没现身。",
   ranking_movement: "本期还没有人上榜，名次变化先留白，等第一位同学来破局。",
   inactive_members: "本期有 2 位成员暂时没有提交，最近一次提交的时间都记在表里。",
-  classes: "本期 3 个班级你追我赶，榜首拿下 10 个去重 AC 题次。",
+  admin_classes: "共 2 个行政班你追我赶，榜首拿下 10 个去重 AC 题次。",
+  elective_classes: "共 3 个选课班你追我赶，榜首拿下 8 个去重 AC 题次。",
   teams: "本期 3 支团队你追我赶，榜首拿下 10 个去重 AC 题次。",
   team_activity: "本期通过了 2 份入队申请，团队招新有了新进展。",
   task_overview: "到期任务完成 66.7%，10 人次交卷，5 人次还在路上。",
@@ -114,12 +113,9 @@ const CHOSEN_COMMENTS: Record<string, string> = {
   organization: "名单里 30 位已认领，还有 20 位在等，班级队伍慢慢齐起来。",
   oj_bindings: "Codeforces最受欢迎，8 位成员已连上，覆盖率 40.0%。",
   sync_activity: "本期没有新的同步作业，但完成了 3 次绑定或换绑，连接在更新。",
-  export_activity: "本期已有 2 个导出作业成功，其余还在处理，已导出 90 行。",
-  ops_actions: "本期共 100 条操作，单项最多 30 条，占 30.0%。",
-  source_health: "目前 4 个上游正常、2 个未知，整体还在运转，等观测补齐。",
 }
 
-/** §1.5 全空库：33 段显式空态点评（逐字取自文案矩阵）。 */
+/** §1.5 全空库：31 段显式空态点评（逐字取自文案矩阵）。 */
 const EMPTY_COMMENTS: Record<string, string> = {
   overview: "目前还没有可统计成员，总览先留白，等第一批同学加入后再来填满。",
   member_scope: "平台还没有账号，成员范围先留白，等第一批成员加入后再来盘点。",
@@ -136,7 +132,8 @@ const EMPTY_COMMENTS: Record<string, string> = {
   members: "目前还没有可统计成员，成员一览先空着，等新面孔加入后再来点名。",
   ranking_movement: "本期还没有人上榜，名次变化先留白，等第一位同学来破局。",
   inactive_members: "目前还没有可统计成员，零活跃名单也就空着，等新成员加入。",
-  classes: "目前没有进行中的班级，班级表现先留白，等第一间教室亮灯。",
+  admin_classes: "目前没有进行中的行政班，行政班表现先留白，等第一间教室亮灯。",
+  elective_classes: "目前没有进行中的选课班，选课班表现先留白，等第一间教室亮灯。",
   teams: "目前没有进行中的团队，团队表现先留白，等第一支队伍集结。",
   team_activity: "目前没有进行中的团队，本期也没有新的组队动静，等第一支队伍出现。",
   task_overview: "本期没有新建、到期或归档任务，任务区先安静着，等第一项任务上线。",
@@ -151,9 +148,6 @@ const EMPTY_COMMENTS: Record<string, string> = {
   organization: "目前还没有班级和名单，组织概况先留白，等第一批班级建起来。",
   oj_bindings: "目前还没有可统计成员，平台绑定覆盖先留白，等新成员加入后再来点亮。",
   sync_activity: "两个周期都没有同步、插件运行或绑定动作，同步区安静得像深夜的自习室。",
-  export_activity: "两个周期都没有导出作业，导出区安静着，等第一份导出需求来敲门。",
-  ops_actions: "本期没有新的操作日志，后台安安静静，像按了暂停键。",
-  source_health: "目前还没有上游健康观测，各数据源的状态先留白，等第一次观测来点亮。",
 }
 
 const pad = (value: number): string => String(value).padStart(2, "0")
@@ -215,20 +209,18 @@ const INACTIVE_ROWS = [
   { cells: [null, "软件工程 2402 班", "2026-11-30 09:20:00"] },
 ]
 
-/** 班级表现长表 25 行：首行/末行/最右列有唯一文本，用于 PDF 断言跨页后仍全量可见。 */
+/** 行政班长表 25 行：首行/末行/最右列有唯一文本，用于 PDF 断言跨页后仍全量可见。 */
 const CLASS_COLUMNS = [
   { key: "name", label: "班级", align: "LEFT" as const },
-  { key: "type", label: "类型", align: "LEFT" as const },
   { key: "members", label: "可统计成员", align: "RIGHT" as const },
   { key: "active_members", label: "活跃成员", align: "RIGHT" as const },
   { key: "active_rate", label: "活跃率", align: "RIGHT" as const },
   { key: "submits", label: "提交次数", align: "RIGHT" as const },
   { key: "ac_submits", label: "AC 次数", align: "RIGHT" as const },
   { key: "solved_pairs", label: "去重 AC 题次", align: "RIGHT" as const },
-  { key: "tail", label: "最右列", align: "LEFT" as const },
 ]
 
-const CLASS_ROWS = Array.from({ length: 25 }, (_, index) => {
+const ADMIN_CLASS_ROWS = Array.from({ length: 25 }, (_, index) => {
   // 与 report-pdf.spec 的哨兵断言一致：长表序号统一三位补零（右列-025 / 长表班级-003）
   const seq = String(index + 1).padStart(3, "0")
   const className =
@@ -236,17 +228,24 @@ const CLASS_ROWS = Array.from({ length: 25 }, (_, index) => {
   return {
     cells: [
       className,
-      index % 2 === 0 ? "行政班" : "选修班",
       String(96 - index),
       String(70 - index),
       index % 6 === 0 ? null : "82.5%",
       String(180 - index * 3),
       String(60 - index),
-      String(24 - (index % 12)),
       "右列-" + seq,
     ],
   }
 })
+
+const ELECTIVE_CLASS_ROWS = [
+  {
+    cells: ["选课班-算法提高", "48", "30", "62.5%", "96", "42", "18"],
+  },
+  {
+    cells: ["选课班-数据结构", "36", "21", "58.3%", "64", "25", "11"],
+  },
+]
 
 const GENERIC_COLUMNS = [
   { key: "name", label: "项目", align: "LEFT" as const },
@@ -416,8 +415,17 @@ const buildSections = (period: "WEEK" | "MONTH"): VisualReportSection[] =>
     if (def.key === "inactive_members") {
       return { ...base, status: "OK", comment, columns: INACTIVE_COLUMNS, rows: INACTIVE_ROWS }
     }
-    if (def.key === "classes") {
-      return { ...base, status: "OK", comment, columns: CLASS_COLUMNS, rows: CLASS_ROWS }
+    if (def.key === "admin_classes") {
+      return { ...base, status: "OK", comment, columns: CLASS_COLUMNS, rows: ADMIN_CLASS_ROWS }
+    }
+    if (def.key === "elective_classes") {
+      return {
+        ...base,
+        status: "OK",
+        comment,
+        columns: CLASS_COLUMNS,
+        rows: ELECTIVE_CLASS_ROWS,
+      }
     }
     return { ...base, status: "OK", comment, columns: GENERIC_COLUMNS, rows: GENERIC_ROWS }
   })

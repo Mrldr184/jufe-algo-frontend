@@ -131,4 +131,23 @@ describe("热力图卡（W6-06）", () => {
     expect(failed.emitted("retry")).toHaveLength(1)
     failed.unmount()
   })
+
+  it("年份切换按钮派发 year；已有热力图时刷新保留旧内容并标 aria-busy", async () => {
+    const wrapper = mount(StatsHeatmapCard, {
+      props: {
+        heatmap: HEATMAP as never,
+        mode: "SUBMIT",
+        year: 2026,
+        yearOptions: [2026, 2025],
+        loading: true,
+      },
+    })
+    expect(wrapper.get("[data-testid='stats-heatmap']").attributes("aria-busy")).toBe("true")
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.find("[data-date='2026-12-07']").exists()).toBe(true)
+    expect(wrapper.get("[data-testid='heatmap-year-2026']").attributes("aria-pressed")).toBe("true")
+    await wrapper.get("[data-testid='heatmap-year-2025']").trigger("click")
+    expect(wrapper.emitted("year")?.[0]).toEqual([2025])
+    wrapper.unmount()
+  })
 })

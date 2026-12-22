@@ -1,67 +1,103 @@
 /**
- * 首页仪表盘取数（OJD）。
+ * 首页「我的数据统计」取数（OJD）：一次请求拿六项与周期对比。
  *
- * 契约（private.yaml #/components/schemas/UserStatistics）只给三数：
- * - solved_problems：该周期的已解决题数（TODAY / WEEK / CAREER 由后端按 Asia/Shanghai 算好）；
- * - ac_submits：该周期的 AC 次数；
- * - submits：该周期的提交次数。
+ * 契约：GET /api/users/{id}/statistics/overview
+ * - 生涯：累计 AC 次数 / 累计通过题数（含力扣汇总快照）；
+ * - 今日：今日 AC 次数（Asia/Shanghai，自然日至今）；
+ * - 本年 / 本月 / 本周：本期 AC 次数 + 上一完整周期 AC 次数 / 变化 / 方向；
+ * - 窗口统计与对比不含力扣（没有提交流水），availability 原样带出给卡片说明。
  *
- * CAREER 三数含力扣（平台快照）；窗口三数不含（力扣无流水，见 availability.excluded_platforms），
- * 因此生涯数字必须单独请求 CAREER —— 窗口响应里的 solved_problems 只代表窗口。
- *
- * 数字全部由 OJD 计算，前端不二次计算；通过率整条链路已删除，前端不再有「AC 率」。
+ * 契约字段一到领域模型就改驼峰并保留 null 语义（缺失不兜底成 0）；
+ * 百分比与方向全部来自后端，前端不重算。
  */
-import {
-  fetchUserStatistics,
-  type ApiResult,
-  type Platform,
-  type UserStatistics,
-} from "@/features/stats"
+import { fetchUserStatisticsOverview, type ApiResult, type Platform } from "@/features/stats"
+
+export type MetricDirection = "UP" | "DOWN" | "FLAT"
+
+export interface MetricComparison {
+  /** 本期至今 AC 次数 */
+  acSubmits: number | null
+  /** 上一完整周期 AC 次数 */
+  previousAcSubmits: number | null
+  /** 本期 - 上期（后端给出） */
+  delta: number | null
+  /** 变化百分比；上期为 0 时后端给 null */
+  deltaPercent: number | null
+  direction: MetricDirection | null
+}
 
 export interface DashboardMetrics {
-  /** 今日已解决题数（period=TODAY 的 solved_problems） */
-  todaySolved: number | null
-  /** 本周已解决题数（period=WEEK 的 solved_problems） */
-  weekSolved: number | null
-  /** 生涯已解决题数（period=CAREER 的 solved_problems，含力扣） */
-  careerSolved: number | null
-  /** 本周提交次数（period=WEEK 的 submits；复用同一次请求，不额外发请求） */
-  weekSubmits: number | null
-  /** 时间窗 AC/提交排除的平台（力扣没有提交流水），用于显式说明 */
+  careerAcSubmits: number | null
+  careerSolvedProblems: number | null
+  todayAcSubmits: number | null
+  year: MetricComparison | null
+  month: MetricComparison | null
+  week: MetricComparison | null
+  /** 时间窗与对比排除的平台（力扣无提交流水），用于显式说明 */
   excludedPlatforms: Platform[]
 }
 
-const countOf = (value: unknown): number | null =>
+const PLATFORMS: readonly Platform[] = [
+  "ATCODER",
+  "CODEFORCES",
+  "NOWCODER",
+  "LUOGU",
+  "QOJ",
+  "LEETCODE",
+]
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+
+const finiteOrNull = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null
 
-const excludedOf = (...responses: Array<UserStatistics | null>): Platform[] => {
-  const merged = new Set<Platform>()
-  for (const statistics of responses) {
-    for (const platform of statistics?.availability?.excluded_platforms ?? []) {
-      merged.add(platform)
-    }
+const directionOf = (value: unknown): MetricDirection | null =>
+  value === "UP" || value === "DOWN" || value === "FLAT" ? value : null
+
+const comparisonOf = (value: unknown): MetricComparison | null => {
+  const raw = asRecord(value)
+  if (!raw) return null
+  return {
+    acSubmits: finiteOrNull(raw.ac_submits),
+    previousAcSubmits: finiteOrNull(raw.previous_ac_submits),
+    delta: finiteOrNull(raw.delta),
+    deltaPercent: finiteOrNull(raw.delta_percent),
+    direction: directionOf(raw.direction),
   }
-  return [...merged]
 }
 
-/** 仪表盘所需数据：三次后端统计（TODAY / WEEK / CAREER），不做任何前端口径计算。 */
+const excludedPlatformsOf = (value: unknown): Platform[] => {
+  const raw = asRecord(value)
+  if (!raw || !Array.isArray(raw.excluded_platforms)) return []
+  const seen = new Set<Platform>()
+  for (const item of raw.excluded_platforms) {
+    if (typeof item === "string" && (PLATFORMS as readonly string[]).includes(item)) {
+      seen.add(item as Platform)
+    }
+  }
+  return [...seen]
+}
+
+/** 统计总览 → 首页六项领域模型；单次请求，字段缺失保留 null。 */
 export const fetchDashboardMetrics = async (
   userId: string,
 ): Promise<ApiResult<DashboardMetrics>> => {
-  const [today, week, career] = await Promise.all([
-    fetchUserStatistics(userId, "TODAY"),
-    fetchUserStatistics(userId, "WEEK"),
-    fetchUserStatistics(userId, "CAREER"),
-  ])
-  const problem = today.problem ?? week.problem ?? career.problem
-  if (problem) return { data: null, problem }
+  const result = await fetchUserStatisticsOverview(userId)
+  if (result.problem) return { data: null, problem: result.problem }
+  if (!result.data) return { data: null, problem: null }
+  const raw = result.data as unknown as Record<string, unknown>
   return {
     data: {
-      todaySolved: countOf(today.data?.solved_problems),
-      weekSolved: countOf(week.data?.solved_problems),
-      careerSolved: countOf(career.data?.solved_problems),
-      weekSubmits: countOf(week.data?.submits),
-      excludedPlatforms: excludedOf(today.data, week.data, career.data),
+      careerAcSubmits: finiteOrNull(raw.career_ac_submits),
+      careerSolvedProblems: finiteOrNull(raw.career_solved_problems),
+      todayAcSubmits: finiteOrNull(raw.today_ac_submits),
+      year: comparisonOf(raw.year),
+      month: comparisonOf(raw.month),
+      week: comparisonOf(raw.week),
+      excludedPlatforms: excludedPlatformsOf(raw.availability),
     },
     problem: null,
   }

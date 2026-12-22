@@ -1,0 +1,97 @@
+<template>
+  <section class="card home-rank-card" data-testid="home-ranking">
+    <div class="card-h">
+      <div class="card-t">全站排行榜</div>
+      <div class="card-s">生涯已解决题数 · 前 {{ HOME_RANKING_LIMIT }} 名</div>
+    </div>
+    <div class="card-b">
+      <ErrorState v-if="errorText" title="排行榜加载失败" :message="errorText" @retry="load" />
+
+      <LoadingState
+        v-else-if="loading && rows.length === 0"
+        title="正在读取排行榜"
+        subtitle=""
+        :height="72"
+      />
+
+      <EmptyState
+        v-else-if="isEmpty"
+        title="暂无排行数据"
+        description="等同学们提交后，这里会出现全站排行"
+        icon="trophy"
+      />
+
+      <div
+        v-else
+        class="rows"
+        data-testid="home-ranking-list"
+        :aria-busy="loading ? 'true' : undefined"
+      >
+        <RouterLink
+          v-for="row in viewRows"
+          :key="row.key"
+          class="rank-row home-rank-row row-link"
+          :class="{ top: row.top }"
+          to="/rank"
+          data-testid="home-ranking-row"
+        >
+          <span class="rank-no num">{{ row.rankText }}</span>
+          <span class="rank-name" :title="row.name">{{ row.name }}</span>
+          <span v-if="row.isMe" class="me-tag">我</span>
+          <span class="rank-ac num" data-testid="home-ranking-score">{{ row.scoreText }}</span>
+        </RouterLink>
+      </div>
+    </div>
+    <div v-if="!errorText && rows.length > 0" class="card-foot home-rank-foot">
+      <RouterLink class="link" to="/rank" data-testid="home-ranking-all">
+        查看完整排行榜 →
+      </RouterLink>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+/**
+ * 首页全站排行榜简易窗口：全站 / 生涯前 10 名，点行或底部入口进 /rank。
+ * 只展示后端公开字段（名次 / 姓名 / 已解决题数），并标出当前用户「我」。
+ */
+import { computed, onMounted } from "vue"
+import { RouterLink } from "vue-router"
+import { useAuthStore } from "@/shared/stores/auth"
+import { useActivationRefresh } from "@/shared/utils/activationRefresh"
+import { nullableCountText } from "@/shared/utils/nullable"
+import EmptyState from "@/shared/ui/states/EmptyState.vue"
+import ErrorState from "@/shared/ui/states/ErrorState.vue"
+import LoadingState from "@/shared/ui/states/LoadingState.vue"
+import { HOME_RANKING_LIMIT } from "./api"
+import { useHomeRanking } from "./useHomeRanking"
+
+interface RankingViewRow {
+  key: string
+  rankText: string
+  name: string
+  scoreText: string
+  top: boolean
+  isMe: boolean
+}
+
+const auth = useAuthStore()
+const { rows, loading, errorText, isEmpty, load } = useHomeRanking()
+
+const viewRows = computed<RankingViewRow[]>(() =>
+  rows.value.map((row, index) => ({
+    key: row.userId || "rank-" + String(row.rank ?? index),
+    rankText: nullableCountText(row.rank),
+    name: row.name,
+    scoreText: nullableCountText(row.score),
+    top: row.rank !== null && row.rank >= 1 && row.rank <= 3,
+    isMe: Boolean(auth.user?.id) && row.userId === auth.user?.id,
+  })),
+)
+
+onMounted(() => {
+  void load()
+})
+
+useActivationRefresh(load)
+</script>

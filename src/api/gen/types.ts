@@ -820,6 +820,33 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/users/{id}/statistics/overview": {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description 用户 UUIDv7。 */
+        id: string
+      }
+      cookie?: never
+    }
+    /**
+     * 个人统计总览
+     * @description 主页六项数据：生涯累计 AC 次数与累计通过题数（CAREER 口径，读 v_platform_totals 求和，含力扣快照），
+     *     今日 AC 次数，以及本年 / 本月 / 本周的 AC 次数与较上期变化。窗口按 Asia/Shanghai 自然周期切：
+     *     今日从当日 00:00 起，本周从周一 00:00 起，本月从 1 日 00:00 起，本年从 1 月 1 日 00:00 起，右端为当前时刻；
+     *     上期分别是上一个完整自然年、上一个完整自然月、上周周一到周日。窗口 AC 次数与 /statistics 的 ac_submits 同口径，
+     *     直接数提交流水，不含力扣（availability.excluded_platforms 声明）。权限与 /statistics 相同：本人或 staff。
+     */
+    get: operations["getUserStatisticsOverview"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/users/{id}/statistics/heatmap": {
     parameters: {
       query?: never
@@ -969,10 +996,15 @@ export interface paths {
     }
     /**
      * 参赛记录列表
-     * @description 本人或 staff 可查（《权限与可见性》）。未结束（含进行中与未开始）在前，组内按 start_at 升序；
-     *     已结束在后，组内按 start_at 降序；start_at 相同则未结束按 id 升序、已结束按 id 降序。
-     *     phase 为按首访快照时刻计算的值（不落库）。keyset 游标不透明，携带首访快照与所在桶；
-     *     续页沿用同一快照；旧格式、损坏或过期的游标返回 400 INVALID_ARGUMENT。
+     * @description 默认（scope 缺省或 MINE）保持既有行为：按 user_id（缺省当前用户，本人或 staff 可查，《权限与可见性》）查看，
+     *     rank/ac_count 为该用户的参赛结果。scope=ALL 查看全站比赛（ojdata.contests 全部记录），
+     *     rank/ac_count 只填当前登录用户自己的参赛结果，未参加为 null；此时 user_id 只能省略或为当前登录用户，传他人返回 400。
+     *     q 按比赛名称模糊搜索（大小写不敏感，% 与 _ 按字面匹配）；from/to 按 start_at 闭区间过滤（RFC 3339，to 不得早于 from）；
+     *     joined=true 只在 scope=ALL 下生效，仅保留当前登录用户参加过的比赛，scope=MINE 时传 joined=true 返回 400。
+     *     未结束（含进行中与未开始）在前，组内按 start_at 升序；已结束在后，组内按 start_at 降序；
+     *     start_at 相同则未结束按 id 升序、已结束按 id 降序。phase 为按首访快照时刻计算的值（不落库）。
+     *     keyset 游标不透明，携带首访快照、所在桶与筛选条件指纹；续页沿用同一快照，
+     *     筛选条件变化、旧格式、损坏或过期的游标返回 400 INVALID_ARGUMENT。
      */
     get: operations["getContests"]
     put?: never
@@ -3362,6 +3394,48 @@ export interface components {
       availability: components["schemas"]["StatisticsAvailability"]
     }
     /**
+     * @description 个人统计总览中本期相对上一完整周期的变化方向：UP=上升；DOWN=下降；FLAT=持平。
+     * @example UP
+     * @enum {string}
+     */
+    StatisticsChangeDirection: "UP" | "DOWN" | "FLAT"
+    /**
+     * @description 单个自然周期的 AC 次数与上一完整周期对比。本期为本周期起点到当前时刻（本年至今 / 本月至今 / 本周至今），
+     *     上期为上一个完整自然年 / 上一个完整自然月 / 上周周一到周日；均为 Asia/Shanghai 自然周期，数提交流水且不含力扣。
+     *     delta = ac_submits - previous_ac_submits；delta_percent = delta / previous_ac_submits * 100（保留 1 位小数），
+     *     上期为 0 时为 null（不拿 0 当分母）。direction 由 delta 的符号给出，可直接展示涨跌。
+     */
+    StatisticsPeriodComparison: {
+      /** @description 本期至今 AC 次数。 */
+      ac_submits: number
+      /** @description 上一完整周期 AC 次数。 */
+      previous_ac_submits: number
+      /** @description ac_submits - previous_ac_submits。 */
+      delta: number
+      /** @description 相对上期的变化百分比（保留 1 位小数）；上期为 0 时为 null。 */
+      delta_percent: number | null
+      direction: components["schemas"]["StatisticsChangeDirection"]
+    }
+    /**
+     * @description 主页个人统计总览（GET /api/users/{id}/statistics/overview）。
+     *     生涯累计 AC 次数与累计通过题数来自 v_platform_totals 求和（含力扣快照）；
+     *     今日、本年、本月、本周及其上期对比按 Asia/Shanghai 自然周期统计提交流水（不含力扣）。
+     */
+    UserStatisticsOverview: {
+      /** Format: uuid */
+      user_id: string
+      /** @description 生涯累计 AC 次数（判定为 AC 的提交条数，含力扣官方汇总快照）。 */
+      career_ac_submits: number
+      /** @description 累计通过题数（AC 过的不同题目数，含力扣官方汇总快照）。 */
+      career_solved_problems: number
+      /** @description 今日（Asia/Shanghai 00:00 起至当前时刻）AC 次数，不含力扣。 */
+      today_ac_submits: number
+      year: components["schemas"]["StatisticsPeriodComparison"]
+      month: components["schemas"]["StatisticsPeriodComparison"]
+      week: components["schemas"]["StatisticsPeriodComparison"]
+      availability: components["schemas"]["StatisticsAvailability"]
+    }
+    /**
      * @description 热力图模式（《统计怎么算》 heatmap_daily）。AC 模式按 distinct(platform,problem_key) 计数，**不含力扣 AC 明细**。
      * @example SUBMIT
      * @enum {string}
@@ -3564,6 +3638,13 @@ export interface components {
      * @enum {string}
      */
     ContestPhase: "UPCOMING" | "RUNNING" | "FINISHED"
+    /**
+     * @description 比赛列表范围。MINE=默认，沿用按 user_id（缺省当前用户）查看；
+     *     ALL=全站比赛，rank/ac_count 只填当前登录用户自己的参赛结果（未参加为 null），user_id 只能省略或为当前登录用户。
+     * @example ALL
+     * @enum {string}
+     */
+    ContestScope: "MINE" | "ALL"
     /** @description 站内比赛 + 个人参赛成绩。 */
     Contest: {
       /** Format: uuid */
@@ -6913,6 +6994,33 @@ export interface operations {
       404: components["responses"]["NotFound"]
     }
   }
+  getUserStatisticsOverview: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description 用户 UUIDv7。 */
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 个人统计总览 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["UserStatisticsOverview"]
+        }
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+      404: components["responses"]["NotFound"]
+    }
+  }
   getUserStatisticsHeatmap: {
     parameters: {
       query: {
@@ -7089,12 +7197,22 @@ export interface operations {
         limit?: number
         /** @description 不透明游标（base64url）。 */
         cursor?: string
-        /** @description 按用户过滤；缺省当前用户。 */
+        /** @description 按用户过滤；缺省当前用户；scope=ALL 时只能省略或传当前登录用户。 */
         user_id?: string
         /** @description 按平台过滤。 */
         platform?: components["schemas"]["Platform"]
         /** @description 按阶段过滤（计算值）。 */
         phase?: components["schemas"]["ContestPhase"]
+        /** @description 列表范围；缺省 MINE（沿用既有本人/指定用户视角），ALL=全站比赛且只返回当前登录用户自己的参赛结果。 */
+        scope?: components["schemas"]["ContestScope"]
+        /** @description 比赛名称模糊搜索（大小写不敏感；% 与 _ 按字面匹配）；最长 100 个字符，去除首尾空白后匹配。 */
+        q?: string
+        /** @description start_at 下界（含），RFC 3339。 */
+        from?: string
+        /** @description start_at 上界（含），RFC 3339；不得早于 from。 */
+        to?: string
+        /** @description 仅返回当前登录用户参加过的比赛；仅可与 scope=ALL 同时使用。 */
+        joined?: boolean
       }
       header?: never
       path?: never
