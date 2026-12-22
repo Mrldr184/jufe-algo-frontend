@@ -1,9 +1,5 @@
 /**
- * 首页仪表盘卡：加载 / 失败 / 空态 / 有数据。
- *
- * 后端契约只有三数（solved_problems / ac_submits / submits），按 period 现算：
- * 今日 / 本周 / 生涯已解决题数 + 本周提交次数；「本周 AC 率」已整条删除。
- * 缺失字段显示「—」，不在前端二次计算、也不兜底成 0。
+ * 首页「我的数据统计」：六张卡映射 / 上期对比（含 0 基准）/ 缺失与真 0 / 五态 / KeepAlive 后台刷新。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
@@ -33,194 +29,233 @@ const seed = (): void => {
   })
 }
 
-const statistics = (period: string, solved: number, submits: number | null = 12) => ({
+const comparison = (
+  ac: number | null,
+  previous: number | null,
+  delta: number | null,
+  deltaPercent: number | null,
+  direction: string | null,
+) => ({
+  ac_submits: ac,
+  previous_ac_submits: previous,
+  delta,
+  delta_percent: deltaPercent,
+  direction,
+})
+
+const overview = (overrides: Record<string, unknown> = {}) => ({
   user_id: USER_ID,
-  period,
-  solved_problems: solved,
-  ac_submits: solved,
-  submits,
-  active_days: 1,
-  last_submit_at: null,
+  career_ac_submits: 1234,
+  career_solved_problems: 987,
+  today_ac_submits: 23,
+  year: comparison(236, 200, 36, 18, "UP"),
+  month: comparison(80, 90, -10, -11.1, "DOWN"),
+  week: comparison(5, 0, 5, null, "UP"),
   availability: {
     submit_history_available: true,
     ac_detail_available: false,
     excluded_platforms: ["LEETCODE"],
   },
+  ...overrides,
 })
 
-/** 字段可能缺失时的响应（后端降级/字段没给 → null） */
-const statisticsWithNulls = (
-  period: string,
-  solved: number | null,
-  submits: number | null,
-): Record<string, unknown> => ({
-  user_id: USER_ID,
-  period,
-  solved_problems: solved,
-  ac_submits: solved,
-  submits,
-  active_days: 0,
-  last_submit_at: null,
-  availability: {
-    submit_history_available: true,
-    ac_detail_available: false,
-    excluded_platforms: [],
-  },
-})
+const useOverview = (body: () => unknown) =>
+  http.get("/api/users/:id/statistics/overview", () => HttpResponse.json(body()))
 
-const useStatistics = (
-  resolve: (period: string) => { solved: number; submits?: number | null },
-) => {
-  const periods: string[] = []
-  const handler = http.get("/api/users/:id/statistics", ({ request }) => {
-    const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
-    periods.push(period)
-    const value = resolve(period)
-    return HttpResponse.json(statistics(period, value.solved, value.submits))
-  })
-  return { handler, periods }
-}
-
-describe("首页仪表盘卡", () => {
+describe("首页我的数据统计", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
   })
 
   it("加载中显示加载态", async () => {
     seed()
-    const { handler } = useStatistics(() => ({ solved: 3 }))
-    server.use(handler)
+    server.use(useOverview(() => overview()))
     const wrapper = mount(DashboardCard)
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(true)
-    // 等请求落地再卸载，避免未完成的请求串到下一个用例的 handler
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='dashboard-today-solved']").exists()).toBe(true),
+      expect(wrapper.find("[data-testid='dashboard-career-ac']").exists()).toBe(true),
     )
     wrapper.unmount()
   })
 
-  it("有数据：今日 / 本周 / 生涯已解决题数 + 本周提交次数全部来自后端字段", async () => {
+  it("六张卡按顺序展示后端总览字段，周期对比用后端方向与百分比", async () => {
     seed()
-    const { handler, periods } = useStatistics((period) =>
-      period === "TODAY"
-        ? { solved: 3, submits: 12 }
-        : period === "WEEK"
-          ? { solved: 9, submits: 7 }
-          : { solved: 420, submits: 900 },
+    const calls: string[] = []
+    server.use(
+      http.get("/api/users/:id/statistics/overview", ({ request }) => {
+        calls.push(new URL(request.url).pathname)
+        return HttpResponse.json(overview())
+      }),
     )
-    server.use(handler)
     const wrapper = mount(DashboardCard)
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='dashboard-career-solved']").exists()).toBe(true),
+      expect(wrapper.find("[data-testid='dashboard-week-ac']").exists()).toBe(true),
     )
-    expect(wrapper.find("[data-testid='dashboard-today-solved']").text()).toBe("3")
-    expect(wrapper.find("[data-testid='dashboard-week-solved']").text()).toBe("9")
-    // 本周提交次数取 WEEK 响应（7），不能用 TODAY 的 12，也不额外发请求
-    expect(wrapper.find("[data-testid='dashboard-week-submits']").text()).toBe("7")
-    // 生涯已解决题数只能来自 CAREER 响应（窗口响应不冒充生涯）
-    expect(wrapper.find("[data-testid='dashboard-career-solved']").text()).toBe("420")
-    expect(periods.sort()).toEqual(["CAREER", "TODAY", "WEEK"])
-    expect(wrapper.text()).toContain("不含这些平台")
-    expect(wrapper.text()).not.toContain("较上周")
-    // AC 率整条删除：页面上不再出现该指标
-    expect(wrapper.text()).not.toContain("AC 率")
+    expect(calls).toEqual(["/api/users/" + USER_ID + "/statistics/overview"])
+    expect(wrapper.get("[data-testid='home-stats-title']").text()).toBe("我的数据统计")
+    expect(wrapper.findAll("[data-card]").map((card) => card.attributes("data-card"))).toEqual([
+      "career-ac",
+      "career-solved",
+      "today-ac",
+      "year-ac",
+      "month-ac",
+      "week-ac",
+    ])
+    expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("1,234")
+    expect(wrapper.get("[data-testid='dashboard-career-solved']").text()).toBe("987")
+    expect(wrapper.get("[data-testid='dashboard-today-ac']").text()).toBe("23")
+    expect(wrapper.get("[data-testid='dashboard-year-ac']").text()).toBe("236")
+    expect(wrapper.get("[data-testid='dashboard-month-ac']").text()).toBe("80")
+    expect(wrapper.get("[data-testid='dashboard-week-ac']").text()).toBe("5")
+    expect(wrapper.get("[data-testid='dashboard-year-ac-delta']").text()).toContain("+18.0%")
+    expect(
+      wrapper.get("[data-testid='dashboard-year-ac-delta']").attributes("data-direction"),
+    ).toBe("UP")
+    expect(wrapper.get("[data-testid='dashboard-month-ac-delta']").text()).toContain("-11.1%")
+    expect(
+      wrapper.get("[data-testid='dashboard-month-ac-delta']").attributes("data-direction"),
+    ).toBe("DOWN")
+    // 上期为 0：后端 percent=null → 显示「—」并注明较上期 0 次，不出现 Infinity / NaN
+    const weekDelta = wrapper.get("[data-testid='dashboard-week-ac-delta']")
+    expect(weekDelta.text()).toContain("—")
+    expect(weekDelta.element.parentElement?.textContent).toContain("较上期 0 次")
+    expect(wrapper.text()).not.toMatch(/NaN|Infinity/)
+    const labels = [
+      "生涯",
+      "累计 AC 次数",
+      "总题数",
+      "累计通过题",
+      "今日",
+      "今日 AC",
+      "本年",
+      "本年 AC",
+      "本月",
+      "本月 AC",
+      "本周",
+      "本周 AC",
+    ]
+    for (const label of labels) expect(wrapper.text()).toContain(label)
+    const note = wrapper.get("[data-testid='dashboard-availability-note']").text()
+    expect(note).toContain("力扣")
+    expect(note).toContain("不含这些平台")
+    expect(note).toContain("汇总快照")
     wrapper.unmount()
   })
 
-  it("本周提交次数缺失时显示「—」，不当 0", async () => {
+  it("六张卡可键盘聚焦并带可访问名称", async () => {
     seed()
-    const { handler } = useStatistics((period) =>
-      period === "TODAY" ? { solved: 3, submits: 12 } : { solved: 9, submits: null },
+    server.use(useOverview(() => overview()))
+    const wrapper = mount(DashboardCard)
+    await vi.waitFor(() => expect(wrapper.findAll("[data-card]")).toHaveLength(6))
+    for (const card of wrapper.findAll("[data-card]")) {
+      expect(card.attributes("tabindex")).toBe("0")
+      expect(card.attributes("aria-label")).toBeTruthy()
+    }
+    const yearCard = wrapper.get("[data-card='year-ac']")
+    expect(yearCard.attributes("aria-label")).toContain("本年 AC")
+    expect(yearCard.attributes("aria-label")).toContain("236")
+    wrapper.unmount()
+  })
+
+  it("字段缺失显示「—」并保留位置，不把不可用当成空态或 0", async () => {
+    seed()
+    server.use(
+      useOverview(() =>
+        overview({
+          career_ac_submits: null,
+          career_solved_problems: null,
+          today_ac_submits: null,
+          year: comparison(null, null, null, null, null),
+          month: null,
+          week: comparison(null, null, null, null, null),
+        }),
+      ),
     )
-    server.use(handler)
     const wrapper = mount(DashboardCard)
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='dashboard-week-submits']").exists()).toBe(true),
+      expect(wrapper.find("[data-testid='home-dashboard-metrics']").exists()).toBe(true),
     )
-    expect(wrapper.find("[data-testid='dashboard-week-submits']").text()).toBe("—")
-    expect(wrapper.find("[data-testid='dashboard-week-submits']").text()).not.toBe("0")
+    expect(wrapper.find("[data-testid='empty-state']").exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("还没有刷题数据")
+    for (const id of [
+      "dashboard-career-ac",
+      "dashboard-career-solved",
+      "dashboard-today-ac",
+      "dashboard-year-ac",
+      "dashboard-month-ac",
+      "dashboard-week-ac",
+    ]) {
+      expect(wrapper.get("[data-testid='" + id + "']").text()).toBe("—")
+    }
+    expect(wrapper.get("[data-testid='dashboard-year-ac-delta']").text()).toContain("—")
+    expect(wrapper.text()).not.toMatch(/NaN|Infinity/)
     wrapper.unmount()
   })
 
-  it("失败：错误条可重试，重试后恢复数据", async () => {
+  it("真 0 显示 0，只有六项全为 0 才进空态", async () => {
+    seed()
+    server.use(
+      useOverview(() =>
+        overview({
+          career_ac_submits: 0,
+          career_solved_problems: 0,
+          today_ac_submits: 0,
+          year: comparison(0, 0, 0, null, "FLAT"),
+          month: comparison(0, 0, 0, null, "FLAT"),
+          week: comparison(0, 0, 0, null, "FLAT"),
+        }),
+      ),
+    )
+    const empty = mount(DashboardCard)
+    await vi.waitFor(() => expect(empty.find("[data-testid='empty-state']").exists()).toBe(true))
+    expect(empty.find("[data-testid='home-dashboard-metrics']").exists()).toBe(false)
+    empty.unmount()
+
+    server.use(
+      useOverview(() =>
+        overview({
+          career_ac_submits: 0,
+          career_solved_problems: null,
+          today_ac_submits: 0,
+          year: comparison(0, 0, 0, null, "FLAT"),
+          month: comparison(0, 0, 0, null, "FLAT"),
+          week: comparison(0, 0, 0, null, "FLAT"),
+        }),
+      ),
+    )
+    const mixed = mount(DashboardCard)
+    await vi.waitFor(() =>
+      expect(mixed.find("[data-testid='home-dashboard-metrics']").exists()).toBe(true),
+    )
+    expect(mixed.get("[data-testid='dashboard-career-ac']").text()).toBe("0")
+    expect(mixed.get("[data-testid='dashboard-career-solved']").text()).toBe("—")
+    expect(mixed.find("[data-testid='empty-state']").exists()).toBe(false)
+    mixed.unmount()
+  })
+
+  it("失败给可重试错误态，重试后恢复数据", async () => {
     seed()
     let calls = 0
     server.use(
-      http.get("/api/users/:id/statistics", () => {
+      http.get("/api/users/:id/statistics/overview", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "统计服务暂时不可用")
-        return HttpResponse.json(statistics("TODAY", 3))
+        return HttpResponse.json(overview())
       }),
     )
     const wrapper = mount(DashboardCard)
     await vi.waitFor(() => expect(wrapper.text()).toContain("统计服务暂时不可用"))
-    const retry = wrapper.find('[data-testid="error-retry"]')
-    expect(retry).toBeTruthy()
-    await retry!.trigger("click")
+    expect(wrapper.find("[data-testid='error-state']").exists()).toBe(true)
+    await wrapper.get("[data-testid='error-retry']").trigger("click")
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='dashboard-today-solved']").exists()).toBe(true),
+      expect(wrapper.find("[data-testid='dashboard-today-ac']").exists()).toBe(true),
     )
-    expect(calls).toBeGreaterThanOrEqual(4)
+    expect(calls).toBe(2)
+    expect(wrapper.get("[data-testid='dashboard-today-ac']").text()).toBe("23")
     wrapper.unmount()
   })
 
-  it("字段缺失：四项都显示「—」并保留位置，不把「数据不可用」说成「还没刷题」", async () => {
-    seed()
-    server.use(
-      http.get("/api/users/:id/statistics", ({ request }) => {
-        const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
-        return HttpResponse.json(statisticsWithNulls(period, null, null))
-      }),
-    )
-    const wrapper = mount(DashboardCard)
-    await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="home-dashboard-metrics"]').exists()).toBe(true),
-    )
-    // 不是空态：缺失不等于 0，不能给「你还没刷题」的结论
-    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain("还没有刷题数据")
-    for (const testId of [
-      "dashboard-today-solved",
-      "dashboard-week-solved",
-      "dashboard-week-submits",
-      "dashboard-career-solved",
-    ]) {
-      expect(wrapper.get("[data-testid='" + testId + "']").text()).toBe("—")
-    }
-    wrapper.unmount()
-  })
-
-  it("真 0 与缺失可区分：0 照常显示「0」，缺的那项才「—」", async () => {
-    seed()
-    server.use(
-      http.get("/api/users/:id/statistics", ({ request }) => {
-        const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
-        const solved = period === "TODAY" ? 0 : period === "WEEK" ? 9 : 420
-        return HttpResponse.json(statisticsWithNulls(period, solved, period === "WEEK" ? 0 : null))
-      }),
-    )
-    const wrapper = mount(DashboardCard)
-    await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="dashboard-career-solved"]').exists()).toBe(true),
-    )
-    expect(wrapper.find('[data-testid="home-dashboard-metrics"]').exists()).toBe(true)
-    expect(wrapper.get("[data-testid='dashboard-today-solved']").text()).toBe("0")
-    expect(wrapper.get("[data-testid='dashboard-week-submits']").text()).toBe("0")
-    expect(wrapper.get("[data-testid='dashboard-career-solved']").text()).toBe("420")
-    wrapper.unmount()
-  })
-
-  it("空态：三数与本周提交次数都是 0 时给「还没有刷题数据」", async () => {
-    seed()
-    const { handler } = useStatistics(() => ({ solved: 0, submits: 0 }))
-    server.use(handler)
-    const wrapper = mount(DashboardCard)
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true))
-    expect(wrapper.find("[data-testid='home-dashboard-metrics']").exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it("KeepAlive 回访：刷新期间旧指标保持可见且无 LoadingState，返回后更新数据", async () => {
+  it("KeepAlive 回访刷新期间保留旧值并标 aria-busy，新响应到达后更新", async () => {
     seed()
     let calls = 0
     let releaseRefresh: () => void = () => {}
@@ -228,88 +263,52 @@ describe("首页仪表盘卡", () => {
       releaseRefresh = resolve
     })
     server.use(
-      http.get("/api/users/:id/statistics", async ({ request }) => {
-        const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
+      http.get("/api/users/:id/statistics/overview", async () => {
         calls += 1
-        const refreshing = calls > 3
+        const refreshing = calls > 1
         if (refreshing) await refreshGate
-        const solved = refreshing
-          ? period === "TODAY"
-            ? 11
-            : period === "WEEK"
-              ? 22
-              : 333
-          : period === "TODAY"
-            ? 3
-            : period === "WEEK"
-              ? 9
-              : 420
-        return HttpResponse.json(statistics(period, solved))
+        return HttpResponse.json(
+          refreshing
+            ? overview({
+                career_ac_submits: 2222,
+                today_ac_submits: 99,
+                year: comparison(999, 200, 799, 399.5, "UP"),
+              })
+            : overview(),
+        )
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(DashboardCard)
     await vi.waitFor(() =>
-      expect(wrapper.get("[data-testid='dashboard-today-solved']").text()).toBe("3"),
+      expect(wrapper.get("[data-testid='dashboard-today-ac']").text()).toBe("23"),
     )
-    expect(calls).toBe(3)
-    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(calls).toBe(1)
+    expect(wrapper.find("[data-testid='loading-state']").exists()).toBe(false)
 
     show.value = "other"
     await nextTick()
     show.value = "cached"
     await nextTick()
 
-    // 刷新请求在途：旧指标继续显示，不出现整卡 LoadingState
-    await vi.waitFor(() => expect(calls).toBe(6))
-    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
-    expect(wrapper.get("[data-testid='dashboard-today-solved']").text()).toBe("3")
-    expect(wrapper.get("[data-testid='dashboard-career-solved']").text()).toBe("420")
+    // 刷新在途：旧指标继续显示，不出现整块 LoadingState
+    await vi.waitFor(() => expect(calls).toBe(2))
+    expect(wrapper.find("[data-testid='loading-state']").exists()).toBe(false)
+    expect(wrapper.get("[data-testid='home-dashboard-metrics']").attributes("aria-busy")).toBe(
+      "true",
+    )
+    expect(wrapper.get("[data-testid='dashboard-today-ac']").text()).toBe("23")
+    expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("1,234")
 
     releaseRefresh()
     await vi.waitFor(() =>
-      expect(wrapper.get("[data-testid='dashboard-today-solved']").text()).toBe("11"),
+      expect(wrapper.get("[data-testid='dashboard-today-ac']").text()).toBe("99"),
     )
-    expect(wrapper.get("[data-testid='dashboard-week-solved']").text()).toBe("22")
-    expect(wrapper.get("[data-testid='dashboard-career-solved']").text()).toBe("333")
-    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it("KeepAlive 回访且旧数据全 0：刷新期间保持空态，不闪成指标或 LoadingState", async () => {
-    seed()
-    let calls = 0
-    let releaseRefresh: () => void = () => {}
-    const refreshGate = new Promise<void>((resolve) => {
-      releaseRefresh = resolve
-    })
-    server.use(
-      http.get("/api/users/:id/statistics", async ({ request }) => {
-        const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
-        calls += 1
-        const refreshing = calls > 3
-        if (refreshing) await refreshGate
-        return HttpResponse.json(statistics(period, refreshing ? 5 : 0, refreshing ? 5 : 0))
-      }),
-    )
-    const { show, wrapper } = mountWithKeepAlive(DashboardCard)
-    await vi.waitFor(() => expect(wrapper.find("[data-testid='empty-state']").exists()).toBe(true))
-    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
-
-    show.value = "other"
-    await nextTick()
-    show.value = "cached"
-    await nextTick()
-
-    await vi.waitFor(() => expect(calls).toBe(6))
-    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
-    expect(wrapper.find("[data-testid='empty-state']").exists()).toBe(true)
-    expect(wrapper.find("[data-testid='home-dashboard-metrics']").exists()).toBe(false)
-
-    releaseRefresh()
-    await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='home-dashboard-metrics']").exists()).toBe(true),
-    )
-    expect(wrapper.get("[data-testid='dashboard-today-solved']").text()).toBe("5")
+    expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("2,222")
+    expect(wrapper.get("[data-testid='dashboard-year-ac']").text()).toBe("999")
+    expect(
+      wrapper.find("[data-testid='home-dashboard-metrics']").attributes("aria-busy"),
+    ).toBeUndefined()
+    expect(wrapper.find("[data-testid='loading-state']").exists()).toBe(false)
     wrapper.unmount()
   })
 })

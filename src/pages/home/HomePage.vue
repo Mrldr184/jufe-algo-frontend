@@ -5,46 +5,40 @@
     <HomeOnboarding />
 
     <div class="home-cards" data-testid="home-cards">
-      <component
-        :is="card.component"
-        v-for="card in cards"
-        :key="card.key"
-        :class="'home-card-' + card.key"
-      />
+      <div class="home-top">
+        <DashboardCard />
+      </div>
+      <div class="home-main">
+        <HomeHeatmapCard />
+        <RecentSubmissionsCard />
+        <RecentContestsCard />
+      </div>
+      <aside class="home-rail">
+        <HomeRankingCard />
+        <AnnouncementsCard />
+      </aside>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 /**
- * 首页（P04）：四张可编排卡片 + 新手引导。
+ * 首页（P04）：我的数据统计六卡 → 主栏年度热力图 / 我的提交 / 平台最近比赛 → 右栏排行榜 / 公告。
  *
- * 卡片顺序只在 cards 数组维护：仪表盘 → 公告 → 我的提交 → 平台最近比赛；
- * 以后调整顺序 = 挪一行。页面不发请求：每张卡在自己的 feature 目录取数并渲染五态。
+ * 页面只编排卡片顺序，不取数：每张卡在自己的 feature 目录完成请求与五态。
  */
-import type { Component } from "vue"
 import {
   AnnouncementsCard,
   DashboardCard,
+  HomeHeatmapCard,
   HomeOnboarding,
+  HomeRankingCard,
   RecentContestsCard,
   RecentSubmissionsCard,
 } from "@/features/home"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 
-interface HomeCard {
-  key: string
-  component: Component
-}
-
 const crumbs = [{ label: "主页" }]
-
-const cards: HomeCard[] = [
-  { key: "dashboard", component: DashboardCard },
-  { key: "announcements", component: AnnouncementsCard },
-  { key: "submissions", component: RecentSubmissionsCard },
-  { key: "contests", component: RecentContestsCard },
-]
 </script>
 
 <style scoped>
@@ -55,39 +49,20 @@ const cards: HomeCard[] = [
   align-items: start;
   min-width: 0;
 }
-.home-card-dashboard {
-  grid-area: dash;
+.home-top {
+  grid-column: 1 / -1;
   min-width: 0;
 }
-.home-card-announcements {
-  grid-area: ann;
+.home-main,
+.home-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
   min-width: 0;
-}
-.home-card-submissions {
-  grid-area: subs;
-  min-width: 0;
-}
-.home-card-contests {
-  grid-area: contests;
-  min-width: 0;
-}
-@media (min-width: 861px) {
-  .home-cards {
-    grid-template-areas:
-      "dash dash"
-      "subs ann"
-      "subs contests";
-  }
 }
 @media (max-width: 860px) {
   .home-cards {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .home-card-dashboard,
-  .home-card-announcements,
-  .home-card-submissions,
-  .home-card-contests {
-    grid-area: auto;
   }
 }
 </style>

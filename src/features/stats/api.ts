@@ -13,6 +13,9 @@ import { toProblem, type Problem } from "@/shared/api/problem"
 import type { components, operations } from "@/api/gen/types"
 
 export type UserStatistics = components["schemas"]["UserStatistics"]
+export type UserStatisticsOverview = components["schemas"]["UserStatisticsOverview"]
+export type StatisticsPeriodComparison = components["schemas"]["StatisticsPeriodComparison"]
+export type StatisticsChangeDirection = components["schemas"]["StatisticsChangeDirection"]
 export type StatsPeriod = components["schemas"]["StatsPeriod"]
 export type StatisticsAvailability = components["schemas"]["StatisticsAvailability"]
 export type Heatmap = components["schemas"]["Heatmap"]
@@ -55,6 +58,18 @@ export const fetchUserStatistics = async (
 }
 
 /** 热力图（from/to 为 YYYY-MM-DD；mode 默认 SUBMIT） */
+/** 主页个人统计总览：生涯两项 + 今日 / 本年 / 本月 / 本周及其上期对比 */
+export const fetchUserStatisticsOverview = async (
+  userId: string,
+): Promise<ApiResult<UserStatisticsOverview>> => {
+  const { data, response } = await client.GET("/api/users/{id}/statistics/overview", {
+    params: { path: { id: userId } },
+  })
+  const problem = problemOf(response, data)
+  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+  return ok(data)
+}
+
 export const fetchUserHeatmap = async (
   userId: string,
   range: { from: string; to: string; mode?: HeatmapMode },

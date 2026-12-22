@@ -38,6 +38,7 @@ export {
 export { normalizeVerdict, type VerdictDisplay, type VerdictTone } from "./components/verdict"
 export {
   fetchUserStatistics,
+  fetchUserStatisticsOverview,
   fetchUserHeatmap,
   fetchUserPlatformStats,
   fetchSubmissions,
@@ -47,6 +48,9 @@ export {
   type AchievementItem,
   type AchievementsResponse,
   type UserStatistics,
+  type UserStatisticsOverview,
+  type StatisticsPeriodComparison,
+  type StatisticsChangeDirection,
   type StatsPeriod,
   type StatisticsAvailability,
   type Heatmap,
