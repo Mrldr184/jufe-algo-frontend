@@ -11,10 +11,7 @@
   >
     <template #cell-kind="{ row }">{{ syncJobKindText(String(row.kind ?? "")) }}</template>
     <template #cell-user="{ row }">
-      <LongText
-        :text="shortUuid(String(row.user_id ?? '')) || '—'"
-        :title="String(row.user_id ?? '')"
-      />
+      <LongText :text="syncJobUserText(asJob(row))" :title="syncJobUserText(asJob(row))" />
     </template>
     <template #cell-platform="{ row }">
       {{ row.platform ? platformLabelOf(String(row.platform)) : "全部平台" }}
@@ -79,13 +76,14 @@ import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { platformLabelOf } from "@/shared/utils/platform"
-import { shortUuid, syncFailureReason, type SyncFailureReason } from "../constants"
+import { syncFailureReason, type SyncFailureReason } from "../constants"
 import {
   isTerminalStatus,
   syncJobDurationText,
   syncJobKindText,
   syncJobStatusText,
   syncJobStatusTone,
+  syncJobUserText,
 } from "../useSyncJobs"
 import type { SyncJob } from "../api"
 

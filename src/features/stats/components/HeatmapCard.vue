@@ -11,60 +11,23 @@
       aria-label="热力图，可横向滚动"
     >
       <div class="heat-main">
-        <div class="heat-grid">
-          <div class="heat-days" aria-hidden="true">
-            <span
-              v-for="label in weekdayLabels"
-              :key="label.text"
-              :style="{ gridRow: label.row }"
-              >{{ label.text }}</span
-            >
-          </div>
-          <div class="months" aria-hidden="true" :style="monthGridStyle">
-            <span
-              v-for="label in monthLabels"
-              :key="label.month"
-              :style="{ gridColumn: label.column + ' / span 3' }"
-              >{{ label.month }}月</span
-            >
-          </div>
-          <div v-if="loading" class="heat-empty" aria-hidden="true">
-            <i v-for="index in skeletonCells" :key="index"></i>
-          </div>
-          <div
-            v-else
-            ref="gridEl"
-            class="heat"
-            role="group"
-            :aria-label="heatmapLabel"
-            @mouseleave="hoverIndex = null"
-          >
-            <template v-for="(cell, index) in cells" :key="index">
-              <button
-                v-if="cell"
-                type="button"
-                class="hc"
-                :class="[cellClass(cell), { 'is-active': displayIndex === index }]"
-                :data-index="index"
-                :data-date="cell.date"
-                :tabindex="index === tabStopIndex ? 0 : -1"
-                :aria-label="cellAria(cell)"
-                :title="cellAria(cell)"
-                @mouseenter="hoverIndex = index"
-                @focus="onCellFocus(index)"
-                @blur="onCellBlur"
-                @keydown="onKeydown($event, index)"
-              ></button>
-              <i v-else class="hc pad" aria-hidden="true"></i>
-            </template>
-          </div>
+        <div class="months" aria-hidden="true">
+          <span v-for="month in 12" :key="month">{{ month }}月</span>
+        </div>
+        <div v-if="loading" class="heat-empty" aria-hidden="true">
+          <i v-for="index in skeletonCells" :key="index"></i>
+        </div>
+        <div v-else class="heat" role="img" :aria-label="heatmapLabel">
+          <i
+            v-for="(cell, index) in cells"
+            :key="index"
+            :class="cellClass(cell)"
+            :title="cellTitle(cell)"
+          ></i>
         </div>
       </div>
     </div>
     <div class="heat-side">
-      <div class="hs-row hs-readout" data-testid="heatmap-readout" aria-live="polite">
-        {{ readoutText }}
-      </div>
       <div class="hs-row">{{ displayYear }} 年 · {{ kindLabel }}</div>
       <div class="hs-row">
         <span
@@ -98,18 +61,25 @@ import {
   buildYearHeatmapCells,
   heatmapActiveDays,
   heatmapLongestStreak,
-  heatmapMonthLabels,
   type HeatmapCell,
   type HeatmapDatum,
 } from "@/shared/utils/heatmapYear"
 import { shanghaiDateParts } from "@/shared/utils/date"
 
 /**
- * 年度热力图卡：周一起始的 7 行 × 53/54 周网格 + 月份 / 星期标记 + 右侧信息栏。
+ * 年度提交热力图卡（PR2 首页 / PR6 训练页复用）。
  *
- * 格子用 roving tabindex：整张图只占一个 Tab 位，方向键按日/周移动焦点，
- * hover / focus 时高亮当前格并在信息栏显示日期与次数。
- * count < 0 表示该格每日明细不可用（AC 模式的力扣），不当 0 也不显示负数。
+ * 结构：demo .card.heat-card = 方格区（.heat-scroll > .heat-main > .months + .heat）
+ *       + 右侧信息栏（.heat-side）。无卡头、无单独图例行（图例并入信息栏最后一行）。
+ *
+ * props 约定（稳定，PR6 直接复用）：
+ * - data: 热力图接口数据 [{ date: "YYYY-MM-DD", count }]
+ * - year: 展示年份（默认当前上海年）
+ * - lastSubmitAt / lastSyncAt: 秒级时间戳，信息栏「最近提交 / 同步」用
+ * - loading / error / errorTitle: 五态（error 非空显示卡内错误条 + 重试）
+ * - kindLabel: 信息栏指标名（默认「提交」，训练页可传「AC」）
+ *
+ * emits: retry —— error 态点「重试」时由父组件重新拉数据。
  */
 const props = withDefaults(
   defineProps<{
@@ -136,12 +106,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{ retry: [] }>()
 
+/** 53 周 x 7 天的骨架格数（与 demo 371 格一致） */
 const skeletonCells = 53 * 7
-const weekdayLabels = [
-  { row: 1, text: "周一" },
-  { row: 3, text: "周三" },
-  { row: 5, text: "周五" },
-]
 
 const displayYear = computed(() => {
   const year = Number(props.year)
@@ -154,11 +120,6 @@ const activeDays = computed(() => heatmapActiveDays(cells.value))
 const longestStreak = computed(() => heatmapLongestStreak(cells.value))
 const lastSubmitText = computed(() => formatMonthDayTime(props.lastSubmitAt))
 const lastSyncText = computed(() => formatMonthDayTime(props.lastSyncAt))
-const weeks = computed(() => Math.max(1, Math.ceil(cells.value.length / 7)))
-const monthLabels = computed(() => heatmapMonthLabels(cells.value))
-const monthGridStyle = computed(() => ({
-  gridTemplateColumns: "repeat(" + weeks.value + ", minmax(0, 1fr))",
-}))
 const heatmapLabel = computed(
   () =>
     String(displayYear.value) +
@@ -171,97 +132,34 @@ const heatmapLabel = computed(
     " 天",
 )
 
-const padTwo = (value: number): string => (value < 10 ? "0" + value : String(value))
-const todayKey = (): string => {
-  const parts = shanghaiDateParts(new Date())
-  return parts.year + "-" + padTwo(parts.month) + "-" + padTwo(parts.day)
-}
-const pickDefaultIndex = (list: ReadonlyArray<HeatmapCell | null>): number => {
-  const today = todayKey()
-  const todayIndex = list.findIndex((cell) => cell?.date === today)
-  if (todayIndex >= 0) return todayIndex
-  for (let index = list.length - 1; index >= 0; index -= 1) {
-    if (list[index]) return index
-  }
-  return 0
-}
+const cellClass = (cell: HeatmapCell | null): string =>
+  cell && cell.level > 0 ? "l" + String(cell.level) : ""
 
-const tabStopIndex = ref(pickDefaultIndex(cells.value))
-const activeIndex = ref<number | null>(null)
-const hoverIndex = ref<number | null>(null)
-const displayIndex = computed(() => hoverIndex.value ?? activeIndex.value ?? tabStopIndex.value)
-const displayCell = computed<HeatmapCell | null>(() => cells.value[displayIndex.value] ?? null)
+const cellTitle = (cell: HeatmapCell | null): string | undefined =>
+  cell ? cell.date + " · " + String(cell.count) + " 次" + props.kindLabel : undefined
 
-const countTextOf = (cell: HeatmapCell): string =>
-  cell.count < 0 ? "明细不可用" : String(cell.count) + " 次" + props.kindLabel
-const cellAria = (cell: HeatmapCell): string => cell.date + " · " + countTextOf(cell)
-const readoutText = computed(() => {
-  const cell = displayCell.value
-  if (!cell) return "悬停或聚焦格子查看每日数据"
-  if (cell.count < 0) return cell.date + " · " + props.kindLabel + "每日明细不可用"
-  return cell.date + " · " + String(cell.count) + " 次" + props.kindLabel
-})
-
-const cellClass = (cell: HeatmapCell): string => (cell.count > 0 ? "l" + String(cell.level) : "")
-
-const gridEl = ref<HTMLElement | null>(null)
-const focusCell = (index: number): void => {
-  tabStopIndex.value = index
-  activeIndex.value = index
-  hoverIndex.value = null
-  void nextTick(() => {
-    gridEl.value?.querySelector<HTMLButtonElement>('[data-index="' + String(index) + '"]')?.focus()
-  })
-}
-const onCellFocus = (index: number): void => {
-  tabStopIndex.value = index
-  activeIndex.value = index
-  hoverIndex.value = null
-}
-const onCellBlur = (): void => {
-  activeIndex.value = null
-}
-const nearestRealCell = (start: number, direction: 1 | -1): number | null => {
-  let index = start
-  while (index >= 0 && index < cells.value.length) {
-    if (cells.value[index]) return index
-    index += direction
-  }
-  return null
-}
-const onKeydown = (event: KeyboardEvent, index: number): void => {
-  let target: number | null = null
-  if (event.key === "ArrowLeft") target = nearestRealCell(index - 7, -1)
-  else if (event.key === "ArrowRight") target = nearestRealCell(index + 7, 1)
-  else if (event.key === "ArrowUp") target = nearestRealCell(index - 1, -1)
-  else if (event.key === "ArrowDown") target = nearestRealCell(index + 1, 1)
-  else if (event.key === "Home") target = nearestRealCell(0, 1)
-  else if (event.key === "End") target = nearestRealCell(cells.value.length - 1, -1)
-  if (target === null) return
-  event.preventDefault()
-  focusCell(target)
-}
-
-/* ≤640 时热力图定宽横向滚动，默认滚到最近一周 */
+/* ≤640 时热力图是 898px 定宽横向滚动，默认滚到最近一周（demo heatScroll 行为） */
 const scrollEl = ref<HTMLElement | null>(null)
-const scrollToLatest = (): void => {
+
+const scrollToLatest = () => {
   const el = scrollEl.value
   if (!el) return
-  if (el.scrollWidth > el.clientWidth) el.scrollLeft = el.scrollWidth
+  if (el.scrollWidth > el.clientWidth) {
+    el.scrollLeft = el.scrollWidth
+  }
 }
 
 onMounted(() => {
   void nextTick(scrollToLatest)
   window.addEventListener("resize", scrollToLatest)
 })
+
 onBeforeUnmount(() => {
   window.removeEventListener("resize", scrollToLatest)
 })
 
-watch(cells, (next) => {
-  hoverIndex.value = null
-  activeIndex.value = null
-  tabStopIndex.value = pickDefaultIndex(next)
-  void nextTick(scrollToLatest)
+watch([() => props.data, () => props.loading, () => props.year], async () => {
+  await nextTick()
+  scrollToLatest()
 })
 </script>

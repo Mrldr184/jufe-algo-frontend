@@ -37,6 +37,7 @@ const TASK_ACTIVE: Task = {
   description: "",
   creator_id: "01930000-0000-7000-8000-000000000102",
   creator_role: "TEACHER",
+  creator_name: "李老师",
   start_at: "2026-12-01T00:00:00Z",
   due_at: "2026-12-20T23:59:59Z",
   status: "ACTIVE",
@@ -112,7 +113,8 @@ describe("后台任务管理页 /dashboard/tasks（W5-12 / A09）", () => {
     expect(statuses[0]).toBe("ALL")
     expect(wrapper.text()).toContain("2202 班")
     expect(wrapper.text()).toContain("3")
-    expect(wrapper.text()).toContain("教师")
+    expect(wrapper.text()).toContain("李老师")
+    expect(wrapper.text()).not.toContain("01930000…")
     expect(wrapper.find('[data-testid="admin-task-sync-at"]').exists()).toBe(true)
     wrapper.unmount()
   })

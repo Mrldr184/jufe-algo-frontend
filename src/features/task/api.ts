@@ -206,10 +206,11 @@ export const getUserDetail = async (id: string): Promise<ApiResult<TaskUser>> =>
   return ok(data)
 }
 
-/** staff 可读的班级列表（上限 100/页；最多翻 5 页，500 用户规模足够） */
+/** staff 可读的班级全量候选：沿 next 翻页（上限 100/页、5 页）；未取完时报错，不静默漏班。 */
 export const listTaskClasses = async (): Promise<ApiResult<TaskClass[]>> => {
   const classes: TaskClass[] = []
   let cursor: string | undefined
+  let complete = false
   for (let page = 0; page < 5; page++) {
     const query: ClassesQuery = { limit: 100, status: "ACTIVE", ...(cursor ? { cursor } : {}) }
     const { data, response } = await client.GET("/api/classes", { params: { query } })
@@ -217,8 +218,14 @@ export const listTaskClasses = async (): Promise<ApiResult<TaskClass[]>> => {
     if (problem || !data) return fail(problem ?? toProblem(data, response.status))
     classes.push(...(data.items ?? []))
     const next = nextCursorOf(data)
-    if (!next) break
+    if (!next) {
+      complete = true
+      break
+    }
     cursor = next
+  }
+  if (!complete) {
+    return fail(toProblem({ detail: "班级数量超过可一次加载的范围，请稍后重试。" }, 502))
   }
   return ok(classes)
 }

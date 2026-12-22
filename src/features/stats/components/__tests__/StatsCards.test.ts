@@ -118,6 +118,28 @@ describe("热力图卡（W6-06）", () => {
     wrapper.unmount()
   })
 
+  it("已确认响应的口径同时决定按钮高亮、文案与格子取值，不被未确认的 mode 带偏", () => {
+    const wrapper = mount(StatsHeatmapCard, {
+      props: {
+        heatmap: {
+          ...HEATMAP,
+          mode: "AC",
+          days: [{ date: "2026-12-07", submits: 5, ac: 3 }],
+          totals: { submits: 5, ac: 3 },
+        } as never,
+        mode: "SUBMIT",
+      },
+    })
+    expect(wrapper.text()).toContain("按每日 AC 题数")
+    expect(wrapper.get('[data-testid="heatmap-mode-ac"]').attributes("aria-pressed")).toBe("true")
+    expect(wrapper.get('[data-testid="heatmap-mode-submit"]').attributes("aria-pressed")).toBe(
+      "false",
+    )
+    expect(wrapper.find('[title="2026-12-07 · 3 次AC"]').exists()).toBe(true)
+    expect(wrapper.find('[title="2026-12-07 · 5 次提交"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it("没有热力图数据给空态；错误态可重试", async () => {
     const empty = mount(StatsHeatmapCard, { props: { heatmap: null } })
     expect(empty.find('[data-testid="empty-state"]').exists()).toBe(true)
@@ -130,24 +152,5 @@ describe("热力图卡（W6-06）", () => {
     await failed.get('[data-testid="error-retry"]').trigger("click")
     expect(failed.emitted("retry")).toHaveLength(1)
     failed.unmount()
-  })
-
-  it("年份切换按钮派发 year；已有热力图时刷新保留旧内容并标 aria-busy", async () => {
-    const wrapper = mount(StatsHeatmapCard, {
-      props: {
-        heatmap: HEATMAP as never,
-        mode: "SUBMIT",
-        year: 2026,
-        yearOptions: [2026, 2025],
-        loading: true,
-      },
-    })
-    expect(wrapper.get("[data-testid='stats-heatmap']").attributes("aria-busy")).toBe("true")
-    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
-    expect(wrapper.find("[data-date='2026-12-07']").exists()).toBe(true)
-    expect(wrapper.get("[data-testid='heatmap-year-2026']").attributes("aria-pressed")).toBe("true")
-    await wrapper.get("[data-testid='heatmap-year-2025']").trigger("click")
-    expect(wrapper.emitted("year")?.[0]).toEqual([2025])
-    wrapper.unmount()
   })
 })

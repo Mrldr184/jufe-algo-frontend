@@ -20,6 +20,8 @@ export {
   syncJobStatusTone,
   syncJobKindText,
   syncJobDurationText,
+  syncJobUserText,
+  syncJobUserIdText,
 } from "./useSyncJobs"
 export { usePluginAuthorizations } from "./usePluginAuthorizations"
 export {

@@ -97,6 +97,8 @@ export const PLUGIN_GRANT = {
 export const SYNC_JOB = {
   id: "01930000-0000-7000-8000-000000001001",
   user_id: "01930000-0000-7000-8000-000000000001",
+  username: "zhangsan",
+  name: "张三",
   platform: "CODEFORCES",
   kind: "MANUAL",
   status: "QUEUED",
@@ -123,11 +125,14 @@ export const SYNC_JOB_FAILED = {
   finished_at: "2026-12-08T03:00:20Z",
 }
 
-export const syncJobsPage = (items: unknown[] = [SYNC_JOB_SUCCEEDED, SYNC_JOB_FAILED]) => ({
+export const syncJobsPage = (
+  items: unknown[] = [SYNC_JOB_SUCCEEDED, SYNC_JOB_FAILED],
+  next: string | null = null,
+) => ({
   items,
   self: "/api/sync-jobs?limit=20",
   first: "/api/sync-jobs?limit=20",
   prev: null,
-  next: null,
-  last: "/api/sync-jobs?limit=20",
+  next,
+  last: null,
 })

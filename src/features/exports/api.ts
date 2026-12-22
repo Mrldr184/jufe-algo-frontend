@@ -14,6 +14,8 @@
 import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
 import { toProblem, type Problem } from "@/shared/api/problem"
 import { saveBlob } from "@/shared/utils/download"
+import { nextCursorOf } from "@/shared/utils/cursor"
+import { MAX_PAGE_FETCH } from "@/shared/utils/pagination"
 import type { components, operations } from "@/api/gen/types"
 
 export type ExportJob = components["schemas"]["ExportJob"]
@@ -120,14 +122,65 @@ export const createExportJob = async (
   return { data, problem: null, retryAfter, location }
 }
 
-/** 导出目标为班级时可选项（GET /api/classes?limit=50） */
-export const listExportClasses = async (limit = 50): Promise<ApiResult<ExportClass[]>> => {
-  const { data, response } = await client.GET("/api/classes", {
-    params: { query: { limit } },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data.items ?? [])
+export const EXPORT_CLASS_PAGE_SIZE = 100
+
+const partialClassesError = (detail: string): Problem => toProblem({ detail }, 502)
+
+/**
+ * 导出目标为班级时的全量可选项。班级目录已是真实 keyset 分页，不能只取第一页。
+ * 中途失败/下一页缺失/游标重复/超过页数上限时保留已经拿到的班级并返回错误，
+ * 由下拉显示已取选项与重试入口；不把残缺列表伪装成完整成功。
+ */
+export const listExportClasses = async (
+  limit = EXPORT_CLASS_PAGE_SIZE,
+): Promise<ApiResult<ExportClass[]>> => {
+  const pageSize = Number.isFinite(limit)
+    ? Math.min(EXPORT_CLASS_PAGE_SIZE, Math.max(1, Math.trunc(limit)))
+    : EXPORT_CLASS_PAGE_SIZE
+  const classes: ExportClass[] = []
+  const seenIds = new Set<string>()
+  const seenCursors = new Set<string>()
+  let cursor: string | undefined
+
+  for (let page = 0; page < MAX_PAGE_FETCH; page += 1) {
+    if (cursor) {
+      if (seenCursors.has(cursor)) {
+        return {
+          data: classes,
+          problem: partialClassesError("班级列表翻页信息异常，已保留已加载的班级，请重试。"),
+        }
+      }
+      seenCursors.add(cursor)
+    }
+    const { data, response } = await client.GET("/api/classes", {
+      params: { query: { limit: pageSize, ...(cursor ? { cursor } : {}) } },
+    })
+    const problem = problemOf(response, data)
+    if (problem || !data) {
+      return { data: classes, problem: problem ?? toProblem(data, response.status) }
+    }
+    for (const item of data.items ?? []) {
+      if (seenIds.has(item.id)) continue
+      seenIds.add(item.id)
+      classes.push(item)
+    }
+    if (!data.next) return ok(classes)
+    const nextCursor = nextCursorOf(data)
+    if (!nextCursor) {
+      return {
+        data: classes,
+        problem: partialClassesError("班级列表翻页信息不完整，已保留已加载的班级，请重试。"),
+      }
+    }
+    cursor = nextCursor
+  }
+
+  return {
+    data: classes,
+    problem: partialClassesError(
+      "班级数量超过单次可加载的 " + MAX_PAGE_FETCH + " 页，已保留已加载的班级，请稍后重试。",
+    ),
+  }
 }
 
 /** 兜底文件名：ZIP 包 / 单文件的 CSV、TXT（后端一定给 Content-Disposition，这里只兜底） */

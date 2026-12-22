@@ -40,7 +40,7 @@ const logsPage = (items: unknown[] = [ADMIN_LOG, SYSTEM_LOG], next: string | nul
   first: "/api/operation-logs?limit=20",
   prev: null,
   next,
-  last: "/api/operation-logs?limit=20",
+  last: null,
 })
 
 const mountPage = () =>
@@ -116,7 +116,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     wrapper.unmount()
   })
 
-  it("筛选：actor_id/action/target_type/from/to 正确拼进请求 query", async () => {
+  it("筛选：操作者姓名或用户名（actor）/action/target_type/from/to 正确拼进请求 query", async () => {
     const seen: URL[] = []
     server.use(
       http.get("/api/operation-logs", ({ request }) => {
@@ -127,9 +127,9 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0))
 
-    await wrapper
-      .find('[data-testid="filter-actor"]')
-      .setValue("01930000-0000-7000-8000-000000000001")
+    const actorInput = wrapper.find('[data-testid="filter-actor"]')
+    expect(actorInput.attributes("placeholder")).toContain("姓名或用户名")
+    await actorInput.setValue("张三")
     await wrapper.find('[data-testid="filter-action"]').setValue("admin.class.create")
     await wrapper.find('[data-testid="filter-target-type"]').setValue("class")
     await wrapper.find('[data-testid="filter-from"]').setValue("2026-12-01T08:00")
@@ -140,7 +140,8 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     await vi.waitFor(() => expect(seen.length).toBeGreaterThan(before))
 
     const last = seen[seen.length - 1]!
-    expect(last.searchParams.get("actor_id")).toBe("01930000-0000-7000-8000-000000000001")
+    expect(last.searchParams.get("actor")).toBe("张三")
+    expect(last.searchParams.get("actor_id")).toBeNull()
     expect(last.searchParams.get("action")).toBe("admin.class.create")
     expect(last.searchParams.get("target_type")).toBe("class")
     expect(new Date(last.searchParams.get("from") ?? "").getTime()).toBe(
@@ -148,6 +149,47 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     )
     expect(new Date(last.searchParams.get("to") ?? "").getTime()).toBe(
       new Date("2026-12-09T08:00").getTime(),
+    )
+    wrapper.unmount()
+  })
+
+  it("user 目标：主显后端 target_name，完整 UUID 仅留在 title 与详情技术字段", async () => {
+    const USER_LOG = {
+      ...ADMIN_LOG,
+      id: "01930000-0000-7000-8000-000000000a03",
+      action: "admin.user.disable",
+      target_type: "user",
+      target_id: "01930000-0000-7000-8000-000000000002",
+      target_name: "张三",
+    }
+    const UNKNOWN_USER_LOG = {
+      ...USER_LOG,
+      id: "01930000-0000-7000-8000-000000000a04",
+      target_id: "01930000-0000-7000-8000-000000000003",
+      target_name: null,
+    }
+    server.use(
+      http.get("/api/operation-logs", () =>
+        HttpResponse.json(logsPage([USER_LOG, UNKNOWN_USER_LOG])),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
+    const rows = wrapper.findAll('[data-testid="operation-log-row"]')
+    expect(rows[0]!.text()).toContain("张三")
+    expect(rows[0]!.text()).not.toContain("01930000…")
+    expect(rows[0]!.find('[title="用户 · 01930000-0000-7000-8000-000000000002"]').exists()).toBe(
+      true,
+    )
+    // 后端没解析到姓名时保留原类型标签回退，不伪造姓名
+    expect(rows[1]!.text()).toContain("用户 · 01930000…")
+
+    await rows[0]!.trigger("click")
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="log-detail-target-name"]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-testid="log-detail-target-name"]')?.textContent).toBe(
+      "张三",
     )
     wrapper.unmount()
   })

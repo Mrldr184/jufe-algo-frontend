@@ -126,14 +126,14 @@ describe("首页年度热力图", () => {
     )
     await wrapper.get("[data-testid='heatmap-mode-ac']").trigger("click")
     await vi.waitFor(() => expect(modes).toEqual(["SUBMIT", "AC"]))
-    expect(wrapper.get("[data-testid='stats-heatmap']").attributes("aria-busy")).toBe("true")
+    expect(wrapper.get("[data-testid='home-heatmap']").attributes("aria-busy")).toBe("true")
     expect(wrapper.find("[data-testid='loading-state']").exists()).toBe(false)
     expect(wrapper.find("[data-date='" + CURRENT_YEAR + "-01-05']").exists()).toBe(true)
     releaseAc()
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='heatmap-aggregate-note']").exists()).toBe(true),
     )
-    expect(wrapper.get("[data-testid='stats-heatmap']").attributes("aria-busy")).toBeUndefined()
+    expect(wrapper.get("[data-testid='home-heatmap']").attributes("aria-busy")).toBeUndefined()
     expect(wrapper.text()).toContain("仅汇总")
     // AC 明细为 null：不能显示 -1 或把它当 0 的读数
     await wrapper.get("[data-date='" + CURRENT_YEAR + "-01-05']").trigger("mouseenter")
@@ -166,7 +166,7 @@ describe("首页年度热力图", () => {
     await wrapper.get("[data-testid='heatmap-year-" + PREVIOUS_YEAR + "']").trigger("click")
     await vi.waitFor(() => expect(ranges).toHaveLength(2))
     expect(ranges[1]).toBe(PREVIOUS_YEAR + "-01-01")
-    expect(wrapper.get("[data-testid='stats-heatmap']").attributes("aria-busy")).toBe("true")
+    expect(wrapper.get("[data-testid='home-heatmap']").attributes("aria-busy")).toBe("true")
     expect(wrapper.find("[data-date='" + CURRENT_YEAR + "-01-05']").exists()).toBe(true)
     releasePrevious()
     await vi.waitFor(() =>

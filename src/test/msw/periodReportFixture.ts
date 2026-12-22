@@ -1,5 +1,5 @@
 /**
- * 周期报告测试夹具：覆盖当前 31 个 section（WEEK 30 / MONTH 31）、4 种 kind、EMPTY、
+ * 周期报告测试夹具：覆盖当前 34 个 section（WEEK 33 / MONTH 34）、4 种 kind、EMPTY、
  * null/0 值与长标签。字段形状严格来自 PeriodReport 契约；members 只列上榜前 10（保留姓名），
  * inactive_members 只列前 10 零活跃成员（学号/行政班/最近一次提交，学号可空、不出现姓名）。
  * comment 逐字取自 2026-12-20 文案矩阵（§3 判例 / §1.5 全空库），前端不改写。
@@ -41,8 +41,8 @@ const SECTION_DEFS: SectionDef[] = [
   { key: "members", title: "成员一览", kind: "TABLE" },
   { key: "ranking_movement", title: "名次变化 Top 10", kind: "TABLE" },
   { key: "inactive_members", title: "零活跃成员", kind: "TABLE" },
-  { key: "admin_classes", title: "行政班", kind: "TABLE" },
-  { key: "elective_classes", title: "选课班", kind: "TABLE" },
+  { key: "admin_classes", title: "行政班表现", kind: "TABLE" },
+  { key: "elective_classes", title: "选课班表现", kind: "TABLE" },
   { key: "teams", title: "团队表现", kind: "TABLE" },
   { key: "team_activity", title: "团队动态", kind: "METRICS" },
   { key: "task_overview", title: "任务概览", kind: "METRICS" },
@@ -57,6 +57,9 @@ const SECTION_DEFS: SectionDef[] = [
   { key: "organization", title: "组织与名单概况", kind: "METRICS" },
   { key: "oj_bindings", title: "平台绑定覆盖", kind: "TABLE" },
   { key: "sync_activity", title: "同步作业", kind: "METRICS" },
+  { key: "export_activity", title: "导出作业", kind: "METRICS" },
+  { key: "ops_actions", title: "操作日志分布", kind: "BARS" },
+  { key: "source_health", title: "上游数据源新鲜度", kind: "TABLE" },
 ]
 
 export const ALL_SECTION_DEFS: ReadonlyArray<SectionDef> = SECTION_DEFS
@@ -64,7 +67,7 @@ const MONTH_ONLY_KEYS = new Set(
   SECTION_DEFS.filter((item) => item.monthOnly).map((item) => item.key),
 )
 
-/** §3 判例：非空段点评（逐字取自文案矩阵，31 段互不相同；周报取其中 30 段）。 */
+/** §3 判例：非空段点评（逐字取自文案矩阵，34 段互不相同；周报取其中 33 段）。 */
 const SECTION_COMMENTS: Record<string, string> = {
   overview: "本期提交 110 次，与上期大致相当，热度保持平稳。",
   member_scope: "20 位可统计成员里，13 位已提交，7 位暂未现身。",
@@ -97,9 +100,12 @@ const SECTION_COMMENTS: Record<string, string> = {
   organization: "名单里 30 位已认领，还有 20 位在等，班级队伍慢慢齐起来。",
   oj_bindings: "Codeforces最受欢迎，8 位成员已连上，覆盖率 40.0%。",
   sync_activity: "本期没有新的同步作业，但完成了 3 次绑定或换绑，连接在更新。",
+  export_activity: "本期已有 2 个导出作业成功，其余还在处理，已导出 90 行。",
+  ops_actions: "本期共 100 条操作，单项最多 30 条，占 30.0%。",
+  source_health: "目前 4 个上游正常、2 个未知，整体还在运转，等观测补齐。",
 }
 
-/** §1.5 全空库：31 段显式空态点评（逐字取自文案矩阵；周报取其中 30 段）。 */
+/** §1.5 全空库：34 段显式空态点评（逐字取自文案矩阵；周报取其中 33 段）。 */
 const EMPTY_COMMENTS: Record<string, string> = {
   overview: "目前还没有可统计成员，总览先留白，等第一批同学加入后再来填满。",
   member_scope: "平台还没有账号，成员范围先留白，等第一批成员加入后再来盘点。",
@@ -132,6 +138,9 @@ const EMPTY_COMMENTS: Record<string, string> = {
   organization: "目前还没有班级和名单，组织概况先留白，等第一批班级建起来。",
   oj_bindings: "目前还没有可统计成员，平台绑定覆盖先留白，等新成员加入后再来点亮。",
   sync_activity: "两个周期都没有同步、插件运行或绑定动作，同步区安静得像深夜的自习室。",
+  export_activity: "两个周期都没有导出作业，导出区安静着，等第一份导出需求来敲门。",
+  ops_actions: "本期没有新的操作日志，后台安安静静，像按了暂停键。",
+  source_health: "目前还没有上游健康观测，各数据源的状态先留白，等第一次观测来点亮。",
 }
 
 const PAD = (value: number): string => String(value).padStart(2, "0")
@@ -352,25 +361,13 @@ const inactiveRows = (): ReportTableRow[] => [
 
 const classColumns = (): ReportTableColumn[] => [
   { key: "name", label: "班级", align: "LEFT" },
-  { key: "members", label: "可统计成员", align: "RIGHT" },
-  { key: "active_members", label: "活跃成员", align: "RIGHT" },
   { key: "active_rate", label: "活跃率", align: "RIGHT" },
-  { key: "submits", label: "提交次数", align: "RIGHT" },
-  { key: "ac_submits", label: "AC 次数", align: "RIGHT" },
   { key: "solved_pairs", label: "去重 AC 题次", align: "RIGHT" },
 ]
 
 const classRows = (names: string[]): ReportTableRow[] =>
   names.map((name, index) => ({
-    cells: [
-      name,
-      String(96 - index * 8),
-      String(70 - index * 6),
-      index % 3 === 0 ? null : "82.5%",
-      String(180 - index * 12),
-      String(60 - index * 4),
-      String(24 - index * 2),
-    ],
+    cells: [name, index % 3 === 0 ? null : "82.5%", String(24 - index * 2)],
   }))
 
 const adminClassRows = (): ReportTableRow[] => [
@@ -505,7 +502,7 @@ export const buildPeriodReport = (
   }
 }
 
-/** 全空报告：30/31 段全 EMPTY，每段一条矩阵 §1.5 的专属点评；scope 人数为 0、无排除平台。 */
+/** 全空报告：33/34 段全 EMPTY，每段一条矩阵 §1.5 的专属点评；scope 人数为 0、无排除平台。 */
 export const buildAllEmptyPeriodReport = (
   period: PeriodReportKind = "MONTH",
   anchor?: string,

@@ -339,6 +339,7 @@ export interface paths {
     /**
      * 班级列表
      * @description 分页列出班级，可按 type/status 过滤（缺省只返回 ACTIVE）；任意登录用户可读（公开总览的班级目录）；详情与成员仍仅 staff。
+     *     按班级名称升序、id 升序稳定排序；next 保留当前 type/status/limit 并带上 cursor，末页为 null。
      */
     get: operations["getClasses"]
     put?: never
@@ -663,6 +664,7 @@ export interface paths {
     /**
      * 同步作业列表（管理员）
      * @description 后台作业列表；管理员可查任意用户，普通用户仅能看自己的（《权限与可见性》 后台治理）。按 created_at 倒序 keyset 分页。
+     *     分页链接是可直接请求的相对 URL：next 保留当前 limit、status、user_id / user 筛选并带上 cursor，末页为 null。
      */
     get: operations["getSyncJobs"]
     put?: never
@@ -2237,7 +2239,9 @@ export interface paths {
      * 操作日志查询（管理员）
      * @description 仅 ADMIN 可读（《权限与可见性》 admin.operation_logs/config），其它角色 403 PERMISSION_DENIED。
      *     返回审计表 ops.operation_logs 的只读视图；actor_name 是操作时的姓名快照（删号/改名后不变，《数据长什么样》）。
-     *     过滤条件全部可选、可组合（AND）：actor_id、action（精确匹配点分动词，如 admin.class.create）、
+     *     target_name 仅对 target_type=user 的目标按当前 IAM 用户解析（优先姓名，缺失回退用户名；未知/已删为 null），
+     *     其他目标类型恒为 null；actor_name 与 target_id 结构保持不变。
+     *     过滤条件全部可选、可组合（AND）：actor_id（精确 UUID）、actor（操作者姓名或用户名包含匹配，规则同同步作业 user 筛选）、action（精确匹配点分动词，如 admin.class.create）、
      *     target_type（精确）、target_id（精确）、from/to（RFC 3339，左闭右开 [from, to)）。
      *     排序固定 created_at DESC, id DESC（游标稳定），不返回 total（《接口怎么走》 #5）。
      *     detail 是已脱敏 JSON 对象（禁止密码/token/Cookie/请求体正文，ADR-009），原样返回、不二次加工；
@@ -2264,6 +2268,7 @@ export interface paths {
      * @description 仅 ADMIN 可读，其它角色 403 PERMISSION_DENIED（不泄露配置存在性）。
      *     返回全部配置键的摘要 [{key, updated_at, updated_by}]，按 key 升序；**不回显 value**
      *     （教师邀请码哈希等敏感值只允许按 key 单独读取）。配置数量有限，一次性返回、不分页。
+     *     updated_by_name / updated_by_username 经 IAM 读口批量解析（不逐行查询）；updated_by 为 null（系统写入）或账号不存在时为 null。
      */
     get: operations["getSystemConfigs"]
     put?: never
@@ -2287,6 +2292,7 @@ export interface paths {
     /**
      * 读取系统配置（管理员）
      * @description 仅 ADMIN 可读。返回单个配置的 key/value/updated_at/updated_by；value 为原样 JSON 对象。
+     *     updated_by_name / updated_by_username 经 IAM 读口解析；updated_by 为 null（系统写入）或账号不存在时为 null。
      *     键不存在（从未配置）返回 404 NOT_FOUND；非 ADMIN 一律 403 PERMISSION_DENIED（先判权限，不暴露键存在性）。
      */
     get: operations["getSystemConfig"]
@@ -2680,6 +2686,8 @@ export interface components {
     UserStatus: "ACTIVE" | "LEFT" | "GRADUATED" | "DISABLED"
     /**
      * @description 游标分页页对象。next 为 null 表示末页；prev 为 null 表示第一页。
+     *     last 只有在接口能确定末页位置时才返回真实末页 URL（如排行榜按快照总数计算）；
+     *     仅支持前向 keyset 游标的列表无法回溯末页，last 恒为 null，不得用 first/self 冒充。
      *     链接均为同源相对 URL（保留当前过滤/排序参数）；本对象不含 total（《接口怎么走》 #5）。
      * @example {
      *       "items": [
@@ -2726,10 +2734,10 @@ export interface components {
       next?: string | null
       /**
        * Format: uri-reference
-       * @description 末页 URL。
+       * @description 末页 URL；后端无法确定末页位置（仅前向游标的列表）时为 null。
        * @example /api/users?limit=20&cursor=ZXhwaXJlZC1sYXN0
        */
-      last: string
+      last: string | null
     }
     /** @description 用户投影（列表/成员）。字段可见性受 《权限与可见性》 约束（student_id 仅本人/staff；密码/令牌永不返回）。 */
     User: {
@@ -3206,6 +3214,10 @@ export interface components {
       id: string
       /** Format: uuid */
       user_id: string
+      /** @description 作业所属用户的用户名；用户不存在或已删除时为空串。 */
+      username: string
+      /** @description 作业所属用户的姓名；用户不存在或已删除时为空串。 */
+      name: string
       /** @enum {string|null} */
       platform?: "CODEFORCES" | "ATCODER" | "NOWCODER" | "LUOGU" | "QOJ" | "LEETCODE" | null
       kind: components["schemas"]["SyncJobKind"]
@@ -3250,14 +3262,15 @@ export interface components {
       /** Format: date-time */
       finished_at?: string | null
     }
-    /** @description 作业页（keyset）。 */
+    /** @description 作业页（keyset）；self / first / next 为可直接请求的相对 URL，next 保留当前筛选并在末页为 null。前向游标无法回溯上一页/末页，prev / last 恒为 null（不用 first/self 冒充）。 */
     SyncJobsPage: {
       items: components["schemas"]["SyncJob"][]
       self: string
       first: string
       prev?: string | null
       next?: string | null
-      last: string
+      /** @description 末页 URL；前向 keyset 无法确定末页位置，恒为 null（不用 first/self 冒充）。 */
+      last: string | null
     }
     /** @description 创建作业。 */
     SyncJobCreateRequest: {
@@ -3349,7 +3362,7 @@ export interface components {
       excluded_platforms: components["schemas"]["Platform"][]
       reason?: string | null
     }
-    /** @description 提交记录页；availability 说明数据能力，不用 0/空数组冒充缺失数据。 */
+    /** @description 提交记录页；availability 说明数据能力，不用 0/空数组冒充缺失数据。前向 keyset 游标：prev/last 恒为 null，next 保留全部筛选并在末页为 null。 */
     SubmissionsPage: {
       items: components["schemas"]["Submission"][]
       availability: components["schemas"]["SubmissionAvailability"]
@@ -3357,7 +3370,8 @@ export interface components {
       first: string
       prev?: string | null
       next?: string | null
-      last: string
+      /** @description 末页 URL；前向 keyset 无法确定末页位置，恒为 null（不用 first/self 冒充）。 */
+      last: string | null
     }
     /**
      * @description 统计周期（《用户与登录》 第 1 条：today|week|month|year|career，对外用大写）。
@@ -3597,7 +3611,7 @@ export interface components {
       /** Format: date-time */
       last_submit_at?: string | null
     }
-    /** @description 排行榜页（读快照；含生成/过期时间）。 */
+    /** @description 排行榜页（读快照；含生成/过期时间）。快照总数已知：prev/next 指向相邻页，last 指向真实末页（单页时为第一页 URL）。 */
     RankingsPage: {
       items: components["schemas"]["RankingRow"][]
       scope: components["schemas"]["RankingScope"]
@@ -3610,7 +3624,8 @@ export interface components {
       first: string
       prev?: string | null
       next?: string | null
-      last: string
+      /** @description 真实末页 URL（按快照总数计算；单页时为第一页 URL）；游标编码失败时为 null。 */
+      last: string | null
     }
     /** @description 单条成就。隐藏且未解锁时 description/target 为 null（《成就规则目录》 不泄露条件）。 */
     AchievementItem: {
@@ -3663,14 +3678,15 @@ export interface components {
       ac_count?: number | null
       official_rank_available: boolean
     }
-    /** @description 参赛记录页。 */
+    /** @description 参赛记录页。前向 keyset 游标：prev/last 恒为 null，next 保留全部筛选并在末页为 null。 */
     ContestsPage: {
       items: components["schemas"]["Contest"][]
       self: string
       first: string
       prev?: string | null
       next?: string | null
-      last: string
+      /** @description 末页 URL；前向 keyset 无法确定末页位置，恒为 null（不用 first/self 冒充）。 */
+      last: string | null
     }
     /** @description 题列表项（来自外部题表缓存）。 */
     ContestMatrixProblem: {
@@ -3719,14 +3735,15 @@ export interface components {
       /** Format: date-time */
       last_seen_at?: string
     }
-    /** @description 赛历页（keyset 游标）。 */
+    /** @description 赛历页（keyset 游标）。前向 keyset 游标：prev/last 恒为 null，next 保留全部筛选并在末页为 null。 */
     ContestCalendarPage: {
       items: components["schemas"]["CalendarEntry"][]
       self: string
       first: string
       prev?: string | null
       next?: string | null
-      last: string
+      /** @description 末页 URL；前向 keyset 无法确定末页位置，恒为 null（不用 first/self 冒充）。 */
+      last: string | null
     }
     /**
      * @description 题目解析请求：urls 与 text 至少给一个（都为空返回 400 INVALID_ARGUMENT）。
@@ -3839,6 +3856,8 @@ export interface components {
        * @description 创建者用户 ID。
        */
       creator_id: string
+      /** @description 创建者姓名（展示用，非必填）；创建者账号不存在或暂不可解析时省略该字段，客户端可回退 creator_id。 */
+      creator_name?: string
       creator_role: components["schemas"]["UserRole"]
       /**
        * Format: date-time
@@ -3906,10 +3925,10 @@ export interface components {
       next?: string | null
       /**
        * Format: uri-reference
-       * @description 末页 URL。
+       * @description 末页 URL；仅前向 keyset 游标无法确定末页位置，此时为 null（不用 first/self 冒充）。
        * @example /api/users?limit=20&cursor=ZXhwaXJlZC1sYXN0
        */
-      last: string
+      last: string | null
       /**
        * Format: date-time
        * @description 全站 OJ 同步水位 = 最近一次成功同步（服务端抓取或插件同步，取两者较晚者；
@@ -5068,6 +5087,8 @@ export interface components {
       target_type: string | null
       /** @description 目标 ID（UUID 或业务键字符串）；无目标为 null。 */
       target_id: string | null
+      /** @description 目标为 user 时的展示名（优先姓名，姓名缺失回退用户名）；其他目标类型、未知用户或系统动作为 null。 */
+      target_name?: string | null
       /** @description 脱敏附加信息（JSON 对象，可为空对象）。 */
       detail: {
         [key: string]: unknown
@@ -5092,6 +5113,10 @@ export interface components {
        * @description 最后修改者用户 ID；系统写入为 null。
        */
       updated_by: string | null
+      /** @description 最后修改者姓名；updated_by 为 null（系统写入）或账号不存在时为 null。 */
+      updated_by_name?: string | null
+      /** @description 最后修改者用户名；updated_by 为 null（系统写入）或账号不存在时为 null。 */
+      updated_by_username?: string | null
     }
     /** @description 全部系统配置键摘要，按 key 升序；配置数量有限，不分页。 */
     SystemConfigKeysResponse: components["schemas"]["SystemConfigKey"][]
@@ -5110,6 +5135,10 @@ export interface components {
        * @description 最后修改者用户 ID；系统写入为 null。
        */
       updated_by: string | null
+      /** @description 最后修改者姓名；updated_by 为 null（系统写入）或账号不存在时为 null。 */
+      updated_by_name?: string | null
+      /** @description 最后修改者用户名；updated_by 为 null（系统写入）或账号不存在时为 null。 */
+      updated_by_username?: string | null
     }
     /**
      * @description 写入系统配置（整值替换，不合并）。value 必须是 JSON 对象；按 key 的结构校验
@@ -6725,8 +6754,14 @@ export interface operations {
         limit?: number
         /** @description 不透明游标（base64url）。 */
         cursor?: string
-        /** @description 按用户过滤（管理员）。 */
+        /** @description 按用户 UUID 精确过滤（管理员）；与 user 同时给出时取交集。 */
         user_id?: string
+        /**
+         * @description 按用户姓名或用户名筛选（不区分大小写的包含匹配，% 与 _ 按字面处理）；与 user_id 同时给出时取交集。
+         *     去除首尾空白后最长 64 个字符；含控制字符或超长返回 400，留空或全空白视为不筛选。
+         *     匹配到的用户超过 200 个时返回 400，请缩小关键词。
+         */
+        user?: string
         /** @description 按状态过滤。 */
         status?: components["schemas"]["SyncJobStatus"]
       }
@@ -9442,8 +9477,14 @@ export interface operations {
          * @example eyJpZCI6IjAxOTJmMGM0LTdhM2ItN2M0ZC04ZTlmLTAxMjM0NTY3ODlhYiJ9
          */
         cursor?: components["parameters"]["Cursor"]
-        /** @description 按操作者用户 ID 精确过滤。 */
+        /** @description 按操作者用户 ID 精确过滤；与 actor 同时给出时取交集。 */
         actor_id?: string
+        /**
+         * @description 按操作者姓名或用户名筛选（不区分大小写的包含匹配，% 与 _ 按字面处理）；与 actor_id 同时给出时取交集。
+         *     去除首尾空白后最长 64 个字符；含控制字符或超长返回 400，留空或全空白视为不筛选。
+         *     匹配到的用户超过 200 个时返回 400，请缩小关键词。
+         */
+        actor?: string
         /** @description 按动作精确过滤（稳定点分动词，如 admin.class.create）。 */
         action?: string
         /** @description 按目标类型精确过滤（snake_case 资源名，如 user/class/team/task/export_job/system_config）。 */

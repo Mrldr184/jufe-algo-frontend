@@ -94,6 +94,9 @@
           >
             <span class="progress-bar" :style="{ width: myDonePercent + '%' }"></span>
           </span>
+          <p class="creator-line">
+            创建者：<span data-testid="task-creator">{{ creatorText }}</span>
+          </p>
         </div>
       </div>
 
@@ -224,7 +227,6 @@ import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import { toast } from "@/shared/utils/toast"
-import { userRoleLabel } from "@/shared/utils/role"
 import {
   TASK_ITEM_TYPE_TEXT,
   TASK_SOURCE_TEXT,
@@ -238,6 +240,7 @@ import {
   myCompletionTone,
   taskStatusText,
   taskStatusTone,
+  taskCreatorLabel,
   useTaskDetail,
   type TaskItemSource,
   type TaskTarget,
@@ -308,8 +311,7 @@ const groupedItemViews = computed(() => {
 const creatorText = computed(() => {
   const current = task.value
   if (!current) return "—"
-  if (current.creator_id === auth.user?.id) return "我"
-  return userRoleLabel(current.creator_role) + " · " + current.creator_id.slice(0, 8)
+  return taskCreatorLabel(current, auth.user?.id)
 })
 
 const targetLabel = (target: TaskTarget): string => target.name || target.target_id
@@ -393,6 +395,13 @@ watch(
 }
 .summary-progress {
   margin-top: 12px;
+}
+.creator-line {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 .summary-metric:last-child .cell-sub {
   overflow: visible;

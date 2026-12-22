@@ -14,12 +14,14 @@ const SALT = "a1b2c3d4"
 /** 64 位十六进制（测试替身，不是真实邀请码哈希） */
 const HASH = "0123456789abcdef".repeat(4)
 
-/** 列表 fixture：契约上只有 key/updated_at/updated_by；这里故意多塞 value，验证 UI 不回显 */
+/** 列表 fixture：契约上只有 key/updated_at/updated_by(+姓名/用户名)；故意多塞 value，验证 UI 不回显 */
 const CONFIG_KEYS = [
   {
     key: TEACHER_KEY,
     updated_at: "2026-12-08T10:00:00Z",
     updated_by: "01930000-0000-7000-8000-000000000001",
+    updated_by_name: "张三",
+    updated_by_username: "zhangsan",
     value: { salt: SALT, hash: HASH },
   },
   { key: "export.max_rows", updated_at: "2026-12-07T10:00:00Z", updated_by: null },
@@ -30,6 +32,8 @@ const CONFIG_DETAIL = {
   value: { salt: SALT, hash: HASH },
   updated_at: "2026-12-08T10:00:00Z",
   updated_by: "01930000-0000-7000-8000-000000000001",
+  updated_by_name: "张三",
+  updated_by_username: "zhangsan",
 }
 
 const mountPage = () =>
@@ -90,7 +94,11 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
 
     expect(wrapper.text()).toContain("export.max_rows")
     expect(wrapper.text()).toContain("2026-12-08 18:00:00")
-    expect(wrapper.text()).toContain("01930000-0000-7000-8000-000000000001")
+    expect(wrapper.text()).toContain("张三 · @zhangsan")
+    expect(wrapper.text()).not.toContain("01930000-0000-7000-8000-000000000001")
+    expect(wrapper.find('[title="用户 ID 01930000-0000-7000-8000-000000000001"]').exists()).toBe(
+      true,
+    )
     expect(wrapper.text()).toContain("系统")
     expect(wrapper.find('[data-testid="sensitive-note"]').exists()).toBe(true)
 
@@ -117,6 +125,12 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
     expect(singleGets).toBe(1)
     expect(editor.value).toContain('"salt"')
     expect(editor.value).toContain(HASH)
+    expect(document.querySelector('[data-testid="config-updater"]')?.textContent).toBe(
+      "张三 · @zhangsan",
+    )
+    expect(document.querySelector('[aria-label="编辑系统配置"]')?.textContent ?? "").not.toContain(
+      "01930000-0000-7000-8000-000000000001",
+    )
     wrapper.unmount()
   })
 

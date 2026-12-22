@@ -221,7 +221,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "content-reports",
     path: "/content/reports?period=MONTH",
     session: "admin",
-    note: "内容管理周报 / 月报（此处为月报 31 个 section，周报 30 个）：控制区 + 报告头 + 行政班 / 选课班两节 + 4 kind / EMPTY / 长表 + 导出 PDF",
+    note: "内容管理周报 / 月报（此处为月报 34 个 section，周报 33 个）：控制区 + 报告头 + 行政班表现 / 选课班表现两节 + 4 kind / EMPTY / 长表 + 导出 PDF",
     landmark: byTestId("report-summary"),
   },
   {
@@ -329,7 +329,7 @@ interface PageEnvelope {
   first: string
   prev: string | null
   next: string | null
-  last: string
+  last: string | null
 }
 
 const pageOf = (items: unknown[], path: string): PageEnvelope => ({
@@ -338,7 +338,7 @@ const pageOf = (items: unknown[], path: string): PageEnvelope => ({
   first: path,
   prev: null,
   next: null,
-  last: path,
+  last: null,
 })
 
 const emptyPage = (path: string): PageEnvelope => pageOf([], path)
@@ -1166,6 +1166,8 @@ const syncJobs = Array.from({ length: 12 }, (_, index) => {
   return {
     id: "0192f0c4-0000-7700-8000-0000000000" + String(10 + index),
     user_id: MOCK_IDS.student,
+    username: "s2024001",
+    name: "林晓",
     platform,
     kind: ["CRON", "MANUAL", "BIND", "REBUILD"][index % 4],
     status,
@@ -1378,6 +1380,7 @@ const TASK_EXPIRED = {
   description: "",
   creator_id: MOCK_IDS.teacher,
   creator_role: "TEACHER",
+  creator_name: "王海燕",
   start_at: at(addDays(FIXED_TODAY, -2), "00:00:00"),
   due_at: at(addDays(FIXED_TODAY, -1), "23:59:59"),
   status: "ACTIVE",
@@ -1405,6 +1408,7 @@ const TASKS = [
     description: "",
     creator_id: MOCK_IDS.teacher,
     creator_role: "TEACHER",
+    creator_name: "王海燕",
     start_at: at(addDays(FIXED_TODAY, -index - 1), "00:00:00"),
     due_at: at(addDays(FIXED_TODAY, 7 - index), "23:59:59"),
     status: index === 5 ? "ARCHIVED" : "ACTIVE",
@@ -1563,6 +1567,7 @@ const TASK_DETAIL = {
   description: "覆盖动态规划、图论与字符串；人工题需到机房签到。",
   creator_id: MOCK_IDS.teacher,
   creator_role: "TEACHER",
+  creator_name: "王海燕",
   start_at: at(addDays(FIXED_TODAY, -7), "00:00:00"),
   due_at: at(addDays(FIXED_TODAY, 7), "23:59:59"),
   status: "ACTIVE",

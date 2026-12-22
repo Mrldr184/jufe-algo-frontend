@@ -29,6 +29,7 @@ import "./assets/css/contests.css"
 import "./assets/css/contests-filters.css"
 import "./assets/css/contests-records.css"
 import "./assets/css/contests-calendar.css"
+import "./assets/css/home-heatmap.css"
 // 报告打印样式必须全局且最后引入：@page / @media print 覆盖三主题与 app shell。
 import "./assets/css/report-print.css"
 

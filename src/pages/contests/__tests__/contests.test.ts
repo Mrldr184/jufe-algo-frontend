@@ -332,6 +332,48 @@ describe("比赛时间筛选（固定当前时刻）", () => {
     await settle()
     wrapper.unmount()
   })
+
+  it("自定义日期未填完：保留已生效时间范围、提示补全，不悄悄清空；不限时间会清掉 from/to", async () => {
+    const queries = captureContestQueries()
+    const wrapper = mountWith(ContestsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
+    await wrapper.get('[data-testid="contest-time-7d"]').trigger("click")
+    await vi.waitFor(() => {
+      const last = queries[queries.length - 1]!
+      expect(last.get("from")).not.toBeNull()
+      expect(last.get("to")).not.toBeNull()
+    })
+    await settle()
+    const before = queries.length
+
+    await wrapper.get('[data-testid="contest-time-custom"]').trigger("click")
+    await settle()
+    expect(queries.length).toBe(before)
+    expect(wrapper.get('[data-testid="contest-time-error"]').text()).toContain(
+      "请选择开始和结束日期",
+    )
+
+    await wrapper.get('[data-testid="contest-time-from"]').setValue("2026-12-01")
+    await settle()
+    expect(queries.length).toBe(before)
+
+    await wrapper.get('[data-testid="contest-time-to"]').setValue("2026-12-10")
+    await vi.waitFor(() => {
+      const last = queries[queries.length - 1]!
+      expect(last.get("from")).toBe("2026-11-30T16:00:00.000Z")
+      expect(last.get("to")).toBe("2026-12-10T15:59:59.000Z")
+    })
+    expect(wrapper.find('[data-testid="contest-time-error"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="contest-time-all"]').trigger("click")
+    await vi.waitFor(() => {
+      const last = queries[queries.length - 1]!
+      expect(last.get("from")).toBeNull()
+      expect(last.get("to")).toBeNull()
+    })
+    await settle()
+    wrapper.unmount()
+  })
 })
 
 describe("比赛记录空态", () => {

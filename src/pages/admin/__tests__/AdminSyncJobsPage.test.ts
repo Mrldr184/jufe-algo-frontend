@@ -60,7 +60,7 @@ describe("后台同步作业页（W3e-06）", () => {
     setActivePinia(createPinia())
   })
 
-  it("成功：列出作业，展示 kind/状态/耗时；失败原因可读", async () => {
+  it("成功：列表展示姓名+用户名、kind/状态/耗时；失败原因可读", async () => {
     server.use(http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage())))
     const wrapper = mountPage()
     // 等表格真正渲染出行（"加载中"占位消失）
@@ -69,9 +69,9 @@ describe("后台同步作业页（W3e-06）", () => {
     expect(wrapper.text()).toContain("平台返回人机验证")
     // 失败原因保留原始机器码，便于对照日志；不只显示英文码也不丢码
     expect(wrapper.text()).toContain("PLATFORM_ERROR")
-    // 用户列显示短 UUID，完整 ID 留在 title 可查
-    expect(wrapper.text()).toContain("01930000…")
-    expect(wrapper.find('[title="01930000-0000-7000-8000-000000000001"]').exists()).toBe(true)
+    // 用户列以姓名和用户名为主，不再把短 UUID 当身份展示
+    expect(wrapper.text()).toContain("张三 · @zhangsan")
+    expect(wrapper.text()).not.toContain("01930000…")
     // 耗时列有真实值（40 秒 / 15 秒），未完成的才是「—」
     expect(wrapper.text()).toMatch(/\d+ 秒/)
     await settle()
@@ -158,9 +158,14 @@ describe("后台同步作业页（W3e-06）", () => {
     await wrapper.findAll('[data-testid="job-detail"]')[1]!.trigger("click")
     await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("平台返回人机验证"))
     const text = document.body.textContent ?? ""
-    // 详情给出完整作业 ID、用户 ID、类型/平台/状态、时间与耗时，可直接拿去日志定位
+    // 详情以姓名+用户名为主要身份，完整用户 UUID 只作辅助技术标识
     expect(text).toContain("01930000-0000-7000-8000-000000001001")
-    expect(text).toContain("01930000-0000-7000-8000-000000000001")
+    expect(document.querySelector('[data-testid="job-detail-user"]')?.textContent).toBe(
+      "张三 · @zhangsan",
+    )
+    expect(document.querySelector('[data-testid="job-detail-user-id"]')?.textContent).toBe(
+      "01930000-0000-7000-8000-000000000001",
+    )
     expect(text).toContain("手动")
     expect(text).toContain("CodeForces")
     expect(text).toContain("失败")
@@ -180,7 +185,31 @@ describe("后台同步作业页（W3e-06）", () => {
     wrapper.unmount()
   })
 
-  it("按用户 ID 精确筛选：非法输入就地拦下；合法 UUID 与状态组合进 query，清空后不再带 user_id", async () => {
+  it("无姓名回退用户名，无用户信息显示未知用户，不伪造身份", async () => {
+    const usernameOnly = {
+      ...SYNC_JOB_SUCCEEDED,
+      id: "01930000-0000-7000-8000-000000001011",
+      name: "",
+      username: "only_handle",
+    }
+    const unknown = {
+      ...SYNC_JOB_FAILED,
+      id: "01930000-0000-7000-8000-000000001012",
+      name: "",
+      username: "",
+    }
+    server.use(
+      http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage([usernameOnly, unknown]))),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("only_handle"))
+    expect(wrapper.text()).toContain("未知用户")
+    expect(wrapper.text()).not.toContain("01930000…")
+    await settle()
+    wrapper.unmount()
+  })
+
+  it("按姓名或用户名筛选：不再要求 UUID；与状态组合进 query，清空/重置移除筛选", async () => {
     const seen: URL[] = []
     server.use(
       http.get("/api/sync-jobs", ({ request }) => {
@@ -196,36 +225,141 @@ describe("后台同步作业页（W3e-06）", () => {
     const baseline = seen.length
     expect(seen.every((url) => url.searchParams.get("user_id") === null)).toBe(true)
 
-    // 非法输入：给提示，不发请求
-    await wrapper.find('[data-testid="jobs-user-id"]').setValue("not-a-uuid")
+    // 超长输入就地提示，不发注定 400 的请求
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue("张".repeat(65))
     await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
     await settle()
     expect(seen.length).toBe(baseline)
-    expect(wrapper.find('[data-testid="jobs-user-error"]').text()).toContain("UUID")
+    expect(wrapper.find('[data-testid="jobs-user-error"]').text()).toContain("64")
 
-    // 合法 UUID（含首尾空白会被 trim）→ 带上 user_id 重新加载
-    const userId = "01930000-0000-7000-8000-000000000001"
-    await wrapper.find('[data-testid="jobs-user-id"]').setValue("  " + userId + "  ")
+    // 含控制字符同样就地提示，不发请求
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue("张三\u0007")
+    await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
+    await settle()
+    expect(seen.length).toBe(baseline)
+    expect(wrapper.find('[data-testid="jobs-user-error"]').text()).toContain("控制字符")
+
+    // 姓名或用户名（含首尾空白会 trim）→ 只带 user，不带 user_id
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue("  张三  ")
     await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
     await vi.waitFor(() => expect(seen.length).toBe(baseline + 1))
     await waitIdle(wrapper)
-    expect(seen.at(-1)!.searchParams.get("user_id")).toBe(userId)
+    expect(seen.at(-1)!.searchParams.get("user")).toBe("张三")
+    expect(seen.at(-1)!.searchParams.get("user_id")).toBeNull()
     expect(wrapper.find('[data-testid="jobs-user-error"]').exists()).toBe(false)
 
-    // 与状态筛选可组合（状态变化沿用已应用的 user_id）
-    await wrapper.find('[data-testid="jobs-status"]').setValue("FAILED")
+    // 直接输入任意用户名也不要求 UUID，原样提交给后端
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue("zhangsan")
+    await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
     await vi.waitFor(() => expect(seen.length).toBe(baseline + 2))
     await waitIdle(wrapper)
-    expect(seen.at(-1)!.searchParams.get("user_id")).toBe(userId)
-    expect(seen.at(-1)!.searchParams.get("status")).toBe("FAILED")
+    expect(seen.at(-1)!.searchParams.get("user")).toBe("zhangsan")
+    expect(seen.at(-1)!.searchParams.get("user_id")).toBeNull()
 
-    // 清空用户 ID 再提交 → 不再带 user_id，但保留状态
-    await wrapper.find('[data-testid="jobs-user-id"]').setValue("   ")
-    await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
+    // 与状态筛选可组合（状态变化沿用已应用的 user）
+    await wrapper.find('[data-testid="jobs-status"]').setValue("FAILED")
     await vi.waitFor(() => expect(seen.length).toBe(baseline + 3))
     await waitIdle(wrapper)
+    expect(seen.at(-1)!.searchParams.get("user")).toBe("zhangsan")
+    expect(seen.at(-1)!.searchParams.get("status")).toBe("FAILED")
+
+    // 清空姓名或用户名再提交 → 不再带 user，但保留状态
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue("   ")
+    await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
+    await vi.waitFor(() => expect(seen.length).toBe(baseline + 4))
+    await waitIdle(wrapper)
+    expect(seen.at(-1)!.searchParams.get("user")).toBeNull()
     expect(seen.at(-1)!.searchParams.get("user_id")).toBeNull()
     expect(seen.at(-1)!.searchParams.get("status")).toBe("FAILED")
+
+    // 重置同时清空输入框与状态/用户筛选
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue("张三")
+    await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
+    await vi.waitFor(() => expect(seen.length).toBe(baseline + 5))
+    await waitIdle(wrapper)
+    await wrapper.find('[data-testid="jobs-filter-reset"]').trigger("click")
+    await vi.waitFor(() => expect(seen.length).toBe(baseline + 6))
+    await waitIdle(wrapper)
+    expect(seen.at(-1)!.searchParams.get("user")).toBeNull()
+    expect(seen.at(-1)!.searchParams.get("status")).toBeNull()
+    expect(seen.at(-1)!.searchParams.get("limit")).toBe("20")
+    expect((wrapper.find('[data-testid="jobs-user-id"]').element as HTMLInputElement).value).toBe(
+      "",
+    )
+    expect((wrapper.find('[data-testid="jobs-status"]').element as HTMLSelectElement).value).toBe(
+      "",
+    )
+    wrapper.unmount()
+  })
+
+  it("游标翻页：按后端 next 的 cursor 与筛选请求下一页，末页禁用，上一页回原筛选第一页", async () => {
+    const PAGE2_CURSOR = "eyJ2IjoyLCJrIjoic3luYy1wYWdlMiJ9"
+    const page1Job = { ...SYNC_JOB_FAILED, id: "01930000-0000-7000-8000-000000001021" }
+    const page2Job = {
+      ...SYNC_JOB_SUCCEEDED,
+      id: "01930000-0000-7000-8000-000000001022",
+      user_id: "01930000-0000-7000-8000-000000000777",
+      username: "lisi",
+      name: "李四",
+    }
+    const seen: URL[] = []
+    server.use(
+      http.get("/api/sync-jobs", ({ request }) => {
+        const url = new URL(request.url)
+        seen.push(url)
+        const cursor = url.searchParams.get("cursor")
+        if (cursor === PAGE2_CURSOR) return HttpResponse.json(syncJobsPage([page2Job], null))
+        if (
+          url.searchParams.get("user") === "张三" &&
+          url.searchParams.get("status") === "FAILED"
+        ) {
+          const next =
+            "/api/sync-jobs?cursor=" +
+            PAGE2_CURSOR +
+            "&limit=20&status=FAILED&user=" +
+            encodeURIComponent("张三")
+          return HttpResponse.json(syncJobsPage([page1Job], next))
+        }
+        return HttpResponse.json(syncJobsPage([page1Job], null))
+      }),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("张三 · @zhangsan"))
+
+    await wrapper.find('[data-testid="jobs-status"]').setValue("FAILED")
+    await waitIdle(wrapper)
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue("张三")
+    await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
+    await vi.waitFor(() =>
+      expect(seen.some((url) => url.searchParams.get("user") === "张三")).toBe(true),
+    )
+    await waitIdle(wrapper)
+
+    const nextButton = wrapper.get('[data-testid="cursor-next"]')
+    expect(nextButton.attributes("disabled")).toBeUndefined()
+    await nextButton.trigger("click")
+    await vi.waitFor(() =>
+      expect(seen.some((url) => url.searchParams.get("cursor") === PAGE2_CURSOR)).toBe(true),
+    )
+    await vi.waitFor(() => expect(wrapper.text()).toContain("李四 · @lisi"))
+    const page2Request = seen.find((url) => url.searchParams.get("cursor") === PAGE2_CURSOR)!
+    expect(page2Request.searchParams.get("user")).toBe("张三")
+    expect(page2Request.searchParams.get("status")).toBe("FAILED")
+    expect(page2Request.searchParams.get("limit")).toBe("20")
+    expect(wrapper.text()).not.toContain("张三 · @zhangsan")
+    await waitIdle(wrapper)
+    expect(wrapper.get('[data-testid="cursor-next"]').attributes("disabled")).toBeDefined()
+
+    const beforePrev = seen.length
+    await wrapper.get('[data-testid="cursor-prev"]').trigger("click")
+    await vi.waitFor(() => expect(seen.length).toBe(beforePrev + 1))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("张三 · @zhangsan"))
+    expect(seen.at(-1)!.searchParams.get("cursor")).toBeNull()
+    expect(seen.at(-1)!.searchParams.get("user")).toBe("张三")
+    expect(seen.at(-1)!.searchParams.get("status")).toBe("FAILED")
+    await waitIdle(wrapper)
+    expect(wrapper.get('[data-testid="cursor-next"]').attributes("disabled")).toBeUndefined()
+    expect(wrapper.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeDefined()
     wrapper.unmount()
   })
 

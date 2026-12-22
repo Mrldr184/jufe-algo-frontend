@@ -1,0 +1,184 @@
+/* 首页年度热力图：独立类名，和训练页沿用的 .heat-* 基线互不影响。 */
+.home-heatmap {
+  min-width: 0;
+}
+.hhm-head {
+  flex-wrap: wrap;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  row-gap: 4px;
+}
+.hhm-sub {
+  flex: 1 1 120px;
+}
+.hhm-controls {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.hhm-switch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hhm-body {
+  min-width: 0;
+}
+.hhm-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.hhm-scroll:focus-visible {
+  border-radius: 6px;
+}
+.hhm-canvas {
+  width: 100%;
+  min-width: 560px;
+}
+.hhm-grid {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  row-gap: 4px;
+  min-width: 0;
+}
+.hhm-days {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  min-width: 0;
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  color: var(--ink-3);
+}
+.hhm-days span {
+  align-self: center;
+  justify-self: center;
+  white-space: nowrap;
+}
+.hhm-months {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  column-gap: 3px;
+  min-width: 0;
+  height: var(--lh-2xs);
+  line-height: var(--lh-2xs);
+  font-size: var(--fs-2xs);
+  color: var(--ink-3);
+}
+.hhm-months span {
+  grid-row: 1;
+  justify-self: start;
+  white-space: nowrap;
+}
+.hhm-cells {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column;
+  gap: 3px;
+  min-width: 0;
+}
+.hhm-cell {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--card-2);
+  font: inherit;
+}
+button.hhm-cell {
+  appearance: none;
+  color: inherit;
+  cursor: pointer;
+}
+.hhm-cell.l1,
+.hhm-sq.l1 {
+  background: color-mix(in srgb, var(--accent) 26%, var(--card-2));
+}
+.hhm-cell.l2,
+.hhm-sq.l2 {
+  background: color-mix(in srgb, var(--accent) 48%, var(--card-2));
+}
+.hhm-cell.l3,
+.hhm-sq.l3 {
+  background: color-mix(in srgb, var(--accent) 72%, var(--card-2));
+}
+.hhm-cell.l4,
+.hhm-sq.l4 {
+  background: var(--accent);
+}
+.hhm-cell.is-unavailable {
+  background: repeating-linear-gradient(135deg, var(--card-2) 0 2px, var(--card) 2px 4px);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+button.hhm-cell:hover,
+button.hhm-cell.is-active {
+  position: relative;
+  z-index: 1;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+button.hhm-cell:focus-visible {
+  position: relative;
+  z-index: 2;
+  outline: none !important;
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    var(--focus-ring) !important;
+}
+.hhm-pad {
+  visibility: hidden;
+}
+.hhm-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 12px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+}
+.hhm-readout {
+  flex: 1 1 100%;
+  min-height: var(--lh-xs);
+  color: var(--ink);
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+.hhm-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+.hhm-meta b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.hhm-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-3);
+  font-size: var(--fs-2xs);
+}
+.hhm-sq {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--card-2);
+  flex: none;
+}

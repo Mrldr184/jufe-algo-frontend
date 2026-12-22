@@ -46,6 +46,8 @@ export const useUserStats = (userId: () => string | null) => {
   const heatmapLoading = ref(false)
   const heatmapError = ref("")
   const heatmapMode = ref<HeatmapMode>("SUBMIT")
+  // 快速切换提交 / AC 时可能有多个请求在途：只认最后一次，晚到的旧响应直接丢弃
+  let heatmapRequestSeq = 0
 
   const loadStatistics = async (): Promise<void> => {
     const id = userId()
@@ -86,13 +88,17 @@ export const useUserStats = (userId: () => string | null) => {
   const loadHeatmap = async (mode: HeatmapMode = heatmapMode.value): Promise<void> => {
     const id = userId()
     if (!id) {
+      heatmapRequestSeq += 1
+      heatmapLoading.value = false
       heatmapError.value = "缺少用户标识"
       return
     }
+    const seq = ++heatmapRequestSeq
     heatmapMode.value = mode
     heatmapLoading.value = true
     heatmapError.value = ""
     const result = await fetchUserHeatmap(id, { ...defaultHeatmapRange(), mode })
+    if (seq !== heatmapRequestSeq) return
     heatmapLoading.value = false
     if (result.problem) {
       heatmap.value = null

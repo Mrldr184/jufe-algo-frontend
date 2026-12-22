@@ -29,8 +29,14 @@
             <dd class="mono break" data-testid="job-detail-id">{{ job.id }}</dd>
           </div>
           <div class="row row--wide">
-            <dt>用户 ID</dt>
-            <dd class="mono break" data-testid="job-detail-user">{{ job.user_id }}</dd>
+            <dt>用户</dt>
+            <dd data-testid="job-detail-user">{{ syncJobUserText(job) }}</dd>
+          </div>
+          <div class="row row--wide">
+            <dt>用户 ID（技术标识）</dt>
+            <dd class="mono break" data-testid="job-detail-user-id">
+              {{ syncJobUserIdText(job) }}
+            </dd>
           </div>
           <div class="row">
             <dt>类型</dt>
@@ -95,6 +101,8 @@ import {
   syncJobKindText,
   syncJobStatusText,
   syncJobStatusTone,
+  syncJobUserIdText,
+  syncJobUserText,
 } from "../useSyncJobs"
 import type { SyncJob } from "../api"
 

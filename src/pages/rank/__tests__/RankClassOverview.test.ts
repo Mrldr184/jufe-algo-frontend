@@ -495,4 +495,20 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     expect(teacher.find('[data-testid="rank-export"]').exists()).toBe(true)
     teacher.unmount()
   })
+
+  it("班级总览只取首屏 100 个，有 next 时明确提示当前显示数量，不假装全量", async () => {
+    installBase(log, {
+      classes: () =>
+        HttpResponse.json({
+          ...classesPageOf([CLASS_A]),
+          next: "/api/classes?limit=100&status=ACTIVE&cursor=more",
+        }),
+    })
+    routerMock.route!.query = { tab: "classes" }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(log.classes).toBe(1))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("显示前 1 个在用班级"))
+    expect(wrapper.text()).not.toContain("共 1 个在用班级")
+    wrapper.unmount()
+  })
 })

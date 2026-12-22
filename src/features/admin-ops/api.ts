@@ -2,9 +2,9 @@
  * features/admin-ops 的传输层：操作日志（审计只读）+ 系统配置（敏感键值）。
  *
  * 契约（private.yaml / 生成类型，W5 ADM/OPS）：
- * - GET /api/operation-logs：actor_id / action / target_type / target_id / from / to + 游标；
+ * - GET /api/operation-logs：actor（姓名/用户名）/ actor_id / action / target_type / from / to + 游标；
  *   仅 ADMIN（其它角色 403）；detail 已是后端脱敏后的对象，原样展示、不二次加工；
- * - GET /api/system-configs：只返回 key / updated_at / updated_by，**不回显 value**；
+ * - GET /api/system-configs：只返回 key / updated_at / updated_by（+姓名/用户名），**不回显 value**；
  * - GET /api/system-configs/{key}：单键读取（含 value；不存在 404）；
  * - PATCH /api/system-configs/{key}：upsert（整值替换）；value 必须是 JSON 对象，
  *   已知键做结构校验（register.invite_code.teacher 需 {salt,hash}），失败 422。

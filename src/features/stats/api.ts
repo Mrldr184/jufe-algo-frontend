@@ -57,7 +57,6 @@ export const fetchUserStatistics = async (
   return ok(data)
 }
 
-/** 热力图（from/to 为 YYYY-MM-DD；mode 默认 SUBMIT） */
 /** 主页个人统计总览：生涯两项 + 今日 / 本年 / 本月 / 本周及其上期对比 */
 export const fetchUserStatisticsOverview = async (
   userId: string,
@@ -70,6 +69,7 @@ export const fetchUserStatisticsOverview = async (
   return ok(data)
 }
 
+/** 热力图（from/to 为 YYYY-MM-DD；mode 默认 SUBMIT） */
 export const fetchUserHeatmap = async (
   userId: string,
   range: { from: string; to: string; mode?: HeatmapMode },
