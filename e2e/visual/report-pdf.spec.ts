@@ -3,8 +3,8 @@
  * pdfinfo / pdftotext / pdffonts / pdfimages 检查。CI 安装 poppler-utils、fonts-noto-cjk；
  * 缺少工具直接失败，不 skip、不用 mock 文本代替 PDF。
  *
- * 覆盖：月报 34 段全量（行政班表现长表 25 行全量 + 最右列 + 重复表头、选课班次表、SERIES 31 天每日表）、
- * 周报 33 段（无提交星期分布）、全空月/周报、三主题白底归一、页眉页码、字体嵌入与可搜索文本、
+ * 覆盖：月报 31 段全量（行政班表现长表 25 行全量 + 最右列 + 重复表头、选课班次表、SERIES 31 天每日表）、
+ * 周报 30 段（无提交星期分布）、全空月/周报、三主题白底归一、页眉页码、字体嵌入与可搜索文本、
  * 无导航/控件、导出文件名 document.title 与 afterprint 恢复、刷新更新期按钮禁用。
  */
 import { execFileSync } from "node:child_process"
@@ -96,6 +96,13 @@ const readPdf = (pdfPath: string): ParsedPdf => {
   return { info, fonts, images, pages, pageSize, title, text, flat: squeeze(text), pageTexts: [] }
 }
 
+/** 已删除的运维三节：夹具、页面与 PDF 都不应再出现。 */
+const REMOVED_OPS_SECTIONS = [
+  { key: "export_activity", title: "导出作业" },
+  { key: "ops_actions", title: "操作日志分布" },
+  { key: "source_health", title: "上游数据源新鲜度" },
+] as const
+
 const FORBIDDEN_IN_PDF = [
   "Asia/Shanghai",
   "报告生成时间",
@@ -120,6 +127,8 @@ const FORBIDDEN_IN_PDF = [
   "旧口径",
   "旧全局",
   "班级表现",
+  // 已删除的运维三节标题（后台运维功能仍在，但不进周期报告）
+  ...REMOVED_OPS_SECTIONS.map((section) => section.title),
 ]
 
 /** 公共断言：A4 纵向、全段标题与 comment 恰一次且顺序一致、无屏幕文字、每页页码/页眉、字体嵌入、无整页位图。 */
@@ -139,6 +148,10 @@ const assertCommonPdf = (
   }
 
   const flat = pdf.flat
+  for (const removed of REMOVED_OPS_SECTIONS) {
+    expect(fixture.sections.map((section) => section.key)).not.toContain(removed.key)
+    expect(flat, "PDF 不应包含已删除段：" + removed.title).not.toContain(squeeze(removed.title))
+  }
   for (const section of fixture.sections) {
     expect(flat, "PDF 缺少段标题：" + section.title).toContain(squeeze(section.title))
     const needle = squeeze(section.comment)
@@ -417,7 +430,7 @@ const assertSeriesPrintGeometry = async (series: Locator): Promise<void> => {
   }
 }
 
-test("月报 34 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头重复、SERIES 31 天每日表、页眉页码、字体嵌入", async ({
+test("月报 31 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头重复、SERIES 31 天每日表、页眉页码、字体嵌入", async ({
   page,
 }, testInfo) => {
   let reportRequests = 0
@@ -426,6 +439,16 @@ test("月报 34 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头�
   })
   await openReport(page, FULL_MONTH, "/content/reports?period=MONTH")
   expect(reportRequests).toBe(1)
+  expect(FULL_MONTH.sections).toHaveLength(31)
+  await expect(page.locator(".report-section-title")).toHaveCount(31)
+  const monthTitles = await page.locator(".report-section-title").allTextContents()
+  for (const removed of REMOVED_OPS_SECTIONS) {
+    expect(monthTitles, "屏幕不应出现已删除段：" + removed.title).not.toContain(removed.title)
+  }
+  expect(monthTitles.at(-1)).toBe("同步作业")
+  await expect(
+    page.locator('[data-testid="report-section"]', { hasText: "上游数据源新鲜度" }),
+  ).toHaveCount(0)
   await expect(page).toHaveTitle("周报与月报 · JUFE Algo")
   await expect(page.getByTestId("report-export")).toBeEnabled()
   await expect(page.getByTestId("report-export-hint")).toContainText("另存为 PDF")
@@ -499,7 +522,7 @@ test("月报 34 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头�
   expect(reportRequests).toBe(1)
 
   const pdf = assertCommonPdf(pdfPath, FULL_MONTH, "JUFE-Algo_月报_2026-12")
-  expect(pdf.pages, "34 段报告应跨多页").toBeGreaterThan(1)
+  expect(pdf.pages, "31 段报告应跨多页").toBeGreaterThan(1)
 
   const flat = pdf.flat
   expect(flat).toContain(squeeze("长表首行-班级-001"))
@@ -523,15 +546,23 @@ test("月报 34 段全量导出 PDF：长表 25 行全量 + 最右列 + 表头�
   }
 })
 
-test("周报 33 段导出 PDF：无提交星期分布、7 天 SERIES 每日表、33 条 comment 各一次", async ({
+test("周报 30 段导出 PDF：无提交星期分布、7 天 SERIES 每日表、30 条 comment 各一次、运维三节不出现", async ({
   page,
 }, testInfo) => {
   await openReport(page, FULL_WEEK, "/content/reports?period=WEEK")
-  expect(FULL_WEEK.sections).toHaveLength(33)
+  expect(FULL_WEEK.sections).toHaveLength(30)
   await expect(page.getByTestId("report-export")).toBeEnabled()
   await expect(
     page.locator('[data-testid="report-section"]', { hasText: "提交星期分布" }),
   ).toHaveCount(0)
+  const weekTitles = await page.locator(".report-section-title").allTextContents()
+  for (const removed of REMOVED_OPS_SECTIONS) {
+    expect(weekTitles, "周报不应出现已删除段：" + removed.title).not.toContain(removed.title)
+    await expect(
+      page.locator('[data-testid="report-section"]', { hasText: removed.title }),
+    ).toHaveCount(0)
+  }
+  expect(weekTitles.at(-1)).toBe("同步作业")
   const headText = squeeze((await page.getByTestId("report-print-head").textContent()) ?? "")
   expect(headText).toContain(squeeze("2026-12-07 — 2026-12-13"))
 
@@ -564,7 +595,7 @@ test("周报 33 段导出 PDF：无提交星期分布、7 天 SERIES 每日表�
   }
 })
 
-test("全空报告导出 PDF：月报 34 段 / 周报 33 段全在，每段标题 + 专属 comment 一次，无占位吞段", async ({
+test("全空报告导出 PDF：月报 31 段 / 周报 30 段全在，每段标题 + 专属 comment 一次，无占位吞段", async ({
   page,
 }, testInfo) => {
   for (const [fixture, path, exportTitle, fileName] of [
@@ -576,6 +607,7 @@ test("全空报告导出 PDF：月报 34 段 / 周报 33 段全在，每段标�
       "week-empty",
     ],
   ] as const) {
+    expect(fixture.sections).toHaveLength(fixture.period === "MONTH" ? 31 : 30)
     await openReport(page, fixture, path)
     await expect(page.getByTestId("empty-state")).toHaveCount(fixture.sections.length)
     await expect(page.locator("table")).toHaveCount(0)
@@ -703,10 +735,10 @@ test("旧字段哨兵：非空 notes/note 不出现在页面、打印媒体与 P
   expect(LEGACY_SENTINEL.notes).toEqual(["旧全局哨兵"])
   expect(LEGACY_SENTINEL.sections.every((section) => section.note === "旧口径哨兵")).toBe(true)
   await openReport(page, LEGACY_SENTINEL, "/content/reports?period=MONTH")
-  await expect(page.getByTestId("report-section-comment")).toHaveCount(34)
+  await expect(page.getByTestId("report-section-comment")).toHaveCount(31)
   const comments = await page.getByTestId("report-section-comment").allTextContents()
   expect(comments).toEqual(LEGACY_SENTINEL.sections.map((section) => section.comment))
-  expect(new Set(comments).size).toBe(34)
+  expect(new Set(comments).size).toBe(31)
   const legacyTokens = ["旧全局哨兵", "旧口径哨兵", "null", "[]"]
   const screenText = (await page.getByTestId("report-body").textContent()) ?? ""
   for (const token of legacyTokens) {
