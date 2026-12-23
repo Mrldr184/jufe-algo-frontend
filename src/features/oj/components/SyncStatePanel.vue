@@ -57,18 +57,14 @@ import AppModal from "@/shared/ui/AppModal.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
-import {
-  syncFailureText,
-  syncModeText,
-  syncStatusText,
-  syncStatusTone,
-  type PlatformMeta,
-} from "../constants"
+import { syncFailureText } from "../failureText"
+import { syncModeText, syncStatusText, syncStatusTone } from "../statusText"
+import type { OjPlatformPresentation } from "@/shared/oj/catalog"
 import type { SyncState } from "../api"
 
 const props = defineProps<{
   open: boolean
-  meta: PlatformMeta | null
+  meta: OjPlatformPresentation | null
   state: SyncState | null
   loading: boolean
   errorText: string

@@ -31,30 +31,38 @@ export {
   PKCE_CHALLENGE_PATTERN,
 } from "./pkce"
 export {
-  PLATFORM_META,
+  OJ_PLATFORM_CATALOG,
   PLUGIN_PLATFORMS,
   PLUGIN_PLATFORM_LIST_TEXT,
-  platformMetaOf,
+  getOjPlatform,
+  platformColorVarOf,
+  platformDescriptionOf,
+  platformLabelOf,
   pluginPlatformLabel,
+  type OjPlatformPresentation,
+} from "@/shared/oj/catalog"
+export {
   syncStatusText,
   syncStatusTone,
   syncModeText,
-  syncFailureText,
-  syncFailureReason,
-  shortUuid,
   isSyncing,
   authStatusText,
   authStatusTone,
-  checkOjUsername,
-  isSameOjHandle,
-  rebindConfirmMessage,
+  authorizationStatusKey,
+  type AuthorizationStatusFields,
+  type EffectiveAuthorizationStatus,
+  type StatusTone,
+} from "./statusText"
+export { syncFailureText, syncFailureReason, type SyncFailureReason } from "./failureText"
+export { shortUuid } from "./shortUuid"
+export { checkOjUsername, isSameOjHandle } from "./bindingInput"
+export {
   REVOKE_AUTH_CONFIRM,
   unbindConfirmMessage,
+  rebindConfirmMessage,
   type RebindConfirmInput,
   type UnbindConfirmInput,
-  type PlatformMeta,
-  type SyncFailureReason,
-} from "./constants"
+} from "./confirmText"
 export {
   listOjAccounts,
   createOjAccount,

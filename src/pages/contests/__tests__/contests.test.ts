@@ -183,7 +183,7 @@ describe("比赛记录（默认全部比赛）", () => {
     const queries = captureContestQueries()
     const wrapper = mountWith(ContestsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("Codeforces Round 1900"))
-    const labels = ["全部平台", "CodeForces", "AtCoder", "洛谷", "牛客", "力扣", "QOJ"]
+    const labels = ["全部平台", "CodeForces", "AtCoder", "牛客", "洛谷", "QOJ", "力扣"]
     const platformGroup = wrapper.get('[data-testid="contest-platform"]')
     expect(platformGroup.findAll("button").map((b) => b.text())).toEqual(labels)
     expect(

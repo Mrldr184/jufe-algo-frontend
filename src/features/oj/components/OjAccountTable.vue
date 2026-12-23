@@ -2,20 +2,22 @@
   <div class="oj-list">
     <div
       v-for="row in rows"
-      :key="row.meta.platform"
+      :key="row.meta.code"
       class="oj-row list-divider"
       data-testid="oj-row"
-      :data-platform="row.meta.platform"
+      :data-platform="row.meta.code"
     >
       <div class="oj-main">
         <div class="oj-title">
           <i
             class="pdot"
-            :style="{ background: platformColorVarOf(row.meta.platform) }"
+            :style="{ background: platformColorVarOf(row.meta.code) }"
             aria-hidden="true"
           ></i>
           <span class="oj-name cell-main">{{ row.meta.label }}</span>
-          <span v-if="row.meta.needsPlugin" class="st wait" data-testid="needs-plugin">需插件</span>
+          <span v-if="isPluginPlatform(row.meta.code)" class="st wait" data-testid="needs-plugin"
+            >需插件</span
+          >
           <span v-if="row.account" class="st" :class="syncStatusTone(row.account.status)">
             {{ syncStatusText(row.account.status) }}
           </span>
@@ -37,7 +39,7 @@
           </span>
           <span v-else class="muted">未绑定</span>
         </div>
-        <p class="oj-note meta-text">{{ row.meta.note }}</p>
+        <p class="oj-note meta-text">{{ row.meta.description }}</p>
       </div>
 
       <div class="oj-acts">
@@ -94,19 +96,24 @@
 import AppButton from "@/shared/ui/AppButton.vue"
 import { platformColorVarOf } from "@/shared/utils/platform"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
-import { syncModeText, syncStatusText, syncStatusTone, type PlatformMeta } from "../constants"
+import { isPluginPlatform, type OjPlatformPresentation } from "@/shared/oj/catalog"
+import { syncModeText, syncStatusText, syncStatusTone } from "../statusText"
 import type { OJAccount } from "../api"
 
 defineProps<{
-  rows: Array<{ meta: PlatformMeta; account: OJAccount | null; authorizationActive?: boolean }>
+  rows: Array<{
+    meta: OjPlatformPresentation
+    account: OJAccount | null
+    authorizationActive?: boolean
+  }>
 }>()
 
 defineEmits<{
-  bind: [meta: PlatformMeta]
-  rebind: [meta: PlatformMeta, account: OJAccount]
+  bind: [meta: OjPlatformPresentation]
+  rebind: [meta: OjPlatformPresentation, account: OJAccount]
   unbind: [account: OJAccount]
   syncState: [account: OJAccount]
-  manageAuth: [meta: PlatformMeta]
+  manageAuth: [meta: OjPlatformPresentation]
 }>()
 
 const lastSyncText = (account: OJAccount): string => {

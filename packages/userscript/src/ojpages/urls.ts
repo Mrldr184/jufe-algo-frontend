@@ -1,5 +1,6 @@
+import { PLUGIN_SITE_ORIGINS } from "../../../oj-protocol/src"
 import type { PluginPlatform } from "../protocol"
-import { OjPageError, OJ_ORIGINS } from "./types"
+import { OjPageError } from "./types"
 
 /** 校验 origin 属于该平台白名单（防止拼出任意 URL）。 */
 export function assertOjOrigin(platform: PluginPlatform, origin: string): string {
@@ -9,7 +10,7 @@ export function assertOjOrigin(platform: PluginPlatform, origin: string): string
   } catch {
     throw new OjPageError("PAGE_UNAVAILABLE", "OJ 站点地址不合法，已停止同步。")
   }
-  if (!OJ_ORIGINS[platform].includes(parsed.origin)) {
+  if (!PLUGIN_SITE_ORIGINS[platform].includes(parsed.origin)) {
     throw new OjPageError("PAGE_UNAVAILABLE", "OJ 站点不在允许抓取的范围内，已停止同步。")
   }
   return parsed.origin

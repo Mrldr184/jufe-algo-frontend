@@ -28,7 +28,7 @@
           @change="onPlatform(($event.target as HTMLSelectElement).value)"
         >
           <option value="">全部平台</option>
-          <option v-for="item in PLATFORM_META" :key="item.platform" :value="item.platform">
+          <option v-for="item in OJ_PLATFORM_CATALOG" :key="item.code" :value="item.code">
             {{ item.label }}
           </option>
         </select>
@@ -162,7 +162,7 @@
  *   没有 24h 基线时只显示生涯 AC 与上次汇总时间（不把 null 画成 +0）。
  */
 import { computed, onMounted, ref } from "vue"
-import { PLATFORM_META } from "@/features/oj"
+import { OJ_PLATFORM_CATALOG } from "@/features/oj"
 import { ExportDialog, type ExportDialogDefaults } from "@/features/exports"
 import {
   LeetCodeSummaryBar,

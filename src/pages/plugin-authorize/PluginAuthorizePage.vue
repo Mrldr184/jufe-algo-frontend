@@ -63,7 +63,7 @@
       </section>
 
       <PluginAuthorizationList
-        :rows="authorizationRows"
+        :rows="items"
         :loading="authLoading"
         :error-text="authError"
         @reload="loadAuthorizations()"
@@ -106,6 +106,7 @@ import {
   usePluginAuthorizations,
   type PluginPlatform,
 } from "@/features/oj"
+import { asPluginPlatform } from "@/shared/oj/catalog"
 import AppButton from "@/shared/ui/AppButton.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
@@ -116,17 +117,14 @@ const crumbs = [{ label: "插件授权" }]
 
 /**
  * 授权页 URL 里的平台参数（插件 window.open 时带入）。
- * 只认洛谷 / QOJ / AtCoder（大小写不敏感，query 数组取第一个）；其余一律 null —— 页面不因坏参数报错。
+ * 走共享协议目录 asPluginPlatform（规范键 + trim/upper）；query 数组取第一个，坏参数一律 null。
  */
-const authorizePlatformFromQuery = (value: unknown): PluginPlatform | null => {
-  const raw = Array.isArray(value) ? value[0] : value
-  const text = typeof raw === "string" ? raw.trim().toUpperCase() : ""
-  return text === "LUOGU" || text === "QOJ" || text === "ATCODER" ? text : null
-}
-
 const route = useRoute()
+const rawPlatform = route?.query?.platform
 /** 预选平台：null 表示没有可用参数，交给授权面板用它自己的默认值 */
-const initialPlatform = authorizePlatformFromQuery(route?.query?.platform)
+const initialPlatform: PluginPlatform | null = asPluginPlatform(
+  Array.isArray(rawPlatform) ? rawPlatform[0] : rawPlatform,
+)
 
 const {
   items,
@@ -156,8 +154,6 @@ const showGrantFallback = computed(
   () =>
     Boolean(grant.value) && !claimed.value && (manualFallback.value || Boolean(grantWarning.value)),
 )
-
-const authorizationRows = computed(() => items.value as unknown as Record<string, unknown>[])
 
 const pendingRevoke = ref<string | null>(null)
 const revoking = ref(false)
@@ -213,8 +209,8 @@ const onDismissFallback = (): void => {
   dismissGrant()
 }
 
-const revokeAuthorization = (auth: { id: string }): void => {
-  pendingRevoke.value = auth.id
+const revokeAuthorization = (authorizationId: string): void => {
+  pendingRevoke.value = authorizationId
 }
 
 const confirmRevoke = async (): Promise<void> => {

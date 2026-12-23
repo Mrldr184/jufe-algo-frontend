@@ -22,7 +22,9 @@
       <div v-else class="card">
         <div class="card-h">
           <div class="card-t">我的绑定</div>
-          <div class="card-s">已绑定 {{ boundCount }} / {{ PLATFORM_META.length }} 个平台</div>
+          <div class="card-s">
+            已绑定 {{ boundCount }} / {{ OJ_PLATFORM_CATALOG.length }} 个平台
+          </div>
         </div>
         <div class="card-b">
           <!-- 账号表与授权表都就绪后再渲染行内三态，避免纯插件用户在授权未返回前先看到「未绑定」 -->
@@ -46,7 +48,7 @@
 
       <div id="plugin-authorizations" ref="authSection" data-testid="plugin-authorizations-section">
         <PluginAuthorizationList
-          :rows="authorizationRows"
+          :rows="authorizations"
           :loading="authLoading"
           :error-text="authError"
           @reload="loadAuthorizations"
@@ -126,19 +128,20 @@
 import { computed, onMounted, ref } from "vue"
 import { RouterLink } from "vue-router"
 import {
+  OJ_PLATFORM_CATALOG,
   OjAccountTable,
   OjBindDialog,
-  PLATFORM_META,
   PLUGIN_PLATFORM_LIST_TEXT,
   PluginAuthorizationList,
   REVOKE_AUTH_CONFIRM,
   SyncStatePanel,
+  getOjPlatform,
   unbindConfirmMessage,
   useOjAccounts,
   usePluginAuthorizations,
   useSyncState,
   type OJAccount,
-  type PlatformMeta,
+  type OjPlatformPresentation,
 } from "@/features/oj"
 import { fetchUserPlatformStats } from "@/features/stats"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
@@ -171,10 +174,10 @@ const manageAuthorization = (): void => {
 }
 
 const bindOpen = ref(false)
-const bindMeta = ref<PlatformMeta | null>(null)
+const bindMeta = ref<OjPlatformPresentation | null>(null)
 const bindAccount = ref<OJAccount | null>(null)
 const syncOpen = ref(false)
-const syncMeta = ref<PlatformMeta | null>(null)
+const syncMeta = ref<OjPlatformPresentation | null>(null)
 const unbindOpen = ref(false)
 const pendingUnbind = ref<OJAccount | null>(null)
 const unbinding = ref(false)
@@ -211,17 +214,13 @@ const pendingRevoke = ref<string | null>(null)
 const revoking = ref(false)
 const revokeDialogOpen = computed(() => pendingRevoke.value !== null)
 
-const authorizationRows = computed(
-  () => authorizations.value as unknown as Record<string, unknown>[],
-)
-
-const openBind = (meta: PlatformMeta): void => {
+const openBind = (meta: OjPlatformPresentation): void => {
   bindMeta.value = meta
   bindAccount.value = null
   bindOpen.value = true
 }
 
-const openRebind = (meta: PlatformMeta, account: OJAccount): void => {
+const openRebind = (meta: OjPlatformPresentation, account: OJAccount): void => {
   bindMeta.value = meta
   bindAccount.value = account
   bindOpen.value = true
@@ -231,7 +230,7 @@ const openRebind = (meta: PlatformMeta, account: OJAccount): void => {
 const submitBind = async (username: string): Promise<string> => {
   if (!bindMeta.value) return "平台选择异常"
   if (bindAccount.value) return rebind(bindAccount.value.id, username)
-  return bind(bindMeta.value.platform, username)
+  return bind(bindMeta.value.code, username)
 }
 
 const onBindDone = (): void => {
@@ -264,7 +263,7 @@ const confirmUnbind = async (): Promise<void> => {
 }
 
 const showSyncState = async (account: OJAccount): Promise<void> => {
-  syncMeta.value = PLATFORM_META.find((item) => item.platform === account.platform) ?? null
+  syncMeta.value = getOjPlatform(account.platform)
   syncOpen.value = true
   await syncState.start(account.id)
 }
@@ -274,8 +273,8 @@ const closeSync = (): void => {
   syncOpen.value = false
 }
 
-const revokeAuthorization = (authorization: { id: string }): void => {
-  pendingRevoke.value = authorization.id
+const revokeAuthorization = (authorizationId: string): void => {
+  pendingRevoke.value = authorizationId
 }
 
 const cancelRevoke = (): void => {

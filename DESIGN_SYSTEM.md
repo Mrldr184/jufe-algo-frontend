@@ -490,7 +490,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 6. 表格用 `AppTable`：主列 `primary`、次列 `hide` 或折进次行；数值列右对齐不省略；1440 最后一列不被卡片裁切；表格贴卡片左右边缘。
 7. 五态里的空 / 加载 / 错误 / 无权限用 `states/` 组件；不整页遮罩、不弹重复 Toast；空态标题 16/24、错误条 56px。
 8. 移动端：390 下主操作和第 4.7 节主列可见；输入框 16px；卡头两行不裁切；Tab 条可横向滚动；无页面级横向滚动。
-9. 平台中文名全走 `shared/utils/platform.ts`（`getPlatformLabel` / `platformLabelOf`）；角色判断全走 `useAuthStore()` 的 `isAdmin` / `isStaff`（页面里没有 1/2 数字）。
+9. 平台中文名与品牌色全走 `shared/utils/platform.ts`（`platformLabelOf` / `platformColorVarOf`，目录定义在 `shared/oj/catalog.ts`，键只认 `UPPER_SNAKE`）；角色判断全走 `useAuthStore()` 的 `isAdmin` / `isStaff`（页面里没有 1/2 数字）。
 10. 不许出现 demo 残留：`grep -rn "data-chg\|demo-bar\|hlChk\|chgPop\|demo-inline" src/` 必须为空（`.demo-note` 是「示例数据」提示条，不在清理清单内）。
 11. 长文本单行省略 + `title`，数值列不省略；宽内容在卡内滚动或换行，卡不写死 `height`。
 

@@ -1,7 +1,8 @@
+import { PLUGIN_LIMITS } from "../../../../oj-protocol/src"
 import { PLUGIN_PER_PAGE_LIMITS, type PluginSyncRecord } from "../../protocol"
 import type { PluginPageSlice, PluginPageSource } from "../../sync"
 import { safeDecodeUriComponent } from "../html"
-import { OjPageError, OJ_MAX_PAGES } from "../types"
+import { OjPageError } from "../types"
 import { assertOjOrigin } from "../urls"
 import {
   PLUGIN_PAGE_FETCH_RETRIES,
@@ -27,7 +28,7 @@ export function createAtCoderOjPageSource(options: OjPageSourceOptions): PluginP
     throw new OjPageError("LOGIN_REQUIRED", "请先在 AtCoder 登录后再同步。")
   }
   const perPage = options.perPage ?? PLUGIN_PER_PAGE_LIMITS.ATCODER
-  const maxPages = OJ_MAX_PAGES.ATCODER
+  const maxPages = PLUGIN_LIMITS.ATCODER.maxPages
   const retrySleep = options.retrySleep ?? defaultRetrySleep
 
   interface AtCoderSourceState {

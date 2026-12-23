@@ -95,7 +95,7 @@ import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { platformLabelOf } from "@/shared/utils/platform"
-import { syncFailureReason } from "../constants"
+import { syncFailureReason } from "../failureText"
 import {
   syncJobDurationText,
   syncJobKindText,

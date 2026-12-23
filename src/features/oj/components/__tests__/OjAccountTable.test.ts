@@ -4,16 +4,16 @@
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
 import OjAccountTable from "../OjAccountTable.vue"
-import { PLATFORM_META } from "../../constants"
+import { OJ_PLATFORM_CATALOG } from "@/shared/oj/catalog"
 import { OJ_ACCOUNT_CF, OJ_ACCOUNT_LUOGU } from "@/test/msw/handlers"
 
 const rowsOf = (accounts: Array<Record<string, unknown>>, authorizedPlatforms: string[] = []) =>
-  PLATFORM_META.map((meta) => {
-    const account = (accounts.find((item) => item.platform === meta.platform) as never) ?? null
+  OJ_PLATFORM_CATALOG.map((meta) => {
+    const account = (accounts.find((item) => item.platform === meta.code) as never) ?? null
     return {
       meta,
       account,
-      authorizationActive: account === null && authorizedPlatforms.includes(meta.platform),
+      authorizationActive: account === null && authorizedPlatforms.includes(meta.code),
     }
   })
 
@@ -51,7 +51,7 @@ describe("OJ 绑定表（W6-06）", () => {
     const manage = luogu.find('[data-testid="oj-manage-auth"]')
     expect(manage.exists()).toBe(true)
     await manage.trigger("click")
-    expect((wrapper.emitted("manageAuth")?.[0]?.[0] as { platform: string }).platform).toBe("LUOGU")
+    expect((wrapper.emitted("manageAuth")?.[0]?.[0] as { code: string }).code).toBe("LUOGU")
 
     // 服务端绑定行仍是用户名 + 解绑；真正未绑定的行仍是「绑定」
     expect(rowOf("CODEFORCES").text()).toContain("tourist")
@@ -74,9 +74,7 @@ describe("OJ 绑定表（W6-06）", () => {
     const manage = row.find('[data-testid="oj-manage-auth"]')
     expect(manage.exists()).toBe(true)
     await manage.trigger("click")
-    expect((wrapper.emitted("manageAuth")?.[0]?.[0] as { platform: string }).platform).toBe(
-      "ATCODER",
-    )
+    expect((wrapper.emitted("manageAuth")?.[0]?.[0] as { code: string }).code).toBe("ATCODER")
     wrapper.unmount()
   })
 
@@ -85,8 +83,8 @@ describe("OJ 绑定表（W6-06）", () => {
       props: { rows: rowsOf([OJ_ACCOUNT_CF]) },
     })
     await wrapper.findAll("[data-testid='oj-bind']")[0]!.trigger("click")
-    const bindMeta = wrapper.emitted("bind")?.[0]?.[0] as { platform: string }
-    expect(bindMeta.platform).toBe("ATCODER")
+    const bindMeta = wrapper.emitted("bind")?.[0]?.[0] as { code: string }
+    expect(bindMeta.code).toBe("ATCODER")
 
     await wrapper.find("[data-testid='oj-unbind']").trigger("click")
     expect((wrapper.emitted("unbind")?.[0]?.[0] as { platform: string }).platform).toBe(

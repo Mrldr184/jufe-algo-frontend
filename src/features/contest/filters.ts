@@ -4,18 +4,12 @@
  * 后端按 start_at 闭区间过滤；自定义日期按上海自然日换算，避免浏览器时区把日期漂移一天。
  */
 import type { ContestsQuery } from "./api"
+import { PLATFORM_ORDER_UPPER } from "@/shared/utils/platform"
 
 export type ContestPlatformValue = NonNullable<ContestsQuery["platform"]>
 
-/** 平台 chips 展示顺序（标签统一走 shared/utils/platform.ts）。 */
-export const CONTEST_PLATFORM_FILTERS: readonly ContestPlatformValue[] = [
-  "CODEFORCES",
-  "ATCODER",
-  "LUOGU",
-  "NOWCODER",
-  "LEETCODE",
-  "QOJ",
-]
+/** 平台 chips 展示顺序（统一走平台目录；标签走 shared/utils/platform.ts）。 */
+export const CONTEST_PLATFORM_FILTERS: readonly ContestPlatformValue[] = PLATFORM_ORDER_UPPER
 
 export type ContestTimePreset = "all" | "7d" | "30d" | "90d" | "1y" | "custom"
 

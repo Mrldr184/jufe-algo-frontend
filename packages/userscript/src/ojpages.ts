@@ -7,7 +7,7 @@
 // =============================================================================
 
 export type { OjPageErrorCode, OjPageFetcher, OjPageResponse, OjRecordPage } from "./ojpages/types"
-export { OJ_MAX_PAGES, OJ_ORIGINS, OjPageError } from "./ojpages/types"
+export { OjPageError } from "./ojpages/types"
 export {
   extractLuoguContext,
   luoguStatusToVerdict,

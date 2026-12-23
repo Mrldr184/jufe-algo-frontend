@@ -10,7 +10,7 @@
  */
 import { onBeforeUnmount, ref } from "vue"
 import { getOjAccountSyncState, type SyncState } from "./api"
-import { isSyncing } from "./constants"
+import { isSyncing } from "./statusText"
 import { problemMessage } from "@/shared/api/problem"
 
 export interface SyncPollingOptions {
