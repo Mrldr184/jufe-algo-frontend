@@ -592,7 +592,8 @@ export interface paths {
     put?: never
     /**
      * 绑定 OJ 账号
-     * @description 创建绑定 + sync_states（IDLE；SERVER 平台需服务端可抓，LUOGU/QOJ/ATCODER 为 PLUGIN）。
+     * @description 创建绑定 + sync_states（IDLE）。仅服务端渠道（CODEFORCES/NOWCODER/LEETCODE）可直接绑定；
+     *     插件渠道（ATCODER/LUOGU/QOJ）只通过浏览器插件授权生效，调用本接口返回 422 且不落库。
      *     唯一约束：(user_id, platform) 与 (platform, lower(username))，冲突返回 409。教师角色返回 403。
      */
     post: operations["postOJAccount"]
@@ -625,8 +626,8 @@ export interface paths {
     head?: never
     /**
      * 换绑 OJ 账号
-     * @description 换绑：binding_version+1；服务端可抓平台置 pending_full_sync=true（插件平台不置）；在跑任务按 binding_version 守卫，
-     *     提交后补投合并 BIND 作业（《用户与登录》）。只能改自己的绑定（staff 亦不可代改）。
+     * @description 换绑：binding_version+1；服务端平台置 pending_full_sync=true 并入队 BIND 作业；在跑任务按 binding_version 守卫
+     *     （《用户与登录》）。只能改自己的绑定（staff 亦不可代改）。目标是插件渠道的历史账号行返回 422（不再假装能换绑插件账号）。
      */
     patch: operations["patchOJAccount"]
     trace?: never
@@ -649,6 +650,53 @@ export interface paths {
     put?: never
     post?: never
     delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/oj/sync-overview": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 统一 OJ 同步总览
+     * @description 当前用户六个平台的统一只读视图（规范顺序 CODEFORCES/ATCODER/NOWCODER/LUOGU/QOJ/LEETCODE）：
+     *     渠道、有效绑定状态、账号/授权摘要、统一同步摘要、失败信息、当前提交数与后端算出的可执行动作。
+     *     教师角色 403（《权限与可见性》）；一次请求批量取数，页面不再拼接多个来源。
+     */
+    get: operations["getOjSyncOverview"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/oj/bindings/{platform}": {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description 平台规范枚举（UPPER_SNAKE）。 */
+        platform: components["schemas"]["Platform"]
+      }
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * 按平台解除绑定
+     * @description 统一解绑命令：同一事务清理服务端账号、插件授权/会话/运行/回执、同步状态与 OJD 事实数据
+     *     （submissions / platform_snapshots / contest_participations），提交后写一条统一审计。
+     *     仅本人可执行；教师 403；该平台没有任何绑定事实（账号、授权、同步状态）时 404（《用户与登录》）。
+     */
+    delete: operations["deleteOjPlatformBinding"]
     options?: never
     head?: never
     patch?: never
@@ -744,7 +792,9 @@ export interface paths {
     post?: never
     /**
      * 撤销插件授权
-     * @description 写 revoked_at；撤销后插件同步接口 fail-closed 401（《数据从哪里来》）。幂等：已撤销仍返回 204。
+     * @description 写 revoked_at，并在同一事务终止该授权的 ACTIVE 同步会话与 RUNNING 运行（completion_reason=revoked）；
+     *     撤销后插件同步接口（start/status/pages）fail-closed 401（《数据从哪里来》）。幂等：已撤销仍返回 204。
+     *     只撤销这一条授权，不删除 OJD 提交数据与其它授权历史；清数据/解除平台绑定用 DELETE /api/oj/bindings/{platform}。
      */
     delete: operations["deletePluginAuthorization"]
     options?: never
@@ -2364,6 +2414,7 @@ export interface paths {
      *     （comparison.basis=PREVIOUS_SAME_SPAN）。成员范围与榜单一致（ACTIVE、未删、非 TEACHER、非测试号），
      *     含零活跃成员；力扣没有提交流水，不参与时间窗指标（见 leetcode_snapshots）。
      *     sections 顺序即展示顺序；kind 决定携带的字段：METRICS→metrics；BARS→bars；SERIES→series；TABLE→columns+rows。
+     *     报告只包含学生训练相关段落：周报 30 节、月报 31 节（月报多一节 submit_weekday_distribution）；导出作业、操作日志分布与上游数据源新鲜度不属于报告，仍由后台运维与导出接口提供。
      *     status=EMPTY 时对应数组省略。每段必有一条 comment（数据驱动的一句点评；EMPTY 时即空态描述）。
      *     notes 与 note 为 deprecated 兼容空占位（恒 [] / null），不承载口径说明；每段展示文案只为 comment。
      *     数字由后端唯一计算，客户端不得二次计算。
@@ -3198,6 +3249,120 @@ export interface components {
       updated_at?: string
     }
     /**
+     * @description 平台有效绑定状态（服务端派生）。UNBOUND=未绑定；BOUND=有效绑定；AUTH_PENDING=待完成授权；
+     *     AUTH_EXPIRED=授权已过期；AUTH_REVOKED=授权已撤销；LEGACY_ACCOUNT=仅历史账号（不可用于同步）。
+     * @example BOUND
+     * @enum {string}
+     */
+    OjBindingState:
+      "UNBOUND" | "BOUND" | "AUTH_PENDING" | "AUTH_EXPIRED" | "AUTH_REVOKED" | "LEGACY_ACCOUNT"
+    /** @description 绑定账号摘要（不含同步态与版本号）。 */
+    OjSyncAccount: {
+      /** Format: uuid */
+      id: string
+      username: string
+      /** Format: date-time */
+      bound_at: string
+    }
+    /**
+     * @description 插件授权状态（oj.plugin_authorizations.status CHECK）。PENDING=已发授权码待领取；ACTIVE=已换取 device token；REVOKED=已撤销。
+     * @example ACTIVE
+     * @enum {string}
+     */
+    PluginAuthorizationStatus: "PENDING" | "ACTIVE" | "REVOKED"
+    /**
+     * @description 插件授权的服务端派生状态（由后端时钟计算，不是库内原值）。ACTIVE=可同步；PENDING=待完成授权；EXPIRED=已过期；REVOKED=已撤销。界面状态只看此字段。
+     * @example ACTIVE
+     * @enum {string}
+     */
+    PluginAuthorizationEffectiveStatus: "ACTIVE" | "PENDING" | "EXPIRED" | "REVOKED"
+    /** @description 插件授权记录（**不含任何凭据**）。 */
+    PluginAuthorization: {
+      /** Format: uuid */
+      id: string
+      platform: components["schemas"]["PluginPlatform"]
+      status: components["schemas"]["PluginAuthorizationStatus"]
+      effective_status: components["schemas"]["PluginAuthorizationEffectiveStatus"]
+      scope: string
+      /** Format: date-time */
+      created_at?: string
+      /** Format: date-time */
+      expires_at?: string | null
+      /** Format: date-time */
+      last_used_at?: string | null
+      /** Format: date-time */
+      revoked_at?: string | null
+      client_kind?: string | null
+      client_version?: string | null
+      risk_version?: string | null
+    }
+    /**
+     * @description 统一同步摘要的最近状态（概览派生值）。NEVER=尚未同步；QUEUED=排队中；RUNNING=同步中；SUCCEEDED=上次成功；FAILED=上次失败。
+     * @example SUCCEEDED
+     * @enum {string}
+     */
+    OjSyncStatus: "NEVER" | "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED"
+    /** @description 服务端抓取与插件同步归一后的最近同步摘要。 */
+    OjSyncSummary: {
+      status: components["schemas"]["OjSyncStatus"]
+      /** Format: date-time */
+      last_success_at: string | null
+      /** Format: date-time */
+      last_attempt_at: string | null
+      /** Format: date-time */
+      last_finished_at: string | null
+      /** @description 仅 SERVER 渠道有意义；PLUGIN 恒 false。 */
+      pending_full_sync: boolean
+      /** @description 仅 SERVER 渠道有意义；永久失败后为 true，提示换绑。 */
+      needs_rebind: boolean
+    }
+    /**
+     * @description 概览行为后端按展示顺序算出的可用动作。VIEW_SYNC=查看同步详情；MANAGE_AUTHORIZATION=管理/撤销插件授权；UNBIND=解绑；REBIND_ACCOUNT=换绑服务端账号；BIND_ACCOUNT=绑定服务端账号；PLUGIN_GUIDE=查看插件绑定引导。
+     * @example VIEW_SYNC
+     * @enum {string}
+     */
+    OjSyncAction:
+      | "VIEW_SYNC"
+      | "MANAGE_AUTHORIZATION"
+      | "UNBIND"
+      | "REBIND_ACCOUNT"
+      | "BIND_ACCOUNT"
+      | "PLUGIN_GUIDE"
+    /** @description 单个平台的统一视图（只读事实 + 后端计算的可用动作）。 */
+    OjSyncPlatform: {
+      platform: components["schemas"]["Platform"]
+      channel: components["schemas"]["SyncMode"]
+      /** @description 有效绑定：SERVER 渠道有账号行；PLUGIN 渠道仅生效中的插件授权（历史账号不算）。 */
+      bound: boolean
+      binding_state: components["schemas"]["OjBindingState"]
+      /** @description 账号行最小摘要；无账号行时为 null。插件渠道仅在存在历史账号行时返回（含 LEGACY_ACCOUNT），永不伪造用户名。 */
+      account: components["schemas"]["OjSyncAccount"] | null
+      /** @description 仅插件渠道的代表授权（生效中的优先，否则最新一条）；无授权行为 null。 */
+      authorization: components["schemas"]["PluginAuthorization"] | null
+      sync: components["schemas"]["OjSyncSummary"]
+      /** @description 仅 sync.status=FAILED 时非空（服务端失败码或插件终态原因）；合并手动作业可缺省。 */
+      failure_code: string | null
+      /** @description 服务端既有脱敏错误人话；插件通常为 null。 */
+      failure_message: string | null
+      /** @description 该平台在 ojdata.submissions 的当前条数（解绑确认数字）。 */
+      submission_count: number
+      /** @description 后端按展示顺序算好的可用动作；前端不再按平台/渠道补按钮。 */
+      actions: components["schemas"]["OjSyncAction"][]
+    }
+    /** @description 当前用户的统一 OJ 同步总览（恒 6 行，顺序与 platform 目录一致）。 */
+    OjSyncOverview: {
+      items: components["schemas"]["OjSyncPlatform"][]
+      /** @description 严格等于 items 中 bound=true 的条数。 */
+      bound_count: number
+      /** @description 恒等于 items 的条数（6）。 */
+      total_count: number
+      /**
+       * Format: date-time
+       * @description 生成该视图的服务端时钟。
+       */
+      generated_at: string
+    }
+    /**
      * @description 同步作业状态（oj.sync_jobs.status CHECK）。QUEUED/RUNNING→SUCCEEDED/FAILED/EXPIRED（2h 未推进置 EXPIRED）。
      * @example QUEUED
      * @enum {string}
@@ -3286,31 +3451,6 @@ export interface components {
        * @description 目标用户 id；ADMIN 可为他人建单；其他角色只能省略或填本人，否则 403。
        */
       user_id?: string | null
-    }
-    /**
-     * @description 插件授权状态（oj.plugin_authorizations.status CHECK）。PENDING=已发授权码待领取；ACTIVE=已换取 device token；REVOKED=已撤销。
-     * @example ACTIVE
-     * @enum {string}
-     */
-    PluginAuthorizationStatus: "PENDING" | "ACTIVE" | "REVOKED"
-    /** @description 插件授权记录（**不含任何凭据**）。 */
-    PluginAuthorization: {
-      /** Format: uuid */
-      id: string
-      platform: components["schemas"]["PluginPlatform"]
-      status: components["schemas"]["PluginAuthorizationStatus"]
-      scope: string
-      /** Format: date-time */
-      created_at?: string
-      /** Format: date-time */
-      expires_at?: string | null
-      /** Format: date-time */
-      last_used_at?: string | null
-      /** Format: date-time */
-      revoked_at?: string | null
-      client_kind?: string | null
-      client_version?: string | null
-      risk_version?: string | null
     }
     /** @description 我的授权列表。 */
     PluginAuthorizationsResponse: {
@@ -6756,6 +6896,56 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["SyncState"]
         }
+      }
+      400: components["responses"]["BadRequest"]
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+      404: components["responses"]["NotFound"]
+    }
+  }
+  getOjSyncOverview: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 六平台统一总览 */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["OjSyncOverview"]
+        }
+      }
+      401: components["responses"]["Unauthenticated"]
+      403: components["responses"]["Forbidden"]
+    }
+  }
+  deleteOjPlatformBinding: {
+    parameters: {
+      query?: never
+      header: {
+        /** @description CSRF 双提交令牌；值来自 GET /api/auth/session 返回的 csrf_token，Cookie 认证的不安全方法必填。 */
+        "X-CSRF-Token": components["parameters"]["CsrfToken"]
+      }
+      path: {
+        /** @description 平台规范枚举（UPPER_SNAKE）。 */
+        platform: components["schemas"]["Platform"]
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description 已解绑（无响应体） */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
       400: components["responses"]["BadRequest"]
       401: components["responses"]["Unauthenticated"]
