@@ -1,6 +1,7 @@
+import { PLUGIN_LIMITS } from "../../../oj-protocol/src"
 import { PLUGIN_PER_PAGE_LIMITS } from "../protocol"
 import type { PluginPageSlice, PluginPageSource } from "../sync"
-import { OjPageError, OJ_MAX_PAGES, type OjRecordPage } from "./types"
+import { OjPageError, type OjRecordPage } from "./types"
 import { buildOjRecordUrl } from "./urls"
 import {
   PLUGIN_PAGE_FETCH_RETRIES,
@@ -26,7 +27,7 @@ export function createOjPageSource(options: OjPageSourceOptions): PluginPageSour
   if (options.platform === "ATCODER") return createAtCoderOjPageSource(options)
   const platform = options.platform
   const perPage = options.perPage ?? PLUGIN_PER_PAGE_LIMITS[platform]
-  const maxPages = OJ_MAX_PAGES[platform]
+  const maxPages = PLUGIN_LIMITS[platform].maxPages
   const retrySleep = options.retrySleep ?? defaultRetrySleep
   const cache = new Map<number, OjRecordPage>()
   const pending = new Map<number, Promise<OjRecordPage>>()

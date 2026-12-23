@@ -13,6 +13,7 @@
  */
 import type { ProblemResolveItem, ProblemResolveResponse, TaskItemInput } from "./api"
 import { TASK_LIMITS, isTaskProblemPlatform } from "./constants"
+import { platformLabelOf } from "@/shared/utils/platform"
 
 export type TaskPasteErrorCode =
   | "LINK_EMPTY"
@@ -61,14 +62,6 @@ export const splitPasteLines = (
   const total = lines.length
   if (total > limit) return { lines: lines.slice(0, limit), overflow: total - limit, total }
   return { lines, overflow: 0, total }
-}
-
-const HOST_LABELS: Record<string, string> = {
-  CODEFORCES: "CodeForces",
-  ATCODER: "AtCoder",
-  NOWCODER: "牛客",
-  LUOGU: "洛谷",
-  QOJ: "QOJ",
 }
 
 const failure = (code: TaskPasteErrorCode, message: string) => ({ code, message })
@@ -192,7 +185,7 @@ export const buildPasteRows = (
     const problemKey = item.problem_key ?? null
     const problemName = item.problem_name ?? null
     const problemUrl = item.url ?? null
-    const label = platform ? (HOST_LABELS[platform] ?? platform) : "OJ"
+    const label = platform ? platformLabelOf(platform) || platform : "OJ"
 
     if (!platform || !problemKey) {
       return {

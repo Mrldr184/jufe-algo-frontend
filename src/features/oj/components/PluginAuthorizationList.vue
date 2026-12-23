@@ -17,32 +17,34 @@
         :columns="columns"
         :rows="rows"
         :loading="loading"
-        :row-key="(row) => String(row.id ?? '')"
+        :row-key="(row) => rowText(row, 'id')"
         empty-title="还没有插件授权"
         :empty-description="emptyDescription"
       >
         <template #cell-platform="{ row }">{{
-          pluginPlatformLabel(String(row.platform ?? ""))
+          pluginPlatformLabel(rowText(row, "platform"))
         }}</template>
         <template #cell-status="{ row }">
-          <span class="st" :class="authStatusTone(String(row.status ?? ''))">
-            {{ authStatusText(String(row.status ?? "")) }}
+          <span class="st" :class="authStatusTone(rowStatus(row))">
+            {{ authStatusText(rowStatus(row)) }}
           </span>
         </template>
         <template #cell-scope="{ row }">
-          <LongText :text="String(row.scope ?? '') || '—'" />
+          <LongText :text="rowText(row, 'scope') || '—'" />
         </template>
         <template #cell-expires="{ row }">
-          {{ row.expires_at ? formatMonthDayTime(row.expires_at) : "长期有效" }}
+          {{
+            rowText(row, "expires_at") ? formatMonthDayTime(rowText(row, "expires_at")) : "长期有效"
+          }}
         </template>
         <template #cell-actions="{ row }">
           <AppButton
-            v-if="row.status !== 'REVOKED'"
+            v-if="rowStatus(row) !== 'REVOKED'"
             size="sm"
             variant="ghost"
             class="text-danger"
             data-testid="revoke-auth"
-            @click="$emit('revoke', asAuth(row))"
+            @click="$emit('revoke', rowText(row, 'id'))"
             >撤销</AppButton
           >
           <span v-else class="muted">已撤销</span>
@@ -59,24 +61,20 @@ import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
-import {
-  PLUGIN_PLATFORM_LIST_TEXT,
-  authStatusText,
-  authStatusTone,
-  pluginPlatformLabel,
-} from "../constants"
+import { PLUGIN_PLATFORM_LIST_TEXT, pluginPlatformLabel } from "@/shared/oj/catalog"
+import { authStatusText, authStatusTone, authorizationStatusKey } from "../statusText"
 import type { PluginAuthorization } from "../api"
 
 withDefaults(
   defineProps<{
-    rows: Record<string, unknown>[]
+    rows: PluginAuthorization[]
     loading?: boolean
     errorText?: string
   }>(),
   { loading: false, errorText: "" },
 )
 
-defineEmits<{ reload: []; revoke: [auth: PluginAuthorization] }>()
+defineEmits<{ reload: []; revoke: [authId: string] }>()
 
 const emptyDescription =
   "到" + PLUGIN_PLATFORM_LIST_TEXT + " 页面点「连接 JUFE Algo」完成授权后，这里会显示已授权的插件"
@@ -89,6 +87,14 @@ const columns: TableColumn[] = [
   { key: "actions", title: "操作", align: "right", width: "120px" },
 ]
 
-const asAuth = (row: Record<string, unknown>): PluginAuthorization =>
-  row as unknown as PluginAuthorization
+const rowText = (row: Record<string, unknown>, key: string): string => {
+  const value = row[key]
+  return typeof value === "string" ? value : ""
+}
+
+const rowStatus = (row: Record<string, unknown>): string =>
+  authorizationStatusKey({
+    effective_status: rowText(row, "effective_status"),
+    status: rowText(row, "status"),
+  })
 </script>

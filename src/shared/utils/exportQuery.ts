@@ -6,6 +6,7 @@
  * 文件名兜底、状态文案、字节格式化），不碰 DOM 与请求，便于 Vitest 覆盖。
  */
 
+import { OJ_PLATFORM_CATALOG, type OjPlatformLegacyName } from "@/shared/oj/catalog"
 import { DAY_MS, shanghaiDateParts } from "./date"
 
 /** 导出范围：本人 / 指定学生（staff）/ 班级 / 队伍（staff） */
@@ -17,17 +18,15 @@ export type ExportFormat = "csv" | "txt"
 /** 异步任务状态（《代码怎么组织》）；「已过期」是前端展示态，不在后端状态机里 */
 export type ExportJobStatus = "queued" | "running" | "success" | "failed"
 
-/** 6 平台稳定枚举，与 DB CHECK / 后端白名单一致；顺序与 platform.ts 展示顺序一致 */
-export const EXPORT_PLATFORMS = [
-  "AtCoder",
-  "CodeForces",
-  "NowCoder",
-  "LuoGu",
-  "LeetCode",
-  "QOJ",
-] as const
+/**
+ * 导出旧契约仍要求 PascalCase 平台名：由平台目录的 legacyName 派生，顺序跟随目录，
+ * 不再手写第二组（后端导出枚举若迁移到 UPPER_SNAKE 需另立契约迁移）。
+ */
+export type ExportPlatform = OjPlatformLegacyName
 
-export type ExportPlatform = (typeof EXPORT_PLATFORMS)[number]
+export const EXPORT_PLATFORMS: readonly ExportPlatform[] = OJ_PLATFORM_CATALOG.map(
+  (item) => item.legacyName,
+)
 
 /** 时间快捷选项：全部历史是默认值（《代码怎么组织》）；自定义由弹窗用 datetime-local 提供 */
 export type ExportTimeRange = "all" | "30d" | "90d" | "1y" | "custom"

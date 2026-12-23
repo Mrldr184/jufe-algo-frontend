@@ -14,7 +14,7 @@ import {
   type PluginAuthorization,
 } from "./api"
 import { boundPlatformCount, isSyncableAuthorization } from "./boundPlatforms"
-import { PLATFORM_META } from "./constants"
+import { OJ_PLATFORM_CATALOG } from "@/shared/oj/catalog"
 import { problemMessage } from "@/shared/api/problem"
 
 /**
@@ -32,12 +32,12 @@ export const useOjAccounts = (authorizations?: Ref<PluginAuthorization[]>) => {
    * `authorizationActive` = 无服务端绑定、但有生效中的插件授权（行内三态的第二态）。
    */
   const rows = computed(() =>
-    PLATFORM_META.map((meta) => {
-      const account = accounts.value.find((item) => item.platform === meta.platform) ?? null
+    OJ_PLATFORM_CATALOG.map((meta) => {
+      const account = accounts.value.find((item) => item.platform === meta.code) ?? null
       const authorizationActive =
         account === null &&
         (authorizations?.value ?? []).some(
-          (item) => item.platform === meta.platform && isSyncableAuthorization(item),
+          (item) => item.platform === meta.code && isSyncableAuthorization(item),
         )
       return { meta, account, authorizationActive }
     }),

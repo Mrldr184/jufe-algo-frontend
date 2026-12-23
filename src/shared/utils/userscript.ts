@@ -11,6 +11,8 @@
  * GM 键覆盖（《数据从哪里来》 部署可迁移），页面不重复一份地址。
  */
 
+import { PLUGIN_PLATFORMS, PLUGIN_SITE_ORIGINS, platformLabelOf } from "@/shared/oj/catalog"
+
 /** 仓库内源码包版本（packages/userscript/package.json） */
 export const USERSCRIPT_SOURCE_VERSION = "0.4.3"
 
@@ -44,9 +46,9 @@ export const fetchUserscriptSource = async (): Promise<string> => {
   return source
 }
 
-/** 支持平台（脚本 @match 白名单） */
-export const USERSCRIPT_PLATFORMS = [
-  { key: "LUOGU", label: "洛谷", hosts: "www.luogu.com.cn / luogu.com.cn" },
-  { key: "QOJ", label: "QOJ", hosts: "qoj.ac" },
-  { key: "ATCODER", label: "AtCoder", hosts: "atcoder.jp" },
-] as const
+/** 支持平台（脚本 @match 白名单）：键/顺序/站点来自共享协议，展示名来自平台目录 */
+export const USERSCRIPT_PLATFORMS = PLUGIN_PLATFORMS.map((key) => ({
+  key,
+  label: platformLabelOf(key),
+  hosts: PLUGIN_SITE_ORIGINS[key].map((origin) => new URL(origin).hostname).join(" / "),
+}))

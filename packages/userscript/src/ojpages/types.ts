@@ -1,4 +1,4 @@
-import type { PluginPlatform, PluginSyncRecord } from "../protocol"
+import type { PluginSyncRecord } from "../protocol"
 
 /** 抓取一页 HTML 的最小响应（便于单测/模拟注入）。 */
 export interface OjPageResponse {
@@ -26,20 +26,6 @@ export class OjPageError extends Error {
     this.name = "OjPageError"
     this.code = code
   }
-}
-
-/** 允许抓取的 OJ origin（精确匹配，不做通配）。 */
-export const OJ_ORIGINS: Readonly<Record<PluginPlatform, readonly string[]>> = {
-  LUOGU: ["https://www.luogu.com.cn", "https://luogu.com.cn"],
-  QOJ: ["https://qoj.ac"],
-  ATCODER: ["https://atcoder.jp"],
-}
-
-/** 单平台页数上限（《数据从哪里来》：洛谷 500、QOJ 200、AtCoder 逻辑页 2000）。 */
-export const OJ_MAX_PAGES: Readonly<Record<PluginPlatform, number>> = {
-  LUOGU: 500,
-  QOJ: 200,
-  ATCODER: 2000,
 }
 
 export function asRecord(value: unknown): Record<string, unknown> | undefined {

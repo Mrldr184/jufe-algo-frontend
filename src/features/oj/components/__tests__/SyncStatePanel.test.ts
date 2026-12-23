@@ -6,10 +6,10 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
 import SyncStatePanel from "../SyncStatePanel.vue"
-import { PLATFORM_META } from "../../constants"
+import { OJ_PLATFORM_CATALOG } from "@/shared/oj/catalog"
 import { SYNC_STATE_FAILED, SYNC_STATE_RUNNING } from "@/test/msw/handlers"
 
-const meta = PLATFORM_META[0]!
+const meta = OJ_PLATFORM_CATALOG[0]!
 
 const mountPanel = (props: Record<string, unknown> = {}) =>
   mount(SyncStatePanel, {

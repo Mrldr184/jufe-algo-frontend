@@ -7,7 +7,7 @@
  * status=ACTIVE、revoked_at 为空、expires_at 非空且晚于当前时间。
  */
 import type { OJAccount, PluginAuthorization } from "./api"
-import { PLATFORM_META } from "./constants"
+import { OJ_PLATFORM_CATALOG } from "@/shared/oj/catalog"
 
 type BoundAccount = Pick<OJAccount, "platform">
 type BoundAuthorization = Pick<
@@ -15,7 +15,7 @@ type BoundAuthorization = Pick<
   "platform" | "status" | "revoked_at" | "expires_at"
 >
 
-const KNOWN_PLATFORMS = new Set<string>(PLATFORM_META.map((meta) => meta.platform))
+const KNOWN_PLATFORMS = new Set<string>(OJ_PLATFORM_CATALOG.map((meta) => meta.code))
 
 /** 一条插件授权现在是否仍可发起同步（后端 Syncable 的前端镜像） */
 export const isSyncableAuthorization = (

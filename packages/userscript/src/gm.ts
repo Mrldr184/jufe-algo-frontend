@@ -9,7 +9,8 @@
 // 设计：所有能力都通过窄接口注入，单测用内存实现，不需要 Tampermonkey。
 // =============================================================================
 
-import type { PluginFetch, PluginPlatform } from "./protocol"
+import { PLUGIN_PLATFORMS, type PluginPlatform } from "../../oj-protocol/src"
+import type { PluginFetch } from "./protocol"
 
 /** 键值存储端口（Tampermonkey 下由 GM_* 实现；测试用内存实现）。 */
 export interface KeyValueStore {
@@ -194,7 +195,7 @@ export function createTokenStore(store: KeyValueStore, apiOrigin: string): Token
     clear: (platform) => store.remove(key(platform)),
     clearAll: () => {
       // 每个平台各自一个键：清理全部时逐个删除，不能漏掉 ATCODER，也不动无关键。
-      for (const platform of ["LUOGU", "QOJ", "ATCODER"] as const) store.remove(key(platform))
+      for (const platform of PLUGIN_PLATFORMS) store.remove(key(platform))
     },
   }
 }
