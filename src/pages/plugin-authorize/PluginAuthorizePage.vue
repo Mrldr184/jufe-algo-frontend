@@ -62,13 +62,39 @@
         </div>
       </section>
 
-      <PluginAuthorizationList
-        :rows="items"
-        :loading="authLoading"
-        :error-text="authError"
-        @reload="loadAuthorizations()"
-        @revoke="revokeAuthorization"
-      />
+      <section class="card" data-testid="plugin-authorizations">
+        <div class="card-h">
+          <div class="card-t">已授权插件</div>
+          <div class="card-s">插件同步需要授权；撤销后插件立即失效。</div>
+        </div>
+        <div class="card-b auth-list-body">
+          <ErrorState
+            v-if="authError"
+            title="授权列表加载失败"
+            :message="authError"
+            @retry="loadAuthorizations()"
+          />
+          <LoadingState
+            v-else-if="authLoading && items.length === 0"
+            title="正在读取授权"
+            subtitle=""
+            :height="72"
+          />
+          <p v-else-if="items.length === 0" class="empty-tip" data-testid="plugin-auth-empty">
+            还没有插件授权。到 {{ PLUGIN_PLATFORM_LIST_TEXT }} 页面点「连接 JUFE
+            Algo」完成授权后，这里会显示已授权的插件。
+          </p>
+          <div v-else class="auth-list">
+            <PluginAuthorizationDetails
+              v-for="item in items"
+              :key="item.id"
+              :authorization="item"
+              class="list-divider auth-row"
+              @revoke="revokeAuthorization"
+            />
+          </div>
+        </div>
+      </section>
     </template>
 
     <ConfirmDialog
@@ -99,7 +125,8 @@
 import { computed, onMounted, onUnmounted, ref } from "vue"
 import { RouterLink, useRoute } from "vue-router"
 import {
-  PluginAuthorizationList,
+  PLUGIN_PLATFORM_LIST_TEXT,
+  PluginAuthorizationDetails,
   PluginAuthorizePanel,
   PluginGrantPanel,
   REVOKE_AUTH_CONFIRM,
@@ -109,6 +136,8 @@ import {
 import { asPluginPlatform } from "@/shared/oj/catalog"
 import AppButton from "@/shared/ui/AppButton.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
+import LoadingState from "@/shared/ui/states/LoadingState.vue"
+import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import { toast } from "@/shared/utils/toast"
 import PageHeader from "@/shared/ui/PageHeader.vue"
@@ -270,6 +299,20 @@ onUnmounted(stopTimers)
 }
 .tips-block {
   padding: 12px 16px;
+}
+.auth-list-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.auth-row {
+  padding: 12px 0;
+}
+.empty-tip {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
 }
 .tips {
   margin: 0;

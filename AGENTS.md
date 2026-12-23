@@ -44,6 +44,7 @@ e2e/                  Playwright：真栈链路 + visual/
 - 会话是 HttpOnly Cookie（`jufe_sid`），不落浏览器存储；写请求带 CSRF。
 - 洛谷语言名只在 `packages/userscript/src/luoguLanguages.ts` 维护，其它层不硬编码语言枚举；增删语言只改目录并重建发布产物。
 - 周期报告只消费后端 `sections`：数字、百分比、上期 / 变化、点评与空态描述都来自响应，前端只格式化与渲染，不重算、不重排。
+- OJ 绑定与同步总览（`/me/oj`）只消费 `GET /api/oj/sync-overview`（`useOjSyncOverview`）：平台顺序、渠道、有效绑定/授权状态、同步摘要、提交数与可用动作全部来自响应；前端不按平台/渠道拼行、不重算授权过期，也没有第二张授权表或按账号的 sync-state 轮询。解绑统一走按平台命令 `DELETE /api/oj/bindings/{platform}`；`/me/oj` 授权弹层与 `/plugin/authorize` 共用 `PluginAuthorizationDetails`、`REVOKE_AUTH_CONFIRM` 与同一份 `effective_status` 展示口径。
 
 ### 3.2 路由与权限
 
@@ -69,7 +70,8 @@ e2e/                  Playwright：真栈链路 + visual/
 - 五态用 `states/`：`EmptyState` `LoadingState` `ErrorState` `NoPermission` `LongText`。
 - 加载态延迟揭示：`LoadingState` 挂载后 300ms 内保持不可见但占位（`useDelayedLoading`，阈值 `LOADING_REVEAL_DELAY_MS`），超过阈值才显示；阈值内完成的请求不出现加载提示。
 - 已有数据时刷新、换筛选或翻页不得把内容整块替换成骨架/加载态，保留旧内容到新数据返回。
-- 平台中文名统一 `shared/utils/platform.ts`，OJ 色点用 `--oj-*`。
+- 平台中文名/品牌色/目录顺序/插件站点统一 `shared/oj/catalog.ts`（协议键与站点边界来自 `packages/oj-protocol`），`shared/utils/platform.ts` 只转出；OJ 色点用 `--oj-*`。
+- `/me/oj` 六平台同一 `OjSyncPlatformRow` 骨架（标题、渠道与绑定状态胶囊、账号/授权摘要、同步摘要、失败与换绑提示、限制说明、操作）；操作严格按总览 `actions` 的顺序渲染，不按平台分支补按钮。纯插件未绑定只给插件绑定引导，过期/撤销/仅历史账号如实标不可用；同步状态/失败/确认文案只在 `features/oj/{statusText,failureText,confirmText,syncOverviewView}.ts` 维护。
 - 用户主页 OJ 外链只走 `features/users/ojLinks.ts`：固定平台 https 模板 + 编码后的用户名，`target="_blank"` + `rel="noopener noreferrer"`；未知平台、空白或控制字符、超长或不符平台格式的 handle 不渲染。团队成员表的「主页」链接按 `user_id` 进 `/users/:id`，标识为空不渲染。
 - 页面视觉不写进 `<style scoped>`，scoped 只写布局。
 - 改页面必须过 3 主题 × 1440/390，无页面级横向滚动。

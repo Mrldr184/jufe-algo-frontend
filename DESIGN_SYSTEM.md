@@ -470,6 +470,13 @@ import AppButton from "@/shared/ui/AppButton.vue"
 - 页眉页码：页脚每页「第 N 页 / 共 M 页」；页眉从第 2 页起「JUFE Algo · 周期报告」，首页不重复。依赖 `@page` margin box 与 `counter()`，Chrome/Edge ≥131 支持；Firefox/Safari 降级为没有自绘页眉页码，正文、分页与点评仍完整。
 - 标题与文件名：导出时 `document.title` 临时改为 `JUFE-Algo_周报_YYYY-MM-DD_YYYY-MM-DD` / `JUFE-Algo_月报_YYYY-MM` 作为默认文件名，`afterprint` 恢复；Ctrl+P 经 `beforeprint` 同样生效，页面卸载清理监听。全空报告照常打印全部段落与各段空态点评。
 
+### 5.6 OJ 绑定与同步（`/me/oj`、`/plugin/authorize`）
+
+- `/me/oj` 只消费 `GET /api/oj/sync-overview`（`useOjSyncOverview` → `toOjSyncRowView`），六平台同一 `OjSyncPlatformRow` 骨架：平台色点与名称、渠道胶囊、绑定状态胶囊、账号/授权摘要、统一同步摘要、失败与换绑提示、限制说明、操作；动作严格按响应 `actions` 顺序渲染，不按平台/渠道挑分支或补按钮。
+- 绑定状态/授权状态只翻译服务端 `binding_state` 与 `effective_status`：过期、撤销、仅历史账号如实标不可用；纯插件行永不出现账号绑定表单；仅 `BIND_ACCOUNT` / `REBIND_ACCOUNT` 打开绑定/换绑弹窗。
+- 状态：无数据首次加载用 `LoadingState`；已有数据刷新保留旧行并标 `aria-busy`；失败用 `ErrorState`（已有数据时保留旧行）；403 用 `NoPermission`；仅最近同步为 QUEUED/RUNNING 时轮询（2s、页面隐藏暂停、每段活跃最多 60 次后停止并提示「立即刷新」）。
+- 解绑统一走 `DELETE /api/oj/bindings/{platform}`，二次确认写明该平台提交数与插件授权立即失效；授权管理弹层与 `/plugin/authorize` 复用 `PluginAuthorizationDetails` / `REVOKE_AUTH_CONFIRM`，`/me/oj` 不渲染第二张授权表。动作按钮用 `AppButton` md（36px），≤640 操作换行到行内容下方。
+
 ## 六、页面结构与写法
 
 - **壳在 `App.vue`**：侧栏 / 抽屉 / 账号菜单 / 主题切换都在壳里；没有顶栏。页面只写内容区自己的内容，页面标题由 `PageHeader` 的面包屑末级承担，路由 `meta` 只保留 `title / requiresRole / public`。

@@ -4,17 +4,19 @@
  * 授权状态只翻译服务端返回的 effective_status（ACTIVE/PENDING/EXPIRED/REVOKED）；
  * 前端不按浏览器时钟推导过期，也不把库内原始 status 当作可用性结论。
  */
-import type { SyncStatus } from "./api"
+import type { OjSyncStatus, PluginAuthorizationEffectiveStatus } from "./api"
 
 /** 五态胶囊色调（对应公共类 .st.ok/.st.wait/.st.none/.st.bad） */
 export type StatusTone = "ok" | "wait" | "none" | "bad"
 
 /** 服务端派生的授权有效状态（PluginAuthorization.effective_status） */
-export type EffectiveAuthorizationStatus = "ACTIVE" | "PENDING" | "EXPIRED" | "REVOKED"
+export type EffectiveAuthorizationStatus = PluginAuthorizationEffectiveStatus
 
 /** 同步状态 → 中文 */
 export const syncStatusText = (status?: string | null): string => {
   switch (status) {
+    case "NEVER":
+      return "尚未同步"
     case "IDLE":
       return "空闲"
     case "QUEUED":
@@ -46,7 +48,7 @@ export const syncStatusTone = (status?: string | null): StatusTone => {
 }
 
 /** 是否需要继续轮询（QUEUED / RUNNING 才算进行中） */
-export const isSyncing = (status?: SyncStatus | string | null): boolean =>
+export const isSyncing = (status?: OjSyncStatus | string | null): boolean =>
   status === "QUEUED" || status === "RUNNING"
 
 /** 同步渠道 → 中文 */
@@ -92,15 +94,13 @@ export const authStatusTone = (status?: string | null): StatusTone => {
   }
 }
 
-/** 授权记录里决定展示状态的两个字段（新契约用 effective_status，旧数据缺失时回退原 status）。 */
+/** 授权记录里决定展示状态的唯一字段（服务端按自己的时钟派生，原 status 不参与）。 */
 export interface AuthorizationStatusFields {
   effective_status?: string | null
-  status?: string | null
 }
 
-/** 取授权展示状态键：只读服务端给出的 effective_status，不在前端重算过期。 */
+/** 取授权展示状态键：只读服务端给出的 effective_status，不在前端重算过期或回退原 status。 */
 export const authorizationStatusKey = (auth: AuthorizationStatusFields): string => {
   const effective = typeof auth.effective_status === "string" ? auth.effective_status.trim() : ""
-  if (effective) return effective
-  return typeof auth.status === "string" ? auth.status.trim() : ""
+  return effective
 }

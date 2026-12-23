@@ -7,83 +7,63 @@
 
     <template v-else>
       <PageHeader :crumbs="crumbs">
-        <AppButton size="sm" :disabled="loading" data-testid="oj-refresh" @click="load">
+        <AppButton
+          size="sm"
+          :disabled="loading || refreshing"
+          data-testid="oj-refresh"
+          @click="refresh()"
+        >
           刷新
         </AppButton>
       </PageHeader>
 
       <ErrorState
-        v-if="errorText && !loading"
+        v-if="errorText"
         title="绑定列表加载失败"
         :message="errorText"
-        @retry="load"
+        @retry="refresh()"
       />
 
-      <div v-else class="card">
+      <section v-if="overview || !errorText" class="card">
         <div class="card-h">
           <div class="card-t">我的绑定</div>
-          <div class="card-s">
-            已绑定 {{ boundCount }} / {{ OJ_PLATFORM_CATALOG.length }} 个平台
+          <div class="card-s">已绑定 {{ boundCount }} / {{ totalCount }} 个平台</div>
+        </div>
+        <div class="card-b">
+          <LoadingState v-if="!overview" title="正在读取绑定" subtitle="" :height="120" />
+          <EmptyState
+            v-else-if="rows.length === 0"
+            title="暂无可显示的 OJ 平台"
+            description="请稍后刷新重试。"
+          />
+          <div v-else class="oj-list" :aria-busy="refreshing ? 'true' : 'false'">
+            <p v-if="noticeText" class="notice meta-text" data-testid="oj-poll-notice">
+              {{ noticeText }}
+            </p>
+            <OjSyncPlatformRow
+              v-for="row in rows"
+              :key="row.platform"
+              :row="row"
+              @action="onAction(row, $event)"
+            />
           </div>
-        </div>
-        <div class="card-b">
-          <!-- 账号表与授权表都就绪后再渲染行内三态，避免纯插件用户在授权未返回前先看到「未绑定」 -->
-          <LoadingState
-            v-if="loading || authLoading"
-            title="正在读取绑定"
-            subtitle=""
-            :height="120"
-          />
-          <OjAccountTable
-            v-else
-            :rows="rows"
-            @bind="openBind"
-            @rebind="openRebind"
-            @unbind="askUnbind"
-            @sync-state="showSyncState"
-            @manage-auth="manageAuthorization"
-          />
-        </div>
-      </div>
-
-      <div id="plugin-authorizations" ref="authSection" data-testid="plugin-authorizations-section">
-        <PluginAuthorizationList
-          :rows="authorizations"
-          :loading="authLoading"
-          :error-text="authError"
-          @reload="loadAuthorizations"
-          @revoke="revokeAuthorization"
-        />
-      </div>
-
-      <section class="card" data-testid="plugin-install-hint">
-        <div class="card-b">
-          <p>
-            {{ PLUGIN_PLATFORM_LIST_TEXT }} 的授权不用在这里发起：打开对应 OJ 页面，点右侧「JUFE
-            同步」小胶囊，再点「连接 JUFE Algo」按引导授权一次即可；授权成功后平台会自动记为已绑定。
-          </p>
-          <p>
-            <RouterLink class="link" to="/userscript" data-testid="plugin-install-link"
-              >还没装插件？看安装说明</RouterLink
-            >
-          </p>
         </div>
       </section>
     </template>
 
     <OjBindDialog
-      :open="bindOpen"
-      :meta="bindMeta"
-      :account="bindAccount"
+      :open="bindTarget !== null"
+      :platform="bindTarget?.platform ?? null"
+      :account="bindTarget?.account ?? null"
       :submit-handler="submitBind"
-      @close="bindOpen = false"
+      @close="bindTarget = null"
       @done="onBindDone"
     />
 
     <ConfirmDialog
-      :open="unbindOpen"
-      title="解绑 OJ 账号"
-      :message="unbindMessage"
+      :open="unbindRow !== null"
+      title="解除 OJ 绑定"
+      :message="unbindRow?.unbindMessage ?? ''"
       confirm-text="确认解绑"
       danger
       :busy="unbinding"
@@ -91,8 +71,23 @@
       @cancel="cancelUnbind"
     />
 
+    <OjSyncDetailDialog
+      :open="detailRow !== null"
+      :row="detailRow"
+      :refreshing="refreshing"
+      @close="detailPlatform = null"
+      @refresh="refresh(true)"
+    />
+
+    <OjAuthorizationDialog
+      :open="authRow !== null"
+      :row="authRow"
+      @close="authPlatform = null"
+      @revoke="askRevoke"
+    />
+
     <ConfirmDialog
-      :open="revokeDialogOpen"
+      :open="pendingRevoke !== null"
       :title="REVOKE_AUTH_CONFIRM.title"
       :message="REVOKE_AUTH_CONFIRM.message"
       :confirm-text="REVOKE_AUTH_CONFIRM.confirmText"
@@ -101,160 +96,124 @@
       @confirm="confirmRevoke"
       @cancel="cancelRevoke"
     />
-
-    <SyncStatePanel
-      :open="syncOpen"
-      :meta="syncMeta"
-      :state="syncState.state.value"
-      :loading="syncState.loading.value"
-      :error-text="syncState.errorText.value"
-      @close="closeSync"
-      @refresh="syncState.refresh"
-    />
   </section>
 </template>
 
 <script setup lang="ts">
 /**
- * OJ 绑定与同步进度（W3e-01/02，P08 /me/oj）。
+ * OJ 绑定与同步总览（/me/oj）：只消费统一总览 composable。
  *
- * - 绑定/换绑/解绑都二次确认；解绑确认里写明该平台将删除的提交条数（取不到就不报数字），
- *   并提示插件授权会立即失效、需要重新授权。
- * - 撤销插件授权与 /plugin/authorize 同一口径：先确认再 DELETE。
- * - 同步进度来自 OJI sync-state 轮询；面板只展示状态、上次成功与失败原因。
- * - 插件授权：在插件内完成（洛谷 / QOJ / AtCoder 页面右侧面板），本页只展示授权列表与撤销，
- *   不再提供「发起授权」入口 —— 从这里发起会把人带到领取码兜底路径。
+ * - 行顺序、渠道、有效绑定、同步摘要与可用动作全部由后端 overview 给出，页面不按平台分支；
+ * - 绑定/换绑只服务服务端渠道；解绑统一按平台命令（含纯插件授权）；撤销授权走共享详情弹层；
+ * - 二次确认与 Toast 由页面负责，授权状态与撤销口径与 /plugin/authorize 共用同一组件/常量。
  */
 import { computed, onMounted, ref } from "vue"
-import { RouterLink } from "vue-router"
+import { useRouter } from "vue-router"
 import {
-  OJ_PLATFORM_CATALOG,
-  OjAccountTable,
+  OjAuthorizationDialog,
   OjBindDialog,
-  PLUGIN_PLATFORM_LIST_TEXT,
-  PluginAuthorizationList,
+  OjSyncDetailDialog,
+  OjSyncPlatformRow,
   REVOKE_AUTH_CONFIRM,
-  SyncStatePanel,
-  getOjPlatform,
-  unbindConfirmMessage,
-  useOjAccounts,
-  usePluginAuthorizations,
-  useSyncState,
-  type OJAccount,
-  type OjPlatformPresentation,
+  useOjSyncOverview,
+  type OjSyncAccount,
+  type OjSyncAction,
+  type OjSyncRowView,
+  type Platform,
 } from "@/features/oj"
-import { fetchUserPlatformStats } from "@/features/stats"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
+import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
-import { toast } from "@/shared/utils/toast"
 import PageHeader from "@/shared/ui/PageHeader.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { toast } from "@/shared/utils/toast"
 
 const crumbs = [{ label: "OJ 绑定与同步" }]
+const router = useRouter()
 
 const {
-  items: authorizations,
-  loading: authLoading,
-  errorText: authError,
-  load: loadAuthorizations,
-  revoke,
-} = usePluginAuthorizations()
-// 「已绑定 N / 6」是联合结论：服务端绑定 ∪ 生效中的插件授权（《用户与登录》）。
-const { rows, boundCount, loading, errorText, forbidden, load, bind, rebind, unbind } =
-  useOjAccounts(authorizations)
-const syncState = useSyncState()
+  overview,
+  rows,
+  boundCount,
+  totalCount,
+  loading,
+  refreshing,
+  errorText,
+  forbidden,
+  noticeText,
+  refresh,
+  bindAccount,
+  rebindAccount,
+  unbindPlatform,
+  revokeAuthorization,
+} = useOjSyncOverview()
 
-/** 「管理授权」从绑定行跳到这里：滚动到下方插件授权卡 */
-const authSection = ref<HTMLElement | null>(null)
-const manageAuthorization = (): void => {
-  authSection.value?.scrollIntoView({ behavior: "smooth", block: "start" })
-}
-
-const bindOpen = ref(false)
-const bindMeta = ref<OjPlatformPresentation | null>(null)
-const bindAccount = ref<OJAccount | null>(null)
-const syncOpen = ref(false)
-const syncMeta = ref<OjPlatformPresentation | null>(null)
-const unbindOpen = ref(false)
-const pendingUnbind = ref<OJAccount | null>(null)
+const bindTarget = ref<{ platform: Platform; account: OjSyncAccount | null } | null>(null)
+const detailPlatform = ref<Platform | null>(null)
+const authPlatform = ref<Platform | null>(null)
+const pendingUnbindPlatform = ref<Platform | null>(null)
+const pendingRevoke = ref<{ id: string; platform: Platform } | null>(null)
 const unbinding = ref(false)
-
-const auth = useAuthStore()
-
-/**
- * 分平台提交条数：解绑确认里的 N 来自 /api/users/{id}/statistics/platforms。
- * 请求失败或该平台没有数字时保持缺省，文案退化为「全部提交记录」，不拿 0 冒充。
- */
-const platformSubmits = ref<Record<string, number | null>>({})
-
-const loadUnbindCounts = async (): Promise<void> => {
-  const userId = auth.user?.id
-  if (!userId) return
-  const result = await fetchUserPlatformStats(userId)
-  if (result.problem || !result.data) return
-  const next: Record<string, number | null> = {}
-  for (const item of result.data.items) next[item.platform] = item.submits ?? null
-  platformSubmits.value = next
-}
-
-const unbindMessage = computed(() => {
-  const account = pendingUnbind.value
-  if (!account) return ""
-  return unbindConfirmMessage({
-    platform: account.platform,
-    username: account.username,
-    submits: platformSubmits.value[account.platform] ?? null,
-  })
-})
-
-const pendingRevoke = ref<string | null>(null)
 const revoking = ref(false)
-const revokeDialogOpen = computed(() => pendingRevoke.value !== null)
 
-const openBind = (meta: OjPlatformPresentation): void => {
-  bindMeta.value = meta
-  bindAccount.value = null
-  bindOpen.value = true
-}
+const rowOf = (platform: Platform | null): OjSyncRowView | null =>
+  platform ? (rows.value.find((row) => row.platform === platform) ?? null) : null
 
-const openRebind = (meta: OjPlatformPresentation, account: OJAccount): void => {
-  bindMeta.value = meta
-  bindAccount.value = account
-  bindOpen.value = true
-}
+const detailRow = computed(() => rowOf(detailPlatform.value))
+const authRow = computed(() => rowOf(authPlatform.value))
+const unbindRow = computed(() => rowOf(pendingUnbindPlatform.value))
 
-/** 弹窗与页面共用同一份状态：这里注入真正的请求 */
 const submitBind = async (username: string): Promise<string> => {
-  if (!bindMeta.value) return "平台选择异常"
-  if (bindAccount.value) return rebind(bindAccount.value.id, username)
-  return bind(bindMeta.value.code, username)
+  const target = bindTarget.value
+  if (!target) return "平台选择异常"
+  if (target.account) return rebindAccount(target.account.id, username)
+  return bindAccount(target.platform, username)
 }
 
 const onBindDone = (): void => {
-  bindOpen.value = false
+  bindTarget.value = null
   toast.success("已保存绑定")
 }
 
-const askUnbind = (account: OJAccount): void => {
-  pendingUnbind.value = account
-  unbindOpen.value = true
+const onAction = (row: OjSyncRowView, action: OjSyncAction): void => {
+  switch (action) {
+    case "VIEW_SYNC":
+      detailPlatform.value = row.platform
+      return
+    case "MANAGE_AUTHORIZATION":
+      authPlatform.value = row.platform
+      return
+    case "BIND_ACCOUNT":
+      bindTarget.value = { platform: row.platform, account: null }
+      return
+    case "REBIND_ACCOUNT":
+      if (row.raw.account) {
+        bindTarget.value = { platform: row.platform, account: row.raw.account }
+      }
+      return
+    case "UNBIND":
+      pendingUnbindPlatform.value = row.platform
+      return
+    case "PLUGIN_GUIDE":
+      void router.push("/userscript")
+      return
+  }
 }
 
 const cancelUnbind = (): void => {
-  unbindOpen.value = false
-  pendingUnbind.value = null
+  if (!unbinding.value) pendingUnbindPlatform.value = null
 }
 
 const confirmUnbind = async (): Promise<void> => {
-  if (!pendingUnbind.value) return
+  const row = unbindRow.value
+  if (!row || unbinding.value) return
+  const platform = row.platform
   unbinding.value = true
-  const message = await unbind(pendingUnbind.value.id)
+  const message = await unbindPlatform(platform)
   unbinding.value = false
-  unbindOpen.value = false
-  pendingUnbind.value = null
+  pendingUnbindPlatform.value = null
   if (message) {
     toast.error(message)
     return
@@ -262,29 +221,21 @@ const confirmUnbind = async (): Promise<void> => {
   toast.success("已解绑")
 }
 
-const showSyncState = async (account: OJAccount): Promise<void> => {
-  syncMeta.value = getOjPlatform(account.platform)
-  syncOpen.value = true
-  await syncState.start(account.id)
-}
-
-const closeSync = (): void => {
-  syncState.stop()
-  syncOpen.value = false
-}
-
-const revokeAuthorization = (authorizationId: string): void => {
-  pendingRevoke.value = authorizationId
+const askRevoke = (authorizationId: string): void => {
+  const row = authRow.value
+  if (!row) return
+  pendingRevoke.value = { id: authorizationId, platform: row.platform }
 }
 
 const cancelRevoke = (): void => {
-  pendingRevoke.value = null
+  if (!revoking.value) pendingRevoke.value = null
 }
 
 const confirmRevoke = async (): Promise<void> => {
-  if (!pendingRevoke.value) return
+  const target = pendingRevoke.value
+  if (!target || revoking.value) return
   revoking.value = true
-  const message = await revoke(pendingRevoke.value)
+  const message = await revokeAuthorization(target.id)
   revoking.value = false
   pendingRevoke.value = null
   if (message) {
@@ -292,39 +243,21 @@ const confirmRevoke = async (): Promise<void> => {
     return
   }
   toast.success("已撤销该授权")
+  if (authPlatform.value === target.platform) authPlatform.value = null
 }
 
-onMounted(async () => {
-  await Promise.all([load(), loadAuthorizations(), loadUnbindCounts()])
+onMounted(() => {
+  void refresh()
 })
 </script>
 
 <style scoped>
-.page {
+.oj-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-width: 960px;
+  min-width: 0;
 }
-.card {
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--card);
-}
-.card-h {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--line);
-}
-.card-t {
-  font-size: 14px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-}
-.card-s {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.card-b {
-  padding: 4px 16px;
+.notice {
+  margin: 12px 0 0;
 }
 </style>

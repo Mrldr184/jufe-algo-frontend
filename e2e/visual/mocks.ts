@@ -15,6 +15,7 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 import { THEME_STORAGE_KEY } from "../../src/shared/utils/theme"
 import { PERIOD_REPORT_VISUAL } from "./reportMocks"
+import { OJ_OVERVIEW_DEFAULT } from "./ojOverviewFixtures"
 
 /* ------------------------------------------------------------------ *
  * 主题 / 路由清单
@@ -116,7 +117,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "me-oj",
     path: "/me/oj",
     session: "student",
-    note: "6 平台绑定行 + 插件授权表",
+    note: "6 平台统一同步行（渠道/绑定状态/同步摘要/后端动作）；多状态矩阵见 me-oj-states.spec.ts",
     landmark: byTestId("oj-refresh"),
   },
   {
@@ -1097,6 +1098,7 @@ const pluginAuthorizations = {
       id: "0192f0c4-0000-7600-8000-000000000001",
       platform: "LUOGU",
       status: "ACTIVE",
+      effective_status: "ACTIVE",
       scope: "sync:submit sync:profile",
       created_at: "2026-11-01T00:00:00Z",
       expires_at: "2027-03-01T00:00:00Z",
@@ -1110,6 +1112,7 @@ const pluginAuthorizations = {
       id: "0192f0c4-0000-7600-8000-000000000002",
       platform: "QOJ",
       status: "PENDING",
+      effective_status: "PENDING",
       scope: "sync:submit",
       created_at: TS.lastSync,
       expires_at: "2026-12-09T02:10:00Z",
@@ -1123,6 +1126,7 @@ const pluginAuthorizations = {
       id: "0192f0c4-0000-7600-8000-000000000003",
       platform: "LUOGU",
       status: "REVOKED",
+      effective_status: "REVOKED",
       scope: "sync:submit",
       created_at: "2026-10-01T00:00:00Z",
       expires_at: null,
@@ -1666,6 +1670,8 @@ const unknownFallback = (method: string, path: string): PageEnvelope => {
 export interface ApiMockOptions {
   /** 覆盖 /api/admin/period-reports 响应（PDF 用例切月/周/全空 fixture；默认月报全量） */
   periodReport?: unknown
+  /** 覆盖 /api/oj/sync-overview 响应（/me/oj 多状态矩阵按场景注入） */
+  ojOverview?: unknown
 }
 
 export async function installApiMocks(
@@ -1674,6 +1680,7 @@ export async function installApiMocks(
   options: ApiMockOptions = {},
 ): Promise<void> {
   const periodReport = options.periodReport ?? PERIOD_REPORT_VISUAL
+  const ojOverview = options.ojOverview ?? OJ_OVERVIEW_DEFAULT
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
     async (route) => {
@@ -1790,6 +1797,9 @@ export async function installApiMocks(
           return sendJson(200, ojAccounts.items[0])
         }
         if (matches(path, /^\/api\/oj-accounts\/[^/]+$/) && method === "DELETE") {
+          return sendNoContent()
+        }
+        if (matches(path, /^\/api\/oj\/bindings\/[^/]+$/) && method === "DELETE") {
           return sendNoContent()
         }
 
@@ -1931,6 +1941,10 @@ export async function installApiMocks(
         return sendJson(200, ojAccounts)
       }
 
+      if (path === "/api/oj/sync-overview") {
+        return sendJson(200, ojOverview)
+      }
+
       if (matches(path, /^\/api\/oj-accounts\/[^/]+\/sync-state$/)) {
         return sendJson(200, syncState)
       }
@@ -2050,6 +2064,7 @@ export async function openVisualRoute(
   page: Page,
   route: VisualRoute,
   theme: VisualTheme,
+  options: ApiMockOptions = {},
 ): Promise<void> {
   await page.clock.setFixedTime(new Date(FIXED_NOW_ISO))
   await page.addInitScript(
@@ -2058,7 +2073,7 @@ export async function openVisualRoute(
     },
     { key: THEME_STORAGE_KEY, value: theme },
   )
-  await installApiMocks(page, route.session)
+  await installApiMocks(page, route.session, options)
   await page.goto(route.path)
   await page.waitForLoadState("networkidle")
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme)

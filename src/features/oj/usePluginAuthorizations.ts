@@ -8,7 +8,7 @@
  *   targetOrigin 必须是 pluginBridge 的 opener 白名单，用本站 origin 会被浏览器静默丢弃（I-172）；
  * - 从插件弹窗进入时（opener 存在）以「等待插件确认」为主路径；拿不到 opener/超时才走手动兜底。
  */
-import { computed, ref } from "vue"
+import { ref } from "vue"
 import {
   createPluginAuthorization,
   revokePluginAuthorization,
@@ -85,9 +85,6 @@ export const usePluginAuthorizations = () => {
   const grantError = ref("")
   /** 非致命提示（例如 opener 被浏览器拦截导致插件收不到 verifier） */
   const grantWarning = ref("")
-
-  const activeItems = computed(() => items.value.filter((item) => item.status === "ACTIVE"))
-  const pendingItems = computed(() => items.value.filter((item) => item.status === "PENDING"))
 
   const load = async (silent = false): Promise<void> => {
     if (!silent) loading.value = true
@@ -167,13 +164,13 @@ export const usePluginAuthorizations = () => {
   /** 领取状态（列表里对应条目是否已 ACTIVE），用于轮询停条件 */
   const isClaimed = (authorizationId?: string | null): boolean => {
     if (!authorizationId) return false
-    return items.value.some((item) => item.id === authorizationId && item.status === "ACTIVE")
+    return items.value.some(
+      (item) => item.id === authorizationId && item.effective_status === "ACTIVE",
+    )
   }
 
   return {
     items,
-    activeItems,
-    pendingItems,
     loading,
     errorText,
     forbidden,

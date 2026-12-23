@@ -18,9 +18,6 @@
         <em v-if="fieldError" class="err">{{ fieldError }}</em>
       </label>
 
-      <p v-if="meta && isPluginPlatform(meta.code)" class="warn" data-testid="plugin-hint">
-        该平台只能通过浏览器插件同步：绑定后请在插件里完成授权与同步。
-      </p>
       <p v-if="isRebind" class="warn">{{ rebindHint }}</p>
     </div>
     <template #footer>
@@ -63,19 +60,22 @@ import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import { checkOjUsername, isSameOjHandle } from "../bindingInput"
 import { rebindConfirmMessage } from "../confirmText"
-import { isPluginPlatform, type OjPlatformPresentation } from "@/shared/oj/catalog"
-import type { OJAccount } from "../api"
+import { getOjPlatform } from "@/shared/oj/catalog"
+import type { OjSyncAccount, Platform } from "../api"
 
 const props = defineProps<{
   open: boolean
-  meta: OjPlatformPresentation | null
+  /** 目标平台（BIND_ACCOUNT / REBIND_ACCOUNT 动作都只来自服务端渠道）。 */
+  platform: Platform | null
   /** 换绑时传入目标绑定；绑定为 null */
-  account: OJAccount | null
+  account: OjSyncAccount | null
   /** 提交回调：返回错误文案（空串=成功） */
   submitHandler: (username: string) => Promise<string>
 }>()
 
 const emit = defineEmits<{ close: []; done: [] }>()
+
+const meta = computed(() => getOjPlatform(props.platform))
 
 const username = ref("")
 const submitting = ref(false)
@@ -90,7 +90,8 @@ const isRebind = computed(() => props.account !== null)
 const willPurge = computed(
   () =>
     props.account !== null &&
-    !isSameOjHandle(props.account.platform, props.account.username, username.value),
+    props.platform !== null &&
+    !isSameOjHandle(props.platform, props.account.username, username.value),
 )
 
 const rebindHint = computed(() =>
@@ -100,9 +101,9 @@ const rebindHint = computed(() =>
 )
 
 const confirmMessage = computed(() =>
-  props.account && pendingUsername.value
+  props.account && props.platform && pendingUsername.value
     ? rebindConfirmMessage({
-        platform: props.account.platform,
+        platform: props.platform,
         currentHandle: props.account.username,
         nextHandle: pendingUsername.value,
       })
@@ -112,7 +113,7 @@ const title = computed(() => (isRebind.value ? "换绑 OJ 账号" : "绑定 OJ �
 const confirmText = computed(() => (isRebind.value ? "确认换绑" : "确认绑定"))
 
 watch(
-  () => [props.open, props.account?.id, props.meta?.code] as const,
+  () => [props.open, props.account?.id, props.platform] as const,
   ([open]) => {
     if (!open) return
     username.value = props.account?.username ?? ""
@@ -135,7 +136,11 @@ const submit = async (): Promise<void> => {
   fieldError.value = check.error
   if (!check.ok) return
   const account = props.account
-  if (account && !isSameOjHandle(account.platform, account.username, username.value)) {
+  if (
+    account &&
+    props.platform &&
+    !isSameOjHandle(props.platform, account.username, username.value)
+  ) {
     pendingUsername.value = username.value
     confirmOpen.value = true
     return

@@ -1,0 +1,290 @@
+/**
+ * 统一总览 → 行视图：只翻译后端事实，不重算过期/绑定，不按平台补按钮。
+ */
+import { describe, expect, it } from "vitest"
+import {
+  authorizationSummaryLine,
+  bindingStatePresentation,
+  toOjSyncRowView,
+} from "../syncOverviewView"
+import type {
+  OjBindingState,
+  OjSyncPlatform,
+  OjSyncStatus,
+  OjSyncSummary,
+  PluginAuthorization,
+} from "../api"
+const baseSync = (over: Partial<OjSyncSummary> = {}): OjSyncSummary => ({
+  status: "NEVER",
+  last_success_at: null,
+  last_attempt_at: null,
+  last_finished_at: null,
+  pending_full_sync: false,
+  needs_rebind: false,
+  ...over,
+})
+const auth = (over: Partial<PluginAuthorization> = {}): PluginAuthorization => ({
+  id: "01930000-0000-7000-8000-000000000601",
+  platform: "ATCODER",
+  status: "ACTIVE",
+  effective_status: "ACTIVE",
+  scope: "oj.sync",
+  created_at: "2026-12-05T02:00:00Z",
+  expires_at: "2099-12-05T02:00:00Z",
+  last_used_at: null,
+  revoked_at: null,
+  client_kind: "userscript",
+  client_version: "0.1.5",
+  risk_version: null,
+  ...over,
+})
+const item = (over: Partial<OjSyncPlatform> = {}): OjSyncPlatform => ({
+  platform: "CODEFORCES",
+  channel: "SERVER",
+  bound: false,
+  binding_state: "UNBOUND",
+  account: null,
+  authorization: null,
+  sync: baseSync(),
+  failure_code: null,
+  failure_message: null,
+  submission_count: 0,
+  actions: ["BIND_ACCOUNT"],
+  ...over,
+})
+const account = {
+  id: "01930000-0000-7000-8000-000000000501",
+  username: "tourist",
+  bound_at: "2026-12-01T02:00:00Z",
+}
+describe("绑定状态胶囊", () => {
+  it("六种 binding_state 各有诚实文案与色调", () => {
+    const states: Array<[OjBindingState, string, string]> = [
+      ["BOUND", "已绑定", "ok"],
+      ["UNBOUND", "未绑定", "none"],
+      ["AUTH_PENDING", "待完成授权", "wait"],
+      ["AUTH_EXPIRED", "授权已过期", "bad"],
+      ["AUTH_REVOKED", "授权已撤销", "bad"],
+      ["LEGACY_ACCOUNT", "历史账号（不可用）", "none"],
+    ]
+    for (const [state, text, tone] of states) {
+      expect(bindingStatePresentation(state)).toEqual({ text, tone })
+    }
+  })
+})
+describe("动作模型：完全按后端 actions 顺序映射", () => {
+  it("服务端行：同步状态 / 换绑 / 解绑的顺序、外观、标识不变", () => {
+    const view = toOjSyncRowView(
+      item({
+        bound: true,
+        binding_state: "BOUND",
+        account,
+        actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
+      }),
+    )
+    expect(view.actions.map((action) => action.id)).toEqual([
+      "VIEW_SYNC",
+      "REBIND_ACCOUNT",
+      "UNBIND",
+    ])
+    expect(view.actions.map((action) => action.label)).toEqual(["同步状态", "换绑", "解绑"])
+    expect(view.actions.map((action) => action.testId)).toEqual([
+      "oj-sync-state",
+      "oj-rebind",
+      "oj-unbind",
+    ])
+    expect(view.actions[2]).toMatchObject({ variant: "ghost", danger: true })
+    expect(view.actions[0]).toMatchObject({ variant: "ghost", danger: false })
+  })
+  it("插件行：管理授权 / 如何绑定 / 解绑；空数组不补按钮", () => {
+    const view = toOjSyncRowView(
+      item({
+        platform: "ATCODER",
+        channel: "PLUGIN",
+        binding_state: "AUTH_EXPIRED",
+        authorization: auth({ effective_status: "EXPIRED", status: "ACTIVE" }),
+        actions: ["PLUGIN_GUIDE", "MANAGE_AUTHORIZATION", "UNBIND"],
+      }),
+    )
+    expect(view.actions.map((action) => action.id)).toEqual([
+      "PLUGIN_GUIDE",
+      "MANAGE_AUTHORIZATION",
+      "UNBIND",
+    ])
+    expect(view.actions[0]).toMatchObject({ label: "如何绑定", testId: "oj-plugin-guide" })
+    expect(view.actions[1]).toMatchObject({ label: "管理授权", testId: "oj-manage-auth" })
+    expect(toOjSyncRowView(item({ actions: [] })).actions).toEqual([])
+  })
+})
+describe("账号 / 授权 / 同步摘要", () => {
+  it("服务端账号展示用户名；插件历史账号注明不可同步", () => {
+    const server = toOjSyncRowView(item({ bound: true, binding_state: "BOUND", account }))
+    expect(server.accountLabel).toBe("tourist")
+    expect(server.accountNote).toBe("")
+    const legacy = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        binding_state: "LEGACY_ACCOUNT",
+        account,
+        actions: ["PLUGIN_GUIDE", "UNBIND"],
+      }),
+    )
+    expect(legacy.accountLabel).toBe("tourist")
+    expect(legacy.accountNote).toBe("历史账号，不可用于同步")
+  })
+  it("授权行只读 effective_status：原 status=ACTIVE 但已过期时显示已过期", () => {
+    const expired = toOjSyncRowView(
+      item({
+        platform: "ATCODER",
+        channel: "PLUGIN",
+        binding_state: "AUTH_EXPIRED",
+        authorization: auth({
+          status: "ACTIVE",
+          effective_status: "EXPIRED",
+          expires_at: "2026-12-01T00:00:00Z",
+        }),
+        actions: ["MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
+      }),
+    )
+    expect(expired.authorizationLine).toContain("已过期")
+    expect(expired.authorizationLine).toContain("有效期至 12-01 08:00")
+    expect(expired.authorizationLine).not.toContain("已生效")
+    const active = authorizationSummaryLine(auth({ last_used_at: "2026-12-08T01:00:00Z" }))
+    expect(active).toBe("已生效 · 有效期至 12-05 10:00 · 上次使用 12-08 09:00")
+    const revoked = authorizationSummaryLine(
+      auth({
+        effective_status: "REVOKED",
+        revoked_at: "2026-12-02T02:00:00Z",
+        expires_at: null,
+      }),
+    )
+    expect(revoked).toBe("已撤销 · 撤销于 12-02 10:00")
+  })
+  it("同步摘要覆盖 NEVER/QUEUED/RUNNING/SUCCEEDED/FAILED", () => {
+    const lines = (["NEVER", "QUEUED", "RUNNING", "SUCCEEDED", "FAILED"] as OjSyncStatus[]).map(
+      (status) =>
+        toOjSyncRowView(
+          item({
+            sync: baseSync({
+              status,
+              last_success_at: "2026-12-08T02:00:00Z",
+            }),
+          }),
+        ).syncLine,
+    )
+    expect(lines).toEqual(["尚未同步", "排队中", "同步中", "上次同步 12-08 10:00", "上次同步失败"])
+    expect(toOjSyncRowView(item({ sync: baseSync({ status: "SUCCEEDED" }) })).syncLine).toBe(
+      "同步成功",
+    )
+  })
+  it("失败人话只在 FAILED 时出现：已知码优先、未知码带码、可缺 code", () => {
+    const known = toOjSyncRowView(
+      item({
+        sync: baseSync({ status: "FAILED" }),
+        failure_code: "FETCH_RATE_LIMITED",
+        failure_message: "平台限流",
+      }),
+    )
+    expect(known.failureText).toContain("限流")
+    expect(known.failureCode).toBe("FETCH_RATE_LIMITED")
+    const unknown = toOjSyncRowView(
+      item({
+        sync: baseSync({ status: "FAILED" }),
+        failure_code: "FETCH_NEW",
+        failure_message: "平台返回了一条新错误，已保留旧数据。",
+      }),
+    )
+    expect(unknown.failureText).toBe("平台返回了一条新错误，已保留旧数据。")
+    expect(unknown.failureCode).toBe("FETCH_NEW")
+    const messageOnly = toOjSyncRowView(
+      item({
+        sync: baseSync({ status: "FAILED" }),
+        failure_message: "平台返回人机验证，已停止自动重试。",
+      }),
+    )
+    expect(messageOnly.failureText).toContain("人机验证")
+    expect(messageOnly.failureText).not.toContain("自动重试")
+    expect(messageOnly.failureCode).toBe("")
+    const noReason = toOjSyncRowView(item({ sync: baseSync({ status: "FAILED" }) }))
+    expect(noReason.failureText).toBe("同步失败，请稍后重试。")
+    expect(
+      toOjSyncRowView(item({ sync: baseSync({ status: "SUCCEEDED" }), failure_code: "OLD_CODE" }))
+        .failureText,
+    ).toBe("")
+  })
+  it("needs_rebind 单独提示；pending_full_sync 只在服务端行标记", () => {
+    const view = toOjSyncRowView(
+      item({
+        bound: true,
+        binding_state: "BOUND",
+        account,
+        sync: baseSync({ status: "FAILED", needs_rebind: true, pending_full_sync: true }),
+        failure_code: "FETCH_HANDLE_NOT_FOUND",
+        actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
+      }),
+    )
+    expect(view.needsRebindHint).toContain("换绑")
+    expect(view.failureText).toContain("不存在或已改名")
+    expect(view.pendingFullSync).toBe(true)
+    expect(
+      toOjSyncRowView(
+        item({
+          platform: "LUOGU",
+          channel: "PLUGIN",
+          sync: baseSync({ pending_full_sync: true }),
+        }),
+      ).pendingFullSync,
+    ).toBe(false)
+  })
+  it("解绑确认文案按渠道/账号/提交数生成：纯插件无用户名用平台名收尾", () => {
+    const server = toOjSyncRowView(
+      item({
+        bound: true,
+        binding_state: "BOUND",
+        account,
+        submission_count: 12,
+        actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
+      }),
+    )
+    expect(server.unbindMessage).toContain("12 条提交记录")
+    expect(server.unbindMessage).toContain("确定解绑 tourist 吗？")
+    expect(server.unbindMessage).not.toContain("插件授权")
+    const plugin = toOjSyncRowView(
+      item({
+        platform: "ATCODER",
+        channel: "PLUGIN",
+        bound: true,
+        binding_state: "BOUND",
+        authorization: auth(),
+        submission_count: 0,
+        actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
+      }),
+    )
+    expect(plugin.unbindMessage).toContain("全部提交记录")
+    expect(plugin.unbindMessage).toContain("插件授权也会立即失效")
+    expect(plugin.unbindMessage).toContain("确定解绑 AtCoder 吗？")
+    const legacy = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        binding_state: "LEGACY_ACCOUNT",
+        account,
+        submission_count: 7,
+        actions: ["PLUGIN_GUIDE", "UNBIND"],
+      }),
+    )
+    expect(legacy.unbindMessage).toContain("7 条提交记录")
+    expect(legacy.unbindMessage).toContain("插件授权也会立即失效")
+    expect(legacy.unbindMessage).toContain("确定解绑 tourist 吗？")
+  })
+  it("行视图保留平台展示目录与原始事实", () => {
+    const raw = item({ platform: "LEETCODE", channel: "SERVER", actions: ["BIND_ACCOUNT"] })
+    const view = toOjSyncRowView(raw)
+    expect(view.label).toBe("力扣")
+    expect(view.description).toContain("leetcode.cn")
+    expect(view.colorVar).toBe("var(--oj-leetcode)")
+    expect(view.channelLabel).toBe("服务端抓取")
+    expect(view.raw).toBe(raw)
+  })
+})

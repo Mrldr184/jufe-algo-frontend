@@ -14,6 +14,7 @@ import {
 
 describe("同步状态与渠道文案", () => {
   it("同步状态沿用五态口径；未知值原样返回，空值给「未知」", () => {
+    expect(syncStatusText("NEVER")).toBe("尚未同步")
     expect(syncStatusText("IDLE")).toBe("空闲")
     expect(syncStatusText("QUEUED")).toBe("排队中")
     expect(syncStatusText("RUNNING")).toBe("同步中")
@@ -64,7 +65,7 @@ describe("插件授权状态（effective_status）", () => {
     expect(authStatusTone("")).toBe("none")
   })
 
-  it("authorizationStatusKey 优先服务端 effective_status：原始 status=ACTIVE 但已过期不能显示为已生效", () => {
+  it("authorizationStatusKey 只读服务端 effective_status：原始 status 不参与判断", () => {
     expect(authorizationStatusKey({ effective_status: "EXPIRED", status: "ACTIVE" })).toBe(
       "EXPIRED",
     )
@@ -72,9 +73,8 @@ describe("插件授权状态（effective_status）", () => {
       "REVOKED",
     )
     expect(authorizationStatusKey({ effective_status: "ACTIVE", status: "ACTIVE" })).toBe("ACTIVE")
-    // 旧响应没有 effective_status 时才回退原始 status
-    expect(authorizationStatusKey({ status: "PENDING" })).toBe("PENDING")
-    expect(authorizationStatusKey({ effective_status: "", status: "ACTIVE" })).toBe("ACTIVE")
+    // 缺 effective_status 不回退原始 status：不能凭库内原值把不可用授权判成可用
+    expect(authorizationStatusKey({ effective_status: "" })).toBe("")
     expect(authorizationStatusKey({})).toBe("")
   })
 })

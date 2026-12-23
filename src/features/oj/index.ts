@@ -1,18 +1,30 @@
 /**
  * features/oj 公共出口（pages 只允许 import 本文件）。
- * 域边界：OJ 绑定（OJI）+ 插件授权（OJI）；统计展示在 features/stats。
+ * 域边界：OJ 绑定与同步总览（OJI）+ 插件授权（OJI）；统计展示在 features/stats。
  */
-export { default as OjAccountTable } from "./components/OjAccountTable.vue"
 export { default as OjBindDialog } from "./components/OjBindDialog.vue"
-export { default as SyncStatePanel } from "./components/SyncStatePanel.vue"
+export { default as OjSyncPlatformRow } from "./components/OjSyncPlatformRow.vue"
+export { default as OjSyncDetailDialog } from "./components/OjSyncDetailDialog.vue"
+export { default as OjAuthorizationDialog } from "./components/OjAuthorizationDialog.vue"
+export { default as PluginAuthorizationDetails } from "./components/PluginAuthorizationDetails.vue"
 export { default as SyncJobsTable } from "./components/SyncJobsTable.vue"
 export { default as SyncJobDetailPanel } from "./components/SyncJobDetailPanel.vue"
-export { default as PluginAuthorizationList } from "./components/PluginAuthorizationList.vue"
 export { default as PluginGrantPanel } from "./components/PluginGrantPanel.vue"
 export { default as PluginAuthorizePanel } from "./components/PluginAuthorizePanel.vue"
-export { useOjAccounts } from "./useOjAccounts"
-export { boundPlatformCount, isSyncableAuthorization } from "./boundPlatforms"
-export { useSyncState } from "./useSyncState"
+export {
+  useOjSyncOverview,
+  POLL_LIMIT_NOTICE,
+  type OjSyncPollingOptions,
+} from "./useOjSyncOverview"
+export {
+  toOjSyncRowView,
+  bindingStatePresentation,
+  syncSummaryLine,
+  authorizationSummaryLine,
+  authorizationExpiryText,
+  type OjSyncActionView,
+  type OjSyncRowView,
+} from "./syncOverviewView"
 export {
   useSyncJobs,
   isTerminalStatus,
@@ -64,25 +76,27 @@ export {
   type UnbindConfirmInput,
 } from "./confirmText"
 export {
-  listOjAccounts,
+  getOjSyncOverview,
   createOjAccount,
   updateOjAccount,
-  deleteOjAccount,
-  getOjAccountSyncState,
+  deleteOjPlatformBinding,
   listPluginAuthorizations,
   createPluginAuthorization,
   revokePluginAuthorization,
   listSyncJobs,
   getSyncJob,
   createSyncJob,
-  type OJAccount,
-  type OJAccountList,
-  type SyncState,
-  type SyncStatus,
-  type SyncMode,
+  type OjSyncOverview,
+  type OjSyncPlatform,
+  type OjSyncAction,
+  type OjBindingState,
+  type OjSyncStatus,
+  type OjSyncSummary,
+  type OjSyncAccount,
   type Platform,
   type PluginAuthorization,
   type PluginAuthorizationGrant,
+  type PluginAuthorizationEffectiveStatus,
   type PluginPlatform,
   type SyncJob,
   type SyncJobsPage,
