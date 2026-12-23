@@ -4,13 +4,13 @@
 
 ## 版本与最低支持
 
-| 项                           | 值                                                                                                         | 说明                                                                                                        |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 当前脚本版本                 | `0.4.3`（`package.json` 的 `version`，单一配置源）                                                         | banner 的 `@version` 与 `client_version` 同源                                                               |
-| 插件协议版本                 | `1`（`X-Plugin-Protocol-Version`）                                                                         | 服务端版本闸门不匹配时返回 426/兼容                                                                         |
-| **最低支持的脚本版本**       | **`0.2.0`**                                                                                                | 更低版本只对接旧 GET 端点，**新协议下无法授权**；升级提示由 426 与面板文案兜底                              |
-| 支持的平台                   | 洛谷（`www.luogu.com.cn` / `luogu.com.cn`）、QOJ（`qoj.ac`）、AtCoder（`atcoder.jp`）                      | `@match`、`@connect` 与 `src/ojpages.ts` 的 `OJ_ORIGINS` 白名单一致；平台枚举为 `LUOGU` / `QOJ` / `ATCODER` |
-| 每次同步硬上限（服务端下发） | 洛谷 500 页 / 10000 条、每页 ≤20；QOJ 200 页 / 20000 条、每页 ≤100；AtCoder 2000 页 / 200000 条、每页 ≤100 | 超出上限直接报错，不静默截断                                                                                |
+| 项                           | 值                                                                                                         | 说明                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 当前脚本版本                 | `0.4.3`（`package.json` 的 `version`，单一配置源）                                                         | banner 的 `@version` 与 `client_version` 同源                                                  |
+| 插件协议版本                 | `1`（`X-Plugin-Protocol-Version`）                                                                         | 服务端版本闸门不匹配时返回 426/兼容                                                            |
+| **最低支持的脚本版本**       | **`0.2.0`**                                                                                                | 更低版本只对接旧 GET 端点，**新协议下无法授权**；升级提示由 426 与面板文案兜底                 |
+| 支持的平台                   | 洛谷（`www.luogu.com.cn` / `luogu.com.cn`）、QOJ（`qoj.ac`）、AtCoder（`atcoder.jp`）                      | `@match`、`@connect` 与平台键、站点 origins、同步上限统一来自共享协议包 `packages/oj-protocol` |
+| 每次同步硬上限（服务端下发） | 洛谷 500 页 / 10000 条、每页 ≤20；QOJ 200 页 / 20000 条、每页 ≤100；AtCoder 2000 页 / 200000 条、每页 ≤100 | 超出上限直接报错，不静默截断                                                                   |
 
 > 默认构建只写 `packages/userscript/dist/`，绝不覆盖 `public/`。只有显式 `--release` 且 `package.json` 版本严格大于公开产物现有 `@version` 才会替换公开产物。
 
@@ -133,7 +133,7 @@ node packages/userscript/build.mjs --release
 
 1. 脚本 `window.open` 打开 `${apiOrigin}/plugin/authorize?origin=<当前 OJ origin>&platform=<LUOGU|QOJ|ATCODER>`；
 2. 用户在页面选平台点「发起授权」；页面自己生成 PKCE 对，提交 `code_challenge`，拿到 `authorization_url` + `claim_code`；
-3. 页面把 verifier（`jufe-algo:plugin-pkce`）与 `claim_code`（`jufe-algo:plugin-claim`）postMessage 给 opener（洛谷 / QOJ / AtCoder 页面）：`targetOrigin` 只能取 `src/shared/utils/pluginSync.ts` 的白名单（`www.luogu.com.cn` / `luogu.com.cn`、`qoj.ac`、`atcoder.jp`），绝不能用本站 origin；
+3. 页面把 verifier（`jufe-algo:plugin-pkce`）与 `claim_code`（`jufe-algo:plugin-claim`）postMessage 给 opener（洛谷 / QOJ / AtCoder 页面）：`targetOrigin` 只能取 `src/shared/oj/pluginBridge.ts` 的白名单（来自共享协议 `PLUGIN_SITE_ORIGINS`：`www.luogu.com.cn` / `luogu.com.cn`、`qoj.ac`、`atcoder.jp`），绝不能用本站 origin；
 4. 脚本校验 `event.origin === apiOrigin` + 平台 + 载荷形状后，用 claim_code 走 claim 轮询领取一次性 code，再用页面 verifier `POST /api/plugin/tokens` 换 device token；
 5. device token 按 `apiOrigin + platform` 分键存 GM；claim_code 只存内存。手工粘贴领取码仍是兜底通道（`submitClaimCode`）。
 

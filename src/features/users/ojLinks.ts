@@ -5,7 +5,7 @@
  * 不接受后端/用户提供的任意 URL。handle 来自公开的 UserOJAccount（platform + username）。
  */
 import type { components } from "@/api/gen/types"
-import { PLATFORM_ORDER_UPPER, platformLabelOf } from "@/shared/utils/platform"
+import { PLATFORM_ORDER_UPPER, getOjPlatform, platformLabelOf } from "@/shared/utils/platform"
 import type { UserOJAccount } from "./api"
 
 type Platform = components["schemas"]["Platform"]
@@ -15,15 +15,6 @@ export interface OjProfileLink {
   username: string
   label: string
   href: string
-}
-
-const PLATFORM_BASE: Record<Platform, string> = {
-  ATCODER: "https://atcoder.jp/users/",
-  CODEFORCES: "https://codeforces.com/profile/",
-  NOWCODER: "https://ac.nowcoder.com/acm/contest/profile/",
-  LUOGU: "https://www.luogu.com.cn/user/",
-  LEETCODE: "https://leetcode.cn/u/",
-  QOJ: "https://qoj.ac/user/profile/",
 }
 
 const HANDLE_MAX_LENGTH = 64
@@ -53,13 +44,15 @@ export const ojProfileUrl = (
 ): string | null => {
   const key = normalizePlatform(platform)
   if (!key || typeof rawUsername !== "string") return null
+  const entry = getOjPlatform(key)
+  if (!entry) return null
   const username = rawUsername.trim()
   if (!username || username.length > HANDLE_MAX_LENGTH) return null
   if (WHITESPACE.test(username) || hasControlChar(username)) return null
   if ((key === "NOWCODER" || key === "LUOGU") && !/^\d{1,20}$/.test(username)) return null
   if (key === "LEETCODE" && !/^[A-Za-z0-9_-]{1,64}$/.test(username)) return null
   const suffix = key === "LEETCODE" ? "/" : ""
-  return PLATFORM_BASE[key] + encodeURIComponent(username) + suffix
+  return entry.profileUrlBase + encodeURIComponent(username) + suffix
 }
 
 /** 过滤不可跳转项、按平台固定顺序排列并去重（同平台保留第一条有效记录）。 */

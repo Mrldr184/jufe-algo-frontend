@@ -470,6 +470,13 @@ import AppButton from "@/shared/ui/AppButton.vue"
 - 页眉页码：页脚每页「第 N 页 / 共 M 页」；页眉从第 2 页起「JUFE Algo · 周期报告」，首页不重复。依赖 `@page` margin box 与 `counter()`，Chrome/Edge ≥131 支持；Firefox/Safari 降级为没有自绘页眉页码，正文、分页与点评仍完整。
 - 标题与文件名：导出时 `document.title` 临时改为 `JUFE-Algo_周报_YYYY-MM-DD_YYYY-MM-DD` / `JUFE-Algo_月报_YYYY-MM` 作为默认文件名，`afterprint` 恢复；Ctrl+P 经 `beforeprint` 同样生效，页面卸载清理监听。全空报告照常打印全部段落与各段空态点评。
 
+### 5.6 OJ 绑定与同步（`/me/oj`、`/plugin/authorize`）
+
+- `/me/oj` 只消费 `GET /api/oj/sync-overview`（`useOjSyncOverview` → `toOjSyncRowView`），六平台同一 `OjSyncPlatformRow` 骨架：平台色点与名称、渠道胶囊、绑定状态胶囊、账号/授权摘要、统一同步摘要、失败与换绑提示、限制说明、操作；动作严格按响应 `actions` 顺序渲染，不按平台/渠道挑分支或补按钮。
+- 绑定状态/授权状态只翻译服务端 `binding_state` 与 `effective_status`：过期、撤销、仅历史账号如实标不可用；纯插件行永不出现账号绑定表单；仅 `BIND_ACCOUNT` / `REBIND_ACCOUNT` 打开绑定/换绑弹窗。
+- 状态：无数据首次加载用 `LoadingState`；已有数据刷新保留旧行并标 `aria-busy`；失败用 `ErrorState`（已有数据时保留旧行）；403 用 `NoPermission`；仅最近同步为 QUEUED/RUNNING 时轮询（2s、页面隐藏暂停、每段活跃最多 60 次后停止并提示「立即刷新」）。
+- 解绑统一走 `DELETE /api/oj/bindings/{platform}`，二次确认写明该平台提交数与插件授权立即失效；授权管理弹层与 `/plugin/authorize` 复用 `PluginAuthorizationDetails` / `REVOKE_AUTH_CONFIRM`，`/me/oj` 不渲染第二张授权表。动作按钮用 `AppButton` md（36px），≤640 操作换行到行内容下方。
+
 ## 六、页面结构与写法
 
 - **壳在 `App.vue`**：侧栏 / 抽屉 / 账号菜单 / 主题切换都在壳里；没有顶栏。页面只写内容区自己的内容，页面标题由 `PageHeader` 的面包屑末级承担，路由 `meta` 只保留 `title / requiresRole / public`。
@@ -490,7 +497,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 6. 表格用 `AppTable`：主列 `primary`、次列 `hide` 或折进次行；数值列右对齐不省略；1440 最后一列不被卡片裁切；表格贴卡片左右边缘。
 7. 五态里的空 / 加载 / 错误 / 无权限用 `states/` 组件；不整页遮罩、不弹重复 Toast；空态标题 16/24、错误条 56px。
 8. 移动端：390 下主操作和第 4.7 节主列可见；输入框 16px；卡头两行不裁切；Tab 条可横向滚动；无页面级横向滚动。
-9. 平台中文名全走 `shared/utils/platform.ts`（`getPlatformLabel` / `platformLabelOf`）；角色判断全走 `useAuthStore()` 的 `isAdmin` / `isStaff`（页面里没有 1/2 数字）。
+9. 平台中文名与品牌色全走 `shared/utils/platform.ts`（`platformLabelOf` / `platformColorVarOf`，目录定义在 `shared/oj/catalog.ts`，键只认 `UPPER_SNAKE`）；角色判断全走 `useAuthStore()` 的 `isAdmin` / `isStaff`（页面里没有 1/2 数字）。
 10. 不许出现 demo 残留：`grep -rn "data-chg\|demo-bar\|hlChk\|chgPop\|demo-inline" src/` 必须为空（`.demo-note` 是「示例数据」提示条，不在清理清单内）。
 11. 长文本单行省略 + `title`，数值列不省略；宽内容在卡内滚动或换行，卡不写死 `height`。
 

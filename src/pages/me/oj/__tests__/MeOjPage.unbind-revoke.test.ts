@@ -1,0 +1,273 @@
+/**
+ * /me/oj 统一解绑与授权撤销：服务端账号与纯插件授权共用按平台命令；
+ * 撤销走共享详情/确认文案并刷新总览。
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { http, HttpResponse } from "msw"
+import { server } from "@/test/msw/server"
+import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
+import { ojOverview, pluginAuthorization, problemResponse } from "@/test/msw/handlers"
+import { useAuthStore } from "@/shared/stores/auth"
+import { configureClient } from "@/shared/api/client"
+import { REVOKE_AUTH_CONFIRM } from "@/features/oj"
+
+const CSRF = "d".repeat(64)
+
+vi.mock("vue-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("vue-router")>()
+  return {
+    ...actual,
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+    RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
+  }
+})
+
+const mountPage = () =>
+  mount(MeOjPage, {
+    attachTo: document.body,
+    global: {
+      stubs: {
+        "font-awesome-icon": true,
+        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
+        RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
+      },
+    },
+  })
+
+const seed = (): void => {
+  useAuthStore().setSession({
+    user: {
+      id: "01930000-0000-7000-8000-000000000101",
+      username: "s20230001",
+      name: "张三",
+      role: "STUDENT",
+      student_id: "2202506853",
+      avatar_url: "",
+    },
+    csrf_token: CSRF,
+    must_change_password: false,
+  })
+}
+
+const ACCOUNT_ID = "01930000-0000-7000-8000-000000000501"
+const AUTH_ID = "01930000-0000-7000-8000-0000000006b1"
+const readySync = {
+  status: "SUCCEEDED",
+  last_success_at: "2026-12-08T02:00:00Z",
+  last_attempt_at: "2026-12-08T02:00:00Z",
+  last_finished_at: "2026-12-08T02:00:10Z",
+  pending_full_sync: false,
+  needs_rebind: false,
+}
+
+const serverBoundOverview = () =>
+  ojOverview({
+    CODEFORCES: {
+      bound: true,
+      binding_state: "BOUND",
+      account: { id: ACCOUNT_ID, username: "tourist", bound_at: "2026-12-01T02:00:00Z" },
+      sync: readySync,
+      submission_count: 751,
+      actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
+    },
+  })
+
+const pluginOverview = (revoked: boolean) =>
+  revoked
+    ? ojOverview({
+        ATCODER: {
+          binding_state: "AUTH_REVOKED",
+          authorization: pluginAuthorization("ATCODER", "REVOKED", {
+            id: AUTH_ID,
+            status: "REVOKED",
+            revoked_at: "2026-12-06T02:00:00Z",
+          }),
+          actions: ["PLUGIN_GUIDE", "MANAGE_AUTHORIZATION", "UNBIND"],
+        },
+      })
+    : ojOverview({
+        ATCODER: {
+          bound: true,
+          binding_state: "BOUND",
+          authorization: pluginAuthorization("ATCODER", "ACTIVE", { id: AUTH_ID }),
+          sync: readySync,
+          submission_count: 0,
+          actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
+        },
+      })
+
+const clickConfirm = (): void => {
+  ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
+}
+
+describe("/me/oj 解绑与撤销", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    document.body.style.overflow = ""
+    configureClient({ getCsrfToken: () => CSRF, onUnauthenticated: () => {} })
+  })
+
+  it("服务端解绑：确认文案用 overview 的提交数，取消不发请求，确认后 DELETE /api/oj/bindings/{platform}", async () => {
+    seed()
+    let bound = true
+    const deletes: string[] = []
+    let csrf = ""
+    server.use(
+      http.get("/api/oj/sync-overview", () =>
+        HttpResponse.json(bound ? serverBoundOverview() : ojOverview()),
+      ),
+      http.delete("/api/oj/bindings/:platform", ({ request, params }) => {
+        deletes.push(String(params.platform))
+        csrf = request.headers.get("x-csrf-token") ?? ""
+        bound = false
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="oj-unbind"]').exists()).toBe(true))
+    await wrapper.find('[data-testid="oj-unbind"]').trigger("click")
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("751"))
+    expect(document.body.textContent ?? "").toContain("无法恢复")
+    expect(deletes).toEqual([])
+    ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(deletes).toEqual([])
+
+    await wrapper.find('[data-testid="oj-unbind"]').trigger("click")
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
+    )
+    clickConfirm()
+    await vi.waitFor(() => expect(deletes).toEqual(["CODEFORCES"]))
+    expect(csrf).toBe(CSRF)
+    await vi.waitFor(() => expect(wrapper.text()).toContain("已绑定 0 / 6"))
+    expect(wrapper.text()).toContain("未绑定")
+    wrapper.unmount()
+  })
+
+  it("纯插件授权没有账号也能解绑：确认提示授权失效与平台名，走同一 DELETE 命令", async () => {
+    seed()
+    let bound = true
+    const deletes: string[] = []
+    server.use(
+      http.get("/api/oj/sync-overview", () =>
+        HttpResponse.json(bound ? pluginOverview(false) : ojOverview()),
+      ),
+      http.delete("/api/oj/bindings/:platform", ({ params }) => {
+        deletes.push(String(params.platform))
+        bound = false
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("已绑定 1 / 6"))
+    const atcoder = () =>
+      wrapper
+        .findAll('[data-testid="oj-row"]')
+        .find((node) => node.attributes("data-platform") === "ATCODER")!
+    await atcoder().find('[data-testid="oj-unbind"]').trigger("click")
+    await vi.waitFor(() =>
+      expect(document.body.textContent ?? "").toContain("插件授权也会立即失效"),
+    )
+    const text = document.body.textContent ?? ""
+    expect(text).toContain("全部提交记录")
+    expect(text).toContain("确定解绑 AtCoder 吗？")
+    expect(text).not.toMatch(/0 条提交记录/)
+    clickConfirm()
+    await vi.waitFor(() => expect(deletes).toEqual(["ATCODER"]))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("已绑定 0 / 6"))
+    expect(atcoder().text()).toContain("未绑定")
+    expect(atcoder().find('[data-testid="oj-bind"]').exists()).toBe(false)
+    expect(atcoder().find('[data-testid="oj-plugin-guide"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it("撤销授权：共享详情显示 effective_status，二次确认文案共用，确认后 DELETE 并刷新为已撤销", async () => {
+    seed()
+    let revoked = false
+    const deletes: string[] = []
+    server.use(
+      http.get("/api/oj/sync-overview", () => HttpResponse.json(pluginOverview(revoked))),
+      http.delete("/api/plugin-authorizations/:id", ({ params }) => {
+        deletes.push(String(params.id))
+        revoked = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="oj-manage-auth"]').exists()).toBe(true),
+    )
+    await wrapper.find('[data-testid="oj-manage-auth"]').trigger("click")
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="oj-auth-dialog"]')).toBeTruthy(),
+    )
+    const dialog = (): HTMLElement =>
+      document.querySelector('[data-testid="oj-auth-dialog"]') as HTMLElement
+    expect(dialog().textContent).toContain("AtCoder")
+    expect(dialog().querySelector('[data-testid="auth-detail-status"]')?.textContent).toContain(
+      "已生效",
+    )
+
+    ;(dialog().querySelector('[data-testid="revoke-auth"]') as HTMLButtonElement).click()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
+    )
+    expect(document.body.textContent ?? "").toContain(REVOKE_AUTH_CONFIRM.message)
+    expect(deletes).toEqual([])
+    ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(deletes).toEqual([])
+
+    ;(dialog().querySelector('[data-testid="revoke-auth"]') as HTMLButtonElement).click()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
+    )
+    clickConfirm()
+    await vi.waitFor(() => expect(deletes).toEqual([AUTH_ID]))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("授权已撤销"))
+    expect(wrapper.text()).toContain("已撤销")
+    expect(document.querySelector('[data-testid="oj-auth-dialog"]')).toBeNull()
+    const revokedAtCoder = wrapper
+      .findAll('[data-testid="oj-row"]')
+      .find((node) => node.attributes("data-platform") === "ATCODER")!
+    expect(revokedAtCoder.find('[data-testid="oj-bind"]').exists()).toBe(false)
+    expect(revokedAtCoder.find('[data-testid="oj-manage-auth"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it("撤销失败：保留授权弹层并给出错误文案（不关闭、不刷新成成功态）", async () => {
+    seed()
+    const toasts: string[] = []
+    const onToast = (event: Event): void => {
+      const detail = (event as CustomEvent<{ message: string }>).detail
+      if (detail?.message) toasts.push(detail.message)
+    }
+    window.addEventListener("show-toast", onToast)
+    server.use(
+      http.get("/api/oj/sync-overview", () => HttpResponse.json(pluginOverview(false))),
+      http.delete("/api/plugin-authorizations/:id", () =>
+        problemResponse(403, "FORBIDDEN", "不能撤销其他用户的授权。"),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="oj-manage-auth"]').exists()).toBe(true),
+    )
+    await wrapper.find('[data-testid="oj-manage-auth"]').trigger("click")
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="oj-auth-dialog"]')).toBeTruthy(),
+    )
+    ;(document.querySelector('[data-testid="revoke-auth"]') as HTMLButtonElement).click()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
+    )
+    clickConfirm()
+    await vi.waitFor(() => expect(toasts.join(" ")).toContain("不能撤销其他用户的授权"))
+    expect(document.querySelector('[data-testid="oj-auth-dialog"]')).toBeTruthy()
+    wrapper.unmount()
+    window.removeEventListener("show-toast", onToast)
+  })
+})

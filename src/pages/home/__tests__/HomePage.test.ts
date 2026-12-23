@@ -10,6 +10,7 @@ import { server } from "@/test/msw/server"
 import { useAuthStore } from "@/shared/stores/auth"
 import { shanghaiDateParts } from "@/shared/utils/date"
 import HomePage from "@/pages/home/HomePage.vue"
+import { ojOverview } from "@/test/msw/handlers/oj"
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 
@@ -222,8 +223,7 @@ describe("首页编排", () => {
     seed()
     server.use(
       ...homeHandlers(),
-      http.get("/api/oj-accounts", () => HttpResponse.json({ items: [] })),
-      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
+      http.get("/api/oj/sync-overview", () => HttpResponse.json(ojOverview())),
     )
     const wrapper = mountPage()
     await vi.waitFor(() =>

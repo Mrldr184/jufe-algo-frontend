@@ -59,9 +59,9 @@ import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import {
   PLUGIN_PLATFORMS,
   PLUGIN_PLATFORM_LIST_TEXT,
-  platformMetaOf,
+  platformLabelOf,
   pluginPlatformLabel,
-} from "../constants"
+} from "@/shared/oj/catalog"
 import type { PluginAuthorizationGrant, PluginPlatform } from "../api"
 
 const props = defineProps<{
@@ -78,7 +78,7 @@ const platform = ref<PluginPlatform>(props.initialPlatform ?? "LUOGU")
 const preselected = computed<PluginPlatform | null>(() => props.initialPlatform ?? null)
 const preselectedLabel = computed(() => {
   if (!preselected.value) return ""
-  return platformMetaOf(preselected.value)?.label ?? preselected.value
+  return platformLabelOf(preselected.value) || preselected.value
 })
 /** 只在下拉仍停在预选值时才提示；改过之后提示消失，避免误导 */
 const showPreselectedHint = computed(

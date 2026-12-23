@@ -62,13 +62,39 @@
         </div>
       </section>
 
-      <PluginAuthorizationList
-        :rows="authorizationRows"
-        :loading="authLoading"
-        :error-text="authError"
-        @reload="loadAuthorizations()"
-        @revoke="revokeAuthorization"
-      />
+      <section class="card" data-testid="plugin-authorizations">
+        <div class="card-h">
+          <div class="card-t">已授权插件</div>
+          <div class="card-s">插件同步需要授权；撤销后插件立即失效。</div>
+        </div>
+        <div class="card-b auth-list-body">
+          <ErrorState
+            v-if="authError"
+            title="授权列表加载失败"
+            :message="authError"
+            @retry="loadAuthorizations()"
+          />
+          <LoadingState
+            v-else-if="authLoading && items.length === 0"
+            title="正在读取授权"
+            subtitle=""
+            :height="72"
+          />
+          <p v-else-if="items.length === 0" class="empty-tip" data-testid="plugin-auth-empty">
+            还没有插件授权。到 {{ PLUGIN_PLATFORM_LIST_TEXT }} 页面点「连接 JUFE
+            Algo」完成授权后，这里会显示已授权的插件。
+          </p>
+          <div v-else class="auth-list">
+            <PluginAuthorizationDetails
+              v-for="item in items"
+              :key="item.id"
+              :authorization="item"
+              class="list-divider auth-row"
+              @revoke="revokeAuthorization"
+            />
+          </div>
+        </div>
+      </section>
     </template>
 
     <ConfirmDialog
@@ -99,15 +125,19 @@
 import { computed, onMounted, onUnmounted, ref } from "vue"
 import { RouterLink, useRoute } from "vue-router"
 import {
-  PluginAuthorizationList,
+  PLUGIN_PLATFORM_LIST_TEXT,
+  PluginAuthorizationDetails,
   PluginAuthorizePanel,
   PluginGrantPanel,
   REVOKE_AUTH_CONFIRM,
   usePluginAuthorizations,
   type PluginPlatform,
 } from "@/features/oj"
+import { asPluginPlatform } from "@/shared/oj/catalog"
 import AppButton from "@/shared/ui/AppButton.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
+import LoadingState from "@/shared/ui/states/LoadingState.vue"
+import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import { toast } from "@/shared/utils/toast"
 import PageHeader from "@/shared/ui/PageHeader.vue"
@@ -116,17 +146,14 @@ const crumbs = [{ label: "插件授权" }]
 
 /**
  * 授权页 URL 里的平台参数（插件 window.open 时带入）。
- * 只认洛谷 / QOJ / AtCoder（大小写不敏感，query 数组取第一个）；其余一律 null —— 页面不因坏参数报错。
+ * 走共享协议目录 asPluginPlatform（规范键 + trim/upper）；query 数组取第一个，坏参数一律 null。
  */
-const authorizePlatformFromQuery = (value: unknown): PluginPlatform | null => {
-  const raw = Array.isArray(value) ? value[0] : value
-  const text = typeof raw === "string" ? raw.trim().toUpperCase() : ""
-  return text === "LUOGU" || text === "QOJ" || text === "ATCODER" ? text : null
-}
-
 const route = useRoute()
+const rawPlatform = route?.query?.platform
 /** 预选平台：null 表示没有可用参数，交给授权面板用它自己的默认值 */
-const initialPlatform = authorizePlatformFromQuery(route?.query?.platform)
+const initialPlatform: PluginPlatform | null = asPluginPlatform(
+  Array.isArray(rawPlatform) ? rawPlatform[0] : rawPlatform,
+)
 
 const {
   items,
@@ -156,8 +183,6 @@ const showGrantFallback = computed(
   () =>
     Boolean(grant.value) && !claimed.value && (manualFallback.value || Boolean(grantWarning.value)),
 )
-
-const authorizationRows = computed(() => items.value as unknown as Record<string, unknown>[])
 
 const pendingRevoke = ref<string | null>(null)
 const revoking = ref(false)
@@ -213,8 +238,8 @@ const onDismissFallback = (): void => {
   dismissGrant()
 }
 
-const revokeAuthorization = (auth: { id: string }): void => {
-  pendingRevoke.value = auth.id
+const revokeAuthorization = (authorizationId: string): void => {
+  pendingRevoke.value = authorizationId
 }
 
 const confirmRevoke = async (): Promise<void> => {
@@ -274,6 +299,20 @@ onUnmounted(stopTimers)
 }
 .tips-block {
   padding: 12px 16px;
+}
+.auth-list-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.auth-row {
+  padding: 12px 0;
+}
+.empty-tip {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
 }
 .tips {
   margin: 0;

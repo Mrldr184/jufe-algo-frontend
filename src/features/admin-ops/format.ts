@@ -80,6 +80,7 @@ const TARGET_TYPE_TEXT: Record<string, string> = {
   system_config: "系统配置",
   plugin_authorization: "插件授权",
   oj_account: "OJ 绑定",
+  oj_platform_binding: "OJ 平台绑定",
   roster: "名单",
   roster_import: "名单导入",
   culture_article: "文章",

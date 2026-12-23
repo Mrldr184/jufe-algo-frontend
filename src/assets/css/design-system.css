@@ -683,23 +683,23 @@ select {
   vertical-align: middle;
   background: var(--ink-3);
 }
-.pdot[data-platform="AtCoder"] {
-  background: var(--oj-atcoder);
-}
-.pdot[data-platform="CodeForces"] {
+.pdot[data-platform="CODEFORCES"] {
   background: var(--oj-codeforces);
 }
-.pdot[data-platform="NowCoder"] {
+.pdot[data-platform="ATCODER"] {
+  background: var(--oj-atcoder);
+}
+.pdot[data-platform="NOWCODER"] {
   background: var(--oj-nowcoder);
 }
-.pdot[data-platform="LuoGu"] {
+.pdot[data-platform="LUOGU"] {
   background: var(--oj-luogu);
-}
-.pdot[data-platform="LeetCode"] {
-  background: var(--oj-leetcode);
 }
 .pdot[data-platform="QOJ"] {
   background: var(--oj-qoj);
+}
+.pdot[data-platform="LEETCODE"] {
+  background: var(--oj-leetcode);
 }
 
 /* ---- 头像（demo .avatar：排行 / 成员表 / 侧栏共用） ---- */

@@ -1,0 +1,159 @@
+/**
+ * 统一 OJ 同步总览 → 行/弹层视图模型（纯函数，无 Vue/DOM/请求）。
+ *
+ * 所有事实（渠道、有效绑定、可执行动作、同步状态与失败码）都来自后端 overview；
+ * 这里只把稳定码/时间翻成界面文案，不按平台或渠道推导绑定，也不按浏览器时间判断授权是否过期。
+ */
+import { formatMonthDayTime } from "@/shared/utils/datetime"
+import { getOjPlatform, platformColorVarOf, platformLabelOf } from "@/shared/oj/catalog"
+import { syncFailureReason } from "./failureText"
+import { authStatusText, syncModeText, type StatusTone } from "./statusText"
+import { unbindConfirmMessage } from "./confirmText"
+import type {
+  OjBindingState,
+  OjSyncAction,
+  OjSyncPlatform,
+  OjSyncSummary,
+  Platform,
+  PluginAuthorization,
+  SyncMode,
+} from "./api"
+
+export interface OjSyncActionView {
+  id: OjSyncAction
+  label: string
+  variant: "primary" | "ghost"
+  testId: string
+  danger: boolean
+}
+
+export interface OjSyncRowView {
+  platform: Platform
+  channel: SyncMode
+  channelLabel: string
+  label: string
+  colorVar: string
+  description: string
+  bound: boolean
+  stateText: string
+  stateTone: StatusTone
+  accountLabel: string
+  accountNote: string
+  authorizationLine: string
+  syncLine: string
+  failureText: string
+  failureCode: string
+  needsRebindHint: string
+  pendingFullSync: boolean
+  submissionCount: number
+  actions: OjSyncActionView[]
+  unbindMessage: string
+  raw: OjSyncPlatform
+}
+
+const BINDING_STATE_TEXT: Record<OjBindingState, { text: string; tone: StatusTone }> = {
+  BOUND: { text: "已绑定", tone: "ok" },
+  UNBOUND: { text: "未绑定", tone: "none" },
+  AUTH_PENDING: { text: "待完成授权", tone: "wait" },
+  AUTH_EXPIRED: { text: "授权已过期", tone: "bad" },
+  AUTH_REVOKED: { text: "授权已撤销", tone: "bad" },
+  LEGACY_ACCOUNT: { text: "历史账号（不可用）", tone: "none" },
+}
+
+const ACTION_META: Record<OjSyncAction, Omit<OjSyncActionView, "id">> = {
+  VIEW_SYNC: { label: "同步状态", variant: "ghost", testId: "oj-sync-state", danger: false },
+  MANAGE_AUTHORIZATION: {
+    label: "管理授权",
+    variant: "ghost",
+    testId: "oj-manage-auth",
+    danger: false,
+  },
+  REBIND_ACCOUNT: { label: "换绑", variant: "ghost", testId: "oj-rebind", danger: false },
+  BIND_ACCOUNT: { label: "绑定", variant: "primary", testId: "oj-bind", danger: false },
+  PLUGIN_GUIDE: { label: "如何绑定", variant: "ghost", testId: "oj-plugin-guide", danger: false },
+  UNBIND: { label: "解绑", variant: "ghost", testId: "oj-unbind", danger: true },
+}
+
+/** 绑定状态胶囊：只翻译后端 binding_state，过期/撤销/历史账号不显示成可用。 */
+export const bindingStatePresentation = (
+  state: OjBindingState,
+): { text: string; tone: StatusTone } => BINDING_STATE_TEXT[state]
+
+/** 最近一次同步摘要行。 */
+export const syncSummaryLine = (sync: OjSyncSummary): string => {
+  switch (sync.status) {
+    case "NEVER":
+      return "尚未同步"
+    case "QUEUED":
+      return "排队中"
+    case "RUNNING":
+      return "同步中"
+    case "SUCCEEDED":
+      return sync.last_success_at
+        ? "上次同步 " + formatMonthDayTime(sync.last_success_at)
+        : "同步成功"
+    case "FAILED":
+      return "上次同步失败"
+  }
+}
+
+/** 授权有效期文案：使用服务端给出的 expires_at，只做时区格式化。 */
+export const authorizationExpiryText = (authorization: PluginAuthorization): string =>
+  authorization.expires_at ? "有效期至 " + formatMonthDayTime(authorization.expires_at) : "长期有效"
+
+/** 授权摘要行：状态只读 effective_status；已撤销显示撤销时间，其余显示有效期/上次使用。 */
+export const authorizationSummaryLine = (authorization: PluginAuthorization): string => {
+  const parts = [authStatusText(authorization.effective_status)]
+  if (authorization.effective_status === "REVOKED") {
+    if (authorization.revoked_at) {
+      parts.push("撤销于 " + formatMonthDayTime(authorization.revoked_at))
+    }
+  } else if (authorization.expires_at) {
+    parts.push(authorizationExpiryText(authorization))
+  }
+  if (authorization.last_used_at) {
+    parts.push("上次使用 " + formatMonthDayTime(authorization.last_used_at))
+  }
+  return parts.join(" · ")
+}
+
+const actionViews = (actions: OjSyncAction[]): OjSyncActionView[] =>
+  actions.map((action) => ({ id: action, ...ACTION_META[action] }))
+
+/** 单平台总览 → 行视图（顺序、动作、按钮外观全部以入参为准，不补不删）。 */
+export const toOjSyncRowView = (item: OjSyncPlatform): OjSyncRowView => {
+  const meta = bindingStatePresentation(item.binding_state)
+  const reason =
+    item.sync.status === "FAILED"
+      ? syncFailureReason(item.failure_code, item.failure_message)
+      : { text: "", code: "" }
+  const failureText = item.sync.status === "FAILED" ? reason.text || "同步失败，请稍后重试。" : ""
+  return {
+    platform: item.platform,
+    channel: item.channel,
+    channelLabel: syncModeText(item.channel),
+    label: platformLabelOf(item.platform),
+    colorVar: platformColorVarOf(item.platform),
+    description: getOjPlatform(item.platform)?.description ?? "",
+    bound: item.bound,
+    stateText: meta.text,
+    stateTone: meta.tone,
+    accountLabel: item.account?.username ?? "",
+    accountNote: item.account && item.channel === "PLUGIN" ? "历史账号，不可用于同步" : "",
+    authorizationLine: item.authorization ? authorizationSummaryLine(item.authorization) : "",
+    syncLine: syncSummaryLine(item.sync),
+    failureText,
+    failureCode: reason.code,
+    needsRebindHint: item.sync.needs_rebind ? "账号可能已改名或失效，建议换绑后再同步。" : "",
+    pendingFullSync: item.channel === "SERVER" && item.sync.pending_full_sync,
+    submissionCount: item.submission_count,
+    actions: actionViews(item.actions),
+    unbindMessage: unbindConfirmMessage({
+      platform: item.platform,
+      channel: item.channel,
+      username: item.account?.username ?? null,
+      submits: item.submission_count,
+    }),
+    raw: item,
+  }
+}

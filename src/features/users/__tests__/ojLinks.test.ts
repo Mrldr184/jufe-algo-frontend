@@ -106,21 +106,22 @@ describe("buildOjProfileLinks", () => {
       { platform: "NOWCODER", username: "654321" },
     ]
     const links = buildOjProfileLinks(accounts)
+    // 规范顺序统一为 CODEFORCES, ATCODER, NOWCODER, LUOGU, QOJ, LEETCODE
     expect(links.map((link) => link.platform)).toEqual([
-      "ATCODER",
       "CODEFORCES",
+      "ATCODER",
       "NOWCODER",
       "LUOGU",
-      "LEETCODE",
       "QOJ",
+      "LEETCODE",
     ])
     expect(links.map((link) => link.label)).toEqual([
-      "AtCoder",
       "CodeForces",
+      "AtCoder",
       "牛客",
       "洛谷",
-      "力扣",
       "QOJ",
+      "力扣",
     ])
     const codeforces = links.find((link) => link.platform === "CODEFORCES")
     expect(codeforces?.username).toBe("Tourist")

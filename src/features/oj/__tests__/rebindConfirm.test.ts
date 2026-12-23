@@ -5,7 +5,8 @@
  * 这里必须用同一口径，否则把同号刷新误判成换号、或把换号放过去。
  */
 import { describe, expect, it } from "vitest"
-import { isSameOjHandle, rebindConfirmMessage } from "../constants"
+import { isSameOjHandle } from "../bindingInput"
+import { rebindConfirmMessage } from "../confirmText"
 
 describe("isSameOjHandle（与后端 NormalizeUsername 同口径）", () => {
   it("普通平台 trim 后精确比较：CF handle 区分大小写", () => {

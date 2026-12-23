@@ -11,6 +11,7 @@
 //   · OJ 页面抓取只走白名单 origin，检测到人机验证就停（不自动重试）。
 // =============================================================================
 
+import { PLUGIN_PLATFORMS, PLUGIN_SITE_ORIGINS } from "../../oj-protocol/src"
 import { DEFAULT_API_ORIGIN, USERSCRIPT_VERSION } from "./config"
 import { createAuthorizationFlow, type AuthorizationFlow } from "./auth"
 import {
@@ -84,19 +85,22 @@ const PLATFORM_LABEL: Record<PluginPlatform, string> = {
   ATCODER: "AtCoder",
 }
 const PLATFORM_ORIGIN: Record<PluginPlatform, string> = {
-  LUOGU: "https://www.luogu.com.cn",
-  QOJ: "https://qoj.ac",
-  ATCODER: "https://atcoder.jp",
+  LUOGU: PLUGIN_SITE_ORIGINS.LUOGU[0]!,
+  QOJ: PLUGIN_SITE_ORIGINS.QOJ[0]!,
+  ATCODER: PLUGIN_SITE_ORIGINS.ATCODER[0]!,
 }
 
-/** 按 hostname 识别当前平台；非洛谷/QOJ/AtCoder 返回 null（脚本不在别处生效）。 */
+/** 按 hostname 识别当前平台（来自共享协议里各平台允许的站点 origins）；其它站点返回 null。 */
 export function detectPlatform(
   location: { hostname?: string } | null | undefined,
 ): PluginPlatform | null {
   const host = (location?.hostname ?? "").toLowerCase()
-  if (host === "www.luogu.com.cn" || host === "luogu.com.cn") return "LUOGU"
-  if (host === "qoj.ac") return "QOJ"
-  if (host === "atcoder.jp") return "ATCODER"
+  for (const platform of PLUGIN_PLATFORMS) {
+    const matched = PLUGIN_SITE_ORIGINS[platform].some(
+      (origin) => new URL(origin).hostname.toLowerCase() === host,
+    )
+    if (matched) return platform
+  }
   return null
 }
 
