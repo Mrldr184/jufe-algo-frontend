@@ -9,7 +9,7 @@ const pageLinks = (path: string, next: string | null = null, prev: string | null
   first: "/api/roster-imports?limit=20",
   prev,
   next,
-  last: "/api/roster-imports?limit=20",
+  last: "",
 })
 
 describe("名单导入日志状态（useRosterImports）", () => {

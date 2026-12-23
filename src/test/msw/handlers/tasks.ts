@@ -87,7 +87,7 @@ export const tasksPage = (
   first: "/api/tasks?limit=20",
   prev: null,
   next: null,
-  last: "/api/tasks?limit=20",
+  last: "",
   data_synced_at: dataSyncedAt,
 })
 

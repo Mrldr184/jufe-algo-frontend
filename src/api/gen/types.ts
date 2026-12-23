@@ -2686,8 +2686,9 @@ export interface components {
     UserStatus: "ACTIVE" | "LEFT" | "GRADUATED" | "DISABLED"
     /**
      * @description 游标分页页对象。next 为 null 表示末页；prev 为 null 表示第一页。
-     *     last 只有在接口能确定末页位置时才返回真实末页 URL（如排行榜按快照总数计算）；
-     *     仅支持前向 keyset 游标的列表无法回溯末页，last 恒为 null，不得用 first/self 冒充。
+     *     last 为必填字符串（不可为 null）：能确定真实末页时返回真实末页 URL（如排行榜按快照总数计算）；
+     *     仅支持前向 keyset 游标的列表无法回溯末页，last 返回空字符串 ""（不能当 URL 使用，客户端沿 next 翻页），
+     *     不得用 first/self/current 冒充。
      *     链接均为同源相对 URL（保留当前过滤/排序参数）；本对象不含 total（《接口怎么走》 #5）。
      * @example {
      *       "items": [
@@ -2734,10 +2735,10 @@ export interface components {
       next?: string | null
       /**
        * Format: uri-reference
-       * @description 末页 URL；后端无法确定末页位置（仅前向游标的列表）时为 null。
+       * @description 末页 URL；能确定真实末页时返回真实末页 URL（如排行榜），仅前向游标无法确定时返回空字符串 ""（不能当 URL，不得拿 first/self/current 冒充）。
        * @example /api/users?limit=20&cursor=ZXhwaXJlZC1sYXN0
        */
-      last: string | null
+      last: string
     }
     /** @description 用户投影（列表/成员）。字段可见性受 《权限与可见性》 约束（student_id 仅本人/staff；密码/令牌永不返回）。 */
     User: {
@@ -3262,15 +3263,18 @@ export interface components {
       /** Format: date-time */
       finished_at?: string | null
     }
-    /** @description 作业页（keyset）；self / first / next 为可直接请求的相对 URL，next 保留当前筛选并在末页为 null。前向游标无法回溯上一页/末页，prev / last 恒为 null（不用 first/self 冒充）。 */
+    /** @description 作业页（keyset）；self / first / next 为可直接请求的相对 URL，next 保留当前筛选并在末页为 null。前向游标无法回溯上一页/末页：prev 为 null，last 为空字符串 ""（不能当 URL，不用 first/self/current 冒充）。 */
     SyncJobsPage: {
       items: components["schemas"]["SyncJob"][]
       self: string
       first: string
       prev?: string | null
       next?: string | null
-      /** @description 末页 URL；前向 keyset 无法确定末页位置，恒为 null（不用 first/self 冒充）。 */
-      last: string | null
+      /**
+       * Format: uri-reference
+       * @description 末页 URL；前向 keyset 无法确定末页位置，恒为空字符串 ""（不能当 URL，不用 first/self/current 冒充）。
+       */
+      last: string
     }
     /** @description 创建作业。 */
     SyncJobCreateRequest: {
@@ -3362,7 +3366,7 @@ export interface components {
       excluded_platforms: components["schemas"]["Platform"][]
       reason?: string | null
     }
-    /** @description 提交记录页；availability 说明数据能力，不用 0/空数组冒充缺失数据。前向 keyset 游标：prev/last 恒为 null，next 保留全部筛选并在末页为 null。 */
+    /** @description 提交记录页；availability 说明数据能力，不用 0/空数组冒充缺失数据。前向 keyset 游标：prev 为 null、last 为空字符串 ""（不能当 URL），next 保留全部筛选并在末页为 null。 */
     SubmissionsPage: {
       items: components["schemas"]["Submission"][]
       availability: components["schemas"]["SubmissionAvailability"]
@@ -3370,8 +3374,11 @@ export interface components {
       first: string
       prev?: string | null
       next?: string | null
-      /** @description 末页 URL；前向 keyset 无法确定末页位置，恒为 null（不用 first/self 冒充）。 */
-      last: string | null
+      /**
+       * Format: uri-reference
+       * @description 末页 URL；前向 keyset 无法确定末页位置，恒为空字符串 ""（不能当 URL，不用 first/self/current 冒充）。
+       */
+      last: string
     }
     /**
      * @description 统计周期（《用户与登录》 第 1 条：today|week|month|year|career，对外用大写）。
@@ -3611,7 +3618,7 @@ export interface components {
       /** Format: date-time */
       last_submit_at?: string | null
     }
-    /** @description 排行榜页（读快照；含生成/过期时间）。快照总数已知：prev/next 指向相邻页，last 指向真实末页（单页时为第一页 URL）。 */
+    /** @description 排行榜页（读快照；含生成/过期时间）。快照总数已知：prev/next 指向相邻页，last 指向真实末页（单页时为第一页 URL；无法编码末页游标时为空字符串 ""）。 */
     RankingsPage: {
       items: components["schemas"]["RankingRow"][]
       scope: components["schemas"]["RankingScope"]
@@ -3624,8 +3631,11 @@ export interface components {
       first: string
       prev?: string | null
       next?: string | null
-      /** @description 真实末页 URL（按快照总数计算；单页时为第一页 URL）；游标编码失败时为 null。 */
-      last: string | null
+      /**
+       * Format: uri-reference
+       * @description 真实末页 URL（按快照总数计算；单页时为第一页 URL）；无法编码末页游标时为空字符串 ""。
+       */
+      last: string
     }
     /** @description 单条成就。隐藏且未解锁时 description/target 为 null（《成就规则目录》 不泄露条件）。 */
     AchievementItem: {
@@ -3678,15 +3688,18 @@ export interface components {
       ac_count?: number | null
       official_rank_available: boolean
     }
-    /** @description 参赛记录页。前向 keyset 游标：prev/last 恒为 null，next 保留全部筛选并在末页为 null。 */
+    /** @description 参赛记录页。前向 keyset 游标：prev 为 null、last 为空字符串 ""（不能当 URL），next 保留全部筛选并在末页为 null。 */
     ContestsPage: {
       items: components["schemas"]["Contest"][]
       self: string
       first: string
       prev?: string | null
       next?: string | null
-      /** @description 末页 URL；前向 keyset 无法确定末页位置，恒为 null（不用 first/self 冒充）。 */
-      last: string | null
+      /**
+       * Format: uri-reference
+       * @description 末页 URL；前向 keyset 无法确定末页位置，恒为空字符串 ""（不能当 URL，不用 first/self/current 冒充）。
+       */
+      last: string
     }
     /** @description 题列表项（来自外部题表缓存）。 */
     ContestMatrixProblem: {
@@ -3735,15 +3748,18 @@ export interface components {
       /** Format: date-time */
       last_seen_at?: string
     }
-    /** @description 赛历页（keyset 游标）。前向 keyset 游标：prev/last 恒为 null，next 保留全部筛选并在末页为 null。 */
+    /** @description 赛历页（keyset 游标）。前向 keyset 游标：prev 为 null、last 为空字符串 ""（不能当 URL），next 保留全部筛选并在末页为 null。 */
     ContestCalendarPage: {
       items: components["schemas"]["CalendarEntry"][]
       self: string
       first: string
       prev?: string | null
       next?: string | null
-      /** @description 末页 URL；前向 keyset 无法确定末页位置，恒为 null（不用 first/self 冒充）。 */
-      last: string | null
+      /**
+       * Format: uri-reference
+       * @description 末页 URL；前向 keyset 无法确定末页位置，恒为空字符串 ""（不能当 URL，不用 first/self/current 冒充）。
+       */
+      last: string
     }
     /**
      * @description 题目解析请求：urls 与 text 至少给一个（都为空返回 400 INVALID_ARGUMENT）。
@@ -3925,10 +3941,10 @@ export interface components {
       next?: string | null
       /**
        * Format: uri-reference
-       * @description 末页 URL；仅前向 keyset 游标无法确定末页位置，此时为 null（不用 first/self 冒充）。
+       * @description 末页 URL；能确定真实末页时返回真实末页 URL（如排行榜），仅前向 keyset 游标无法确定末页位置时返回空字符串 ""（不能当 URL，不用 first/self/current 冒充）。
        * @example /api/users?limit=20&cursor=ZXhwaXJlZC1sYXN0
        */
-      last: string | null
+      last: string
       /**
        * Format: date-time
        * @description 全站 OJ 同步水位 = 最近一次成功同步（服务端抓取或插件同步，取两者较晚者；

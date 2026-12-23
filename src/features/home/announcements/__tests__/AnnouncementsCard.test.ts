@@ -20,7 +20,7 @@ const page = (items: Record<string, unknown>[]) => ({
   first: "/api/bulletins?limit=3",
   prev: null,
   next: null,
-  last: "/api/bulletins?limit=3",
+  last: "",
 })
 
 const bulletin = (id: string, title: string, isPinned: boolean) => ({

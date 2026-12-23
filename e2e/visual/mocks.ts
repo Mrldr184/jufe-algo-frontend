@@ -329,16 +329,16 @@ interface PageEnvelope {
   first: string
   prev: string | null
   next: string | null
-  last: string | null
+  last: string
 }
 
-const pageOf = (items: unknown[], path: string): PageEnvelope => ({
+const pageOf = (items: unknown[], path: string, last = ""): PageEnvelope => ({
   items,
   self: path,
   first: path,
   prev: null,
   next: null,
-  last: null,
+  last,
 })
 
 const emptyPage = (path: string): PageEnvelope => pageOf([], path)
@@ -1357,7 +1357,7 @@ const submissionsPage = (path: string) => ({
   first: path,
   prev: null,
   next: null,
-  last: path,
+  last: "",
 })
 
 const BULLETINS = Array.from({ length: 8 }, (_, index) => ({
@@ -1883,7 +1883,7 @@ export async function installApiMocks(
       }
 
       if (matches(path, /^\/api\/classes\/[^/]+\/members$/)) {
-        return sendJson(200, pageOf(USERS, path))
+        return sendJson(200, pageOf(USERS, path, path))
       }
 
       const classDetail = matches(path, /^\/api\/classes\/([^/]+)$/)
@@ -1895,7 +1895,7 @@ export async function installApiMocks(
         const scope = url.searchParams.get("scope") ?? "GLOBAL"
         const period = url.searchParams.get("period") ?? "CAREER"
         return sendJson(200, {
-          ...pageOf(rankingRows, path),
+          ...pageOf(rankingRows, path, path),
           scope,
           period,
           generated_at: TS.generatedAt,

@@ -31,7 +31,7 @@ const page = (items: Record<string, unknown>[], excluded: string[] = []) => ({
   first: "/api/submissions?limit=5",
   prev: null,
   next: null,
-  last: "/api/submissions?limit=5",
+  last: "",
 })
 
 const stubs = {

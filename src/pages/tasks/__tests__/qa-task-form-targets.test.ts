@@ -77,7 +77,7 @@ const classesResponse = (items: unknown[]) => ({
   first: "/api/classes?limit=100",
   prev: null,
   next: null,
-  last: "/api/classes?limit=100",
+  last: "",
 })
 
 /** 后端两个班都有：行政班在前、选课班在后（段内沿用后端顺序）。 */

@@ -10,7 +10,7 @@ const classPage = (items: unknown[], next: string | null) => ({
   first: "/api/classes?limit=100&status=ACTIVE",
   prev: null,
   next,
-  last: null,
+  last: "",
 })
 
 describe("任务表单班级候选分页", () => {

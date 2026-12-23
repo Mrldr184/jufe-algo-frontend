@@ -78,7 +78,7 @@ const classesPageOf = (items: unknown[]) => ({
   first: "/api/classes?limit=100&status=ACTIVE",
   prev: null,
   next: null,
-  last: "/api/classes?limit=100&status=ACTIVE",
+  last: "",
 })
 
 const statsOf = (id: string, avg: number, memberCount: number) => ({

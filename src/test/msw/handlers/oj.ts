@@ -134,5 +134,5 @@ export const syncJobsPage = (
   first: "/api/sync-jobs?limit=20",
   prev: null,
   next,
-  last: null,
+  last: "",
 })

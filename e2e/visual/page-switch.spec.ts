@@ -116,7 +116,7 @@ const tasksPayload = (items: unknown[]) => ({
   first: "/api/tasks",
   prev: null,
   next: null,
-  last: "/api/tasks",
+  last: "",
   data_synced_at: "2026-12-09T01:20:00Z",
 })
 

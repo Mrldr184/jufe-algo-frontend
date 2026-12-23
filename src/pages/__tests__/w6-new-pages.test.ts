@@ -92,7 +92,7 @@ const PAGE_LINKS = (path: string) => ({
   first: path,
   prev: null,
   next: null,
-  last: path,
+  last: path.startsWith("/api/rankings") ? path : "",
 })
 
 const CLASS = {

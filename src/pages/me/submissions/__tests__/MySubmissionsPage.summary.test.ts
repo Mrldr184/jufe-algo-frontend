@@ -40,7 +40,7 @@ const PAGE_LINKS = {
   first: "/api/submissions",
   prev: null,
   next: null,
-  last: "/api/submissions",
+  last: "",
 }
 
 const seed = (): void => {

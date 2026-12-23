@@ -321,7 +321,7 @@ describe("导出弹窗（W5-11）", () => {
           first: "/api/teams?limit=50",
           prev: null,
           next: null,
-          last: "/api/teams?limit=50",
+          last: "",
         }),
       ),
       http.post("/api/export-jobs", async ({ request }) => {
@@ -390,7 +390,7 @@ describe("导出弹窗（W5-11）", () => {
           first: "/api/tasks?limit=50&status=ALL",
           prev: null,
           next: null,
-          last: "/api/tasks?limit=50&status=ALL",
+          last: "",
           data_synced_at: "2026-12-09T01:20:00Z",
         })
       }),

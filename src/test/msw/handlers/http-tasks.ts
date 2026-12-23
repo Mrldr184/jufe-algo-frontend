@@ -96,7 +96,7 @@ export const tasksHandlers = [
       first: "/api/task-targets/USER/x/summary?limit=20",
       prev: null,
       next: null,
-      last: "/api/task-targets/USER/x/summary?limit=20",
+      last: "",
     }),
   ),
   http.get("/api/teams", () => HttpResponse.json(TEAMS_PAGE)),

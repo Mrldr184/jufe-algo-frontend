@@ -401,7 +401,7 @@ const pageOf = (items: unknown[]) => ({
   first: "/api/culture/articles?limit=20",
   prev: null,
   next: null,
-  last: "/api/culture/articles?limit=20",
+  last: "",
 })
 
 const deferred = <T>() => {

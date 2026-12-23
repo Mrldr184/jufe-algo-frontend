@@ -66,5 +66,5 @@ export const usersPage = (withNext: boolean) => ({
   first: "/api/users?limit=20",
   prev: null,
   next: withNext ? "/api/users?limit=20&cursor=page2" : null,
-  last: null,
+  last: "",
 })

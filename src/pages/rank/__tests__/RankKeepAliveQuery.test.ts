@@ -38,7 +38,7 @@ const classesPage = () => ({
   first: "/api/classes?limit=100&status=ACTIVE",
   prev: null,
   next: null,
-  last: "/api/classes?limit=100&status=ACTIVE",
+  last: "",
 })
 
 const statsA = () => ({ ...CLASS_STATS, class_id: CLASS_A.id, class_name: CLASS_A.name })

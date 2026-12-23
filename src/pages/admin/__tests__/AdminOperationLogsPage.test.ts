@@ -40,7 +40,7 @@ const logsPage = (items: unknown[] = [ADMIN_LOG, SYSTEM_LOG], next: string | nul
   first: "/api/operation-logs?limit=20",
   prev: null,
   next,
-  last: null,
+  last: "",
 })
 
 const mountPage = () =>

@@ -28,7 +28,7 @@ const classPage = (items: unknown[], next: string | null = null) => ({
   first: "/api/classes?limit=100",
   prev: null,
   next,
-  last: null,
+  last: "",
 })
 
 const makeClass = (index: number, name: string) => ({

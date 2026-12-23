@@ -71,7 +71,7 @@ const pageOf = (items: Task[]) => ({
   first: "/api/tasks?limit=20",
   prev: null,
   next: null,
-  last: "/api/tasks?limit=20",
+  last: "",
   data_synced_at: "2026-12-09T01:20:00Z",
 })
 

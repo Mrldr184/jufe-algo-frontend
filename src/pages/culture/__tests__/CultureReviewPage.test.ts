@@ -56,7 +56,7 @@ const pageOf = (items: unknown[]) => ({
   first: "/api/culture/articles?limit=20&status=PENDING",
   prev: null,
   next: null,
-  last: "/api/culture/articles?limit=20&status=PENDING",
+  last: "",
 })
 
 const mountPage = (props: Record<string, unknown> = {}) =>

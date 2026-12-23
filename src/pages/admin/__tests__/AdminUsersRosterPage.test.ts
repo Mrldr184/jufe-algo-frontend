@@ -59,7 +59,7 @@ const links = (path: string) => ({
   first: path,
   prev: null,
   next: null,
-  last: path,
+  last: "",
 })
 
 const ADMIN_CLASS = {

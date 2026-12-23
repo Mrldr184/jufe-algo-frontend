@@ -222,6 +222,13 @@ const pageBody = (current: URL, nextCursor: string | null, marker: string) => {
   const self = current.pathname + current.search
   const first = firstUrl.pathname + firstUrl.search
   const next = nextCursor ? nextUrl.pathname + nextUrl.search : null
+  // 排行榜能给出真实末页 URL；其余页面都是前向 keyset，末页位置不可知时为空字符串。
+  const last =
+    current.pathname === "/api/rankings"
+      ? nextCursor
+        ? nextUrl.pathname + nextUrl.search
+        : self
+      : ""
   const body: Record<string, unknown> = {
     ...template,
     items: [{ ...baseItem, marker }],
@@ -229,7 +236,7 @@ const pageBody = (current: URL, nextCursor: string | null, marker: string) => {
     first,
     prev: null,
     next,
-    last: null,
+    last,
   }
   if (current.pathname === "/api/submissions") {
     body.availability = {
@@ -397,6 +404,6 @@ function pageBodyWithNext(url: URL, items: unknown[], next: string | null) {
     first: firstUrl.pathname + firstUrl.search,
     prev: null,
     next,
-    last: null,
+    last: "",
   }
 }

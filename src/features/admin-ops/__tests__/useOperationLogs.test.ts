@@ -9,7 +9,7 @@ const page = {
   first: "/api/operation-logs?limit=20",
   prev: null,
   next: null,
-  last: null,
+  last: "",
 }
 
 describe("操作日志筛选参数", () => {

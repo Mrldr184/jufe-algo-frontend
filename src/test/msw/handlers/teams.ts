@@ -19,5 +19,5 @@ export const TEAMS_PAGE = {
   first: "/api/teams?limit=100",
   prev: null,
   next: null,
-  last: "/api/teams?limit=100",
+  last: "",
 }

@@ -135,7 +135,7 @@ const bulletins = {
   first: "/api/bulletins?limit=3",
   prev: null,
   next: null,
-  last: "/api/bulletins?limit=3",
+  last: "",
 }
 
 const submissions = {
@@ -156,7 +156,7 @@ const submissions = {
   first: "/api/submissions?limit=5",
   prev: null,
   next: null,
-  last: "/api/submissions?limit=5",
+  last: "",
 }
 
 const homeHandlers = () => [

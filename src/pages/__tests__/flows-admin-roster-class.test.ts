@@ -39,7 +39,7 @@ const pageLinks = (path: string) => ({
   first: path,
   prev: null,
   next: null,
-  last: path,
+  last: "",
 })
 
 const TARGET_CLASS = {

@@ -48,7 +48,7 @@ const pageOf = (items: ExportJob[], next: string | null = null): ExportJobsPage 
   first: "/api/export-jobs?limit=20",
   prev: null,
   next,
-  last: "/api/export-jobs?limit=20",
+  last: "",
 })
 
 const mountProbe = (options: Parameters<typeof useExportJobs>[0]) => {

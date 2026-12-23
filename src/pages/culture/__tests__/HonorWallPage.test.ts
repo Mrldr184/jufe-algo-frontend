@@ -64,7 +64,7 @@ const pageOf = (items: unknown[]) => ({
   first: "/api/culture/honors?limit=20",
   prev: null,
   next: null,
-  last: "/api/culture/honors?limit=20",
+  last: "",
 })
 
 const mountPage = () =>
@@ -159,7 +159,7 @@ describe("荣誉墙（W5-09）", () => {
           first: "/api/users",
           prev: null,
           next: null,
-          last: "/api/users",
+          last: "",
         })
       }),
       http.post("/api/culture/honors", async ({ request }) => {
