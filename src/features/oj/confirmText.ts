@@ -1,7 +1,7 @@
 /**
  * 危险操作的二次确认口径（/me/oj 与 /plugin/authorize 共用）。
  */
-import { isPluginPlatform, platformLabelOf } from "@/shared/oj/catalog"
+import { platformLabelOf } from "@/shared/oj/catalog"
 import type { SyncMode } from "./api"
 
 /** 撤销插件授权的确认口径：两个入口共用，避免「一处确认、一处直删」的漂移。 */
@@ -13,8 +13,8 @@ export const REVOKE_AUTH_CONFIRM = {
 
 export interface UnbindConfirmInput {
   platform: string
-  /** 渠道以后端总览为准；缺省时仅按协议边界判断是否插件平台（兼容旧调用）。 */
-  channel?: SyncMode | null
+  /** 渠道必须来自后端总览；前端不按静态目录/平台名推断。 */
+  channel: SyncMode
   /** 绑定用户名；纯插件授权没有用户名，用平台名收尾。 */
   username?: string | null
   /** 该平台将被删除的提交条数；null/缺省表示取不到，文案不报数字（不拿 0 冒充） */
@@ -37,8 +37,8 @@ export const unbindConfirmMessage = (input: UnbindConfirmInput): string => {
     count === null
       ? `解绑会删除${label}在站内的全部提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。`
       : `解绑会删除${label}在站内的 ${count} 条提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。`
-  const isPlugin = input.channel ? input.channel === "PLUGIN" : isPluginPlatform(input.platform)
-  const plugin = isPlugin ? "该平台的插件授权也会立即失效，需要重新授权才能继续同步。" : ""
+  const plugin =
+    input.channel === "PLUGIN" ? "该平台的插件授权也会立即失效，需要重新授权才能继续同步。" : ""
   const rawName = typeof input.username === "string" ? input.username.trim() : ""
   const target = rawName || label
   return [deleted, plugin, `确定解绑 ${target} 吗？`].filter(Boolean).join("\n")

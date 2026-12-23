@@ -1,5 +1,5 @@
 // OJ 绑定、同步状态、插件授权与同步作业 fixture。
-import { OJ_PLATFORM_CODES, isPluginPlatform } from "@/shared/oj/catalog"
+import { OJ_PLATFORM_CODES } from "@/shared/oj/catalog"
 
 export const OJ_ACCOUNT_CF = {
   id: "01930000-0000-7000-8000-000000000501",
@@ -89,15 +89,31 @@ export const PLUGIN_AUTHORIZATIONS = {
   ],
 }
 
+/**
+ * 总览 mock 的每平台默认渠道与动作：这里模拟的是后端权威响应，不从静态目录推断；
+ * 测试按场景用 overrides 覆盖。
+ */
+const OVERVIEW_PLATFORM_DEFAULTS = {
+  CODEFORCES: { channel: "SERVER", actions: ["BIND_ACCOUNT"] },
+  ATCODER: { channel: "PLUGIN", actions: ["PLUGIN_GUIDE"] },
+  NOWCODER: { channel: "SERVER", actions: ["BIND_ACCOUNT"] },
+  LUOGU: { channel: "PLUGIN", actions: ["PLUGIN_GUIDE"] },
+  QOJ: { channel: "PLUGIN", actions: ["PLUGIN_GUIDE"] },
+  LEETCODE: { channel: "SERVER", actions: ["BIND_ACCOUNT"] },
+} as const satisfies Record<
+  (typeof OJ_PLATFORM_CODES)[number],
+  { channel: string; actions: string[] }
+>
+
 /** 单平台总览 fixture 的默认形状（未绑定、从未同步、默认动作）；测试按场景覆盖。 */
 export const ojSyncPlatform = (
   platform: string,
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> => {
-  const plugin = isPluginPlatform(platform)
+  const defaults = OVERVIEW_PLATFORM_DEFAULTS[platform as keyof typeof OVERVIEW_PLATFORM_DEFAULTS]
   return {
     platform,
-    channel: plugin ? "PLUGIN" : "SERVER",
+    channel: defaults?.channel ?? "SERVER",
     bound: false,
     binding_state: "UNBOUND",
     account: null,
@@ -113,7 +129,7 @@ export const ojSyncPlatform = (
     failure_code: null,
     failure_message: null,
     submission_count: 0,
-    actions: plugin ? ["PLUGIN_GUIDE"] : ["BIND_ACCOUNT"],
+    actions: defaults?.actions ?? ["BIND_ACCOUNT"],
     ...overrides,
   }
 }

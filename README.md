@@ -65,7 +65,7 @@
 | `src/shared/`          | `api/`（openapi-fetch client + problem/CSRF/401）、`stores/`、`ui/`（AppButton / 五态）、`utils/`                                                                                                                                           |
 | `src/api/gen/`         | openapi-typescript 生成类型（禁止手改）                                                                                                                                                                                                     |
 | `src/assets/css/`      | `theme.css`（唯一调色板）、`design-system.css`（公共类 / 断点）；`table.css` / `navagation.css` 为遗留文件，不再引入                                                                                                                        |
-| `packages/userscript/` | 洛谷 / QOJ / AtCoder 油猴脚本源码、构建与模拟（独立 package；当前 0.4.3）                                                                                                                                                                   |
+| `packages/userscript/` | 洛谷 / QOJ / AtCoder 油猴脚本源码、构建与模拟（独立 package；当前 0.4.4）                                                                                                                                                                   |
 | `e2e/`                 | Playwright：真栈链路 + `visual/` 视觉 / a11y                                                                                                                                                                                                |
 | `deploy/`              | 前端部署脚本                                                                                                                                                                                                                                |
 | `docs/screenshots/`    | README 预览截图（不参与打包）                                                                                                                                                                                                               |
@@ -118,7 +118,7 @@ npm run dev     # http://127.0.0.1:3000
 
 - 前端 `dist/` 随发布脚本一起构建与发布；站点配置由发布仓模板渲染，**不要上服务器手改 `/etc/nginx`**。
 - 同源部署：`/api/*` 原样反代到 `127.0.0.1:8000`；SPA 用 `try_files ... /index.html`。
-- 油猴脚本随版本构建，静态发布到 `/userscript/`（`packages/userscript/build.mjs --release`，需 bump 版本）；当前版本 0.4.3，产物含洛谷 / QOJ / AtCoder 三平台 `@match` 与 `@connect`。
+- 油猴脚本随版本构建，静态发布到 `/userscript/`（`packages/userscript/build.mjs --release`，需 bump 版本）；当前版本 0.4.4，产物含洛谷 / QOJ / AtCoder 三平台 `@match` 与 `@connect`。
 - 部署细节见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
 
 ## 其他文档
