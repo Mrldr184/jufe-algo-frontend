@@ -221,7 +221,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "content-reports",
     path: "/content/reports?period=MONTH",
     session: "admin",
-    note: "内容管理周报 / 月报（此处为月报 34 个 section，周报 33 个）：控制区 + 报告头 + 行政班表现 / 选课班表现两节 + 4 kind / EMPTY / 长表 + 导出 PDF",
+    note: "内容管理周报 / 月报（此处为月报 31 个 section，周报 30 个）：控制区 + 报告头 + 行政班表现 / 选课班表现两节 + 4 kind / EMPTY / 长表 + 导出 PDF",
     landmark: byTestId("report-summary"),
   },
   {

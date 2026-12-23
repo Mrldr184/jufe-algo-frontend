@@ -93,7 +93,7 @@ describe("管理员周报/月报页", () => {
     document.title = ""
   })
 
-  it("默认进入自动请求 WEEK（无 anchor）并展示领导版报告头与全部 33 个 section", async () => {
+  it("默认进入自动请求 WEEK（无 anchor）并展示领导版报告头与全部 30 个 section", async () => {
     const calls = serveReports()
     const router = await buildRouter()
     const wrapper = mountPage(router)
@@ -176,7 +176,7 @@ describe("管理员周报/月报页", () => {
     wrapper.unmount()
   })
 
-  it("深链 ?period=MONTH&anchor= 直接请求并显示 34 个 section；切换周报同步 URL 与请求", async () => {
+  it("深链 ?period=MONTH&anchor= 直接请求并显示 31 个 section；切换周报同步 URL 与请求", async () => {
     const calls = serveReports()
     const router = await buildRouter("/content/reports?period=MONTH&anchor=2026-12-16")
     const wrapper = mountPage(router)
@@ -432,7 +432,7 @@ describe("管理员周报/月报页", () => {
     wrapper.unmount()
   })
 
-  it("周报拆分行政班/选课班两节三列，并保留导出作业、操作日志分布与上游数据源新鲜度", async () => {
+  it("周报拆分行政班/选课班两节三列；导出作业、操作日志分布、上游数据源新鲜度三节不再出现", async () => {
     serveReports()
     const router = await buildRouter()
     const wrapper = mountPage(router)
@@ -443,7 +443,14 @@ describe("管理员周报/月报页", () => {
     expect(titles).toContain("选课班表现")
     expect(titles.indexOf("选课班表现")).toBe(titles.indexOf("行政班表现") + 1)
     expect(titles).not.toContain("班级表现")
-    expect(titles.slice(-3)).toEqual(["导出作业", "操作日志分布", "上游数据源新鲜度"])
+    // 报告只展示学生训练相关段落：同步作业收尾，已删除的运维三节不出现
+    expect(titles.at(-1)).toBe("同步作业")
+    for (const removed of ["导出作业", "操作日志分布", "上游数据源新鲜度"]) {
+      expect(titles, "报告不应再出现已删除段：" + removed).not.toContain(removed)
+    }
+    expect(wrapper.text()).not.toContain("本期已有 2 个导出作业成功")
+    expect(wrapper.text()).not.toContain("本期共 100 条操作")
+    expect(wrapper.text()).not.toContain("目前 4 个上游正常")
     const admin = cards.find((card) => card.find(".report-section-title").text() === "行政班表现")!
     const elective = cards.find(
       (card) => card.find(".report-section-title").text() === "选课班表现",
@@ -599,7 +606,7 @@ describe("管理员周报/月报页", () => {
     wrapper.unmount()
   })
 
-  it("全空报告（MONTH 34 / WEEK 33）：全部段正常显示，每段恰一条空态 comment，导出可用", async () => {
+  it("全空报告（MONTH 31 / WEEK 30）：全部段正常显示，每段恰一条空态 comment，导出可用", async () => {
     for (const [period, count] of [
       ["MONTH", MONTH_SECTION_COUNT],
       ["WEEK", WEEK_SECTION_COUNT],
@@ -712,9 +719,9 @@ describe("管理员周报/月报页", () => {
     }
   })
 
-  it("恢复后的兼容契约：夹具顶层 notes=[]、每段 note=null 且 comment 非空唯一（34/33 段）", () => {
-    expect(WEEK_SECTION_COUNT).toBe(33)
-    expect(MONTH_SECTION_COUNT).toBe(34)
+  it("恢复后的兼容契约：夹具顶层 notes=[]、每段 note=null 且 comment 非空唯一（31/30 段）", () => {
+    expect(WEEK_SECTION_COUNT).toBe(30)
+    expect(MONTH_SECTION_COUNT).toBe(31)
     const reports: PeriodReport[] = [
       buildPeriodReport("WEEK"),
       buildPeriodReport("MONTH"),
@@ -731,6 +738,10 @@ describe("管理员周报/月报页", () => {
       expect(new Set(report.sections.map((section) => section.comment)).size).toBe(
         report.sections.length,
       )
+      for (const removed of ["export_activity", "ops_actions", "source_health"]) {
+        expect(report.sections.map((section) => section.key)).not.toContain(removed)
+      }
+      expect(report.sections.at(-1)?.key).toBe("sync_activity")
     }
   })
 
