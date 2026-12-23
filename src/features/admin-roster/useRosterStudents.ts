@@ -2,7 +2,7 @@
  * 名单学生状态：班型 / 班级 / 关键字过滤 + 学号 keyset 游标 + 五态（含 403 无权限）。
  *
  * 游标不解析：next/prev 链接原样进 trail，取 cursor= 时复用 shared/utils/cursor.ts。
- * 班级下拉选项一次取全量 ACTIVE 班（后端不分页），筛选与编辑弹窗共用。
+ * 班级下拉选项沿 next 收集全量 ACTIVE 班，筛选与编辑弹窗共用；未取完时明确报错。
  */
 import { ref } from "vue"
 import {

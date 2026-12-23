@@ -38,11 +38,11 @@
               </select>
             </label>
             <label class="fld fld--user">
-              <span>用户 ID</span>
+              <span>姓名或用户名</span>
               <input
-                v-model="userIdDraft"
+                v-model="userDraft"
                 type="text"
-                placeholder="完整 UUID；留空查看全部用户"
+                placeholder="输入姓名或用户名，如 张三 / zhangsan"
                 data-testid="jobs-user-id"
                 spellcheck="false"
                 autocomplete="off"
@@ -57,6 +57,16 @@
                 data-testid="jobs-filter-apply"
               >
                 筛选
+              </AppButton>
+              <AppButton
+                size="sm"
+                variant="ghost"
+                type="button"
+                :disabled="loading"
+                data-testid="jobs-filter-reset"
+                @click="resetFilters"
+              >
+                重置
               </AppButton>
             </div>
           </form>
@@ -145,25 +155,37 @@ const triggering = ref(false)
 const triggerError = ref("")
 const detailOpen = ref(false)
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const userIdDraft = ref("")
+const userDraft = ref("")
 const userFilterError = ref("")
+
+const MAX_USER_FILTER_CHARS = 64
+const hasControlChar = (value: string): boolean =>
+  Array.from(value).some((char) => {
+    const code = char.codePointAt(0) ?? 0
+    return code <= 0x1f || code === 0x7f
+  })
 
 const onStatus = (event: Event): void => {
   const value = (event.target as HTMLSelectElement).value
   void applyQuery({ status: (value || undefined) as never })
 }
 
-/** 按用户 ID 精确筛选：空表示不筛选；非空必须是完整 UUID，避免把注定 400 的请求打给后端 */
+/** 按姓名或用户名筛选；真正的匹配与权限由后端判定，这里只拦明显无效的长输入/控制字符。 */
 const applyUserFilter = async (): Promise<void> => {
-  const value = userIdDraft.value.trim()
-  if (value && !UUID_RE.test(value)) {
-    userFilterError.value = "用户 ID 需为完整 UUID（例如 01930000-0000-7000-8000-000000000001）。"
+  const value = userDraft.value.trim()
+  if ([...value].length > MAX_USER_FILTER_CHARS || hasControlChar(value)) {
+    userFilterError.value = "姓名或用户名最多 64 个字符，且不能包含控制字符。"
     return
   }
   userFilterError.value = ""
-  userIdDraft.value = value
-  await applyQuery({ user_id: (value || undefined) as never })
+  userDraft.value = value
+  await applyQuery({ user: value || undefined, user_id: undefined })
+}
+
+const resetFilters = async (): Promise<void> => {
+  userDraft.value = ""
+  userFilterError.value = ""
+  await applyQuery({ status: undefined, user: undefined, user_id: undefined })
 }
 
 const triggerJob = async (): Promise<void> => {
@@ -242,7 +264,7 @@ input {
   font-size: 13px;
 }
 input {
-  font-family: var(--mono);
+  font-family: var(--font);
   min-width: 0;
 }
 select:focus-visible,

@@ -52,5 +52,5 @@ export const bulletinsPage = (
   first: "/api/bulletins?limit=20",
   prev: null,
   next,
-  last: next ?? "/api/bulletins?limit=20",
+  last: "",
 })

@@ -6,6 +6,7 @@
 import { SHANGHAI_OFFSET_MS, shanghaiDateParts } from "@/shared/utils/date"
 import { platformLabelOf } from "@/shared/utils/platform"
 import { userRoleLabel } from "@/shared/utils/role"
+import { formatUserIdentity } from "@/shared/utils/userIdentity"
 import { actionLabel } from "./actionLabels"
 import type { OperationLog } from "./api"
 
@@ -54,6 +55,22 @@ export const actorName = (log: OperationLog): string => {
 export const actorRoleLabel = (log: OperationLog): string =>
   log.actor_role ? userRoleLabel(log.actor_role) : "系统"
 
+type UpdaterFields = {
+  updated_by?: unknown
+  updated_by_name?: unknown
+  updated_by_username?: unknown
+}
+
+/** 系统配置最后修改者：系统写入或已解析姓名优先；已删账号明确显示未知，不拿 UUID 冒充。 */
+export const systemConfigUpdaterText = (row: UpdaterFields): string => {
+  if (!row.updated_by) return "系统"
+  return formatUserIdentity(row.updated_by_name, row.updated_by_username)
+}
+
+/** UUID 只作悬停可查的技术标识，不上主文案。 */
+export const systemConfigUpdaterTitle = (row: UpdaterFields): string =>
+  typeof row.updated_by === "string" && row.updated_by ? "用户 ID " + row.updated_by : ""
+
 const TARGET_TYPE_TEXT: Record<string, string> = {
   user: "用户",
   class: "班级",
@@ -97,8 +114,10 @@ const pluginTargetLabel = (log: OperationLog): string => {
   return platformLabelOf(detailString(log, "platform"))
 }
 
-/** 目标列：插件授权优先平台中文名；其余目标类型 · target_id（UUID 缩略）；都没有 →「—」 */
+/** 目标列：user 目标优先后端解析姓名；插件授权优先平台中文名；其余类型 · 短 ID。 */
 export const targetText = (log: OperationLog): string => {
+  const userName = typeof log.target_name === "string" ? log.target_name.trim() : ""
+  if (log.target_type === "user" && userName) return userName
   const type = targetTypeText(log.target_type)
   const platform = pluginTargetLabel(log)
   if (type && platform) return `${type} · ${platform}`

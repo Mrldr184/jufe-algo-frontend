@@ -243,6 +243,63 @@ describe("导出弹窗（W5-11）", () => {
     wrapper.unmount()
   })
 
+  it("班级目标：自动沿 next 收集后续页，可选并提交末页班级", async () => {
+    seed("ADMIN")
+    const second = {
+      ...ADMIN_CLASS,
+      id: "01930000-0000-7000-8000-000000000302",
+      type: "ELECTIVE",
+      name: "后续页选课班",
+    }
+    const seen: URL[] = []
+    let body: Record<string, unknown> | null = null
+    server.use(
+      http.get("/api/classes", ({ request }) => {
+        const url = new URL(request.url)
+        seen.push(url)
+        if (url.searchParams.get("cursor") === "export-class-p2") {
+          return HttpResponse.json({ ...classesPage(), items: [second], next: null })
+        }
+        return HttpResponse.json({
+          ...classesPage(),
+          next: "/api/classes?limit=100&cursor=export-class-p2",
+        })
+      }),
+      http.post("/api/export-jobs", async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(
+          { ...createdJob, target_type: "CLASS", target_id: second.id },
+          { status: 202, headers: { "Retry-After": "5" } },
+        )
+      }),
+    )
+    const wrapper = mountDialog()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="export-target-type"]')).toBeTruthy(),
+    )
+    const targetSelect = document.querySelector(
+      '[data-testid="export-target-type"]',
+    ) as HTMLSelectElement
+    targetSelect.value = "CLASS"
+    targetSelect.dispatchEvent(new Event("change"))
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="export-class"]')?.textContent ?? "").toContain(
+        "后续页选课班",
+      ),
+    )
+    expect(seen.map((url) => url.searchParams.get("cursor"))).toEqual([null, "export-class-p2"])
+    expect(seen.every((url) => url.searchParams.get("limit") === "100")).toBe(true)
+    expect(document.querySelector('[data-testid="class-error"]')).toBeNull()
+    const classSelect = document.querySelector('[data-testid="export-class"]') as HTMLSelectElement
+    expect(Array.from(classSelect.options).map((option) => option.value)).toContain(second.id)
+    classSelect.value = second.id
+    classSelect.dispatchEvent(new Event("change"))
+    await vi.waitFor(() => expect(submitButton()).toBeTruthy())
+    submitButton().click()
+    await vi.waitFor(() => expect(wrapper.emitted("close")).toBeTruthy())
+    expect(body).toMatchObject({ target_type: "CLASS", target_id: second.id })
+    wrapper.unmount()
+  })
   it("团队目标：GET /api/teams 选择器 + 提交 target_type=TEAM/target_id", async () => {
     seed("ADMIN")
     let body: Record<string, unknown> | null = null
@@ -264,7 +321,7 @@ describe("导出弹窗（W5-11）", () => {
           first: "/api/teams?limit=50",
           prev: null,
           next: null,
-          last: "/api/teams?limit=50",
+          last: "",
         }),
       ),
       http.post("/api/export-jobs", async ({ request }) => {
@@ -333,7 +390,7 @@ describe("导出弹窗（W5-11）", () => {
           first: "/api/tasks?limit=50&status=ALL",
           prev: null,
           next: null,
-          last: "/api/tasks?limit=50&status=ALL",
+          last: "",
           data_synced_at: "2026-12-09T01:20:00Z",
         })
       }),

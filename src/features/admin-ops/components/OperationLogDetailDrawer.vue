@@ -43,6 +43,10 @@
             >
           </dd>
         </div>
+        <div v-if="log.target_type === 'user' && log.target_name" class="f">
+          <dt>目标</dt>
+          <dd data-testid="log-detail-target-name">{{ log.target_name }}</dd>
+        </div>
         <div class="f">
           <dt>目标 ID</dt>
           <dd class="mono break">{{ log.target_id || "—" }}</dd>

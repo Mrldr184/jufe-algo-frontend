@@ -23,7 +23,7 @@
       <span class="mono">{{ formatAuditTime(row.updated_at) }}</span>
     </template>
     <template #cell-updatedBy="{ row }">
-      <LongText :text="row.updated_by ? String(row.updated_by) : '系统'" />
+      <LongText :text="systemConfigUpdaterText(row)" :title="systemConfigUpdaterTitle(row)" />
     </template>
     <template #cell-actions="{ row }">
       <AppButton
@@ -42,14 +42,14 @@
 /**
  * 系统配置键表格（W5 ADM/OPS）。
  *
- * 列表响应只有 key / updated_at / updated_by（契约明确**不回显 value**），
+ * 列表响应只有配置摘要（key / updated_at / updated_by 及解析出的姓名、用户名，**不回显 value**），
  * 因此这里天然读不到敏感值；点 key（或「编辑」）才走单键接口取 value。
  * updated_by 为 null 表示系统写入。
  */
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
-import { formatAuditTime } from "../format"
+import { formatAuditTime, systemConfigUpdaterText, systemConfigUpdaterTitle } from "../format"
 
 withDefaults(
   defineProps<{

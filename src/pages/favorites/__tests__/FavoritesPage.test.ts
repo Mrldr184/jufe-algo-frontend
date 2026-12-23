@@ -66,7 +66,7 @@ const pageOf = (items: unknown[], next: string | null = null) => ({
   first: "/api/culture/articles?limit=20&favorited=me",
   prev: null,
   next,
-  last: "/api/culture/articles?limit=20&favorited=me",
+  last: "",
 })
 
 const mountPage = () =>

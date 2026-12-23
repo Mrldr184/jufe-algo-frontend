@@ -99,14 +99,15 @@ export function useExportTargets(defaults: {
     if (classesLoading.value) return
     classesLoading.value = true
     classesError.value = ""
-    const result = await listExportClasses(50)
+    const result = await listExportClasses()
     classesLoading.value = false
+    // 多页加载中途失败时 API 仍返回已取到的前几页；保留这些选项并显示错误，绝不展示成完整成功。
+    classes.value = result.data ?? []
     if (result.problem) {
-      classes.value = []
       classesError.value = problemMessage(result.problem)
       return
     }
-    classes.value = result.data ?? []
+    classesError.value = ""
   }
 
   const loadTeams = async (): Promise<void> => {

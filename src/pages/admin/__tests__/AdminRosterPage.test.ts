@@ -75,7 +75,7 @@ const pageLinks = (path: string, next: string | null = null, prev: string | null
   first: "/api/roster-imports?limit=20",
   prev,
   next,
-  last: "/api/roster-imports?limit=20",
+  last: "",
 })
 
 describe("名单导入页（即时导入）", () => {
@@ -376,7 +376,7 @@ describe("名单页 · 单条新增学生", () => {
     first: "/api/classes?limit=100",
     prev: null,
     next: null,
-    last: "/api/classes?limit=100",
+    last: "",
   }
   const STUDENT = {
     student_id: "2205910001",
@@ -396,7 +396,7 @@ describe("名单页 · 单条新增学生", () => {
     first: "/api/roster-students?limit=20",
     prev: null,
     next: null,
-    last: "/api/roster-students?limit=20",
+    last: "",
   })
 
   beforeEach(() => {

@@ -1,7 +1,8 @@
 /**
  * 比赛记录筛选状态：关键词防抖、平台、时间预设与自定义起止日期。
  *
- * 只把可发送给后端的查询片段交给调用方；非法自定义日期不触发请求。
+ * 只把可发送给后端的查询片段交给调用方；自定义日期未填完整或非法时不触发请求，
+ * 已生效的时间筛选保持不变，并在界面提示补全起止日期。
  */
 import { computed, onScopeDispose, ref } from "vue"
 import {
@@ -22,7 +23,14 @@ export const useContestFilters = (onApply: (patch: ContestQueryPatch) => void | 
   const customFrom = ref("")
   const customTo = ref("")
 
-  const customError = computed(() => contestCustomRangeError(customFrom.value, customTo.value))
+  const customError = computed(() => {
+    const error = contestCustomRangeError(customFrom.value, customTo.value)
+    if (error !== "") return error
+    if (preset.value === "custom" && (!customFrom.value || !customTo.value)) {
+      return "请选择开始和结束日期"
+    }
+    return ""
+  })
   const hasActiveFilters = computed(
     () => keyword.value.trim() !== "" || platform.value !== undefined || preset.value !== "all",
   )
@@ -63,9 +71,10 @@ export const useContestFilters = (onApply: (patch: ContestQueryPatch) => void | 
   }
 
   const applyCustomRange = (): void => {
-    if (customError.value !== "") return
+    if (preset.value !== "custom" || customError.value !== "") return
     const range = shanghaiContestDateRange(customFrom.value, customTo.value)
-    void onApply(range ?? { from: undefined, to: undefined })
+    if (!range) return
+    void onApply(range)
   }
 
   const setCustomFrom = (value: string): void => {
@@ -82,8 +91,13 @@ export const useContestFilters = (onApply: (patch: ContestQueryPatch) => void | 
     if (value === preset.value) return
     preset.value = value
     if (value === "custom") {
+      // 起止日期没填完时不发请求：上一次生效的时间范围继续保留，界面提示补全。
       const range = shanghaiContestDateRange(customFrom.value, customTo.value)
-      void onApply(range ?? { from: undefined, to: undefined })
+      if (range) void onApply(range)
+      return
+    }
+    if (value === "all") {
+      void onApply({ from: undefined, to: undefined })
       return
     }
     void onApply(contestTimePresetRange(value))

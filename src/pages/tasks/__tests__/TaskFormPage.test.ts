@@ -81,7 +81,7 @@ const classesResponse = (items: unknown[]) => ({
   first: "/api/classes?limit=100",
   prev: null,
   next: null,
-  last: "/api/classes?limit=100",
+  last: "",
 })
 
 const assistantDetail = (elective: { id: string; name: string } | null) => ({

@@ -15,6 +15,7 @@ import type {
   TaskTargetType,
 } from "./api"
 import { platformLabelOf } from "@/shared/utils/platform"
+import { userRoleLabel } from "@/shared/utils/role"
 
 export const TASK_LIMITS = {
   title: 200,
@@ -90,6 +91,17 @@ export const taskStatusText = (status: TaskStatus | string | null | undefined): 
 
 export const taskStatusTone = (status: TaskStatus | string | null | undefined): "ok" | "none" =>
   TASK_STATUS_TONE[(status ?? "") as TaskStatus] ?? "none"
+
+/** 创建者优先显示后端解析的姓名；姓名缺失才回退自己/角色+短 ID。 */
+export const taskCreatorLabel = (
+  task: Pick<Task, "creator_id" | "creator_role" | "creator_name">,
+  currentUserId?: string | null,
+): string => {
+  const name = typeof task.creator_name === "string" ? task.creator_name.trim() : ""
+  if (name) return name
+  if (task.creator_id === currentUserId) return "我"
+  return userRoleLabel(task.creator_role) + " · " + task.creator_id.slice(0, 8)
+}
 
 /** 题项的一句话展示（统计/详情/矩阵列头共用） */
 export const taskItemLabel = (item: TaskItem): string => {

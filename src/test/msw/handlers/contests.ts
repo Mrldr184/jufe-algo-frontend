@@ -36,7 +36,7 @@ export const contestsPage = () => ({
   first: "/api/contests?limit=20",
   prev: null,
   next: null,
-  last: "/api/contests?limit=20",
+  last: "",
 })
 
 /**
@@ -107,5 +107,5 @@ export const contestCalendarPage = () => ({
   first: "/api/contest-calendar?limit=20",
   prev: null,
   next: null,
-  last: "/api/contest-calendar?limit=20",
+  last: "",
 })

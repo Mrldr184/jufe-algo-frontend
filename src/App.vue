@@ -188,7 +188,6 @@ const { themeLabel, cycleTheme } = useAppTheme()
     box-shadow: var(--shadow);
   }
   /* 内容区顶部让出固定菜单按钮的位置（32 + 24） */
-  /* 内容区顶部让出固定菜单按钮的位置（32 + 24） */
   .content {
     padding-top: 56px;
   }

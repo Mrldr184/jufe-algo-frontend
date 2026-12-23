@@ -14,6 +14,7 @@ export const TASK_ACTIVE = {
   description: "完成指定题与 10 题计题数；人工题由助教确认。",
   creator_id: TASK_CREATOR_ID,
   creator_role: "ASSISTANT",
+  creator_name: "王助教",
   start_at: "2026-12-01T00:00:00Z",
   due_at: "2026-12-15T15:59:59Z",
   status: "ACTIVE",
@@ -86,7 +87,7 @@ export const tasksPage = (
   first: "/api/tasks?limit=20",
   prev: null,
   next: null,
-  last: "/api/tasks?limit=20",
+  last: "",
   data_synced_at: dataSyncedAt,
 })
 

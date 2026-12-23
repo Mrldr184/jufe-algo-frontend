@@ -60,7 +60,7 @@ const crumbs = [{ label: "主页" }]
   gap: var(--gap);
   min-width: 0;
 }
-@media (max-width: 860px) {
+@media (max-width: 1200px) {
   .home-cards {
     grid-template-columns: minmax(0, 1fr);
   }

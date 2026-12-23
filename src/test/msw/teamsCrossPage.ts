@@ -74,7 +74,7 @@ export const applicationsPageOf = (items: TeamApplication[]): TeamApplicationsPa
   first: "/api/team-applications?scope=MINE&limit=100",
   prev: null,
   next: null,
-  last: "/api/team-applications?scope=MINE&limit=100",
+  last: "",
 })
 
 export interface TeamListRequest {
@@ -132,7 +132,7 @@ export const installTeamsCrossPageServer = (options: TeamsCrossPageOptions = {})
         first: pageLink(limit, keyword, 0),
         prev: null,
         next,
-        last: next ?? self,
+        last: "",
       }
       return HttpResponse.json(page)
     }),

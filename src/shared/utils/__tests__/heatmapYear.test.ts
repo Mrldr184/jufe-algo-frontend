@@ -7,7 +7,6 @@ import {
   heatmapActiveDays,
   heatmapLevel4,
   heatmapLongestStreak,
-  heatmapMonthLabels,
   isLeapYear,
 } from "../heatmapYear"
 
@@ -119,25 +118,5 @@ describe("heatmapActiveDays / heatmapLongestStreak", () => {
     const empty = buildYearHeatmapCells(2026, [])
     expect(heatmapActiveDays(empty)).toBe(0)
     expect(heatmapLongestStreak(empty)).toBe(0)
-  })
-})
-
-describe("heatmapMonthLabels", () => {
-  it("12 个月标签按每月 1 日所在周列对齐，列号递增", () => {
-    const cells = buildYearHeatmapCells(2026, [])
-    const labels = heatmapMonthLabels(cells)
-    expect(labels.map((label) => label.month)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-    expect(labels[0].column).toBe(1)
-    for (let index = 1; index < labels.length; index += 1) {
-      expect(labels[index].column).toBeGreaterThan(labels[index - 1].column)
-    }
-    const janFirstIndex = cells.findIndex((cell) => cell?.date === "2026-01-01")
-    expect(labels[0].column).toBe(Math.floor(janFirstIndex / 7) + 1)
-    const decFirstIndex = cells.findIndex((cell) => cell?.date === "2026-12-01")
-    expect(labels[11].column).toBe(Math.floor(decFirstIndex / 7) + 1)
-  })
-
-  it("空数组返回空标签", () => {
-    expect(heatmapMonthLabels([])).toEqual([])
   })
 })

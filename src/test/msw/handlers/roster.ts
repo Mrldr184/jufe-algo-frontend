@@ -31,5 +31,5 @@ export const rosterImportsPage = (items: unknown[] = [ROSTER_IMPORT]) => ({
   first: "/api/roster-imports?limit=20",
   prev: null,
   next: null,
-  last: "/api/roster-imports?limit=20",
+  last: "",
 })

@@ -58,7 +58,7 @@ const classesPage = {
   first: "/api/classes?limit=100",
   prev: null,
   next: null,
-  last: "/api/classes?limit=100",
+  last: "",
 }
 
 const studentsPage = (items: unknown[] = []) => ({
@@ -67,7 +67,7 @@ const studentsPage = (items: unknown[] = []) => ({
   first: "/api/roster-students?limit=20",
   prev: null,
   next: null,
-  last: "/api/roster-students?limit=20",
+  last: "",
 })
 
 const mountPage = () =>
@@ -104,7 +104,7 @@ const logsPage = (path = "/api/roster-imports?limit=20") => ({
   first: "/api/roster-imports?limit=20",
   prev: null,
   next: null,
-  last: path,
+  last: "",
 })
 
 describe("名单页 · 单条新增的 422 分支", () => {

@@ -37,7 +37,7 @@ const page = (items: Record<string, unknown>[]) => ({
   first: "/api/contest-calendar?limit=3",
   prev: null,
   next: null,
-  last: "/api/contest-calendar?limit=3",
+  last: "",
 })
 
 const mountCard = () => mount(RecentContestsCard)

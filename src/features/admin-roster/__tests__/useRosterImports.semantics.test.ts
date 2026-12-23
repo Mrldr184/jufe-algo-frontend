@@ -19,7 +19,7 @@ const pageOf = (items: unknown[], links: { next?: string | null; prev?: string |
   first: "/api/roster-imports?limit=20",
   prev: links.prev ?? null,
   next: links.next ?? null,
-  last: "/api/roster-imports?limit=20",
+  last: "",
 })
 
 describe("useRosterImports 数据语义", () => {
@@ -149,7 +149,7 @@ describe("useRosterImports 数据语义", () => {
           first: "/api/roster-imports?limit=20",
           prev: null,
           next: null,
-          last: "/api/roster-imports?limit=20",
+          last: "",
         }),
       ),
     )

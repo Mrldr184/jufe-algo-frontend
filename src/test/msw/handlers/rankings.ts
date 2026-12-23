@@ -36,5 +36,6 @@ export const rankingsPage = (withNext = true) => ({
   first: "/api/rankings?limit=20",
   prev: null,
   next: withNext ? "/api/rankings?limit=20&cursor=rank-page2" : null,
-  last: "/api/rankings?limit=20&cursor=rank-page2",
+  // 排行榜知道快照总数，末页始终是真实 URL；单页时就是第一页。
+  last: withNext ? "/api/rankings?limit=20&cursor=rank-page2" : "/api/rankings?limit=20",
 })

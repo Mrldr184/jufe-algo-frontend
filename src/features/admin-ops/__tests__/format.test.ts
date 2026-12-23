@@ -6,6 +6,7 @@ import {
   AUDIT_TARGET_TYPE_OPTIONS,
   actionLabel,
   detailKeyLabel,
+  systemConfigUpdaterText,
   targetText,
   targetTitle,
   targetTypeText,
@@ -103,6 +104,43 @@ describe("后台操作日志展示口径", () => {
     })
     expect(targetText(log)).toBe("OJ 绑定 · 01930000…")
     expect(targetTitle(log)).toBe("OJ 绑定 · 01930000-0000-7000-8000-000000000123")
+  })
+
+  it("user 目标主显后端 target_name；缺失才回退类型 · 短 ID", () => {
+    const userLog = baseLog({
+      target_type: "user",
+      target_id: "01930000-0000-7000-8000-000000000123",
+      target_name: "张三",
+    })
+    expect(targetText(userLog)).toBe("张三")
+    expect(targetText(userLog)).not.toContain("01930000")
+    expect(targetTitle(userLog)).toContain("01930000-0000-7000-8000-000000000123")
+    expect(targetText({ ...userLog, target_name: null })).toBe("用户 · 01930000…")
+  })
+
+  it("系统配置修改者显示姓名/用户名，系统写入不露 UUID", () => {
+    expect(systemConfigUpdaterText({ updated_by: null })).toBe("系统")
+    expect(
+      systemConfigUpdaterText({
+        updated_by: "01930000-0000-7000-8000-000000000001",
+        updated_by_name: "张三",
+        updated_by_username: "zhangsan",
+      }),
+    ).toBe("张三 · @zhangsan")
+    expect(
+      systemConfigUpdaterText({
+        updated_by: "01930000-0000-7000-8000-000000000001",
+        updated_by_name: null,
+        updated_by_username: "zhangsan",
+      }),
+    ).toBe("zhangsan")
+    expect(
+      systemConfigUpdaterText({
+        updated_by: "01930000-0000-7000-8000-000000000001",
+        updated_by_name: null,
+        updated_by_username: null,
+      }),
+    ).toBe("未知用户")
   })
 
   it("detail 常见键有中文标签，未知键原样返回", () => {

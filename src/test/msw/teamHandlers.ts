@@ -212,7 +212,7 @@ export const teamsPage = (
   first: "/api/teams?limit=20",
   prev: null,
   next: withNext ? "/api/teams?limit=20&cursor=team-page2" : null,
-  last: "/api/teams?limit=20&cursor=team-page2",
+  last: "",
 })
 
 export const teamApplicationsPage = (
@@ -224,7 +224,7 @@ export const teamApplicationsPage = (
   first: "/api/team-applications?limit=20",
   prev: null,
   next: withNext ? "/api/team-applications?limit=20&cursor=app-page2" : null,
-  last: "/api/team-applications?limit=20&cursor=app-page2",
+  last: "",
 })
 
 const allTeams = (): Team[] => [TEAM_A, TEAM_B, TEAM_FULL, TEAM_DISBANDED]

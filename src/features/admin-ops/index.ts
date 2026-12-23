@@ -14,6 +14,8 @@ export {
   actionLabel,
   detailKeyLabel,
   targetText,
+  systemConfigUpdaterText,
+  systemConfigUpdaterTitle,
   targetTitle,
   targetTypeText,
 } from "./format"

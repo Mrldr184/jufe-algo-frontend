@@ -17,6 +17,8 @@ const OVERFLOW_TARGETS = [
   '[data-testid="table-scroll"]',
   '[data-testid="layout-card"]',
   '[data-testid="home-cards"]',
+  '[data-testid="home-heatmap"]',
+  '[data-testid="home-heatmap-scroll"]',
   '[data-testid="stats-heatmap"]',
 ].join(", ")
 

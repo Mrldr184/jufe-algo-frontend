@@ -178,10 +178,11 @@ export const clearRoster = async (
   return ok(data)
 }
 
-/** 班级下拉选项：只取 ACTIVE 班（后端一次全量、按 name 排序；最多翻 5 页兜底） */
+/** 班级下拉全量选项：只取 ACTIVE 班，沿 next 翻页（100/页、5 页）；未取完时报错，不静默漏班。 */
 export const listRosterClasses = async (): Promise<ApiResult<RosterClassOption[]>> => {
   const classes: RosterClassOption[] = []
   let cursor: string | undefined
+  let complete = false
   for (let page = 0; page < 5; page++) {
     const query: ClassesQuery = { limit: 100, status: "ACTIVE", ...(cursor ? { cursor } : {}) }
     const { data, response } = await client.GET("/api/classes", { params: { query } })
@@ -189,8 +190,14 @@ export const listRosterClasses = async (): Promise<ApiResult<RosterClassOption[]
     if (problem || !data) return fail(problem ?? toProblem(data, response.status))
     classes.push(...(data.items ?? []))
     const next = nextCursorOf(data)
-    if (!next) break
+    if (!next) {
+      complete = true
+      break
+    }
     cursor = next
+  }
+  if (!complete) {
+    return fail(toProblem({ detail: "班级数量超过可一次加载的范围，请稍后重试。" }, 502))
   }
   return ok(classes)
 }

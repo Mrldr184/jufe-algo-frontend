@@ -1,7 +1,7 @@
 /**
  * 操作日志列表状态（W5 ADM/OPS）：多条件筛选 + 游标分页 + 五态。
  *
- * - 筛选条件全部可选、可组合（AND）：actor_id / action / target_type / target_id / from / to；
+ * - 筛选条件全部可选、可组合（AND）：actor（姓名/用户名）/ actor_id / action / target_type / from / to；
  * - 分页是 keyset 游标（不返回 total），下一页游标从 next 链接原样取用；
  * - 403 时把 forbidden 置位，页面按「无权限」五态呈现（隐藏入口不等于权限）。
  */
@@ -12,6 +12,9 @@ import { useCursorList } from "@/shared/composables/useCursorList"
 
 /** 筛选栏的原始值（from/to 是 datetime-local 输入值，提交时才转 RFC 3339） */
 export interface OperationLogFilters {
+  /** 操作者姓名或用户名（后端 actor 关键词过滤） */
+  actor: string
+  /** 旧的 actor_id 精确过滤，保留给兼容调用方；与 actor 同时给出取交集 */
   actorId: string
   action: string
   targetType: string
@@ -21,6 +24,7 @@ export interface OperationLogFilters {
 
 /** 空筛选（页面「重置」用） */
 export const emptyOperationLogFilters = (): OperationLogFilters => ({
+  actor: "",
   actorId: "",
   action: "",
   targetType: "",
@@ -31,6 +35,8 @@ export const emptyOperationLogFilters = (): OperationLogFilters => ({
 /** 原始筛选值 → 契约 query（空字符串不拼进 URL） */
 const buildQuery = (filters: OperationLogFilters): OperationLogsQuery => {
   const query: OperationLogsQuery = { limit: 20 }
+  const actor = filters.actor.trim()
+  if (actor) query.actor = actor
   const actorId = filters.actorId.trim()
   if (actorId) query.actor_id = actorId
   const action = filters.action.trim()

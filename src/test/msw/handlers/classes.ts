@@ -18,7 +18,7 @@ export const classesPage = () => ({
   first: "/api/classes?limit=20",
   prev: null,
   next: null,
-  last: "/api/classes?limit=20",
+  last: "",
 })
 
 /** 班级成员 fixture：契约里 student_id/email 为 null（《权限与可见性》） */
@@ -38,6 +38,7 @@ export const classMembersPage = () => ({
   first: "/api/classes/01930000-0000-7000-8000-000000000301/members?limit=50",
   prev: null,
   next: null,
+  // 班级成员按全量排序分页，能够给出真实末页；单页时即第一页 URL。
   last: "/api/classes/01930000-0000-7000-8000-000000000301/members?limit=50",
 })
 export const CLASS_STATS = {

@@ -75,7 +75,6 @@ import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import { useAuthStore } from "@/shared/stores/auth"
-import { userRoleLabel } from "@/shared/utils/role"
 import type { Task } from "../api"
 import {
   isTaskExpired,
@@ -83,6 +82,7 @@ import {
   myCompletionTone,
   taskStatusText,
   taskStatusTone,
+  taskCreatorLabel,
   taskTargetsText,
   taskTargetsTitle,
 } from "../constants"
@@ -135,13 +135,7 @@ const asTask = (row: Record<string, unknown>): Task => row as unknown as Task
 const targetsText = (task: Task): string => taskTargetsText(task.targets)
 const targetsTitle = (task: Task): string => taskTargetsTitle(task.targets)
 
-/** 创建者：自己显示「我」，其他人显示角色 + ID 前缀（契约不返回创建者姓名） */
-const creatorText = (task: Task): string => {
-  if (task.creator_id === auth.user?.id) return "我"
-  const role = userRoleLabel(task.creator_role)
-  const shortId = task.creator_id.slice(0, 8)
-  return role + " · " + shortId
-}
+const creatorText = (task: Task): string => taskCreatorLabel(task, auth.user?.id)
 </script>
 
 <style scoped>

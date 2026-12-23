@@ -34,7 +34,12 @@
 
         <p v-if="detail" class="muted meta">
           最近更新 {{ formatAuditTime(detail.updated_at) }} ·
-          <span class="mono break">{{ detail.updated_by || "系统" }}</span>
+          <span
+            class="break"
+            data-testid="config-updater"
+            :title="systemConfigUpdaterTitle(detail)"
+            >{{ systemConfigUpdaterText(detail) }}</span
+          >
         </p>
       </template>
     </div>
@@ -68,7 +73,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import OpsDrawer from "./OpsDrawer.vue"
-import { formatAuditTime } from "../format"
+import { formatAuditTime, systemConfigUpdaterText, systemConfigUpdaterTitle } from "../format"
 import type { SystemConfig } from "../api"
 
 withDefaults(

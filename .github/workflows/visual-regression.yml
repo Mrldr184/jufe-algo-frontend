@@ -69,6 +69,16 @@ jobs:
             npx playwright test -c playwright.visual.config.ts
           fi
 
+      # 首页 / 训练页深色验收截图：成功路径也产出并单独上传，供人工下载核对。
+      - name: Upload acceptance screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-screenshots
+          path: test-results/acceptance-screens/
+          if-no-files-found: error
+          retention-days: 14
+
       # 截图（含首次生成的基线）单独上传：基线需要在本地/CI 产物里取回后提交进仓。
       - name: Upload screenshots (baselines)
         if: always()

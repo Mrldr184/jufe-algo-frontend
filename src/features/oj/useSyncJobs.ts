@@ -16,6 +16,7 @@ import {
 } from "./api"
 import { problemMessage } from "@/shared/api/problem"
 import { useCursorList } from "@/shared/composables/useCursorList"
+import { formatUserIdentity } from "@/shared/utils/userIdentity"
 
 /** 终态：不再轮询 */
 export const isTerminalStatus = (status?: SyncJobStatus | string | null): boolean =>
@@ -72,6 +73,15 @@ export const syncJobDurationText = (job: SyncJob | null): string => {
   const minutes = Math.floor(seconds / 60)
   return minutes + " 分 " + (seconds % 60) + " 秒"
 }
+
+/** 作业所属用户的可读身份；姓名与用户名都由后端解析，前端不猜、不拿 UUID 冒充姓名。 */
+export const syncJobUserText = (
+  job: Pick<SyncJob, "name" | "username"> | null | undefined,
+): string => formatUserIdentity(job?.name, job?.username)
+
+/** 详情中的辅助技术标识仍展示完整 UUID，但不作为用户身份主文案。 */
+export const syncJobUserIdText = (job: Pick<SyncJob, "user_id"> | null | undefined): string =>
+  job?.user_id?.trim() || "—"
 
 export const useSyncJobs = (options: { maxPolls?: number } = {}) => {
   const maxPolls = options.maxPolls ?? 60

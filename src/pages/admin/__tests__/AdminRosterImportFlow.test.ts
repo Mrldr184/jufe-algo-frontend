@@ -40,7 +40,7 @@ const pageLinks = (next: string | null = null, prev: string | null = null) => ({
   first: "/api/roster-imports?limit=20",
   prev,
   next,
-  last: "/api/roster-imports?limit=20",
+  last: "",
 })
 
 const mountPage = () =>

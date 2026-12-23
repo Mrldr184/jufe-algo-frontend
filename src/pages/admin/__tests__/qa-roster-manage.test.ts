@@ -89,7 +89,7 @@ const classesResponse = (items: unknown[]) => ({
   first: "/api/classes?limit=100",
   prev: null,
   next: null,
-  last: "/api/classes?limit=100",
+  last: "",
 })
 
 const student = (studentId: string, name: string, claimed = false) => ({
@@ -116,7 +116,7 @@ const studentsResponse = (items: unknown[]) => ({
   first: "/api/roster-students?limit=20",
   prev: null,
   next: null,
-  last: "/api/roster-students?limit=20",
+  last: "",
 })
 
 /** 默认 happy path：导入日志空页 + 两个班 + 两行名单。 */
