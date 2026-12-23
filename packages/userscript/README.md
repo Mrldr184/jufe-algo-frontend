@@ -1,16 +1,16 @@
 # packages/userscript
 
-洛谷 / QOJ / AtCoder 浏览器油猴脚本（JUFE Algo 提交同步）的源码、构建与模拟验证。当前脚本版本 **0.4.3**，由 `package.json` 的 `version` 单一配置源驱动；公开安装产物 `public/userscript/jufe-algo-sync.user.js` 与 `jufe-algo-sync.meta.js` 由 `node packages/userscript/build.mjs --release` 生成并随仓跟踪。
+洛谷 / QOJ / AtCoder 浏览器油猴脚本（JUFE Algo 提交同步）的源码、构建与模拟验证。当前脚本版本 **0.4.4**，由 `package.json` 的 `version` 单一配置源驱动；公开安装产物 `public/userscript/jufe-algo-sync.user.js` 与 `jufe-algo-sync.meta.js` 由 `node packages/userscript/build.mjs --release` 生成并随仓跟踪。
 
 ## 版本与最低支持
 
-| 项                           | 值                                                                                                         | 说明                                                                                                        |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 当前脚本版本                 | `0.4.3`（`package.json` 的 `version`，单一配置源）                                                         | banner 的 `@version` 与 `client_version` 同源                                                               |
-| 插件协议版本                 | `1`（`X-Plugin-Protocol-Version`）                                                                         | 服务端版本闸门不匹配时返回 426/兼容                                                                         |
-| **最低支持的脚本版本**       | **`0.2.0`**                                                                                                | 更低版本只对接旧 GET 端点，**新协议下无法授权**；升级提示由 426 与面板文案兜底                              |
-| 支持的平台                   | 洛谷（`www.luogu.com.cn` / `luogu.com.cn`）、QOJ（`qoj.ac`）、AtCoder（`atcoder.jp`）                      | `@match`、`@connect` 与 `src/ojpages.ts` 的 `OJ_ORIGINS` 白名单一致；平台枚举为 `LUOGU` / `QOJ` / `ATCODER` |
-| 每次同步硬上限（服务端下发） | 洛谷 500 页 / 10000 条、每页 ≤20；QOJ 200 页 / 20000 条、每页 ≤100；AtCoder 2000 页 / 200000 条、每页 ≤100 | 超出上限直接报错，不静默截断                                                                                |
+| 项                           | 值                                                                                                         | 说明                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 当前脚本版本                 | `0.4.4`（`package.json` 的 `version`，单一配置源）                                                         | banner 的 `@version` 与 `client_version` 同源                                                  |
+| 插件协议版本                 | `1`（`X-Plugin-Protocol-Version`）                                                                         | 服务端版本闸门不匹配时返回 426/兼容                                                            |
+| **最低支持的脚本版本**       | **`0.2.0`**                                                                                                | 更低版本只对接旧 GET 端点，**新协议下无法授权**；升级提示由 426 与面板文案兜底                 |
+| 支持的平台                   | 洛谷（`www.luogu.com.cn` / `luogu.com.cn`）、QOJ（`qoj.ac`）、AtCoder（`atcoder.jp`）                      | `@match`、`@connect` 与平台键、站点 origins、同步上限统一来自共享协议包 `packages/oj-protocol` |
+| 每次同步硬上限（服务端下发） | 洛谷 500 页 / 10000 条、每页 ≤20；QOJ 200 页 / 20000 条、每页 ≤100；AtCoder 2000 页 / 200000 条、每页 ≤100 | 超出上限直接报错，不静默截断                                                                   |
 
 > 默认构建只写 `packages/userscript/dist/`，绝不覆盖 `public/`。只有显式 `--release` 且 `package.json` 版本严格大于公开产物现有 `@version` 才会替换公开产物。
 
@@ -89,7 +89,7 @@ node packages/userscript/build.mjs --release
 
 ### 为什么默认不写 public
 
-`public/userscript/jufe-algo-sync.user.js` 是已发布产物（当前 0.4.3），由源码 `--release` 生成；默认构建留在 `packages/userscript/dist/`（该目录被根 `dist` 规则忽略）。`--release` 有两道闸：现有 public 产物必须仍是 IIFE + 带 `@version`；`package.json` 的 version 必须严格大于现有 public 产物 `@version`。
+`public/userscript/jufe-algo-sync.user.js` 是已发布产物（当前 0.4.4），由源码 `--release` 生成；默认构建留在 `packages/userscript/dist/`（该目录被根 `dist` 规则忽略）。`--release` 有两道闸：现有 public 产物必须仍是 IIFE + 带 `@version`；`package.json` 的 version 必须严格大于现有 public 产物 `@version`。
 
 ### 构建断言（`--check` 与真实构建都会跑）
 
@@ -100,6 +100,7 @@ node packages/userscript/build.mjs --release
 - 含授权页消息类型 `jufe-algo:plugin-pkce` / `jufe-algo:plugin-claim`
 - 含注入的 API 基址；覆盖 `https://atcoder.jp/*` 与 `// @connect      atcoder.jp`
 - 没有 `localStorage` 读写、没有 `document.cookie =` 写入
+- 若 `public/userscript/` 已有产物且版本与 `package.json` 相同，`--check` 还要求 `.user.js` / `.meta.js` 与当前源码构建逐字节一致（改了脚本源码需 bump 版本并 `--release` 重新发布）
 
 ## 协议层（src/protocol.ts）
 
@@ -133,7 +134,7 @@ node packages/userscript/build.mjs --release
 
 1. 脚本 `window.open` 打开 `${apiOrigin}/plugin/authorize?origin=<当前 OJ origin>&platform=<LUOGU|QOJ|ATCODER>`；
 2. 用户在页面选平台点「发起授权」；页面自己生成 PKCE 对，提交 `code_challenge`，拿到 `authorization_url` + `claim_code`；
-3. 页面把 verifier（`jufe-algo:plugin-pkce`）与 `claim_code`（`jufe-algo:plugin-claim`）postMessage 给 opener（洛谷 / QOJ / AtCoder 页面）：`targetOrigin` 只能取 `src/shared/utils/pluginSync.ts` 的白名单（`www.luogu.com.cn` / `luogu.com.cn`、`qoj.ac`、`atcoder.jp`），绝不能用本站 origin；
+3. 页面把 verifier（`jufe-algo:plugin-pkce`）与 `claim_code`（`jufe-algo:plugin-claim`）postMessage 给 opener（洛谷 / QOJ / AtCoder 页面）：`targetOrigin` 只能取 `src/shared/oj/pluginBridge.ts` 的白名单（来自共享协议 `PLUGIN_SITE_ORIGINS`：`www.luogu.com.cn` / `luogu.com.cn`、`qoj.ac`、`atcoder.jp`），绝不能用本站 origin；
 4. 脚本校验 `event.origin === apiOrigin` + 平台 + 载荷形状后，用 claim_code 走 claim 轮询领取一次性 code，再用页面 verifier `POST /api/plugin/tokens` 换 device token；
 5. device token 按 `apiOrigin + platform` 分键存 GM；claim_code 只存内存。手工粘贴领取码仍是兜底通道（`submitClaimCode`）。
 
@@ -150,7 +151,7 @@ node packages/userscript/build.mjs --release
 
 ## 测试口径与验证边界
 
-- 根 `npm run test` 的 Vitest 覆盖：`src/shared/utils/__tests__/pluginSyncOjPage.test.ts`（洛谷解析与语言目录、QOJ 新旧模板语义解析、空页、解码用户名、`uoj-score` 与文本判题、时间、URL 校验、发现账号、退避重试与不重试边界）、`pluginSyncAtCoderPage.test.ts`（当前用户与历史页、提交页表头 / 无表头语义、判题 / 语言 / 时间、无数字提交号稳定 id、URL 校验、多 contest 逻辑分页、空页、prefetch / reset、重试边界）、`src/__tests__/userscript/syncSessionSelfHeal.test.ts`（终态重放自愈最多一次、401 清 id、ACTIVE 重放续传、旧后端无 status 兼容、协议解析）、`pluginSync*.test.ts` / `userscript*.test.ts`（授权页 opener 白名单、版本一致性与安装产物读取）。
-- `node packages/userscript/build.mjs --check` 验证 banner、IIFE、关键端点 / 头 / 消息类型、注入基址、AtCoder `@match` / `@connect` 与无 localStorage / Cookie 写入。
+- 根 `npm run test` 的 Vitest 覆盖：`src/shared/utils/__tests__/pluginSyncOjPage.test.ts`（洛谷解析与语言目录、QOJ 新旧模板语义解析、空页、解码用户名、`uoj-score` 与文本判题、时间、URL 校验、发现账号、退避重试与不重试边界）、`pluginSyncAtCoderPage.test.ts`（当前用户与历史页、提交页表头 / 无表头语义、判题 / 语言 / 时间、无数字提交号稳定 id、URL 校验、多 contest 逻辑分页、空页、prefetch / reset、重试边界）、`src/__tests__/userscript/syncSessionSelfHeal.test.ts`（终态重放自愈最多一次、401 清 id、ACTIVE 重放续传、旧后端无 status 兼容、协议解析）、`src/shared/oj/__tests__/catalog.test.ts`（共享协议与前端目录 / 脚本配额一致）、`pluginBridge.test.ts`（授权页 opener 白名单）、`pluginSyncUi.test.ts` / `pluginSyncUserscript.test.ts`、`userscriptVersion.test.ts` / `userscriptSource.test.ts`（版本同源、公共产物不残留旧消息 / 废弃路由、凭据边界与安装产物读取）。
+- `node packages/userscript/build.mjs --check` 验证 banner、IIFE、关键端点 / 头 / 消息类型、注入基址、AtCoder `@match` / `@connect` 与无 localStorage / Cookie 写入；public 版本与源码相同时还会逐字节比对已发布产物。
 - `node packages/userscript/scripts/simulate.mjs` 用 fake plugin server + 洛谷 / QOJ 页面夹具跑全链路（授权、分页、重放、重扫、错误分支、自动同步、节流与预取）。
 - **未声称已验证**：真实浏览器在洛谷 / QOJ / AtCoder 登录态下的端到端点击验收、真实 QOJ 新模板与 AtCoder 登录页 DOM 实测均未在本仓自动化中跑通；夹具通过不等于线上页面结构与选择器已实测。

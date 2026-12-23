@@ -9,7 +9,7 @@
 //   node packages/userscript/build.mjs --check      → 构建到临时文件 + 断言，不碰 public、不留产物
 //
 // 为什么默认不写 public：
-//   public/userscript/ 是已发布产物（当前 0.4.3）；默认构建留在 packages/userscript/dist/，
+//   public/userscript/ 是已发布产物（当前 0.4.4）；默认构建留在 packages/userscript/dist/，
 //   只有显式 --release 才覆盖 public 产物，避免本地构建误发布。
 //
 // 版本与 API 基址的单一配置源是 packages/userscript/package.json：
@@ -238,7 +238,23 @@ function writeArtifact(path, content) {
 
 // ── 5) 收尾：--check 清理临时文件；默认写 dist；--release 过版本闸门后覆盖 public ──
 if (checkOnly) {
-  readPublicVersion("--release ")
+  const currentPublicVersion = readPublicVersion("--release ")
+  // 版本相同就要求 public 与当前源码构建逐字节一致，避免改了源码却把旧发布产物带上线；
+  // 版本尚未 bump（源码 > public）时留给发版流程的版本闸门处理。
+  if (currentPublicVersion === version) {
+    const publicUser = readFileSync(publicUserPath, "utf8")
+    const publicMeta = readFileSync(publicMetaPath, "utf8")
+    if (publicUser !== output) {
+      fail(
+        "public/userscript/jufe-algo-sync.user.js 与当前源码构建不一致；请执行 node packages/userscript/build.mjs --release 重新发布。",
+      )
+    }
+    if (publicMeta !== banner + "\n") {
+      fail(
+        "public/userscript/jufe-algo-sync.meta.js 与当前源码构建不一致；请执行 node packages/userscript/build.mjs --release 重新发布。",
+      )
+    }
+  }
   cleanupTemp()
   console.log("[userscript] --check 通过：断言全过，未改动 public，未留产物。")
   process.exit(0)

@@ -76,7 +76,7 @@ import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { platformLabelOf } from "@/shared/utils/platform"
-import { syncFailureReason, type SyncFailureReason } from "../constants"
+import { syncFailureReason, type SyncFailureReason } from "../failureText"
 import {
   isTerminalStatus,
   syncJobDurationText,

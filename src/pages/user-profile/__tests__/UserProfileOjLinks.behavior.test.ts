@@ -72,22 +72,24 @@ describe("他人主页 · OJ 平台跳转", () => {
     const wrapper = mountPage()
     await waitForProfile(wrapper)
     const links = wrapper.findAll('a[target="_blank"]')
+    // 规范顺序统一为 CODEFORCES, ATCODER, NOWCODER, LUOGU, QOJ, LEETCODE
     expect(links.map((link) => link.attributes("href"))).toEqual([
-      "https://atcoder.jp/users/chokudai",
       "https://codeforces.com/profile/Tourist",
+      "https://atcoder.jp/users/chokudai",
       "https://ac.nowcoder.com/acm/contest/profile/123456",
       "https://www.luogu.com.cn/user/12345",
-      "https://leetcode.cn/u/lee_code-1/",
       "https://qoj.ac/user/profile/qoj_user",
+      "https://leetcode.cn/u/lee_code-1/",
     ])
     for (const link of links) {
       expect(link.attributes("target")).toBe("_blank")
       expect(link.attributes("rel")?.split(/\s+/).sort()).toEqual(["noopener", "noreferrer"])
       expect(link.attributes("aria-label")).toContain("打开 张三 的主页（新窗口）")
     }
-    expect(links[0]!.attributes("aria-label")).toBe("在 AtCoder 打开 张三 的主页（新窗口）")
-    expect(links[1]!.text()).toContain("CodeForces")
-    expect(links[1]!.attributes("title")).toContain("@Tourist")
+    expect(links[0]!.attributes("aria-label")).toBe("在 CodeForces 打开 张三 的主页（新窗口）")
+    expect(links[0]!.text()).toContain("CodeForces")
+    expect(links[0]!.attributes("title")).toContain("@Tourist")
+    expect(links[1]!.attributes("aria-label")).toBe("在 AtCoder 打开 张三 的主页（新窗口）")
     // 普通学生看他人主页：仍不显示学号
     expect(wrapper.text()).not.toContain(USER_DETAIL.student_id)
     wrapper.unmount()

@@ -458,17 +458,24 @@ import AppButton from "@/shared/ui/AppButton.vue"
 | 表格   | `ReportTable`       | `AppTable`：首列 `primary`，`align=RIGHT` 右对齐，null 显示「—」；全部行常驻 DOM，屏幕超过 20 行只显示前 20 行并提供「展开全部（N 行）」/「收起」，数据变化时恢复折叠；打印输出全量行、全列折行、表头跨页重复 |
 
 - 报告页 `ContentReportsPage`（`/content/reports`，内容管理，管理员 / 助教 / 教师可见）：`.page` 宽档；页头有「刷新」与主按钮「导出 PDF」（已有报告且非加载 / 更新中才可点）；按钮下方一行同屏提示「将打开打印窗口：目标选「另存为 PDF」。建议用 Chrome/Edge，并关闭浏览器自带的页眉和页脚。」；控制卡含周报 / 月报 `seg-tabs`、上一期 / 下一期 / 回到本期、日期定位。汇总卡卡头为「周报 / 月报 · 日期」，卡体只显示周期区间与状态（进行中追加数据截至）、对比行（`对比上一完整周期：…` / `对比上期同期：…`，纯日期）与范围行（可统计成员 / 活跃成员 / 不含力扣），不再显示时区、报告生成时间或全局口径说明。无权限文案：「只有管理员、助教和教师可以查看周报与月报。」
-- 报告内容：周报 33 段 / 月报 34 段；导出作业、操作日志分布、上游数据源新鲜度三节保留在同步作业之后；行政班表现与选课班表现两节相邻且各自成节，表格只列班级、活跃率、去重 AC 题次。
+- 报告内容：周报 30 段 / 月报 31 段，只展示学生训练相关段落，不含导出作业、操作日志分布、上游数据源新鲜度（相关功能仍在后台保留）；行政班表现与选课班表现两节相邻且各自成节，表格只列班级、活跃率、去重 AC 题次。
 - 状态：首次加载且无报告用 `LoadingState`；已有报告刷新、切周期或切日期时保留旧内容，根节点标 `aria-busy` 并显示「正在更新…」；失败清空旧报告并显示 `ErrorState`（可重试）；403 显示 `NoPermission`。
 
 **打印 / 导出 PDF**（全局 `src/assets/css/report-print.css`，在 `main.ts` 最后引入；只在打印介质生效，不改屏幕主题）：
 
 - 版式：`@page` A4 纵向（上 16 mm / 左右 14 mm / 下 18 mm）；三主题（light / dark / jufe）在纸面统一白底深色字与深色细边，字号用 pt（正文 9pt、表格 8.5pt、点评 9.5pt，最小 7pt），不加载 webfont。
 - 纸面只留报告：隐藏侧栏、抽屉遮罩、页脚、Toast、按钮、控制卡、导出提示与屏幕汇总卡；改用 print-only 标题区（品牌、周报 / 月报、纯日期周期、状态与数据截至 / 生成时间、范围行）。
-- 段落：按响应顺序全量输出周报 33 / 月报 34 段，序号由打印 CSS counter 生成（01…34），标题不截断；每段标题、数据、`comment` 各一次，`EMPTY` 只保留标题与 `comment`（不打印图标、不重复标题）；指标 4 列白底细边卡，计数条全部打印（含 0），标签可折行；标题不与数据分离，指标块、单条数据、点评与空段不拆页。
+- 段落：按响应顺序全量输出周报 30 / 月报 31 段，序号由打印 CSS counter 生成（01…31），标题不截断；每段标题、数据、`comment` 各一次，`EMPTY` 只保留标题与 `comment`（不打印图标、不重复标题）；指标 4 列白底细边卡，计数条全部打印（含 0），标签可折行；标题不与数据分离，指标块、单条数据、点评与空段不拆页。
 - 长表与日序列：`ReportTable` 全部行、全部列打印，单元格折行不裁切，`thead` 跨页重复，行不拆；`ReportSeries` 的 CSS 柱状图按固定三行网格（数值行 3mm + 行隙 0.8mm + 轨道 26mm + 标签行 3mm）对齐且整图不拆页：轨道宽上限 10mm、浅底（`#eef2f6`），柱宽为轨道 60% 居中、中深灰（`#475569`）；柱顶数值在稀疏序列 7pt、密排（>10 点）6pt，密排时四位及以上数字隐藏（保留行高），精确值由每日数据表给出；x 轴标签密排时屏幕隔日标签不打印，改用稀疏打印锚点（首尾必显，间隔按点数 3 / 4 / 5 天，尾标签与前锚点至少隔两列）。每日数据表打印必显（屏幕折叠不删 DOM）。
 - 页眉页码：页脚每页「第 N 页 / 共 M 页」；页眉从第 2 页起「JUFE Algo · 周期报告」，首页不重复。依赖 `@page` margin box 与 `counter()`，Chrome/Edge ≥131 支持；Firefox/Safari 降级为没有自绘页眉页码，正文、分页与点评仍完整。
 - 标题与文件名：导出时 `document.title` 临时改为 `JUFE-Algo_周报_YYYY-MM-DD_YYYY-MM-DD` / `JUFE-Algo_月报_YYYY-MM` 作为默认文件名，`afterprint` 恢复；Ctrl+P 经 `beforeprint` 同样生效，页面卸载清理监听。全空报告照常打印全部段落与各段空态点评。
+
+### 5.6 OJ 绑定与同步（`/me/oj`、`/plugin/authorize`）
+
+- `/me/oj` 只消费 `GET /api/oj/sync-overview`（`useOjSyncOverview` → `toOjSyncRowView`），六平台同一 `OjSyncPlatformRow` 骨架：平台色点与名称、渠道胶囊、绑定状态胶囊、账号/授权摘要、统一同步摘要、失败与换绑提示、限制说明、操作；动作严格按响应 `actions` 顺序渲染，不按平台/渠道挑分支或补按钮。
+- 绑定状态/授权状态只翻译服务端 `binding_state` 与 `effective_status`：过期、撤销、仅历史账号如实标不可用；纯插件行永不出现账号绑定表单；仅 `BIND_ACCOUNT` / `REBIND_ACCOUNT` 打开绑定/换绑弹窗。
+- 状态：无数据首次加载用 `LoadingState`；已有数据刷新保留旧行并标 `aria-busy`；失败用 `ErrorState`（已有数据时保留旧行）；403 用 `NoPermission`；仅最近同步为 QUEUED/RUNNING 时轮询（2s、页面隐藏暂停、每段活跃最多 60 次后停止并提示「立即刷新」）。
+- 解绑统一走 `DELETE /api/oj/bindings/{platform}`，二次确认写明该平台提交数与插件授权立即失效；授权管理弹层与 `/plugin/authorize` 复用 `PluginAuthorizationDetails` / `REVOKE_AUTH_CONFIRM`，`/me/oj` 不渲染第二张授权表。动作按钮用 `AppButton` md（36px），≤640 操作换行到行内容下方。
 
 ## 六、页面结构与写法
 
@@ -490,7 +497,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 6. 表格用 `AppTable`：主列 `primary`、次列 `hide` 或折进次行；数值列右对齐不省略；1440 最后一列不被卡片裁切；表格贴卡片左右边缘。
 7. 五态里的空 / 加载 / 错误 / 无权限用 `states/` 组件；不整页遮罩、不弹重复 Toast；空态标题 16/24、错误条 56px。
 8. 移动端：390 下主操作和第 4.7 节主列可见；输入框 16px；卡头两行不裁切；Tab 条可横向滚动；无页面级横向滚动。
-9. 平台中文名全走 `shared/utils/platform.ts`（`getPlatformLabel` / `platformLabelOf`）；角色判断全走 `useAuthStore()` 的 `isAdmin` / `isStaff`（页面里没有 1/2 数字）。
+9. 平台中文名与品牌色全走 `shared/utils/platform.ts`（`platformLabelOf` / `platformColorVarOf`，目录定义在 `shared/oj/catalog.ts`，键只认 `UPPER_SNAKE`）；角色判断全走 `useAuthStore()` 的 `isAdmin` / `isStaff`（页面里没有 1/2 数字）。
 10. 不许出现 demo 残留：`grep -rn "data-chg\|demo-bar\|hlChk\|chgPop\|demo-inline" src/` 必须为空（`.demo-note` 是「示例数据」提示条，不在清理清单内）。
 11. 长文本单行省略 + `title`，数值列不省略；宽内容在卡内滚动或换行，卡不写死 `height`。
 

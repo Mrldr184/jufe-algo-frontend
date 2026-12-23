@@ -69,7 +69,7 @@ jobs:
             npx playwright test -c playwright.visual.config.ts
           fi
 
-      # 首页 / 训练页深色验收截图：成功路径也产出并单独上传，供人工下载核对。
+      # 验收截图：首页 / 训练页深色 + /me/oj 多状态矩阵（三主题 × 1440/390）成功路径也产出并上传。
       - name: Upload acceptance screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -14,7 +14,7 @@ import type {
   TaskTarget,
   TaskTargetType,
 } from "./api"
-import { platformLabelOf } from "@/shared/utils/platform"
+import { OJ_PLATFORM_CODES, platformLabelOf, type OjPlatformCode } from "@/shared/utils/platform"
 import { userRoleLabel } from "@/shared/utils/role"
 
 export const TASK_LIMITS = {
@@ -32,10 +32,12 @@ export const TASK_LIMITS = {
   manualDesc: 2000,
 } as const
 
-/** PROBLEM 题项允许的平台：5 个有完整流水/指定题能力的平台；力扣明确不给选项 */
-export const TASK_PROBLEM_PLATFORMS = ["CODEFORCES", "ATCODER", "NOWCODER", "LUOGU", "QOJ"] as const
+/** PROBLEM 题项允许的平台：目录里除力扣外的 5 个（有完整流水/指定题能力）；顺序跟随目录 */
+export type TaskProblemPlatform = Exclude<OjPlatformCode, "LEETCODE">
 
-export type TaskProblemPlatform = (typeof TASK_PROBLEM_PLATFORMS)[number]
+export const TASK_PROBLEM_PLATFORMS: readonly TaskProblemPlatform[] = OJ_PLATFORM_CODES.filter(
+  (code): code is TaskProblemPlatform => code !== "LEETCODE",
+)
 
 const PROBLEM_PLATFORM_SET = new Set<string>(TASK_PROBLEM_PLATFORMS)
 

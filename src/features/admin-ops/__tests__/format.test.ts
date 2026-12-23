@@ -47,6 +47,7 @@ describe("后台操作日志展示口径", () => {
   it("目标类型补齐契约实际写入的新类型，未知类型原样", () => {
     expect(targetTypeText("plugin_authorization")).toBe("插件授权")
     expect(targetTypeText("oj_account")).toBe("OJ 绑定")
+    expect(targetTypeText("oj_platform_binding")).toBe("OJ 平台绑定")
     expect(targetTypeText("roster")).toBe("名单")
     expect(targetTypeText("roster_import")).toBe("名单导入")
     expect(targetTypeText("team_application")).toBe("入队申请")
@@ -58,7 +59,13 @@ describe("后台操作日志展示口径", () => {
     expect(targetTypeText("future_target_type")).toBe("future_target_type")
     const values = AUDIT_TARGET_TYPE_OPTIONS.map((item) => item.value)
     expect(values).toEqual(
-      expect.arrayContaining(["plugin_authorization", "oj_account", "roster", "system_config"]),
+      expect.arrayContaining([
+        "plugin_authorization",
+        "oj_account",
+        "oj_platform_binding",
+        "roster",
+        "system_config",
+      ]),
     )
     const pluginOption = AUDIT_TARGET_TYPE_OPTIONS.find(
       (item) => item.value === "plugin_authorization",

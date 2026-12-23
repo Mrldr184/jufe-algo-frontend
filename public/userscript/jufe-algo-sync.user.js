@@ -3,7 +3,7 @@
 // @name:zh-CN   JUFE Algo 同步插件
 // @name:en      JUFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.4.3
+// @version      0.4.4
 // @description  在当前洛谷、QOJ 或 AtCoder 登录态下手动同步提交记录到 JUFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
@@ -27,9 +27,30 @@
   var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
   var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
+  // packages/oj-protocol/src/index.ts
+  var PLUGIN_PLATFORMS = ["LUOGU", "QOJ", "ATCODER"];
+  var PLUGIN_SITE_ORIGINS = {
+    LUOGU: ["https://www.luogu.com.cn", "https://luogu.com.cn"],
+    QOJ: ["https://qoj.ac"],
+    ATCODER: ["https://atcoder.jp"]
+  };
+  var PLUGIN_AUTHORIZE_PATH = "/plugin/authorize";
+  var PLUGIN_MESSAGE_PKCE = "jufe-algo:plugin-pkce";
+  var PLUGIN_MESSAGE_CLAIM = "jufe-algo:plugin-claim";
+  var PLUGIN_SCOPE = "oj.sync";
+  var PLUGIN_LIMITS = {
+    LUOGU: { perPage: 20, maxPages: 500, maxRecords: 1e4 },
+    QOJ: { perPage: 100, maxPages: 200, maxRecords: 2e4 },
+    ATCODER: { perPage: 100, maxPages: 2e3, maxRecords: 2e5 }
+  };
+  var asPluginPlatform = (value) => {
+    const key = typeof value === "string" ? value.trim().toUpperCase() : "";
+    return PLUGIN_PLATFORMS.includes(key) ? key : null;
+  };
+
   // packages/userscript/src/config.ts
   var DEFAULT_API_ORIGIN = "https://47.98.117.254";
-  var USERSCRIPT_VERSION = "0.4.3";
+  var USERSCRIPT_VERSION = "0.4.4";
 
   // packages/userscript/src/protocol.ts
   var PLUGIN_PROTOCOL_VERSION = 1;
@@ -57,9 +78,9 @@
   var PLUGIN_MAX_SYNC_RESTARTS = 3;
   var PLUGIN_MAX_RECORDS_PER_PAGE = 100;
   var PLUGIN_PER_PAGE_LIMITS = {
-    LUOGU: 20,
-    QOJ: 100,
-    ATCODER: 100
+    LUOGU: PLUGIN_LIMITS.LUOGU.perPage,
+    QOJ: PLUGIN_LIMITS.QOJ.perPage,
+    ATCODER: PLUGIN_LIMITS.ATCODER.perPage
   };
   var DIGEST_FIELD_SEPARATOR = "";
   var DIGEST_RECORD_SEPARATOR = "";
@@ -102,7 +123,6 @@
   var MAX_REQUEST_ID_LENGTH = 64;
   var MAX_REMOTE_COUNT = 1e7;
   var DIGEST_HEX_PATTERN = /^[0-9a-f]{64}$/;
-  var PLUGIN_PLATFORMS = ["LUOGU", "QOJ", "ATCODER"];
   function invalidInput(context, detail) {
     return new PluginApiError({ kind: "invalid-input", message: context + "失败：" + detail });
   }
@@ -678,13 +698,10 @@
 
   // packages/userscript/src/auth.ts
   var PLUGIN_CLIENT_KIND = "userscript";
-  var PLUGIN_SCOPE = "oj.sync";
   var PLUGIN_RISK_VERSION = "2026-12-04-v1";
-  var AUTHORIZE_PAGE_PATH = "/plugin/authorize";
-  var AUTHORIZE_MESSAGE_PKCE = "jufe-algo:plugin-pkce";
-  var AUTHORIZE_MESSAGE_CLAIM = "jufe-algo:plugin-claim";
-  var LEGACY_AUTHORIZED_MESSAGE = "jufe.sync.authorized";
-  var LEGACY_DENIED_MESSAGE = "jufe.sync.denied";
+  var AUTHORIZE_PAGE_PATH = PLUGIN_AUTHORIZE_PATH;
+  var AUTHORIZE_MESSAGE_PKCE = PLUGIN_MESSAGE_PKCE;
+  var AUTHORIZE_MESSAGE_CLAIM = PLUGIN_MESSAGE_CLAIM;
   var CLAIM_POLL_INTERVAL_MS = 1500;
   var CLAIM_POLL_MAX_ATTEMPTS = 20;
   var AUTHORIZE_POPUP_WIDTH = 520;
@@ -749,11 +766,6 @@
   function isRecordValue(value) {
     return typeof value === "object" && value !== null;
   }
-  function normalizePluginPlatformName(value) {
-    if (typeof value !== "string") return null;
-    const text = value.trim().toUpperCase();
-    return text === "LUOGU" || text === "QOJ" || text === "ATCODER" ? text : null;
-  }
   function evaluateAuthorizeMessage(input) {
     const event = input.event ?? {};
     const expectedOrigin = input.apiOrigin.trim().replace(/\/+$/, "");
@@ -765,7 +777,7 @@
     if (data.type === AUTHORIZE_MESSAGE_PKCE) {
       const verifier = typeof data.code_verifier === "string" ? data.code_verifier : "";
       if (!PKCE_VERIFIER_PATTERN.test(verifier)) return { accept: false, reason: "invalid_payload" };
-      const platform = normalizePluginPlatformName(data.platform);
+      const platform = asPluginPlatform(data.platform);
       if (input.expectedPlatform && platform && platform !== input.expectedPlatform) {
         return { accept: false, reason: "platform_mismatch" };
       }
@@ -774,30 +786,12 @@
     if (data.type === AUTHORIZE_MESSAGE_CLAIM) {
       const claimCode = typeof data.claim_code === "string" ? data.claim_code.trim() : "";
       if (!CLAIM_CODE_PATTERN.test(claimCode)) return { accept: false, reason: "invalid_payload" };
-      const platform = normalizePluginPlatformName(data.platform);
+      const platform = asPluginPlatform(data.platform);
       if (input.expectedPlatform && platform && platform !== input.expectedPlatform) {
         return { accept: false, reason: "platform_mismatch" };
       }
       const expiresAt = typeof data.expires_at === "string" ? data.expires_at : void 0;
       return { accept: true, kind: "claim", platform, claimCode, expiresAt };
-    }
-    if (data.type === LEGACY_AUTHORIZED_MESSAGE) {
-      const state = typeof data.state === "string" ? data.state : "";
-      const code = typeof data.code === "string" ? data.code : "";
-      if (!state || !code) return { accept: false, reason: "invalid_payload" };
-      if (input.expectedState && state !== input.expectedState) {
-        return { accept: false, reason: "state_mismatch" };
-      }
-      return { accept: true, kind: "code", code, state };
-    }
-    if (data.type === LEGACY_DENIED_MESSAGE) {
-      const state = typeof data.state === "string" ? data.state : "";
-      const code = typeof data.code === "string" ? data.code : "";
-      if (!state) return { accept: false, reason: "invalid_payload" };
-      if (input.expectedState && state !== input.expectedState) {
-        return { accept: false, reason: "state_mismatch" };
-      }
-      return { accept: true, kind: "denied", code, state };
     }
     return { accept: false, reason: "invalid_payload" };
   }
@@ -851,11 +845,10 @@
       emit({ phase: "error", platform, message, errorCode });
       return { ok: false, message };
     };
-    const exchangePending = async () => {
+    const exchangePending = async (code) => {
       if (!pending)
         return fail(null, new Error("没有进行中的授权，请先点「连接 JUFE Algo」。"), "NO_PENDING");
       const platform = pending.platform;
-      const code = pending.code ?? await claimPendingCode();
       const verifier = pending.pageVerifier ?? pending.localVerifier;
       if (!verifier) {
         return fail(
@@ -910,7 +903,6 @@
         intervalMs: deps.claimIntervalMs,
         maxAttempts: deps.claimMaxAttempts
       });
-      pending.code = response.plugin_code;
       return response.plugin_code;
     };
     const flow = {
@@ -980,23 +972,6 @@
           void flow.submitClaimCode(verdict.claimCode, pending.platform);
           return verdict;
         }
-        if (verdict.kind === "code") {
-          pending.code = verdict.code;
-          emit({
-            phase: "exchanging",
-            platform: pending.platform,
-            message: "已收到授权码，正在换取设备令牌…"
-          });
-          void exchangePending();
-          return verdict;
-        }
-        pending = null;
-        emit({
-          phase: "error",
-          platform: snapshot.platform,
-          message: "授权被取消" + (verdict.code ? "（" + verdict.code + "）" : "") + "。",
-          errorCode: verdict.code || "USER_CANCELLED"
-        });
         return verdict;
       },
       async submitClaimCode(claimCode, platform) {
@@ -1032,8 +1007,9 @@
           pending.claimCode = trimmed;
           emit({ phase: "claiming", platform: pending.platform, message: "正在领取授权码…" });
         }
+        let code;
         try {
-          await claimPendingCode();
+          code = await claimPendingCode();
         } catch (error) {
           return fail(
             pending.platform,
@@ -1041,7 +1017,7 @@
             error instanceof PluginApiError ? error.code : "CLAIM_FAILED"
           );
         }
-        return exchangePending();
+        return exchangePending(code);
       },
       forget(platform) {
         deps.tokens.clear(platform);
@@ -1068,7 +1044,7 @@
     };
     const platformHint = snapshot.platform;
     if (!platformHint) {
-      for (const platform of ["LUOGU", "QOJ", "ATCODER"]) {
+      for (const platform of PLUGIN_PLATFORMS) {
         const stored = flow.token(platform);
         if (stored) {
           snapshot = {
@@ -1180,7 +1156,7 @@
       save: (platform, token) => store.set(key(platform), token),
       clear: (platform) => store.remove(key(platform)),
       clearAll: () => {
-        for (const platform of ["LUOGU", "QOJ", "ATCODER"]) store.remove(key(platform));
+        for (const platform of PLUGIN_PLATFORMS) store.remove(key(platform));
       }
     };
   }
@@ -1289,16 +1265,6 @@
       this.name = "OjPageError";
       this.code = code;
     }
-  };
-  var OJ_ORIGINS = {
-    LUOGU: ["https://www.luogu.com.cn", "https://luogu.com.cn"],
-    QOJ: ["https://qoj.ac"],
-    ATCODER: ["https://atcoder.jp"]
-  };
-  var OJ_MAX_PAGES = {
-    LUOGU: 500,
-    QOJ: 200,
-    ATCODER: 2e3
   };
   function asRecord2(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
@@ -2573,7 +2539,7 @@
     } catch {
       throw new OjPageError("PAGE_UNAVAILABLE", "OJ 站点地址不合法，已停止同步。");
     }
-    if (!OJ_ORIGINS[platform].includes(parsed.origin)) {
+    if (!PLUGIN_SITE_ORIGINS[platform].includes(parsed.origin)) {
       throw new OjPageError("PAGE_UNAVAILABLE", "OJ 站点不在允许抓取的范围内，已停止同步。");
     }
     return parsed.origin;
@@ -2618,7 +2584,7 @@
       throw new OjPageError("LOGIN_REQUIRED", "请先在 AtCoder 登录后再同步。");
     }
     const perPage = options.perPage ?? PLUGIN_PER_PAGE_LIMITS.ATCODER;
-    const maxPages = OJ_MAX_PAGES.ATCODER;
+    const maxPages = PLUGIN_LIMITS.ATCODER.maxPages;
     const retrySleep = options.retrySleep ?? defaultRetrySleep;
     const freshState = () => ({
       contests: null,
@@ -2845,7 +2811,7 @@
     if (options.platform === "ATCODER") return createAtCoderOjPageSource(options);
     const platform = options.platform;
     const perPage = options.perPage ?? PLUGIN_PER_PAGE_LIMITS[platform];
-    const maxPages = OJ_MAX_PAGES[platform];
+    const maxPages = PLUGIN_LIMITS[platform].maxPages;
     const retrySleep = options.retrySleep ?? defaultRetrySleep;
     const cache = /* @__PURE__ */ new Map();
     const pending = /* @__PURE__ */ new Map();
@@ -4029,15 +3995,18 @@
     ATCODER: "AtCoder"
   };
   var PLATFORM_ORIGIN = {
-    LUOGU: "https://www.luogu.com.cn",
-    QOJ: "https://qoj.ac",
-    ATCODER: "https://atcoder.jp"
+    LUOGU: PLUGIN_SITE_ORIGINS.LUOGU[0],
+    QOJ: PLUGIN_SITE_ORIGINS.QOJ[0],
+    ATCODER: PLUGIN_SITE_ORIGINS.ATCODER[0]
   };
   function detectPlatform(location) {
     const host = (location?.hostname ?? "").toLowerCase();
-    if (host === "www.luogu.com.cn" || host === "luogu.com.cn") return "LUOGU";
-    if (host === "qoj.ac") return "QOJ";
-    if (host === "atcoder.jp") return "ATCODER";
+    for (const platform of PLUGIN_PLATFORMS) {
+      const matched = PLUGIN_SITE_ORIGINS[platform].some(
+        (origin) => new URL(origin).hostname.toLowerCase() === host
+      );
+      if (matched) return platform;
+    }
     return null;
   }
   function resolveApiOrigin(store, fallback = DEFAULT_API_ORIGIN) {

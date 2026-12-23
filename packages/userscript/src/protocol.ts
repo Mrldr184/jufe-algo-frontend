@@ -17,6 +17,12 @@
 //   3. 会话 token（30 分钟 TTL）只放内存，不进任何持久化。
 // =============================================================================
 
+import { PLUGIN_LIMITS, PLUGIN_PLATFORMS } from "../../oj-protocol/src"
+import type { PluginPlatform } from "../../oj-protocol/src"
+
+export { PLUGIN_PLATFORMS }
+export type { PluginPlatform }
+
 /** 插件协议版本（整数，最低 1）；每个请求都必须带 X-Plugin-Protocol-Version。 */
 export const PLUGIN_PROTOCOL_VERSION = 1
 
@@ -55,15 +61,12 @@ export const PLUGIN_MAX_SYNC_RESTARTS = 3
 /** 单页 records 上限（public.yaml 的 maxItems，也是 QOJ 的 per_page 上限）。 */
 export const PLUGIN_MAX_RECORDS_PER_PAGE = 100
 
-/** 按平台的 per_page 上限（洛谷 ≤20；QOJ/AtCoder ≤100，见 public.yaml）。 */
+/** 按平台的 per_page 上限（由共享协议配额派生；洛谷 ≤20；QOJ/AtCoder ≤100，见 public.yaml）。 */
 export const PLUGIN_PER_PAGE_LIMITS: Readonly<Record<PluginPlatform, number>> = {
-  LUOGU: 20,
-  QOJ: 100,
-  ATCODER: 100,
+  LUOGU: PLUGIN_LIMITS.LUOGU.perPage,
+  QOJ: PLUGIN_LIMITS.QOJ.perPage,
+  ATCODER: PLUGIN_LIMITS.ATCODER.perPage,
 }
-
-/** 平台枚举（oj.plugin_authorizations.platform CHECK）。 */
-export type PluginPlatform = "LUOGU" | "QOJ" | "ATCODER"
 
 /** 判题结果（ojdata.submissions.verdict CHECK）。 */
 export type PluginVerdict =
@@ -369,7 +372,6 @@ const MIN_REQUEST_ID_LENGTH = 8
 const MAX_REQUEST_ID_LENGTH = 64
 const MAX_REMOTE_COUNT = 10_000_000
 const DIGEST_HEX_PATTERN = /^[0-9a-f]{64}$/
-const PLUGIN_PLATFORMS: readonly PluginPlatform[] = ["LUOGU", "QOJ", "ATCODER"]
 
 function invalidInput(context: string, detail: string): PluginApiError {
   return new PluginApiError({ kind: "invalid-input", message: context + "失败：" + detail })

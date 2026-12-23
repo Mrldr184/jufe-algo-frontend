@@ -2,7 +2,8 @@
  * 同步失败原因的人话口径：机器码转中文、去掉 HTTP 码与轮询/自动重试等机制说明。
  */
 import { describe, expect, it } from "vitest"
-import { shortUuid, syncFailureReason, syncFailureText } from "../constants"
+import { shortUuid } from "../shortUuid"
+import { syncFailureReason, syncFailureText } from "../failureText"
 
 describe("同步失败原因（人话）", () => {
   it("插件同步/作业的机器码转成中文", () => {
@@ -39,6 +40,10 @@ describe("同步失败原因（人话）", () => {
     expect(syncFailureText("FETCH_DATA_UNAVAILABLE")).toContain("可用数据")
     expect(syncFailureText("FETCH_NETWORK")).toContain("网络")
     expect(syncFailureText("FETCH_HANDLE_INVALID")).not.toBe("同步失败，请稍后重试。")
+    // 插件同步的另外两个完成原因：中断放弃、授权撤销
+    expect(syncFailureText("abandoned")).toContain("重新发起同步")
+    expect(syncFailureText("revoked")).toContain("重新授权")
+    expect(syncFailureReason("revoked").text).toContain("重新授权")
     expect(syncFailureText("FE_unknown_code")).toContain("未知错误码")
     expect(syncFailureText("FE_unknown_code")).toContain("FE_unknown_code")
   })

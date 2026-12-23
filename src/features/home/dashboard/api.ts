@@ -11,6 +11,7 @@
  * 百分比与方向全部来自后端，前端不重算。
  */
 import { fetchUserStatisticsOverview, type ApiResult, type Platform } from "@/features/stats"
+import { PLATFORM_ORDER_UPPER } from "@/shared/utils/platform"
 
 export type MetricDirection = "UP" | "DOWN" | "FLAT"
 
@@ -36,15 +37,6 @@ export interface DashboardMetrics {
   /** 时间窗与对比排除的平台（力扣无提交流水），用于显式说明 */
   excludedPlatforms: Platform[]
 }
-
-const PLATFORMS: readonly Platform[] = [
-  "ATCODER",
-  "CODEFORCES",
-  "NOWCODER",
-  "LUOGU",
-  "QOJ",
-  "LEETCODE",
-]
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -74,7 +66,7 @@ const excludedPlatformsOf = (value: unknown): Platform[] => {
   if (!raw || !Array.isArray(raw.excluded_platforms)) return []
   const seen = new Set<Platform>()
   for (const item of raw.excluded_platforms) {
-    if (typeof item === "string" && (PLATFORMS as readonly string[]).includes(item)) {
+    if (typeof item === "string" && (PLATFORM_ORDER_UPPER as readonly string[]).includes(item)) {
       seen.add(item as Platform)
     }
   }

@@ -13,14 +13,22 @@
 //
 // 因此本文件的两条通道：
 //   主通道 = claim-code（用户粘贴 / UI 输入）→ claims → tokens；
-//   快路径 = postMessage 收到 verifier（现网页面）或一次性 code（旧 jufe.sync.authorized）。
-// 《数据从哪里来》 明确「不依赖弹窗 postMessage」，所以拿不到 verifier/code 时流程仍能给出可读提示，
+//   快路径 = postMessage 收到授权页交出的 verifier 与领取码（协议常量来自 packages/oj-protocol）。
+// 《数据从哪里来》 明确「不依赖弹窗 postMessage」，所以拿不到 verifier/领取码时流程仍能给出可读提示，
 // 而不是静默失败。
 //
 // 红线：claim_code / plugin_code / verifier 都不落存储、不写日志、不进 URL（verifier 只在内存 pending 里）。
 // =============================================================================
 
 import type { StoredDeviceToken, TokenStore } from "./gm"
+import {
+  PLUGIN_AUTHORIZE_PATH,
+  PLUGIN_MESSAGE_CLAIM,
+  PLUGIN_MESSAGE_PKCE,
+  PLUGIN_PLATFORMS,
+  PLUGIN_SCOPE,
+  asPluginPlatform,
+} from "../../oj-protocol/src"
 import {
   PluginApiError,
   PLUGIN_MAX_SYNC_RESTARTS,
@@ -34,27 +42,22 @@ import {
 export const PLUGIN_CLIENT_KIND = "userscript"
 
 /** 固定同步范围（《数据从哪里来》 / domain.PluginScope）。 */
-export const PLUGIN_SCOPE = "oj.sync"
+export { PLUGIN_SCOPE }
 
 /** 风险协议版本：授权页 / 后端 domain.PluginRiskVersion / 脚本三处一致；不一致 422 要求重新授权。 */
 export const PLUGIN_RISK_VERSION = "2026-12-04-v1"
 
-/** 现网授权页路径（P03）；旧 /plugin/sync/authorize 已作废（《数据从哪里来》）。 */
-export const AUTHORIZE_PAGE_PATH = "/plugin/authorize"
-export const DEPRECATED_AUTHORIZE_PAGE_PATH = "/plugin/sync/authorize"
+/** 授权页唯一规范路径（与站点路由、共享协议包同源）。 */
+export const AUTHORIZE_PAGE_PATH = PLUGIN_AUTHORIZE_PATH
 
 /** 现网授权页把 PKCE verifier 交给 opener 的消息类型（W3e-02 pkce.ts / usePluginAuthorizations.ts）。 */
-export const AUTHORIZE_MESSAGE_PKCE = "jufe-algo:plugin-pkce"
+export const AUTHORIZE_MESSAGE_PKCE = PLUGIN_MESSAGE_PKCE
 
 /**
  * 授权页把一次性领取码交给 opener 的消息类型（W3d-07 / I-172 的快路径）。
  * 《数据从哪里来》：领取仍以 claim 轮询为主通道，收到该消息只是省去手工粘贴。
  */
-export const AUTHORIZE_MESSAGE_CLAIM = "jufe-algo:plugin-claim"
-
-/** 旧 v1 授权页回传消息类型（pluginSync.ts；现网页面不再发送，保留兼容）。 */
-export const LEGACY_AUTHORIZED_MESSAGE = "jufe.sync.authorized"
-export const LEGACY_DENIED_MESSAGE = "jufe.sync.denied"
+export const AUTHORIZE_MESSAGE_CLAIM = PLUGIN_MESSAGE_CLAIM
 
 /** claim-code 轮询（《数据从哪里来》：约 1.5s；网络抖动/限流时兜底重试）。 */
 export const CLAIM_POLL_INTERVAL_MS = 1500
@@ -139,9 +142,8 @@ export interface BuildAuthorizeUrlInput {
 /**
  * 授权页 URL。
  *
- * 现网页面只读 window.opener、忽略 query；这里按旧契约（pluginSync.ts ）带上
- * state / code_challenge / platform / client_* / scope / origin 作为兼容超集：
- * 页面若将来恢复 query 解析即可直接使用，不会影响当前页面。
+ * 现网页面只读 window.opener 完成授权；这里仍带上 state / code_challenge / platform /
+ * client_* / scope / origin，页面按 platform 预选平台，其余字段保持地址自描述。
  */
 export function buildAuthorizeUrl(input: BuildAuthorizeUrlInput): string {
   const base = input.apiOrigin.trim().replace(/\/+$/, "")
@@ -187,27 +189,18 @@ export type AuthorizeMessageVerdict =
       claimCode: string
       expiresAt?: string
     }
-  | { accept: true; kind: "code"; code: string; state: string }
-  | { accept: true; kind: "denied"; code: string; state: string }
   | { accept: false; reason: AuthorizeMessageRejectReason }
 
 function isRecordValue(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null
 }
 
-function normalizePluginPlatformName(value: unknown): PluginPlatform | null {
-  if (typeof value !== "string") return null
-  const text = value.trim().toUpperCase()
-  return text === "LUOGU" || text === "QOJ" || text === "ATCODER" ? (text as PluginPlatform) : null
-}
-
 /**
  * 授权页消息判定。
  *
- * 规则（与 pluginSync.ts 的 F7 结论一致）：
+ * 规则：
  *   · event.origin 必须精确等于脚本配置的 apiOrigin（授权页 = JUFE 站点），不做前缀/通配；
- *   · PKCE 消息（现网页面）：校验 type + verifier 形状；页面不回声 state，故只做平台匹配；
- *   · 旧 code / denied 消息：额外校验 state（state 由脚本随机生成，防串台）；
+ *   · PKCE / 领取码消息：校验 type + 字段形状；页面不回声 state，故只做平台匹配；
  *   · event.source 不作硬校验（Tampermonkey 沙箱下可能不等于 popup）。
  */
 export function evaluateAuthorizeMessage(input: {
@@ -227,7 +220,7 @@ export function evaluateAuthorizeMessage(input: {
   if (data.type === AUTHORIZE_MESSAGE_PKCE) {
     const verifier = typeof data.code_verifier === "string" ? data.code_verifier : ""
     if (!PKCE_VERIFIER_PATTERN.test(verifier)) return { accept: false, reason: "invalid_payload" }
-    const platform = normalizePluginPlatformName(data.platform)
+    const platform = asPluginPlatform(data.platform)
     if (input.expectedPlatform && platform && platform !== input.expectedPlatform) {
       return { accept: false, reason: "platform_mismatch" }
     }
@@ -237,32 +230,12 @@ export function evaluateAuthorizeMessage(input: {
   if (data.type === AUTHORIZE_MESSAGE_CLAIM) {
     const claimCode = typeof data.claim_code === "string" ? data.claim_code.trim() : ""
     if (!CLAIM_CODE_PATTERN.test(claimCode)) return { accept: false, reason: "invalid_payload" }
-    const platform = normalizePluginPlatformName(data.platform)
+    const platform = asPluginPlatform(data.platform)
     if (input.expectedPlatform && platform && platform !== input.expectedPlatform) {
       return { accept: false, reason: "platform_mismatch" }
     }
     const expiresAt = typeof data.expires_at === "string" ? data.expires_at : undefined
     return { accept: true, kind: "claim", platform, claimCode, expiresAt }
-  }
-
-  if (data.type === LEGACY_AUTHORIZED_MESSAGE) {
-    const state = typeof data.state === "string" ? data.state : ""
-    const code = typeof data.code === "string" ? data.code : ""
-    if (!state || !code) return { accept: false, reason: "invalid_payload" }
-    if (input.expectedState && state !== input.expectedState) {
-      return { accept: false, reason: "state_mismatch" }
-    }
-    return { accept: true, kind: "code", code, state }
-  }
-
-  if (data.type === LEGACY_DENIED_MESSAGE) {
-    const state = typeof data.state === "string" ? data.state : ""
-    const code = typeof data.code === "string" ? data.code : ""
-    if (!state) return { accept: false, reason: "invalid_payload" }
-    if (input.expectedState && state !== input.expectedState) {
-      return { accept: false, reason: "state_mismatch" }
-    }
-    return { accept: true, kind: "denied", code, state }
   }
 
   return { accept: false, reason: "invalid_payload" }
@@ -366,8 +339,6 @@ interface PendingAuthorization {
   /** 页面通过 postMessage 交出的 verifier（现网页面的权威值）。 */
   pageVerifier?: string
   claimCode?: string
-  /** 旧快路径直接给的一次性 code。 */
-  code?: string
   openedAt: number
 }
 
@@ -414,12 +385,11 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
     return { ok: false, message }
   }
 
-  /** 用 pending 里的 code + verifier 交换 token 并落 GM。 */
-  const exchangePending = async (): Promise<AuthorizationResult> => {
+  /** 用 claim 换到的一次性 code + verifier 交换 token 并落 GM。 */
+  const exchangePending = async (code: string): Promise<AuthorizationResult> => {
     if (!pending)
       return fail(null, new Error("没有进行中的授权，请先点「连接 JUFE Algo」。"), "NO_PENDING")
     const platform = pending.platform
-    const code = pending.code ?? (await claimPendingCode())
     const verifier = pending.pageVerifier ?? pending.localVerifier
     if (!verifier) {
       return fail(
@@ -476,7 +446,6 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
       intervalMs: deps.claimIntervalMs,
       maxAttempts: deps.claimMaxAttempts,
     })
-    pending.code = response.plugin_code
     return response.plugin_code
   }
 
@@ -552,24 +521,6 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
         void flow.submitClaimCode(verdict.claimCode, pending.platform)
         return verdict
       }
-
-      if (verdict.kind === "code") {
-        pending.code = verdict.code
-        emit({
-          phase: "exchanging",
-          platform: pending.platform,
-          message: "已收到授权码，正在换取设备令牌…",
-        })
-        void exchangePending()
-        return verdict
-      }
-      pending = null
-      emit({
-        phase: "error",
-        platform: snapshot.platform,
-        message: "授权被取消" + (verdict.code ? "（" + verdict.code + "）" : "") + "。",
-        errorCode: verdict.code || "USER_CANCELLED",
-      })
       return verdict
     },
 
@@ -607,8 +558,9 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
         pending.claimCode = trimmed
         emit({ phase: "claiming", platform: pending.platform, message: "正在领取授权码…" })
       }
+      let code: string
       try {
-        await claimPendingCode()
+        code = await claimPendingCode()
       } catch (error) {
         return fail(
           pending.platform,
@@ -616,7 +568,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
           error instanceof PluginApiError ? error.code : "CLAIM_FAILED",
         )
       }
-      return exchangePending()
+      return exchangePending(code)
     },
 
     forget(platform) {
@@ -648,7 +600,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
   // 初始状态：有本地 token 就显示已连接（不联网校验）
   const platformHint = snapshot.platform
   if (!platformHint) {
-    for (const platform of ["LUOGU", "QOJ", "ATCODER"] as const) {
+    for (const platform of PLUGIN_PLATFORMS) {
       const stored = flow.token(platform)
       if (stored) {
         snapshot = {

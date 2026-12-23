@@ -1,5 +1,5 @@
 /**
- * W6-06 页面级 MSW 流程：OJ 绑定成功（列表刷新）与解绑成功（二次确认后数据消失）。
+ * 页面级 MSW 流程：绑定成功后总览刷新显示新用户名；解绑走按平台命令并回到未绑定。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
 import { useAuthStore } from "@/shared/stores/auth"
-import { OJ_ACCOUNT_CF, ojAccountsList, SESSION_PAYLOAD } from "@/test/msw/handlers"
+import { ojOverview, SESSION_PAYLOAD } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()
@@ -40,29 +40,53 @@ const seedStudent = (): void => {
   })
 }
 
-describe("OJ 绑定/解绑流程（页面级 MSW，W6-06）", () => {
+const boundItem = (overrides: Record<string, unknown> = {}) => ({
+  bound: true,
+  binding_state: "BOUND",
+  account: {
+    id: "01930000-0000-7000-8000-000000000501",
+    username: "tourist",
+    bound_at: "2026-12-01T02:00:00Z",
+  },
+  sync: {
+    status: "SUCCEEDED",
+    last_success_at: "2026-12-08T02:00:00Z",
+    last_attempt_at: "2026-12-08T02:00:00Z",
+    last_finished_at: "2026-12-08T02:00:10Z",
+    pending_full_sync: false,
+    needs_rebind: false,
+  },
+  submission_count: 12,
+  actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
+  ...overrides,
+})
+
+describe("OJ 绑定/解绑流程（页面级 MSW）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     document.body.style.overflow = ""
   })
 
-  it("绑定成功：弹窗提交后列表重新拉取并显示新用户名、已绑定计数 +1", async () => {
+  it("绑定成功：弹窗提交后总览刷新显示新用户名、已绑定计数 +1", async () => {
     seedStudent()
-    const accounts: Record<string, unknown>[] = []
+    let bound = false
     let body: Record<string, unknown> | null = null
     server.use(
-      http.get("/api/oj-accounts", () => HttpResponse.json(ojAccountsList(accounts as never))),
-      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
+      http.get("/api/oj/sync-overview", () =>
+        HttpResponse.json(
+          bound
+            ? ojOverview({
+                CODEFORCES: boundItem({
+                  account: { ...boundItem().account, username: "new_handle" },
+                }),
+              })
+            : ojOverview(),
+        ),
+      ),
       http.post("/api/oj-accounts", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        const created = {
-          ...OJ_ACCOUNT_CF,
-          platform: "CODEFORCES",
-          username: "new_handle",
-          status: "QUEUED",
-        }
-        accounts.push(created)
-        return HttpResponse.json(created, { status: 201 })
+        bound = true
+        return HttpResponse.json({}, { status: 201 })
       }),
     )
     const wrapper = mountPage()
@@ -70,7 +94,6 @@ describe("OJ 绑定/解绑流程（页面级 MSW，W6-06）", () => {
       expect(wrapper.findAll("[data-testid='oj-bind']").length).toBeGreaterThan(0),
     )
     expect(wrapper.text()).toContain("已绑定 0 / 6")
-
     await wrapper.findAll("[data-testid='oj-bind']")[0]!.trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector("[data-testid='oj-username']")).toBeTruthy(),
@@ -87,19 +110,17 @@ describe("OJ 绑定/解绑流程（页面级 MSW，W6-06）", () => {
     wrapper.unmount()
   })
 
-  it("解绑成功：二次确认后 DELETE，列表回到「未绑定」且计数归零", async () => {
+  it("解绑成功：二次确认带 overview 的提交数，按平台 DELETE 后回到「未绑定」且计数归零", async () => {
     seedStudent()
-    const accounts: Record<string, unknown>[] = [
-      OJ_ACCOUNT_CF as unknown as Record<string, unknown>,
-    ]
-    let deletes = 0
+    let bound = true
+    const deleted: string[] = []
     server.use(
-      http.get("/api/oj-accounts", () => HttpResponse.json(ojAccountsList(accounts as never))),
-      http.get("/api/plugin-authorizations", () => HttpResponse.json({ items: [] })),
-      http.delete("/api/oj-accounts/:id", ({ params }) => {
-        deletes += 1
-        const index = accounts.findIndex((item) => item.id === params.id)
-        if (index >= 0) accounts.splice(index, 1)
+      http.get("/api/oj/sync-overview", () =>
+        HttpResponse.json(bound ? ojOverview({ CODEFORCES: boundItem() }) : ojOverview()),
+      ),
+      http.delete("/api/oj/bindings/:platform", ({ params }) => {
+        deleted.push(String(params.platform))
+        bound = false
         return new HttpResponse(null, { status: 204 })
       }),
     )
@@ -108,6 +129,7 @@ describe("OJ 绑定/解绑流程（页面级 MSW，W6-06）", () => {
     expect(wrapper.text()).toContain("已绑定 1 / 6")
 
     await wrapper.find("[data-testid='oj-unbind']").trigger("click")
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("12 条提交记录"))
     await vi.waitFor(() =>
       expect(document.querySelector("[data-testid='confirm-ok']")).toBeTruthy(),
     )
@@ -115,7 +137,7 @@ describe("OJ 绑定/解绑流程（页面级 MSW，W6-06）", () => {
       new MouseEvent("click", { bubbles: true }),
     )
 
-    await vi.waitFor(() => expect(deletes).toBe(1))
+    await vi.waitFor(() => expect(deleted).toEqual(["CODEFORCES"]))
     await vi.waitFor(() => expect(wrapper.text()).not.toContain("tourist"))
     expect(wrapper.text()).toContain("已绑定 0 / 6")
     expect(wrapper.text()).toContain("未绑定")

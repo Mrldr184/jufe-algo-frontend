@@ -54,7 +54,7 @@
 import { computed, ref } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
-import { pluginPlatformLabel } from "../constants"
+import { pluginPlatformLabel } from "@/shared/oj/catalog"
 import type { PluginAuthorizationGrant } from "../api"
 
 const props = defineProps<{
