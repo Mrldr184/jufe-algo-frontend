@@ -10,6 +10,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { flushPromises, mount } from "@vue/test-utils"
 import UserscriptHelpPage from "@/pages/userscript-help/UserscriptHelpPage.vue"
+import { PLUGIN_PLATFORM_LIST_TEXT, PLUGIN_PLATFORMS, platformLabelOf } from "@/shared/oj/catalog"
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()
@@ -21,8 +22,10 @@ vi.mock("vue-router", async (importOriginal) => {
 
 const mountPage = () => mount(UserscriptHelpPage, { attachTo: document.body })
 
+const PLUGIN_LABELS = PLUGIN_PLATFORMS.map((code) => platformLabelOf(code))
+
 describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () => {
-  it("三步按顺序：安装篡改猴 → 安装同步脚本 → 去洛谷 / QOJ / AtCoder 授权并同步", () => {
+  it("三步按顺序：安装篡改猴 → 安装同步脚本 → 去插件平台授权并同步", () => {
     const wrapper = mountPage()
     const steps = wrapper.findAll('[data-testid^="userscript-step-"]')
     expect(steps.map((step) => step.attributes("data-testid"))).toEqual([
@@ -34,10 +37,9 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
     const headings = steps.map((step) => step.find("h3").text())
     expect(headings[0]).toContain("安装篡改猴")
     expect(headings[1]).toContain("安装同步脚本")
-    expect(headings[2]).toContain("洛谷")
-    expect(headings[2]).toContain("QOJ")
-    expect(headings[2]).toContain("AtCoder")
+    expect(headings[2]).toContain(PLUGIN_PLATFORM_LIST_TEXT)
     expect(headings[2]).toContain("授权")
+    for (const label of PLUGIN_LABELS) expect(headings[2]).toContain(label)
 
     // 第 3 步必须给出真实存在的两步动作（连接 → 授权页发起），
     // 并且不再让人补点「开始同步」——授权成功后由插件自动同步。
@@ -48,20 +50,47 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
     wrapper.unmount()
   })
 
-  it("页面标题与范围说明：只有洛谷 / QOJ / AtCoder 需要插件，其他 OJ 不用装", () => {
+  it("页面标题与范围说明：只有目录里的插件平台需要插件，其他 OJ 不用装", () => {
     const wrapper = mountPage()
     expect(wrapper.get('[data-testid="crumb-current"]').text()).toBe("插件安装说明")
 
     const scope = wrapper.get('[data-testid="userscript-scope"]').text()
-    expect(scope).toContain("洛谷")
-    expect(scope).toContain("QOJ")
-    expect(scope).toContain("AtCoder")
+    for (const label of PLUGIN_LABELS) expect(scope).toContain(label)
     expect(scope).toContain("不用装插件")
 
     // 隐私承诺是这条链路的前提：只上报提交记录，不读取账号凭据。
     const trust = wrapper.get('[data-testid="userscript-trust"]').text()
     expect(trust).toContain("不读取")
     expect(trust).toContain("提交记录")
+    wrapper.unmount()
+  })
+
+  it("平台范围按共享目录派生：全部插件平台按目录顺序出现，名称一致，各步文案复用同一份列表", () => {
+    const wrapper = mountPage()
+    // 目录自身：联合文案与 PLUGIN_PLATFORMS 顺序 / 标签一致，且没有重复或空名
+    expect(PLUGIN_PLATFORM_LIST_TEXT).toBe(PLUGIN_LABELS.join(" / "))
+    expect(new Set(PLUGIN_LABELS).size).toBe(PLUGIN_LABELS.length)
+    expect(PLUGIN_LABELS.every((label) => label.length > 0)).toBe(true)
+
+    const assertOrdered = (text: string, where: string): void => {
+      let cursor = -1
+      for (const label of PLUGIN_LABELS) {
+        const position = text.indexOf(label, cursor + 1)
+        expect(position, where + " 缺少平台或顺序与目录不一致：" + label).toBeGreaterThan(cursor)
+        cursor = position
+      }
+    }
+
+    // 范围说明用目录逐项渲染（含连接词），顺序与名称都必须跟目录一致
+    const scope = wrapper.get('[data-testid="userscript-scope"]').text()
+    assertOrdered(scope, "范围说明")
+    // 第 2 步运行范围、第 3 步标题 / 登录说明 / 授权页选择、过期自救都复用同一份列表文案
+    for (const testId of ["userscript-step-2", "userscript-step-3", "userscript-faq"]) {
+      expect(wrapper.get('[data-testid="' + testId + '"]').text()).toContain(
+        PLUGIN_PLATFORM_LIST_TEXT,
+      )
+    }
+    assertOrdered(wrapper.get('[data-testid="userscript-step-3"]').text(), "第 3 步")
     wrapper.unmount()
   })
 

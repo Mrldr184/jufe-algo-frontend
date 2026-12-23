@@ -3,8 +3,10 @@
     <PageHeader :crumbs="crumbs" />
 
     <p class="lede" data-testid="userscript-scope">
-      只有<strong>洛谷</strong>、<strong>QOJ</strong>和<strong>AtCoder</strong>的提交记录需要插件同步；其他
-      OJ 绑定账号后由平台自动抓取，不用装插件。
+      只有<template v-for="item in pluginPlatforms" :key="item.code"
+        ><strong>{{ item.label }}</strong
+        >{{ item.suffix }}</template
+      >的提交记录需要插件同步；其他 OJ 绑定账号后由平台自动抓取，不用装插件。
     </p>
 
     <section class="card" data-testid="userscript-steps">
@@ -61,7 +63,7 @@
                 </AppButton>
               </div>
               <p>
-                脚本只在洛谷、QOJ、AtCoder
+                脚本只在{{ PLUGIN_PLATFORM_LIST_TEXT }}
                 页面运行；在其他页面（包括本站）篡改猴显示「此脚本还未被执行」是正常的。
               </p>
               <p>没弹出安装页？先确认篡改猴扩展已启用，再点一次。</p>
@@ -71,14 +73,15 @@
           <li class="step" data-testid="userscript-step-3">
             <span class="no" aria-hidden="true">3</span>
             <div class="step-body">
-              <h3>去洛谷 / QOJ / AtCoder 授权并同步</h3>
-              <p>打开并登录洛谷官网（或 QOJ、AtCoder），然后按顺序做四件事：</p>
+              <h3>去{{ PLUGIN_PLATFORM_LIST_TEXT }} 授权并同步</h3>
+              <p>打开并登录{{ PLUGIN_PLATFORM_LIST_TEXT }} 的官网，然后按顺序做四件事：</p>
               <ol class="substeps">
                 <li>页面右侧有一个「JUFE 同步」小胶囊，先点它展开同步面板。</li>
                 <li>点面板里的「连接 JUFE Algo」，会弹出授权页。</li>
                 <li>
-                  在授权页确认「平台」选的是你正在用的洛谷 / QOJ /
-                  AtCoder（不是就切换），点「发起授权」， 等页面显示「已生效」。
+                  在授权页确认「平台」选的是你正在用的{{
+                    PLUGIN_PLATFORM_LIST_TEXT
+                  }}（不是就切换），点「发起授权」，等页面显示「已生效」。
                 </li>
                 <li>回到 OJ 页面：插件会自动开始同步，不用点任何按钮，等面板显示同步完成即可。</li>
               </ol>
@@ -109,7 +112,7 @@
         <div id="userscript-faq-body" class="fold-b">
           <ul class="faq">
             <li>
-              <strong>提示授权已过期</strong>：回到洛谷 / QOJ / AtCoder
+              <strong>提示授权已过期</strong>：回到{{ PLUGIN_PLATFORM_LIST_TEXT }}
               页面，在右侧面板重新连接一次。
             </li>
             <li><strong>提示脚本需要更新</strong>：回到第 2 步重新安装一次，覆盖安装即可。</li>
@@ -180,12 +183,20 @@
 import { computed, onUnmounted, ref } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import PageHeader from "@/shared/ui/PageHeader.vue"
+import { PLUGIN_PLATFORM_LIST_TEXT, PLUGIN_PLATFORMS, platformLabelOf } from "@/shared/oj/catalog"
 import {
   fetchUserscriptSource,
   USERSCRIPT_DOWNLOAD_PATH as DOWNLOAD_PATH,
 } from "@/shared/utils/userscript"
 
 const crumbs = [{ label: "插件安装说明" }]
+
+/** 帮助页列出的插件平台：顺序与展示名都取自共享目录，不另写一份平台清单。 */
+const pluginPlatforms = PLUGIN_PLATFORMS.map((code, index, list) => ({
+  code,
+  label: platformLabelOf(code),
+  suffix: index === list.length - 1 ? "" : index === list.length - 2 ? "和" : "、",
+}))
 
 const faqOpen = ref(false)
 const manualOpen = ref(false)
