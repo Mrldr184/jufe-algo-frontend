@@ -118,6 +118,13 @@
               >
                 <td class="member-col">
                   <span class="member-cell">
+                    <UserLink
+                      :user-id="member.user_id"
+                      :name="member.name"
+                      :username="member.username"
+                      mode="avatar"
+                      size="sm"
+                    />
                     <LongText
                       class="member-name"
                       :text="progressMemberName(member)"
@@ -195,6 +202,7 @@
  */
 import { computed, ref, watch } from "vue"
 import LongText from "@/shared/ui/states/LongText.vue"
+import UserLink from "@/shared/ui/UserLink.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"

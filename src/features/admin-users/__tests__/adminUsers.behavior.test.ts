@@ -78,7 +78,14 @@ describe("后台用户传输层", () => {
 
 describe("后台用户表格：不展示邮箱 / 学号 / 行政班", () => {
   it("表头没有这三列；行内不渲染学号", () => {
-    const wrapper = mount(AdminUsersTable, { props: { rows: [ADMIN_USER_ROW] } })
+    const wrapper = mount(AdminUsersTable, {
+      props: { rows: [ADMIN_USER_ROW] },
+      global: {
+        stubs: {
+          RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
+        },
+      },
+    })
     const headers = wrapper.findAll('[data-testid="data-header"]').map((th) => th.text())
     expect(headers.join("|")).not.toContain("邮箱")
     expect(headers.join("|")).not.toContain("学号")

@@ -39,7 +39,14 @@ const progressFor = (
 })
 
 const mountTable = (task: Task, progress: TaskProgress) =>
-  mount(TaskProgressTable, { props: { task, progress } })
+  mount(TaskProgressTable, {
+    props: { task, progress },
+    global: {
+      stubs: {
+        RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
+      },
+    },
+  })
 
 const visibleNames = (wrapper: ReturnType<typeof mountTable>): string[] =>
   wrapper
@@ -78,6 +85,19 @@ describe("成员进度卡：姓名与学号", () => {
     expect(rows[1]!.find('[data-testid="task-member-student-id"]').exists()).toBe(false)
     expect(rows[2]!.find('[data-testid="task-member-student-id"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="task-member-student-id"]')).toHaveLength(1)
+    wrapper.unmount()
+  })
+})
+
+describe("成员进度卡：主页入口", () => {
+  it("成员头像链接到个人主页；user_id 空白时仍显示姓名但不生成链接", () => {
+    const members = [member("张三"), member("李四", { user_id: "   " })]
+    const wrapper = mountTable(TASK, progressFor(TASK.id, members))
+    const links = wrapper.findAll('a[href^="/users/"]')
+    expect(links).toHaveLength(1)
+    expect(links[0]!.attributes("href")).toBe("/users/" + encodeURIComponent("user-张三"))
+    expect(links[0]!.attributes("aria-label")).toBe("查看 张三 的主页")
+    expect(visibleNames(wrapper)).toEqual(["张三", "李四"])
     wrapper.unmount()
   })
 })

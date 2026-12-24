@@ -17,6 +17,11 @@ const mountProgress = (total: number, members: unknown[] = []) =>
       task: TASK as never,
       progress: { totals: { done: 0, total, percent: total === 0 ? 0 : 0 }, members } as never,
     },
+    global: {
+      stubs: {
+        RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
+      },
+    },
   })
 
 const mountStats = (totalMembers: number) =>

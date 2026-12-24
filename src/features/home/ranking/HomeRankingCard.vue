@@ -32,10 +32,11 @@
           :key="row.key"
           class="rank-row home-rank-row row-link"
           :class="{ top: row.top }"
-          to="/rank"
+          :to="row.href"
           data-testid="home-ranking-row"
         >
           <span class="rank-no num">{{ row.rankText }}</span>
+          <UserAvatar :name="row.name" size="sm" />
           <span class="rank-name" :title="row.name">{{ row.name }}</span>
           <span v-if="row.isMe" class="me-tag">我</span>
           <span class="rank-ac num" data-testid="home-ranking-score">{{ row.scoreText }}</span>
@@ -60,6 +61,7 @@ import { RouterLink } from "vue-router"
 import { useAuthStore } from "@/shared/stores/auth"
 import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import { nullableCountText } from "@/shared/utils/nullable"
+import UserAvatar from "@/shared/ui/UserAvatar.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
@@ -70,6 +72,7 @@ interface RankingViewRow {
   key: string
   rankText: string
   name: string
+  href: string
   scoreText: string
   top: boolean
   isMe: boolean
@@ -83,6 +86,7 @@ const viewRows = computed<RankingViewRow[]>(() =>
     key: row.userId || "rank-" + String(row.rank ?? index),
     rankText: nullableCountText(row.rank),
     name: row.name,
+    href: row.userId ? "/users/" + encodeURIComponent(row.userId) : "/rank",
     scoreText: nullableCountText(row.score),
     top: row.rank !== null && row.rank >= 1 && row.rank <= 3,
     isMe: Boolean(auth.user?.id) && row.userId === auth.user?.id,

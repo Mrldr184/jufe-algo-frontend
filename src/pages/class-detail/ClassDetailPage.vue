@@ -35,7 +35,11 @@
                 <span class="num">{{ nullableCountText(row.rank as number) }}</span>
               </template>
               <template #cell-name="{ row }">
-                <LongText :text="String(row.name ?? '') || String(row.username ?? '')" />
+                <UserLink
+                  :user-id="String(row.user_id ?? '')"
+                  :name="String(row.name ?? '')"
+                  :username="String(row.username ?? '')"
+                />
               </template>
               <template #cell-role="{ row }">{{ userRoleLabel(String(row.role ?? "")) }}</template>
               <template #cell-total="{ row }">
@@ -128,6 +132,7 @@ import { ExportDialog } from "@/features/exports"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
+import UserLink from "@/shared/ui/UserLink.vue"
 
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"

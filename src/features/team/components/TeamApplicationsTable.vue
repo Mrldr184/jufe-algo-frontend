@@ -18,8 +18,12 @@
     </template>
     <template #cell-applicant="{ row }">
       <div class="applicant">
-        <LongText :text="applicantNameOf(row)" />
-        <span class="muted">@{{ applicantUsernameOf(row) }}</span>
+        <UserLink
+          :user-id="applicantIdOf(row)"
+          :name="applicantNameOf(row)"
+          :username="applicantUsernameOf(row)"
+        />
+        <span v-if="applicantUsernameOf(row)" class="muted">@{{ applicantUsernameOf(row) }}</span>
       </div>
     </template>
     <template #cell-team="{ row }">
@@ -103,6 +107,7 @@ import { computed } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
+import UserLink from "@/shared/ui/UserLink.vue"
 import {
   formatTeamDate,
   hasUnreadApplicationResult,
@@ -158,14 +163,21 @@ const tableRows = computed(() => props.rows as unknown as Record<string, unknown
 const asApplication = (row: Record<string, unknown>): TeamApplication =>
   row as unknown as TeamApplication
 
-const applicantNameOf = (row: Record<string, unknown>): string => {
-  const user = row.user as { name?: string } | null | undefined
-  return String(user?.name ?? "") || "—"
+interface ApplicantUser {
+  id?: unknown
+  name?: unknown
+  username?: unknown
 }
-const applicantUsernameOf = (row: Record<string, unknown>): string => {
-  const user = row.user as { username?: string } | null | undefined
-  return String(user?.username ?? "")
+const applicantUserOf = (row: Record<string, unknown>): ApplicantUser | null => {
+  const user = row.user
+  return user && typeof user === "object" ? (user as ApplicantUser) : null
 }
+const applicantIdOf = (row: Record<string, unknown>): string =>
+  String(applicantUserOf(row)?.id ?? "")
+const applicantNameOf = (row: Record<string, unknown>): string =>
+  String(applicantUserOf(row)?.name ?? "")
+const applicantUsernameOf = (row: Record<string, unknown>): string =>
+  String(applicantUserOf(row)?.username ?? "")
 
 /** 模板里避免 TS 断言：直接调用带类型收窄的辅助函数 */
 const isUnread = (row: Record<string, unknown>): boolean =>

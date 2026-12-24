@@ -253,7 +253,7 @@ export interface paths {
      * 用户详情
      * @description 本人或任意登录用户可读公开字段（《权限与可见性》）。字段可见性：student_id 仅本人/staff；密码与令牌永不返回。
      *     班级以 admin_class/elective_class 返回，没有班级时为 null（前端显示「暂无信息」）。
-     *     oj_accounts 为该用户已绑定的 OJ 平台与用户名（按 platform 升序），供任意登录用户跳转平台用户页；不含同步状态、绑定版本等运维字段，无绑定为空数组。
+     *     oj_accounts 为该用户当前可跳转的公开 OJ 账号：服务端绑定与生效插件授权记录的账号（按 platform 升序），供任意登录用户跳转平台用户页；不含同步状态、绑定版本等运维字段，无可见账号为空数组。
      */
     get: operations["getUser"]
     put?: never
@@ -2636,6 +2636,8 @@ export interface components {
       per_page: number
       /** @description 远端报告的总条数（服务端据此算 pages=ceil(records/per_page) 并硬校验）。 */
       remote_count: number
+      /** @description 本次同步发现并使用的 OJ 账号标识（洛谷数字 UID；QOJ / AtCoder 用户名）。旧插件可省略，缺省或空串不清空已记录值；有效值在授权尚未记录时保存，后续不同账号返回 422。 */
+      account?: string
     }
     /**
      * @description 插件同步会话状态（会话表由插件同步作业维护，PG 30min TTL；不进 oj schema 的 CHECK，属运行态）。已过期的 ACTIVE 在创建重放响应中按 TERMINATED 暴露。
@@ -2830,12 +2832,12 @@ export interface components {
      * @enum {string}
      */
     Platform: "CODEFORCES" | "ATCODER" | "NOWCODER" | "LUOGU" | "QOJ" | "LEETCODE"
-    /** @description 用户公开的 OJ 账号标识：只用平台与用户名拼平台用户页链接，不含同步状态等运维字段。 */
+    /** @description 用户公开的 OJ 账号标识：只用平台与用户名拼平台用户页链接，不含同步状态、授权状态等运维字段。 */
     UserOJAccount: {
       platform: components["schemas"]["Platform"]
       username: string
     }
-    /** @description 用户详情（本人/他人资料页）。不含邮箱；班级整体可空，前端显示「暂无信息」；oj_accounts 只含公开的平台用户名。 */
+    /** @description 用户详情（本人/他人资料页）。不含邮箱；班级整体可空，前端显示「暂无信息」；oj_accounts 只含当前有效的公开 OJ 平台与用户名。 */
     UserDetail: {
       /** Format: uuid */
       id: string
@@ -2853,7 +2855,7 @@ export interface components {
       elective_class: components["schemas"]["ClassRef"] | null
       /** Format: date-time */
       created_at?: string
-      /** @description 该用户已绑定的 OJ 平台与用户名（按 platform 升序）；无绑定为空数组。 */
+      /** @description 该用户当前可跳转的公开 OJ 账号（服务端绑定与生效插件授权记录的账号，按 platform 升序）；无可见账号为空数组。 */
       oj_accounts: components["schemas"]["UserOJAccount"][]
     }
     /**

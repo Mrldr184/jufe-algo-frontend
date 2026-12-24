@@ -7,7 +7,14 @@ import AdminUsersTable from "../AdminUsersTable.vue"
 import { ADMIN_USER_ROW } from "@/test/msw/handlers"
 
 const mountTable = (props: Record<string, unknown> = {}) =>
-  mount(AdminUsersTable, { props: { rows: [ADMIN_USER_ROW], ...props } })
+  mount(AdminUsersTable, {
+    props: { rows: [ADMIN_USER_ROW], ...props },
+    global: {
+      stubs: {
+        RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
+      },
+    },
+  })
 
 describe("后台用户表格（W6-06）", () => {
   it("渲染用户名/姓名/角色/状态，且没有学号、邮箱与行政班列", () => {
@@ -23,6 +30,28 @@ describe("后台用户表格（W6-06）", () => {
     expect(headers.join("|")).not.toContain("行政班")
     // fixture 里 student_id 有值，但 UI 不应把它渲染出来
     expect(wrapper.text()).not.toContain(ADMIN_USER_ROW.student_id)
+  })
+
+  it("用户名旁的头像入口进入该用户主页；有 avatar_url 时显示图片", () => {
+    const wrapper = mountTable()
+    const link = wrapper.get('a[href="/users/' + ADMIN_USER_ROW.id + '"]')
+    expect(link.attributes("aria-label")).toBe("查看 张三 的主页")
+    expect(wrapper.text()).toContain("s20230001")
+    expect(wrapper.find('a[href="' + "/users/" + ADMIN_USER_ROW.id + '"] img').exists()).toBe(false)
+    wrapper.unmount()
+
+    const withAvatar = mountTable({
+      rows: [{ ...ADMIN_USER_ROW, avatar_url: "https://example.test/avatar.png" }],
+    })
+    expect(withAvatar.find('img[src="https://example.test/avatar.png"]').exists()).toBe(true)
+    withAvatar.unmount()
+  })
+
+  it("用户 id 缺失时仍显示资料但不生成主页链接", () => {
+    const wrapper = mountTable({ rows: [{ ...ADMIN_USER_ROW, id: "   " }] })
+    expect(wrapper.findAll('a[href^="/users/"]')).toHaveLength(0)
+    expect(wrapper.text()).toContain("s20230001")
+    wrapper.unmount()
   })
 
   it("点「设置」/「重置密码」把整行用户派发给父页面", async () => {

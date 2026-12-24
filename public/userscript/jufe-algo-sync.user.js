@@ -3,7 +3,7 @@
 // @name:zh-CN   JUFE Algo 同步插件
 // @name:en      JUFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.4.4
+// @version      0.4.5
 // @description  在当前洛谷、QOJ 或 AtCoder 登录态下手动同步提交记录到 JUFE Algo
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
@@ -50,7 +50,7 @@
 
   // packages/userscript/src/config.ts
   var DEFAULT_API_ORIGIN = "https://47.98.117.254";
-  var USERSCRIPT_VERSION = "0.4.4";
+  var USERSCRIPT_VERSION = "0.4.5";
 
   // packages/userscript/src/protocol.ts
   var PLUGIN_PROTOCOL_VERSION = 1;
@@ -606,6 +606,17 @@
             "remote_count 必须是 0.." + MAX_REMOTE_COUNT + " 的整数。"
           );
         }
+        let account;
+        if (input.account !== void 0 && input.account !== null) {
+          if (typeof input.account !== "string") {
+            throw invalidInput(sessionContext, "account 必须是字符串。");
+          }
+          const trimmed = input.account.trim();
+          if (trimmed.length > 64) {
+            throw invalidInput(sessionContext, "account 不能超过 64 个字符。");
+          }
+          if (trimmed) account = trimmed;
+        }
         const outcome = await send(runtime, {
           method: "POST",
           path: PLUGIN_ENDPOINTS.syncSessions,
@@ -615,7 +626,8 @@
             platform,
             request_id: requestId,
             per_page: input.perPage,
-            remote_count: input.remoteCount
+            remote_count: input.remoteCount,
+            ...account ? { account } : {}
           },
           okStatuses: [200, 201]
         });
@@ -3267,7 +3279,8 @@
           platform,
           requestId: options.requestId,
           perPage,
-          remoteCount
+          remoteCount,
+          account: options.account
         });
         const sessionStatus = started.session.status;
         if (sessionStatus !== void 0 && sessionStatus !== "ACTIVE") {
@@ -4195,6 +4208,7 @@
               client,
               token,
               source,
+              account,
               requestId: ensureRequestId(),
               session: continuation,
               onProgress: (next) => {

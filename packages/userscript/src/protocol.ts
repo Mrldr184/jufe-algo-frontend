@@ -304,6 +304,8 @@ export interface PluginCreateSyncSessionInput {
   perPage: number
   /** 远端报告的总条数（服务端据此算总页数并硬校验）。 */
   remoteCount: number
+  /** 本次同步发现并使用的 OJ 账号标识（旧插件可省略；缺省或空串不清空已记录值）。 */
+  account?: string
 }
 
 /** POST /api/plugin/sync-sessions/{id}/pages 入参。 */
@@ -984,6 +986,17 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
           "remote_count 必须是 0.." + MAX_REMOTE_COUNT + " 的整数。",
         )
       }
+      let account: string | undefined
+      if (input.account !== undefined && input.account !== null) {
+        if (typeof input.account !== "string") {
+          throw invalidInput(sessionContext, "account 必须是字符串。")
+        }
+        const trimmed = input.account.trim()
+        if (trimmed.length > 64) {
+          throw invalidInput(sessionContext, "account 不能超过 64 个字符。")
+        }
+        if (trimmed) account = trimmed
+      }
 
       const outcome = await send(runtime, {
         method: "POST",
@@ -995,6 +1008,7 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
           request_id: requestId,
           per_page: input.perPage,
           remote_count: input.remoteCount,
+          ...(account ? { account } : {}),
         },
         okStatuses: [200, 201],
       })

@@ -46,18 +46,24 @@ export const useUserStats = (userId: () => string | null) => {
   const heatmapLoading = ref(false)
   const heatmapError = ref("")
   const heatmapMode = ref<HeatmapMode>("SUBMIT")
-  // 快速切换提交 / AC 时可能有多个请求在途：只认最后一次，晚到的旧响应直接丢弃
+  // 快速切换提交 / AC 或切换用户时可能有多个请求在途：只认最后一次，晚到的旧响应直接丢弃
+  let statisticsRequestSeq = 0
+  let platformsRequestSeq = 0
   let heatmapRequestSeq = 0
 
   const loadStatistics = async (): Promise<void> => {
     const id = userId()
     if (!id) {
+      statisticsRequestSeq += 1
+      statisticsLoading.value = false
       statisticsError.value = "缺少用户标识"
       return
     }
+    const seq = ++statisticsRequestSeq
     statisticsLoading.value = true
     statisticsError.value = ""
     const result = await fetchUserStatistics(id)
+    if (seq !== statisticsRequestSeq) return
     statisticsLoading.value = false
     if (result.problem) {
       statistics.value = null
@@ -70,12 +76,16 @@ export const useUserStats = (userId: () => string | null) => {
   const loadPlatforms = async (): Promise<void> => {
     const id = userId()
     if (!id) {
+      platformsRequestSeq += 1
+      platformsLoading.value = false
       platformsError.value = "缺少用户标识"
       return
     }
+    const seq = ++platformsRequestSeq
     platformsLoading.value = true
     platformsError.value = ""
     const result = await fetchUserPlatformStats(id)
+    if (seq !== platformsRequestSeq) return
     platformsLoading.value = false
     if (result.problem) {
       platforms.value = null
@@ -112,6 +122,22 @@ export const useUserStats = (userId: () => string | null) => {
     await Promise.all([loadStatistics(), loadPlatforms(), loadHeatmap()])
   }
 
+  /** 切换用户时丢弃在途响应并清空旧实体，避免旧统计数据挂到新用户身份下。 */
+  const resetUserStats = (): void => {
+    statisticsRequestSeq += 1
+    platformsRequestSeq += 1
+    heatmapRequestSeq += 1
+    statistics.value = null
+    statisticsLoading.value = false
+    statisticsError.value = ""
+    platforms.value = null
+    platformsLoading.value = false
+    platformsError.value = ""
+    heatmap.value = null
+    heatmapLoading.value = false
+    heatmapError.value = ""
+  }
+
   return {
     statistics,
     statisticsLoading,
@@ -127,5 +153,6 @@ export const useUserStats = (userId: () => string | null) => {
     loadPlatforms,
     loadHeatmap,
     loadAll,
+    resetUserStats,
   }
 }

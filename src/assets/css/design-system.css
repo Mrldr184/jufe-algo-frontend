@@ -722,6 +722,16 @@ select {
   height: 100%;
   object-fit: cover;
 }
+.avatar-sm {
+  width: 24px;
+  height: 24px;
+  font-size: var(--fs-2xs);
+}
+.avatar-lg {
+  width: 56px;
+  height: 56px;
+  font-size: var(--fs-xl);
+}
 
 /* ---- 徽章 / 状态 ---- */
 .badge {

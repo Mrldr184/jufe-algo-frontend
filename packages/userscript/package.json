@@ -1,6 +1,6 @@
 {
   "name": "@jufe-algo/userscript",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "private": true,
   "type": "module",
   "description": "浏览器油猴脚本（洛谷/QOJ/AtCoder 同步）：协议层源码见 src/protocol.ts，构建由 esbuild 出单文件 IIFE",

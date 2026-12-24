@@ -11,7 +11,16 @@
       @retry="$emit('refresh')"
     >
       <template #cell-username="{ row }">
-        <LongText :text="String(row.username ?? '')" />
+        <span class="username-cell">
+          <UserLink
+            :user-id="String(row.id ?? '')"
+            :name="String(row.name ?? '')"
+            :username="String(row.username ?? '')"
+            :avatar-url="String(row.avatar_url ?? '')"
+            mode="avatar"
+          />
+          <LongText :text="String(row.username ?? '')" />
+        </span>
         <span class="cell-sub only-640">
           {{ String(row.name ?? "") || "—" }} · {{ userRoleLabel(row.role) }} ·
           {{ statusText(row.status) }}
@@ -71,6 +80,7 @@
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
+import UserLink from "@/shared/ui/UserLink.vue"
 import { statusText, statusTone } from "@/shared/utils/adminLabels"
 import { userRoleLabel } from "@/shared/utils/role"
 import type { AdminUser } from "../api"
@@ -118,6 +128,13 @@ void props
 <style scoped>
 .table-block {
   width: 100%;
+}
+.username-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 .acts {
   display: flex;
