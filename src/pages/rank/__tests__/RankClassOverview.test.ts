@@ -194,6 +194,12 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     expect(firstClassRank.get("scope_id")).toBe(CLASS_A.id)
     expect(firstClassRank.get("period")).toBe("CAREER")
     expect(wrapper.get('[data-testid="rank-tab-classes"]').attributes("aria-selected")).toBe("true")
+    // 班内榜复用 RankingTable：每行姓名/头像入口进入该成员个人主页。
+    const classRankLinks = wrapper
+      .get('[data-testid="coach-class-ranking"]')
+      .findAll('a[href^="/users/"]')
+    expect(classRankLinks.length).toBeGreaterThan(0)
+    expect(classRankLinks[0]!.attributes("aria-label")).toContain("的主页")
     await vi.waitFor(() => expect(wrapper.text()).toContain("11.1"))
     expect(wrapper.text()).toContain(CLASS_A.name)
 
