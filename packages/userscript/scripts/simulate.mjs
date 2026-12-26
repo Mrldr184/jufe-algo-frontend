@@ -161,6 +161,7 @@ function createFakePluginServer() {
       protocolVersions: new Set(),
       startTokens: new Set(),
       sessionTokens: new Set(),
+      accounts: [],
       submittedPages: [],
       digests: [],
     },
@@ -262,6 +263,7 @@ function createFakePluginServer() {
         sendProblem(res, 400, "INVALID_ARGUMENT", "同步会话参数不合法。")
         return
       }
+      if (body.account !== undefined) state.seen.accounts.push(body.account)
       const existing = state.sessions.get(body.request_id)
       if (existing) {
         sendJson(res, 200, sessionPayload(existing))
@@ -852,6 +854,7 @@ async function main() {
       client,
       token,
       source,
+      account: LUOGU_UID,
       requestId: "sim-request-happy-0001",
       onProgress: (progress) => phases.push(progress.phase),
     })
@@ -867,6 +870,10 @@ async function main() {
       "all requests carry X-Plugin-Protocol-Version: 1",
     )
     check(state.seen.startTokens.has(state.deviceToken), "sync-sessions carries X-Plugin-Token")
+    check(
+      state.seen.accounts.includes(LUOGU_UID),
+      "sync-sessions carries the discovered OJ account",
+    )
     check(
       state.seen.sessionTokens.size >= 1 &&
         [...state.seen.sessionTokens].every((value) => value.startsWith("sim-session-token-")),

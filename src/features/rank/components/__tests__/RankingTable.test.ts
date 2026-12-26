@@ -7,10 +7,15 @@ import { mount } from "@vue/test-utils"
 import RankingTable from "../RankingTable.vue"
 import { rankingsPage } from "@/test/msw/handlers"
 
+const routerStubs = {
+  RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
+}
+
 describe("排行榜表格（W6-06）", () => {
   it("null 周增量显示「—」而不是 0；名次/分数/班级/团队正常渲染", () => {
     const wrapper = mount(RankingTable, {
       props: { rows: rankingsPage().items as unknown as Record<string, unknown>[] },
+      global: { stubs: routerStubs },
     })
     const rows = wrapper.findAll('[data-testid="data-row"]')
     expect(rows[0]!.text()).toContain("张三")
@@ -42,6 +47,7 @@ describe("排行榜表格（W6-06）", () => {
           },
         ] as unknown as Record<string, unknown>[],
       },
+      global: { stubs: routerStubs },
     })
     const cells = wrapper.findAll('[data-testid="data-cell"]').map((cell) => cell.text())
     expect(cells).toContain("—")
@@ -76,5 +82,32 @@ describe("排行榜表格（W6-06）", () => {
     await failed.get('[data-testid="error-retry"]').trigger("click")
     expect(failed.emitted("retry")).toHaveLength(1)
     failed.unmount()
+  })
+
+  it("每行姓名与头像链接到该用户主页，user_id 空白时不生成链接", () => {
+    const wrapper = mount(RankingTable, {
+      props: { rows: rankingsPage().items as unknown as Record<string, unknown>[] },
+      global: { stubs: routerStubs },
+    })
+    const links = wrapper.findAll('a[href^="/users/"]')
+    expect(links.map((link) => link.attributes("href"))).toEqual([
+      "/users/01930000-0000-7000-8000-000000000701",
+      "/users/01930000-0000-7000-8000-000000000702",
+    ])
+    expect(links[0]!.attributes("aria-label")).toBe("查看 张三 的主页")
+    expect(links[0]!.text()).toContain("张三")
+    wrapper.unmount()
+
+    const missing = mount(RankingTable, {
+      props: {
+        rows: [
+          { ...rankingsPage().items[0], user_id: "   " } as unknown as Record<string, unknown>,
+        ],
+      },
+      global: { stubs: routerStubs },
+    })
+    expect(missing.findAll('a[href^="/users/"]')).toHaveLength(0)
+    expect(missing.text()).toContain("张三")
+    missing.unmount()
   })
 })

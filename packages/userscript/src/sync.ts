@@ -117,6 +117,8 @@ export interface RunSyncOptions {
   client: PluginClient
   /** device token（90 天；绝不打印）。 */
   token: string
+  /** 本次同步发现的 OJ 账号标识；新会话 start 时上报，用于主页 OJ 账号。 */
+  account?: string
   source: PluginPageSource
   /** 断点 request_id：同 id 重放会恢复服务端会话（由 index 持久化到 GM）。 */
   requestId: string
@@ -338,6 +340,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
         requestId: options.requestId,
         perPage,
         remoteCount,
+        account: options.account,
       })
       // 旧 request_id 命中的会话已是终态：token 已空/失效，不能拿去提交页，也不把它当最终错误展示。
       const sessionStatus = started.session.status

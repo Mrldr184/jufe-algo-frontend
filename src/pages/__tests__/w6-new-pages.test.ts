@@ -324,7 +324,7 @@ describe("P06 他人主页 /users/:id", () => {
     await vi.waitFor(() =>
       expect(wrapper.get('[data-testid="crumb-current"]').text()).toContain("张三"),
     )
-    expect(wrapper.text()).not.toContain("@s20230001")
+    expect(wrapper.text()).toContain("@" + USER_DETAIL.username)
     expect(wrapper.find('[data-testid="user-profile-card"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="user-class-card"]').exists()).toBe(true)
     expect(wrapper.text()).toContain(CLASS.name)

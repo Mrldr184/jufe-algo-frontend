@@ -24,60 +24,14 @@
     <LoadingState v-else-if="userLoading && !user" title="正在读取用户资料" />
 
     <template v-else-if="user">
+      <UserProfileHeaderCard :user="user" :show-student-id="showStudentId" />
+
       <div class="grid-even2">
-        <section class="card" data-testid="user-profile-card">
-          <div class="card-h">
-            <div class="card-t">资料</div>
-            <div class="card-s">公开资料</div>
-          </div>
-          <div class="card-b">
-            <dl class="frows">
-              <div class="frow">
-                <dt class="lb">用户名</dt>
-                <dd class="val"><LongText :text="user.username" /></dd>
-              </div>
-              <div class="frow">
-                <dt class="lb">姓名</dt>
-                <dd class="val"><LongText :text="user.name" /></dd>
-              </div>
-              <div class="frow">
-                <dt class="lb">角色</dt>
-                <dd class="val">{{ roleText }}</dd>
-              </div>
-              <div class="frow">
-                <dt class="lb">状态</dt>
-                <dd class="val">{{ statusText }}</dd>
-              </div>
-              <div class="frow">
-                <dt class="lb">行政班</dt>
-                <dd class="val">
-                  <RouterLink v-if="user.admin_class" :to="'/classes/' + user.admin_class.id">
-                    {{ user.admin_class.name }}
-                  </RouterLink>
-                  <span v-else class="muted">暂无信息</span>
-                </dd>
-              </div>
-              <div class="frow">
-                <dt class="lb">选课班</dt>
-                <dd class="val">
-                  <RouterLink v-if="user.elective_class" :to="'/classes/' + user.elective_class.id">
-                    {{ user.elective_class.name }}
-                  </RouterLink>
-                  <span v-else class="muted">暂无信息</span>
-                </dd>
-              </div>
-              <div v-if="showStudentId" class="frow">
-                <dt class="lb">学号</dt>
-                <dd class="val num">{{ user.student_id || "—" }}</dd>
-              </div>
-              <div class="frow">
-                <dt class="lb">加入时间</dt>
-                <dd class="val num">{{ createdText }}</dd>
-              </div>
-              <ProfileOjLinks :accounts="user.oj_accounts ?? []" :display-name="displayName" />
-            </dl>
-          </div>
-        </section>
+        <ProfileOjAccounts
+          :accounts="user.oj_accounts ?? []"
+          :display-name="identityName"
+          :can-manage-oj="canManageOj"
+        />
 
         <StatsSummaryCard
           :statistics="statistics"
@@ -154,13 +108,13 @@
 
 <script setup lang="ts">
 /**
- * 他人主页（P06）：资料 + 统计 + 班级（只读）。
+ * 个人主页（/users/:id）：身份头 + OJ 账号 + 统计 / 热力图 + 班级 / 团队（只读）。
  *
  * - 资料：GET /api/users/{id}（UserDetail；student_id 仅本人/staff 返回，无邮箱）；
+ * - OJ 账号：只消费 UserDetail.oj_accounts，由 features/users 的固定模板生成外链；
  * - 统计/热力图：OJD 的 /statistics 与 /statistics/heatmap（同首页口径）；
- * - 班级：GET /api/classes/{id}/statistics（用 UserDetail 的 admin_class），只展示汇总，不逐人拉取；空值不请求；
- * - 团队：GET /api/users/{id}/team（UserTeamCard；有队/无队/错误重试）。
- * - 403 走 NoPermission，404/500 走错误态 + 重试；标题用 LongText 防长姓名破版。
+ * - 班级：GET /api/classes/{id}/statistics（用 UserDetail 的 admin_class），只展示汇总；空值不请求；
+ * - 团队：UserTeamCard（有队/无队/错误重试）。
  */
 import { computed, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
@@ -172,12 +126,15 @@ import {
   StatsSummaryCard,
   type ClassStatistics,
 } from "@/features/stats"
-import { fetchUser, ProfileOjLinks, UserTeamCard, type UserDetail } from "@/features/users"
+import {
+  fetchUser,
+  ProfileOjAccounts,
+  UserProfileHeaderCard,
+  UserTeamCard,
+  type UserDetail,
+} from "@/features/users"
 import { problemMessage } from "@/shared/api/problem"
-import { formatMonthDayTime } from "@/shared/utils/datetime"
-import { userRoleLabel, userStatusLabel } from "@/shared/utils/role"
 import AppButton from "@/shared/ui/AppButton.vue"
-import LongText from "@/shared/ui/states/LongText.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
@@ -199,6 +156,9 @@ const classStats = ref<ClassStatistics | null>(null)
 const classLoading = ref(false)
 const classError = ref("")
 
+let userRequestSeq = 0
+let classRequestSeq = 0
+
 const {
   statistics,
   statisticsLoading,
@@ -209,29 +169,52 @@ const {
   heatmapMode,
   loadStatistics,
   loadHeatmap,
+  resetUserStats,
 } = useUserStats(() => user.value?.id ?? null)
 
 const isSelf = computed(() => Boolean(user.value) && user.value?.id === auth.user?.id)
-const displayName = computed(() => user.value?.name || "用户主页")
-const roleText = computed(() => userRoleLabel(user.value?.role ?? ""))
-const statusText = computed(() => userStatusLabel(user.value?.status ?? ""))
-const createdText = computed(() => formatMonthDayTime(user.value?.created_at))
+const identityName = computed(() => user.value?.name?.trim() || user.value?.username?.trim() || "")
+const displayName = computed(() => identityName.value || "用户主页")
 const showStudentId = computed(() => isSelf.value || auth.isStaff)
+const canManageOj = computed(() => isSelf.value && user.value?.role !== "TEACHER")
 const classAvgText = computed(() => (classStats.value ? classStats.value.avg_ac.toFixed(1) : "—"))
 
+/** 丢弃依赖当前用户的在途响应与旧实体（换路由 / 资料失败时用）。 */
+const clearDerived = (): void => {
+  classRequestSeq += 1
+  classStats.value = null
+  classLoading.value = false
+  classError.value = ""
+  resetUserStats()
+}
+
+const clearProfile = (): void => {
+  userRequestSeq += 1
+  user.value = null
+  userLoading.value = false
+  userError.value = ""
+  forbidden.value = false
+  clearDerived()
+}
+
 const loadUser = async (): Promise<void> => {
-  if (!userId.value) {
+  const seq = ++userRequestSeq
+  const id = userId.value
+  if (!id) {
     userLoading.value = false
     userError.value = "缺少用户标识"
+    clearDerived()
     return
   }
   userLoading.value = true
   userError.value = ""
   forbidden.value = false
-  const result = await fetchUser(userId.value)
+  const result = await fetchUser(id)
+  if (seq !== userRequestSeq) return
   userLoading.value = false
   if (result.problem) {
     user.value = null
+    clearDerived()
     if (result.problem.status === 403) {
       forbidden.value = true
       return
@@ -240,18 +223,22 @@ const loadUser = async (): Promise<void> => {
     return
   }
   user.value = result.data
+  await Promise.all([loadClass(), loadStatistics(), loadHeatmap(heatmapMode.value)])
 }
 
 const loadClass = async (): Promise<void> => {
+  const seq = ++classRequestSeq
   const classId = user.value?.admin_class?.id
   if (!classId) {
-    classStats.value = null
+    classLoading.value = false
     classError.value = ""
+    classStats.value = null
     return
   }
   classLoading.value = true
   classError.value = ""
   const result = await fetchClassStatistics(classId)
+  if (seq !== classRequestSeq) return
   classLoading.value = false
   if (result.problem) {
     classStats.value = null
@@ -262,20 +249,19 @@ const loadClass = async (): Promise<void> => {
 }
 
 const reload = (): void => {
-  void loadUser().then(async () => {
-    if (user.value) {
-      await Promise.all([loadClass(), loadStatistics(), loadHeatmap(heatmapMode.value)])
-    }
-  })
+  void loadUser()
 }
 
 const goMyProfile = (): void => {
   void router.push("/me/profile")
 }
+
 watch(
   () => userId.value,
   () => {
-    reload()
+    // 参数切换复用组件实例：先清掉上一个用户，晚到的旧响应由请求序号丢弃。
+    clearProfile()
+    void loadUser()
   },
 )
 

@@ -180,7 +180,14 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     name: "user-profile",
     path: "/users/" + MOCK_IDS.student,
     session: "student",
-    note: "他人主页：资料卡 + 统计 + 班级卡 + 团队归属",
+    note: "本人主页：身份头 + 六平台 OJ 账号（含 64 字符长 handle）+ 统计 + 班级卡 + 团队归属",
+    landmark: byTestId("user-profile-card"),
+  },
+  {
+    name: "user-profile-other",
+    path: "/users/0192f0c4-0000-7000-8000-000000000010",
+    session: "student",
+    note: "他人主页：空 OJ 账号 + 长姓名 + 无班级",
     landmark: byTestId("user-profile-card"),
   },
   {
@@ -392,7 +399,7 @@ const SESSION_USER: Record<Exclude<SessionKind, "anonymous">, MockUser> = {
       { platform: "NOWCODER", username: "12345678" },
       { platform: "LUOGU", username: "12345" },
       { platform: "LEETCODE", username: "linxiao" },
-      { platform: "QOJ", username: "linxiao" },
+      { platform: "QOJ", username: "linxiao_" + "x".repeat(56) },
     ],
   },
   teacher: {
@@ -482,6 +489,10 @@ const USERS: MockUser[] = [
     role: "STUDENT",
     status: "ACTIVE",
     student_id: "2024002001",
+    avatar_url: "",
+    admin_class: null,
+    elective_class: null,
+    oj_accounts: [],
     created_at: "2026-09-01T00:00:00Z",
   },
   {

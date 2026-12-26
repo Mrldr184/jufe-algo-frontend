@@ -350,6 +350,7 @@ export async function startUserscript(
             client,
             token,
             source,
+            account,
             requestId: ensureRequestId(),
             session: continuation,
             onProgress: (next) => {

@@ -291,22 +291,22 @@ OJ 平台品牌色（只用于色点、去刷题菜单图标、平台明细，**
 
 ### 4.4 组件间距与尺寸
 
-| 组件        | 规格                                                                                                                                            |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 卡片        | 14px 圆角 + 1px `--line` + `--shadow`；不写死 `height`；卡片间距 16px；避免三层嵌套                                                             |
-| 卡头        | `min-height: 48px`，高度自适应，padding `0 16px`（≤640 为 12px），内部 gap 8px；≤640 标题与操作分两行，操作行 `.r` 占满一行右对齐               |
-| 卡体        | `.card-b`：`padding: 0 16px 16px`（≤640 为 `0 12px 12px`）                                                                                      |
-| 卡底        | `.card-foot`：`padding: 12px 16px`；分页 / 说明放这里；数据卡的表格贴卡片左右边缘                                                               |
-| 列表行      | `.row` 44px；`.row.tall` 56px；`.row.s` / `.row.foot` 40px；`.r1` 15/22 `--ink`，`.r2` 13/18 `--ink-2`；行线 `--line-soft`；hover `--card-2`    |
-| 资料 / 设置 | `.settings` 200px 左导航 + 内容（≤1024 单列，子导航横向滚动）；`.subnav a` 14/20、高 40px；`.frow` 48px（标签列 96px）                          |
-| OJ 绑定列表 | `.ojl` 44px（表头 `.ojl.oh` 40px），7 列；≤640 改两行 68px、隐藏数值列；`.oj-input` 36px / 15px                                                 |
-| 折叠卡      | `.fold-h` 42px；`.fold-b` 15/24；`.chev` 旋转表示开合                                                                                           |
-| 战报条      | `.strip` 最小高 64px；`.m b` 28/36/700；`.strip-seg .t` 高 28px；≤640 分段占满一行、隐藏分隔线                                                  |
-| 徽章 / 胶囊 | `.badge` 22px 高 / min-width 40px / 12px 700；`.st` 22px 高 / 12px 600；`.ro` / `.me-tag` 20px 高                                               |
-| 进度条      | `.progress` 高 6px，`--card-2` 底，`.progress-bar` `--accent`                                                                                   |
-| 指标块      | `.stat-tile` padding 12px、`--card-2` 底 + 1px `--line-soft` 边；`.stat-label` 13/20；`.stat-value` 20/28/700；`.stat-value-lg` 28/36           |
-| 头像        | `.avatar` 28px（表格/排行），侧栏账号区 32px                                                                                                    |
-| 图表        | `.chart` 整体高 ≤200px（轴区 140 + 数值/月份标签），柱宽 ≤32px、单一 `--accent`；数值/坐标 12px，刻度 `--ink-3`；周期报告日序列复用同一组图表类 |
+| 组件        | 规格                                                                                                                                                                                                                                                     |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 卡片        | 14px 圆角 + 1px `--line` + `--shadow`；不写死 `height`；卡片间距 16px；避免三层嵌套                                                                                                                                                                      |
+| 卡头        | `min-height: 48px`，高度自适应，padding `0 16px`（≤640 为 12px），内部 gap 8px；≤640 标题与操作分两行，操作行 `.r` 占满一行右对齐                                                                                                                        |
+| 卡体        | `.card-b`：`padding: 0 16px 16px`（≤640 为 `0 12px 12px`）                                                                                                                                                                                               |
+| 卡底        | `.card-foot`：`padding: 12px 16px`；分页 / 说明放这里；数据卡的表格贴卡片左右边缘                                                                                                                                                                        |
+| 列表行      | `.row` 44px；`.row.tall` 56px；`.row.s` / `.row.foot` 40px；`.r1` 15/22 `--ink`，`.r2` 13/18 `--ink-2`；行线 `--line-soft`；hover `--card-2`                                                                                                             |
+| 资料 / 设置 | `.settings` 200px 左导航 + 内容（≤1024 单列，子导航横向滚动）；`.subnav a` 14/20、高 40px；`.frow` 48px（标签列 96px）                                                                                                                                   |
+| OJ 绑定列表 | `.ojl` 44px（表头 `.ojl.oh` 40px），7 列；≤640 改两行 68px、隐藏数值列；`.oj-input` 36px / 15px                                                                                                                                                          |
+| 折叠卡      | `.fold-h` 42px；`.fold-b` 15/24；`.chev` 旋转表示开合                                                                                                                                                                                                    |
+| 战报条      | `.strip` 最小高 64px；`.m b` 28/36/700；`.strip-seg .t` 高 28px；≤640 分段占满一行、隐藏分隔线                                                                                                                                                           |
+| 徽章 / 胶囊 | `.badge` 22px 高 / min-width 40px / 12px 700；`.st` 22px 高 / 12px 600；`.ro` / `.me-tag` 20px 高                                                                                                                                                        |
+| 进度条      | `.progress` 高 6px，`--card-2` 底，`.progress-bar` `--accent`                                                                                                                                                                                            |
+| 指标块      | `.stat-tile` padding 12px、`--card-2` 底 + 1px `--line-soft` 边；`.stat-label` 13/20；`.stat-value` 20/28/700；`.stat-value-lg` 28/36                                                                                                                    |
+| 头像        | `.avatar` 默认 28px（`md`）；`.avatar-sm` 24px（首页排行、任务成员进度等密集行）；`.avatar-lg` 56px（用户主页身份头）；侧栏账号区 32px。`UserAvatar` 取姓名（空回退用户名）首字，`avatar_url` 有值才显示图片、加载失败回落首字，装饰性头像 `aria-hidden` |
+| 图表        | `.chart` 整体高 ≤200px（轴区 140 + 数值/月份标签），柱宽 ≤32px、单一 `--accent`；数值/坐标 12px，刻度 `--ink-3`；周期报告日序列复用同一组图表类                                                                                                          |
 
 ### 4.5 断点与移动端（只用 5 档）
 
@@ -476,6 +476,12 @@ import AppButton from "@/shared/ui/AppButton.vue"
 - 绑定状态/授权状态只翻译服务端 `binding_state` 与 `effective_status`：过期、撤销、仅历史账号如实标不可用；纯插件行永不出现账号绑定表单；仅 `BIND_ACCOUNT` / `REBIND_ACCOUNT` 打开绑定/换绑弹窗。
 - 状态：无数据首次加载用 `LoadingState`；已有数据刷新保留旧行并标 `aria-busy`；失败用 `ErrorState`（已有数据时保留旧行）；403 用 `NoPermission`；仅最近同步为 QUEUED/RUNNING 时轮询（2s、页面隐藏暂停、每段活跃最多 60 次后停止并提示「立即刷新」）。
 - 解绑统一走 `DELETE /api/oj/bindings/{platform}`，二次确认写明该平台提交数与插件授权立即失效；授权管理弹层与 `/plugin/authorize` 复用 `PluginAuthorizationDetails` / `REVOKE_AUTH_CONFIRM`，`/me/oj` 不渲染第二张授权表。动作按钮用 `AppButton` md（36px），≤640 操作换行到行内容下方。
+
+### 5.7 用户主页与人员入口
+
+- `/users/:id` 只读页：身份头卡 `UserProfileHeaderCard`（56px `.avatar-lg`、姓名、`@username`、角色 badge、状态胶囊、行政班 / 选课班链接或「暂无信息」、学号（仅本人或 staff）、加入时间，≤640 姓名字号降为 `--fs-lg`、内边距 16/12）→ `.grid-even2`（`ProfileOjAccounts` 与 `StatsSummaryCard` 并排，≤1024 单列）→ 热力图 → 班级统计 → 团队。
+- `ProfileOjAccounts`：每行平台色点 `.pdot[data-platform]` + 平台名 + `@handle`（等宽、单行省略、`title` 全量）+ 箭头，整行最小高 44px；空账号显示紧凑 `EmptyState`「暂无公开的 OJ 账号」，本人且非教师给去 `/me/oj` 的「管理 OJ 账号 →」。只消费 `UserDetail.oj_accounts`，不读取其它接口。
+- 人员入口统一 `shared/ui/UserAvatar.vue`（props `name` / `username` / `src` / `size?: "sm" | "md" | "lg"`；默认 `.avatar` 28px，`.avatar-sm` 24px 用于密集行，`.avatar-lg` 56px 用于主页身份头；首字取姓名（空回退用户名）首个代码点，`src` 非空才渲染图片、加载失败回落首字，根节点 `aria-hidden="true"`）与 `shared/ui/UserLink.vue`（props `userId` / `name` / `username` / `avatarUrl` / `mode?: "avatar" | "avatar-name"` / `size`；`user_id` 非空才渲染 `RouterLink` 到 `/users/:id`，为空只展示内容；可读名「查看 {显示名} 的主页」；只放在普通内容区，不嵌套在链接或按钮内）。入口场景：排行榜（含班级总览班内榜）、班级详情成员榜、团队成员表、入队申请审批表、任务成员进度表（头像模式）、后台用户管理表（头像模式 + 用户名）用 `UserLink`；首页全站排行整行是 `RouterLink`，行内只放 `UserAvatar`。
 
 ## 六、页面结构与写法
 

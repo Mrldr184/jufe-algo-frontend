@@ -13,3 +13,12 @@ export const formatUserIdentity = (
   if (displayName) return displayName
   return rawUsername || fallback
 }
+
+/** 姓名优先、用户名兜底的单个首字（按代码点取，防止代理对被截断）。 */
+export const avatarInitialOf = (name: unknown, username?: unknown): string => {
+  const displayName = clean(name)
+  const handle = clean(username)
+  const source = displayName || handle
+  if (!source) return ""
+  return Array.from(source)[0] ?? ""
+}

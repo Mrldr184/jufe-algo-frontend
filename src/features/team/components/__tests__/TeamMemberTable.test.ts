@@ -49,18 +49,21 @@ const mountTable = async (rows: TeamMember[] = [LEADER, MEMBER]) => {
 }
 
 describe("团队成员主页入口", () => {
-  it("每个成员姓名后都有指向自各本站主页的链接，并有可读名称", async () => {
+  it("每个成员的姓名就是主页链接，并有可读名称", async () => {
     const { wrapper } = await mountTable()
     const leaderLink = wrapper.get('a[aria-label="查看 张三 的主页"]')
     const memberLink = wrapper.get('a[aria-label="查看 李四 的主页"]')
     expect(leaderLink.attributes("href")).toBe("/users/" + LEADER.user_id)
     expect(memberLink.attributes("href")).toBe("/users/" + MEMBER.user_id)
-    expect(leaderLink.text()).toBe("主页")
+    expect(leaderLink.text()).toContain("张三")
+    expect(memberLink.text()).toContain("李四")
 
     const rows = wrapper.findAll('[data-testid="data-row"]')
     const leaderText = rows[0]!.text()
-    expect(leaderText.indexOf("张三")).toBeLessThan(leaderText.indexOf("主页"))
-    expect(leaderText.indexOf("主页")).toBeLessThan(leaderText.indexOf("@s20230001"))
+    expect(leaderText).toContain("张三")
+    expect(leaderText).toContain("@s20230001")
+    // 同一成员只有一个进入主页的 tab stop（不再保留下方「主页」文本链接）
+    expect(wrapper.findAll('a[href="/users/' + LEADER.user_id + '"]')).toHaveLength(1)
     wrapper.unmount()
   })
 

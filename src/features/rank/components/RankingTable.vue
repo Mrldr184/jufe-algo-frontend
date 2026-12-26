@@ -16,7 +16,11 @@
       <span>{{ nullableCountText(row.rank as number | null | undefined) }}</span>
     </template>
     <template #cell-name="{ row }">
-      <LongText :text="String(row.name ?? '') || String(row.username ?? '')" />
+      <UserLink
+        :user-id="String(row.user_id ?? '')"
+        :name="String(row.name ?? '')"
+        :username="String(row.username ?? '')"
+      />
       <span class="cell-sub">{{ nameSubOf(row) }}</span>
     </template>
     <template #cell-score="{ row }">
@@ -39,7 +43,7 @@
  * 空态默认只给标题；页面可传 #empty 插槽放「刷新」等动作（由调用方决定动作与权限）。
  */
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
-import LongText from "@/shared/ui/states/LongText.vue"
+import UserLink from "@/shared/ui/UserLink.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { nullableCountText } from "@/shared/utils/nullable"
 import { RANK_SCORE_TITLE } from "../constants"

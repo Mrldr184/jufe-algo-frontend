@@ -261,6 +261,24 @@ describe("路由守卫（F03）", () => {
     expect(router.currentRoute.value.query.redirect).toBe("/culture")
   })
 
+  it("未登录访问他人主页 /users/:id → 登录页并带 redirect", async () => {
+    const target = "/users/01930000-0000-7000-8000-000000000701"
+    const router = buildRouter()
+    await router.push(target)
+    expect(router.currentRoute.value.name).toBe("Login")
+    expect(router.currentRoute.value.query.redirect).toBe(target)
+  })
+
+  it("学生、助教、教师、管理员登录后都能进入他人主页（不要求 staff）", async () => {
+    for (const role of ["STUDENT", "ASSISTANT", "TEACHER", "ADMIN"]) {
+      setActivePinia(createPinia())
+      mockSession(role)
+      const router = buildRouter()
+      await router.push("/users/01930000-0000-7000-8000-000000000701")
+      expect(router.currentRoute.value.name, role).toBe("UserProfile")
+    }
+  })
+
   it("公开页未登录直接放行", async () => {
     const router = buildRouter()
     await router.push("/login")

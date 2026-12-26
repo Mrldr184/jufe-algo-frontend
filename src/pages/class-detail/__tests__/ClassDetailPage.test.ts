@@ -22,7 +22,7 @@ vi.mock("vue-router", async (importOriginal) => {
       replace: routerState.replace,
       currentRoute: { value: { name: "ClassDetail" } },
     }),
-    RouterLink: { template: "<a><slot /></a>" },
+    RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
   }
 })
 
@@ -33,7 +33,7 @@ const mountPage = () =>
       stubs: {
         "font-awesome-icon": true,
         AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
+        RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
       },
     },
   })
@@ -144,6 +144,17 @@ describe("班级详情（W3e-04）", () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain("班级统计服务不可用"))
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     expect(wrapper.text()).toContain("2202 班")
+    await settle()
+    wrapper.unmount()
+  })
+
+  it("成员榜的姓名链接到该成员个人主页", async () => {
+    server.use(...classHandlers())
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
+    const link = wrapper.get('a[href="/users/01930000-0000-7000-8000-000000000701"]')
+    expect(link.attributes("aria-label")).toBe("查看 张三 的主页")
+    expect(link.text()).toContain("张三")
     await settle()
     wrapper.unmount()
   })

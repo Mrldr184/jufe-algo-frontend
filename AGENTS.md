@@ -55,6 +55,7 @@ e2e/                  Playwright：真栈链路 + visual/
 - 内容管理「周报与月报」`/content/reports`（`ContentReportsPage`，`requiresRole: "staff"`：管理员 / 助教 / 教师；学生跳 `/403`）：侧栏「内容管理」组入口，后台管理组不再列；旧 `/dashboard/reports` 永久 redirect 到新路径并只保留 `period` / `anchor`（其余 query 丢弃）；后台首页「本周周报」「本月月报」仍直达新路径并自动生成。URL `?period=WEEK|MONTH&anchor=YYYY-MM-DD` 是唯一状态，周 / 月切换、上一期 / 下一期 / 回到本期 / 日期定位用 `router.replace` 写回 query。报告按 `section.kind`（`METRICS` / `BARS` / `SERIES` / `TABLE`）与 `status=EMPTY` 通用渲染，不按 section key 写分支、不二次计算；每段唯一展示文案是必填非空的 `comment`（OK 数据后一行，EMPTY 紧凑空态的 description 只渲染一次），deprecated 的 `note`（恒 `null`）/ `notes`（恒 `[]`）不读取、不展示。屏幕不显示时区、报告生成时间、全局口径说明或方法小字，必要含义折进汇总行、标签与列头。表格超过 20 行在屏幕上折叠为 20 行并可展开全部（全量行常驻 DOM）；SERIES 每日数据表常驻 DOM，按钮只切换屏幕折叠。已有报告时刷新、切期保留旧内容并标 `aria-busy`；失败不保留旧报告；请求序号丢弃旧响应。报告只展示学生训练相关段落，不包含导出作业、操作日志分布与上游数据源新鲜度（相关后台功能仍保留）；行政班表现与选课班表现两节各自成节且表格只列班级、活跃率、去重 AC 题次；周报 30 段、月报 31 段。
 - 报告「导出 PDF」走浏览器原生打印另存为，不新增接口、作业或依赖：已有报告且非加载 / 更新中才可点；点击时以导出名临时设置 `document.title`，`afterprint` / 卸载恢复，Ctrl+P 同样生效。打印样式只在全局 `src/assets/css/report-print.css`（`main.ts` 最后引入），须保持 A4 纵向、三主题白底、隐藏导航与控件、打印标题区、全 30 / 31 段、全量表格行与 SERIES 每日表、页眉页码。
 - 排行榜 `/rank` 登录可见，同页两个页签：排行榜（默认）与班级总览（`?tab=classes`，可带 `class=<id>`）；班级总览对所有登录用户公开只读，导出仍仅 staff。旧 `/coach/overview` redirect 到 `/rank?tab=classes`，导航不单列「全组状态」。
+- 用户主页 `/users/:id`（`UserProfilePage`）登录可见，不要求 staff：身份头 `UserProfileHeaderCard`（56px 头像、姓名、`@username`、角色/状态、行政班与选课班、加入时间；学号仅本人或 staff）→ `ProfileOjAccounts` 与刷题总览并排 → 热力图 → 班级统计 → 团队。本人且非教师可从 OJ 卡去 `/me/oj`。
 - 后台「用户与名单」`/dashboard/users-roster`（`AdminUsersRoster`，仅 admin）含三个页签：`?tab=users`（默认）、`?tab=import`、`?tab=students`；旧 `/dashboard/users`、`/dashboard/roster*`、`/admin/users`、`/admin/roster*` redirect 到对应页签并保留合法 `status` 与 `tab=students`。侧栏后台管理只留「用户与名单」一个入口。
 - 前端守卫只管显示与路由，数据权限以后端 403/404 为准。
 - 角色判断用 `shared/utils/role.ts` 与 auth store，**禁止手写角色数字**。
@@ -72,7 +73,8 @@ e2e/                  Playwright：真栈链路 + visual/
 - 已有数据时刷新、换筛选或翻页不得把内容整块替换成骨架/加载态，保留旧内容到新数据返回。
 - 平台中文名/品牌色/目录顺序/插件站点统一 `shared/oj/catalog.ts`（协议键与站点边界来自 `packages/oj-protocol`），`shared/utils/platform.ts` 只转出；OJ 色点用 `--oj-*`。
 - `/me/oj` 六平台同一 `OjSyncPlatformRow` 骨架（标题、渠道与绑定状态胶囊、账号/授权摘要、同步摘要、失败与换绑提示、限制说明、操作）；操作严格按总览 `actions` 的顺序渲染，不按平台分支补按钮。纯插件未绑定只给插件绑定引导，过期/撤销/仅历史账号如实标不可用；同步状态/失败/确认文案只在 `features/oj/{statusText,failureText,confirmText,syncOverviewView}.ts` 维护。
-- 用户主页 OJ 外链只走 `features/users/ojLinks.ts`：固定平台 https 模板 + 编码后的用户名，`target="_blank"` + `rel="noopener noreferrer"`；未知平台、空白或控制字符、超长或不符平台格式的 handle 不渲染。团队成员表的「主页」链接按 `user_id` 进 `/users/:id`，标识为空不渲染。
+- 用户主页 OJ 账号只消费 `UserDetail.oj_accounts`（服务端绑定 + 生效插件授权记录的 `account`，六平台）：`ProfileOjAccounts` 空账号也保留卡与空态（不解释原因），外链只走 `features/users/ojLinks.ts` 的固定平台 https 模板 + `encodeURIComponent(username)`，`target="_blank"` + `rel="noopener noreferrer"`；未知平台、空白或控制字符、超长或不符平台格式的 handle 不渲染；不展示同步/授权状态或绑定版本。
+- 人员头像与主页入口统一 `shared/ui/UserAvatar.vue` + `UserLink.vue`：头像取姓名（空回退用户名）首字，`avatar_url` 有值才渲染图片、加载失败回落首字；尺寸默认 28px / sm 24px / lg 56px（`.avatar-sm` / `.avatar-lg`），装饰性头像 `aria-hidden`；`UserLink` 仅在 `user_id` 非空时链到 `/users/:id`（路径段编码），为空只展示内容，不嵌套在其它链接或按钮内。入口覆盖排行榜（含班级总览班内榜）、班级详情成员榜、团队成员表（含后台成员弹窗）、入队申请审批表、首页全站排行（整行 `RouterLink` 包 `UserAvatar`，有 `user_id` 时进成员主页、缺标识时回退 `/rank`，底部仍去 `/rank`）、任务成员进度表（头像链接）与后台用户管理表（头像链接 + 用户名）；团队成员表不再单列「主页」文字链接。
 - 页面视觉不写进 `<style scoped>`，scoped 只写布局。
 - 改页面必须过 3 主题 × 1440/390，无页面级横向滚动。
 
@@ -88,7 +90,7 @@ e2e/                  Playwright：真栈链路 + visual/
 - 路由 chunk 预热集中在 app 层（`src/app/routePrefetch.ts`，`main.ts` 安装）：会话就绪后空闲按当前角色可访问路由预取，导航链接 hover/focus 预取目标；只调动态 import，不导航、不跑守卫、不发 API；按 loader Promise 去重、失败静默。
 - 页面实例缓存白名单唯一来源 `src/app/routePageCache.ts`（`App.vue` 的 KeepAlive）：仅缓存 Home（`/`）、Tasks（`/tasks`）、Rank（`/rank`）、Teams（`/teams`）、Contests（`/contests`）、CultureList（`/culture`）6 个高频只读页，上限 8；会话 key 为「用户 id + 角色」，登录/退出/换号/角色变化重建缓存并销毁旧实例；其余页面（表单/编辑/登录/注册/详情/后台/轮询）不进 KeepAlive，保持原有挂载行为。表单/编辑/登录/轮询页不得加入白名单。
 - 缓存页回访用 `shared/utils/activationRefresh.ts` 的 `useActivationRefresh(fn)` 在再次激活时后台刷新（首次激活跳过；默认每次激活刷新，可传 `intervalMs` 节流；异常吞掉）；刷新保留旧内容，仅在无旧数据时显示 `LoadingState`，数据层带请求序号丢弃旧响应（见 `useCursorList` / `useCultureArticles` / 详情 composable）。
-- 动态路由参数（`/tasks/:id`、`/teams/:id`、`/culture/:id`、`/contests/:id`）A→B 切换复用组件实例：必须 `watch` 参数并清空上一实体后重载，不能只在 `onMounted` 取数；取数带序号/id 校验，晚到的旧响应不得覆盖当前实体；404/403 语义保持。
+- 动态路由参数（`/tasks/:id`、`/teams/:id`、`/culture/:id`、`/contests/:id`、`/users/:id`）A→B 切换复用组件实例：必须 `watch` 参数并清空上一实体后重载，不能只在 `onMounted` 取数；取数带序号/id 校验，晚到的旧响应不得覆盖当前实体；404/403 语义保持。用户主页换人用 `clearProfile()` 清空旧身份与班级、`useUserStats.resetUserStats()` 清空统计并作废旧响应；详情、统计、热力图与班级统计都带请求序号（`useUserStats` 的统计 / 平台统计 / 热力图按序号丢弃旧响应）。
 - 游标列表统一用 `src/shared/composables/useCursorList.ts`：cursor 只从响应链接取、上一页靠后退栈、换筛选走 `reload()`；不在别处手写 trail 或切 cursor。
 - 轮询用 `setTimeout` 递归：未读 60s、导出 3s（超 2 分钟停止）；`document.hidden` 暂停，卸载清理。
 - 全局客户端状态（用户、主题）放 Pinia；不用事件总线传业务数据。

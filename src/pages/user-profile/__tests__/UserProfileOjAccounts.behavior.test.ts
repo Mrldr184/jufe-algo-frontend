@@ -1,5 +1,5 @@
 /**
- * 用户主页 OJ 跳转入口：平台链接、新窗口安全属性、空/缺失/无效数据降级与隐私边界。
+ * 用户主页 OJ 账号卡：平台链接、新窗口安全属性、空态与本人管理入口、隐私边界。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -58,6 +58,18 @@ describe("他人主页 · OJ 平台跳转", () => {
   })
 
   it("显示六个平台的外链：正确 href、新窗口、noopener noreferrer 与可读名称", async () => {
+    let ojAccountCalls = 0
+    let overviewCalls = 0
+    server.use(
+      http.get("/api/oj-accounts", () => {
+        ojAccountCalls += 1
+        return HttpResponse.json([])
+      }),
+      http.get("/api/oj/sync-overview", () => {
+        overviewCalls += 1
+        return HttpResponse.json({})
+      }),
+    )
     serveUserDetail({
       ...USER_DETAIL,
       oj_accounts: [
@@ -88,30 +100,36 @@ describe("他人主页 · OJ 平台跳转", () => {
     }
     expect(links[0]!.attributes("aria-label")).toBe("在 CodeForces 打开 张三 的主页（新窗口）")
     expect(links[0]!.text()).toContain("CodeForces")
+    expect(links[0]!.text()).toContain("@Tourist")
     expect(links[0]!.attributes("title")).toContain("@Tourist")
     expect(links[1]!.attributes("aria-label")).toBe("在 AtCoder 打开 张三 的主页（新窗口）")
     // 普通学生看他人主页：仍不显示学号
     expect(wrapper.text()).not.toContain(USER_DETAIL.student_id)
+    // 主页只消费用户详情的 oj_accounts，不另拉 OJ 绑定/总览
+    expect(ojAccountCalls).toBe(0)
+    expect(overviewCalls).toBe(0)
     wrapper.unmount()
   })
 
-  it("未绑定 OJ（空数组）：不渲染 OJ 主页区块与外链", async () => {
+  it("无可用账号：保留 OJ 账号卡与空态，不渲染外链、不给查看者管理入口", async () => {
     serveUserDetail({ ...USER_DETAIL, oj_accounts: [] })
     const wrapper = mountPage()
     await waitForProfile(wrapper)
+    expect(wrapper.find('[data-testid="user-oj-card"]').exists()).toBe(true)
     expect(wrapper.findAll('a[target="_blank"]')).toHaveLength(0)
-    expect(wrapper.text()).not.toContain("OJ 主页")
+    expect(wrapper.text()).toContain("暂无公开的 OJ 账号")
+    expect(wrapper.find('a[href="/me/oj"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it("滚动发布时响应缺 oj_accounts：页面正常显示且不渲染外链", async () => {
+  it("滚动发布时响应缺 oj_accounts：卡片保留空态且不渲染外链", async () => {
     const detail = { ...USER_DETAIL } as Record<string, unknown>
     delete detail.oj_accounts
     serveUserDetail(detail)
     const wrapper = mountPage()
     await waitForProfile(wrapper)
+    expect(wrapper.find('[data-testid="user-oj-card"]').exists()).toBe(true)
     expect(wrapper.findAll('a[target="_blank"]')).toHaveLength(0)
-    expect(wrapper.text()).not.toContain("OJ 主页")
     wrapper.unmount()
   })
 
@@ -132,6 +150,27 @@ describe("他人主页 · OJ 平台跳转", () => {
     const links = wrapper.findAll('a[target="_blank"]')
     expect(links).toHaveLength(1)
     expect(links[0]!.attributes("href")).toBe("https://codeforces.com/profile/tourist")
+    wrapper.unmount()
+  })
+
+  it("本人（非教师）在自己的主页有管理 OJ 账号入口", async () => {
+    signIn("STUDENT", USER_DETAIL.id)
+    serveUserDetail({ ...USER_DETAIL, oj_accounts: [] })
+    const wrapper = mountPage()
+    await waitForProfile(wrapper)
+    const manage = wrapper.find('a[href="/me/oj"]')
+    expect(manage.exists()).toBe(true)
+    expect(manage.text()).toContain("管理 OJ 账号")
+    wrapper.unmount()
+  })
+
+  it("本人是教师：没有 OJ 账号也不显示管理 OJ 入口", async () => {
+    signIn("TEACHER", USER_DETAIL.id)
+    serveUserDetail({ ...USER_DETAIL, role: "TEACHER", oj_accounts: [] })
+    const wrapper = mountPage()
+    await waitForProfile(wrapper)
+    expect(wrapper.text()).toContain("暂无公开的 OJ 账号")
+    expect(wrapper.find('a[href="/me/oj"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

@@ -106,7 +106,8 @@ describe("首页全站排行榜窗口", () => {
     const link = wrapper.get("[data-testid='home-ranking-all']")
     expect(link.text()).toContain("查看完整排行榜")
     expect(link.attributes("href")).toBe("/rank")
-    expect(rows[0].attributes("href")).toBe("/rank")
+    expect(rows[0].attributes("href")).toBe("/users/01930000-0000-7000-8000-000000000701")
+    expect(rows[1].attributes("href")).toBe("/users/" + USER_ID)
     wrapper.unmount()
   })
 
