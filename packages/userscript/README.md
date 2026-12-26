@@ -1,16 +1,18 @@
 # packages/userscript
 
-洛谷 / QOJ / AtCoder 浏览器油猴脚本（JUFE Algo 提交同步）的源码、构建与模拟验证。当前脚本版本 **0.4.4**，由 `package.json` 的 `version` 单一配置源驱动；公开安装产物 `public/userscript/jufe-algo-sync.user.js` 与 `jufe-algo-sync.meta.js` 由 `node packages/userscript/build.mjs --release` 生成并随仓跟踪。
+洛谷 / QOJ / AtCoder 浏览器油猴脚本（JUFE Algo 提交同步）的源码、构建与模拟验证。当前脚本版本 **0.4.5**，由 `package.json` 的 `version` 单一配置源驱动；公开安装产物 `public/userscript/jufe-algo-sync.user.js` 与 `jufe-algo-sync.meta.js` 由 `node packages/userscript/build.mjs --release` 生成并随仓跟踪。
 
 ## 版本与最低支持
 
 | 项                           | 值                                                                                                         | 说明                                                                                           |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 当前脚本版本                 | `0.4.4`（`package.json` 的 `version`，单一配置源）                                                         | banner 的 `@version` 与 `client_version` 同源                                                  |
+| 当前脚本版本                 | `0.4.5`（`package.json` 的 `version`，单一配置源）                                                         | banner 的 `@version` 与 `client_version` 同源                                                  |
 | 插件协议版本                 | `1`（`X-Plugin-Protocol-Version`）                                                                         | 服务端版本闸门不匹配时返回 426/兼容                                                            |
 | **最低支持的脚本版本**       | **`0.2.0`**                                                                                                | 更低版本只对接旧 GET 端点，**新协议下无法授权**；升级提示由 426 与面板文案兜底                 |
 | 支持的平台                   | 洛谷（`www.luogu.com.cn` / `luogu.com.cn`）、QOJ（`qoj.ac`）、AtCoder（`atcoder.jp`）                      | `@match`、`@connect` 与平台键、站点 origins、同步上限统一来自共享协议包 `packages/oj-protocol` |
 | 每次同步硬上限（服务端下发） | 洛谷 500 页 / 10000 条、每页 ≤20；QOJ 200 页 / 20000 条、每页 ≤100；AtCoder 2000 页 / 200000 条、每页 ≤100 | 超出上限直接报错，不静默截断                                                                   |
+
+> 0.4.5 起同步开始请求可携带当前登录的 OJ 账号（可选 `account`，洛谷数字 UID / QOJ 与 AtCoder 用户名），后端首次记录并用于用户主页的公开 OJ 账号；该字段依赖后端支持，旧后端严格解码会拒绝未知字段。
 
 > 默认构建只写 `packages/userscript/dist/`，绝不覆盖 `public/`。只有显式 `--release` 且 `package.json` 版本严格大于公开产物现有 `@version` 才会替换公开产物。
 
@@ -50,7 +52,7 @@
 
 | 文件                    | 作用                                                                                                                                          |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/protocol.ts`       | 纯 HTTP 客户端：claim / token / sync-sessions / pages / status + 中文错误映射 + digest + `PluginSyncSession.status` 解析                      |
+| `src/protocol.ts`       | 纯 HTTP 客户端：claim / token / sync-sessions（可带可选 `account`）/ pages / status + 中文错误映射 + digest + `PluginSyncSession.status` 解析 |
 | `src/config.ts`         | 构建期注入的 `DEFAULT_API_ORIGIN` / `USERSCRIPT_VERSION`（build.mjs 的 esbuild define）                                                       |
 | `src/gm.ts`             | Tampermonkey 适配：GM 存储（缺失降级内存，**绝不用 localStorage**）、device token 按 `apiOrigin + platform` 分键、`GM_xmlhttpRequest → fetch` |
 | `src/auth.ts`           | 授权流程：PKCE、打开 `/plugin/authorize`、接收授权页 postMessage、claim 轮询、token 落 GM；平台接受 `LUOGU` / `QOJ` / `ATCODER`               |
@@ -89,7 +91,7 @@ node packages/userscript/build.mjs --release
 
 ### 为什么默认不写 public
 
-`public/userscript/jufe-algo-sync.user.js` 是已发布产物（当前 0.4.4），由源码 `--release` 生成；默认构建留在 `packages/userscript/dist/`（该目录被根 `dist` 规则忽略）。`--release` 有两道闸：现有 public 产物必须仍是 IIFE + 带 `@version`；`package.json` 的 version 必须严格大于现有 public 产物 `@version`。
+`public/userscript/jufe-algo-sync.user.js` 是已发布产物（当前 0.4.5），由源码 `--release` 生成；默认构建留在 `packages/userscript/dist/`（该目录被根 `dist` 规则忽略）。`--release` 有两道闸：现有 public 产物必须仍是 IIFE + 带 `@version`；`package.json` 的 version 必须严格大于现有 public 产物 `@version`。
 
 ### 构建断言（`--check` 与真实构建都会跑）
 
@@ -106,13 +108,13 @@ node packages/userscript/build.mjs --release
 
 契约源：后端 `api/openapi/public.yaml` 的 `/api/plugin/*`、前端生成类型 `src/api/gen/types.ts` 的 `Plugin*` 段。
 
-| 方法                | HTTP                                        | Header                              | 备注                                                                                       |
-| ------------------- | ------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------ |
-| `claim`             | `POST /api/plugin/claims`                   | 协议版本                            | body `{claim_code}`；200 一次性 `plugin_code`                                              |
-| `exchangeToken`     | `POST /api/plugin/tokens`                   | 协议版本                            | body `{code, code_verifier, client_kind, client_version, risk_version?}`；200 device token |
-| `createSyncSession` | `POST /api/plugin/sync-sessions`            | 协议版本 + `X-Plugin-Token`         | 201 新建 / 200 重放或恢复；返回 `status`、`session_token`（终态为空串）与 `Location`       |
-| `submitPage`        | `POST /api/plugin/sync-sessions/{id}/pages` | 协议版本 + `X-Plugin-Session-Token` | 重复页 `duplicated=true`                                                                   |
-| `getSyncSession`    | `GET /api/plugin/sync-sessions/{id}`        | 协议版本 + `X-Plugin-Session-Token` | 完成后可幂等读取                                                                           |
+| 方法                | HTTP                                        | Header                              | 备注                                                                                                      |
+| ------------------- | ------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `claim`             | `POST /api/plugin/claims`                   | 协议版本                            | body `{claim_code}`；200 一次性 `plugin_code`                                                             |
+| `exchangeToken`     | `POST /api/plugin/tokens`                   | 协议版本                            | body `{code, code_verifier, client_kind, client_version, risk_version?}`；200 device token                |
+| `createSyncSession` | `POST /api/plugin/sync-sessions`            | 协议版本 + `X-Plugin-Token`         | body 可选 `account`；201 新建 / 200 重放或恢复；返回 `status`、`session_token`（终态为空串）与 `Location` |
+| `submitPage`        | `POST /api/plugin/sync-sessions/{id}/pages` | 协议版本 + `X-Plugin-Session-Token` | 重复页 `duplicated=true`                                                                                  |
+| `getSyncSession`    | `GET /api/plugin/sync-sessions/{id}`        | 协议版本 + `X-Plugin-Session-Token` | 完成后可幂等读取                                                                                          |
 
 ### 错误映射（401 / 409 / 422 / 426 / 429 → 中文）
 
@@ -148,10 +150,11 @@ node packages/userscript/build.mjs --release
 6. 会话 30 分钟 TTL；中断后重新点「同步」从服务端 `expected_page` 继续（request_id 持久化到 GM）。
 7. 页间按 `page_delay_seconds` 限速：两次上报的请求起点间隔 ≥ 该值；等待期间预取下一页，抓取与等待 / 上报重叠（在途 ≤2）；暂停 / 取消在每页开始前检查。
 8. `remote_count`：洛谷读页面自带的总数；QOJ 没有总数，单页时用条数、多页时声明 0（未知）；AtCoder 多场汇总没有单一总数，声明 0（未知），由逐页 `has_next` 收尾。估小会被服务端按 `remote_count` 提前判完成而截断数据。
+9. 同步开始时把 `discoverOjAccount` 识别到的当前登录账号作为可选 `account` 上报（洛谷数字 UID；QOJ / AtCoder 用户名），缺省或空串不发送。授权尚未记录时后端首次写入；同一账号重复上报幂等（QOJ / AtCoder 忽略大小写）；已记录不同账号返回 422，需先撤销或解除该平台授权后重新授权；格式非法返回 400。记录的账号只在授权生效期间作为公开 OJ 账号出现在用户主页。旧版插件不发送该字段仍可同步，只是主页不显示插件平台账号。
 
 ## 测试口径与验证边界
 
-- 根 `npm run test` 的 Vitest 覆盖：`src/shared/utils/__tests__/pluginSyncOjPage.test.ts`（洛谷解析与语言目录、QOJ 新旧模板语义解析、空页、解码用户名、`uoj-score` 与文本判题、时间、URL 校验、发现账号、退避重试与不重试边界）、`pluginSyncAtCoderPage.test.ts`（当前用户与历史页、提交页表头 / 无表头语义、判题 / 语言 / 时间、无数字提交号稳定 id、URL 校验、多 contest 逻辑分页、空页、prefetch / reset、重试边界）、`src/__tests__/userscript/syncSessionSelfHeal.test.ts`（终态重放自愈最多一次、401 清 id、ACTIVE 重放续传、旧后端无 status 兼容、协议解析）、`src/shared/oj/__tests__/catalog.test.ts`（共享协议与前端目录 / 脚本配额一致）、`pluginBridge.test.ts`（授权页 opener 白名单）、`pluginSyncUi.test.ts` / `pluginSyncUserscript.test.ts`、`userscriptVersion.test.ts` / `userscriptSource.test.ts`（版本同源、公共产物不残留旧消息 / 废弃路由、凭据边界与安装产物读取）。
+- 根 `npm run test` 的 Vitest 覆盖：`src/shared/utils/__tests__/pluginSyncOjPage.test.ts`（洛谷解析与语言目录、QOJ 新旧模板语义解析、空页、解码用户名、`uoj-score` 与文本判题、时间、URL 校验、发现账号、退避重试与不重试边界）、`pluginSyncAtCoderPage.test.ts`（当前用户与历史页、提交页表头 / 无表头语义、判题 / 语言 / 时间、无数字提交号稳定 id、URL 校验、多 contest 逻辑分页、空页、prefetch / reset、重试边界）、`src/__tests__/userscript/syncSessionSelfHeal.test.ts`（终态重放自愈最多一次、401 清 id、ACTIVE 重放续传、旧后端无 status 兼容、协议解析）、`src/__tests__/userscript/syncAccount.test.ts`（同步开始上报 `account` 的请求体、缺省与格式边界）、`src/shared/oj/__tests__/catalog.test.ts`（共享协议与前端目录 / 脚本配额一致）、`pluginBridge.test.ts`（授权页 opener 白名单）、`pluginSyncUi.test.ts` / `pluginSyncUserscript.test.ts`、`userscriptVersion.test.ts` / `userscriptSource.test.ts`（版本同源、公共产物不残留旧消息 / 废弃路由、凭据边界与安装产物读取）。
 - `node packages/userscript/build.mjs --check` 验证 banner、IIFE、关键端点 / 头 / 消息类型、注入基址、AtCoder `@match` / `@connect` 与无 localStorage / Cookie 写入；public 版本与源码相同时还会逐字节比对已发布产物。
 - `node packages/userscript/scripts/simulate.mjs` 用 fake plugin server + 洛谷 / QOJ 页面夹具跑全链路（授权、分页、重放、重扫、错误分支、自动同步、节流与预取）。
 - **未声称已验证**：真实浏览器在洛谷 / QOJ / AtCoder 登录态下的端到端点击验收、真实 QOJ 新模板与 AtCoder 登录页 DOM 实测均未在本仓自动化中跑通；夹具通过不等于线上页面结构与选择器已实测。
