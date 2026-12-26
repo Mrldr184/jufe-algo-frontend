@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { installApiMocks, MOCK_IDS } from "./mocks"
+import { FIXED_NOW_ISO, installApiMocks, MOCK_IDS } from "./mocks"
 
 /**
  * 页面切换缓存回归（KeepAlive 白名单 + 激活后台刷新）。
@@ -182,6 +182,8 @@ test("回访任务页：旧内容立即显示、无可见加载态，激活后�
  * ------------------------------------------------------------------ */
 
 test("回访首页：卡片保留旧内容、无加载态，卡片后台刷新请求发出", async ({ page }) => {
+  // 赛历 fixture 以 FIXED_NOW_ISO 为基准；这里不固定时钟时，运行日晚于 fixture 窗口会返回空列表。
+  await page.clock.setFixedTime(new Date(FIXED_NOW_ISO))
   await installApiMocks(page, "student")
   const counter = makeRequestCounter(page)
   const gate = await installApiGate(page)
