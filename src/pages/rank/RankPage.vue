@@ -27,6 +27,7 @@
     <RankingBoard
       v-if="tab === 'ranking'"
       :rows="rankRows"
+      :my-rank="myRank"
       :loading="loading"
       :error-text="errorText"
       :cursor-error="cursorError"
@@ -54,6 +55,7 @@
       :stats-error="statsError"
       :stats-note="statsNote"
       :class-rank-rows="classRankRows"
+      :class-rank-my-rank="classRankMyRank"
       :class-rank-loading="classRankLoading"
       :class-rank-error="classRankError"
       :class-rank-has-prev="classRankHasPrev"
@@ -121,6 +123,7 @@ const {
   scopeId,
   period,
   rows,
+  myRank,
   generatedAt,
   loading,
   errorText,
@@ -174,6 +177,7 @@ const {
   classListSummary,
   statsNote,
   classRankRows,
+  classRankMyRank,
   classRankLoading,
   classRankError,
   classRankHasPrev,

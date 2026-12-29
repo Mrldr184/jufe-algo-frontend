@@ -16,6 +16,11 @@ import type { components, operations } from "@/api/gen/types"
 
 export type RankingsPage = components["schemas"]["RankingsPage"]
 export type RankingRow = components["schemas"]["RankingRow"]
+/**
+ * 排行榜响应还带当前登录者在这份快照里的 my_rank（可为 null）。
+ * 生成类型重新生成前先用窄类型接住；字段缺失（旧后端）按 null 处理。
+ */
+export type RankingsPageWithMyRank = RankingsPage & { my_rank?: RankingRow | null }
 export type RankingScope = components["schemas"]["RankingScope"]
 export type RankingPeriod = components["schemas"]["RankingPeriod"]
 export type RankingsQuery = NonNullable<operations["getRankings"]["parameters"]["query"]>
@@ -35,11 +40,13 @@ export interface ApiResult<T> {
 const ok = <T>(data: T): ApiResult<T> => ({ data, problem: null })
 const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
 
-export const fetchRankings = async (query: RankingsQuery): Promise<ApiResult<RankingsPage>> => {
+export const fetchRankings = async (
+  query: RankingsQuery,
+): Promise<ApiResult<RankingsPageWithMyRank>> => {
   const { data, response } = await client.GET("/api/rankings", { params: { query } })
   const problem = problemOf(response, data)
   if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
+  return ok(data as RankingsPageWithMyRank)
 }
 
 /** 本人班级（「我的班级」榜的 scope_id）：行政班优先，其次选修班；都没有返回 null */

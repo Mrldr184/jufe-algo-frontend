@@ -14,6 +14,7 @@ import {
   fetchRankings,
   findMyTeamScope,
   type RankingPeriod,
+  type RankingRow,
   type RankingScope,
   type RankingScopeTarget,
 } from "./api"
@@ -83,6 +84,12 @@ export const useRankings = () => {
   const generatedAt = computed(() => list.page.value?.generated_at ?? null)
 
   /**
+   * 同一响应、同一快照的本人行。page 在加载中还是旧值，所以 myRank 与旧行一起保留；
+   * 失败或 clear 后 page 为 null，myRank 随之归零。旧后端缺字段也按 null。
+   */
+  const myRank = computed<RankingRow | null>(() => list.page.value?.my_rank ?? null)
+
+  /**
    * 拉「我」的班级 / 团队候选。任一项取不到就当作没有该项（不报错、不占位）；
    * 当前选中项恰好失效时退回全站，避免停在必然 400 的组合上。
    */
@@ -140,6 +147,7 @@ export const useRankings = () => {
     scopeOptionsLoading,
     cursorError,
     generatedAt,
+    myRank,
     ...list,
     loadScopeOptions,
     applyFilters,
