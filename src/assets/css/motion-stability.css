@@ -1,0 +1,45 @@
+/*
+ * 动效稳定性兜底（全局，排在业务样式之后、打印样式之前引入）。
+ *
+ * 1. LoadingState 在 300ms 揭示阈值前只做不可见占位：暂停其 spinner / skeleton 动画，
+ *    揭示后才开始运行；阈值与占位高度语义保持不变。
+ * 2. 系统选择「减少动态」时，所有 CSS transition / animation 立即到达终态（近零时长、单次），
+ *    无限循环动画直接停用；颜色、边框、可见性等非动效反馈仍然即时生效。
+ * 正常动态偏好下，除隐藏期 LoadingState 外不改变既有动效。
+ */
+.loading-state .spin,
+.loading-state .load-b {
+  animation-play-state: paused;
+}
+
+.loading-state.is-revealed .spin,
+.loading-state.is-revealed .load-b {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* 无限循环没有终态，直接停用后保留静态图形（spinner 环 / 骨架渐变 / 进度条滑块）。 */
+  .spin,
+  .load-b,
+  .spinner,
+  .progress-in {
+    animation: none !important;
+  }
+
+  /* 与 design-system.css 的首页统计卡降级保持同一语义。 */
+  .home-stat:hover,
+  .home-stat:focus-visible {
+    transform: none;
+  }
+}

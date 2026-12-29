@@ -30,6 +30,8 @@ import "./assets/css/contests-filters.css"
 import "./assets/css/contests-records.css"
 import "./assets/css/contests-calendar.css"
 import "./assets/css/home-heatmap.css"
+// 全局动效兜底：隐藏 LoadingState 暂停动画 + 减少动态偏好下的过渡/动画降级。
+import "./assets/css/motion-stability.css"
 // 报告打印样式必须全局且最后引入：@page / @media print 覆盖三主题与 app shell。
 import "./assets/css/report-print.css"
 

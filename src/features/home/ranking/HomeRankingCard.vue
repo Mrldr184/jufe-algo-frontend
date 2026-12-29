@@ -4,11 +4,11 @@
       <div class="card-t">全站排行榜</div>
       <div class="card-s">生涯已解决题数 · 前 {{ HOME_RANKING_LIMIT }} 名</div>
     </div>
-    <div class="card-b">
+    <div class="card-b" :aria-busy="loading && hasSettled ? 'true' : undefined">
       <ErrorState v-if="errorText" title="排行榜加载失败" :message="errorText" @retry="load" />
 
       <LoadingState
-        v-else-if="loading && rows.length === 0"
+        v-else-if="showInitialLoading"
         title="正在读取排行榜"
         subtitle=""
         :height="72"
@@ -79,7 +79,7 @@ interface RankingViewRow {
 }
 
 const auth = useAuthStore()
-const { rows, loading, errorText, isEmpty, load } = useHomeRanking()
+const { rows, loading, errorText, hasSettled, showInitialLoading, isEmpty, load } = useHomeRanking()
 
 const viewRows = computed<RankingViewRow[]>(() =>
   rows.value.map((row, index) => ({

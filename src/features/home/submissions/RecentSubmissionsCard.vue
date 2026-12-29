@@ -4,11 +4,11 @@
       <div class="card-t">我的提交</div>
       <div class="card-s">最近 5 条 · 按提交时间倒序</div>
     </div>
-    <div class="card-b">
+    <div class="card-b" :aria-busy="loading && hasSettled ? 'true' : undefined">
       <ErrorState v-if="errorText" title="提交记录加载失败" :message="errorText" @retry="load" />
 
       <LoadingState
-        v-else-if="loading && items.length === 0 && !errorText"
+        v-else-if="showInitialLoading"
         title="正在读取提交记录"
         subtitle=""
         :height="72"
@@ -51,7 +51,7 @@
         </p>
       </template>
 
-      <div v-if="!errorText && (items.length > 0 || !loading)" class="foot">
+      <div v-if="!errorText && (items.length > 0 || hasSettled)" class="foot">
         <RouterLink class="link" to="/me/submissions" data-testid="home-submissions-all">
           查看全部 →
         </RouterLink>
@@ -87,7 +87,8 @@ interface SubmissionRow {
   verdictFull: string
 }
 
-const { items, availability, loading, errorText, isEmpty, load } = useRecentSubmissions()
+const { items, availability, loading, errorText, hasSettled, showInitialLoading, isEmpty, load } =
+  useRecentSubmissions()
 
 const displayRows = computed<SubmissionRow[]>(() =>
   items.value.map((item) => {
