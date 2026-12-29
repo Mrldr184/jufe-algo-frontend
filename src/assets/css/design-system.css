@@ -16,6 +16,7 @@
 /* ========================================================================== */
 
 /* 首页热力图格子是语义 button，但视觉上不是按钮控件：:not(.hhm-cell) 让它不被下面的 !important reset 命中。 */
+/* 首页统计卡用 role=button 承载切换语义但自带卡片外观：:not(.home-stat) 避免被旧按钮 reset 覆盖圆角/内边距/过渡。 */
 
 :root {
   --ds-font-family: var(--font);
@@ -44,7 +45,7 @@
 button:not(.app-button):not(.t):not(.sb-toggle):not(.hamb):not(.fold-h):not(.theme-opt):not(
     .retry-btn
   ):not(.nav-group):not(.sb-logo):not(.acct-item):not(.hhm-cell),
-[role="button"],
+[role="button"]:not(.home-stat),
 .btn,
 .login-btn,
 .register-btn,
@@ -91,7 +92,7 @@ button:not(.app-button):not(.t):not(.sb-toggle):not(.hamb):not(.fold-h):not(.the
 button:not(.app-button):not(.t):not(.sb-toggle):not(.hamb):not(.fold-h):not(.theme-opt):not(
     .nav-group
   ):not(.sb-logo):not(.acct-item):not(.hhm-cell):hover:not(:disabled),
-[role="button"]:hover,
+[role="button"]:not(.home-stat):hover,
 .btn:hover,
 .btn.def:hover,
 .btn-default:hover,
@@ -2058,7 +2059,7 @@ select:focus {
 }
 
 /* ========================================================================== */
-/* 5. 首页：我的数据统计（六卡悬停变换）/ 排行榜简易窗口                        */
+/* 5. 首页：我的数据统计（六卡 AC/提交切换）/ 排行榜简易窗口                    */
 /* ========================================================================== */
 
 .home-stats {
@@ -2109,13 +2110,13 @@ select:focus {
   box-shadow: var(--shadow);
   overflow: hidden;
   cursor: default;
-  transform-style: preserve-3d;
-  transform-origin: center center;
   transition:
-    transform 0.3s ease,
-    box-shadow 0.3s ease,
-    background-color 0.18s ease,
-    border-color 0.18s ease;
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+/* 有提交备选的卡可点可聚焦；总题数卡保持普通展示卡 */
+.home-stat[data-showing] {
+  cursor: pointer;
 }
 .home-stat > * {
   position: relative;
@@ -2133,26 +2134,7 @@ select:focus {
     color-mix(in srgb, var(--accent) 30%, transparent)
   );
   opacity: 0;
-  transition: opacity 0.18s ease;
-  pointer-events: none;
-}
-.home-stat::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 22%,
-    color-mix(in srgb, var(--accent) 14%, transparent) 48%,
-    transparent 72%
-  );
-  background-size: 220% 100%;
-  background-position: 120% 0;
-  opacity: 0;
-  transition:
-    opacity 0.22s ease,
-    background-position 0.45s ease;
+  transition: opacity 0.16s ease;
   pointer-events: none;
 }
 .home-stat:hover,
@@ -2160,17 +2142,10 @@ select:focus {
   z-index: 3;
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 7%, var(--card));
-  transform: perspective(1000px) translateY(-4px) scale(1.01) rotateX(8deg);
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .home-stat:hover::before,
 .home-stat:focus-visible::before {
   opacity: 1;
-}
-.home-stat:hover::after,
-.home-stat:focus-visible::after {
-  opacity: 1;
-  background-position: -20% 0;
 }
 .home-stat:focus-visible {
   outline: none;
@@ -2184,7 +2159,7 @@ select:focus {
   line-height: var(--lh-xs);
   font-weight: var(--fw-medium);
   color: var(--ink-2);
-  transition: color 0.18s ease;
+  transition: color 0.16s ease;
 }
 .home-stat-kicker::before {
   content: "";
@@ -2194,11 +2169,27 @@ select:focus {
   background: var(--accent);
   flex: none;
 }
+/* 常驻的弱提示：触屏也能发现有提交口径，不只在 hover 时出现 */
+.home-stat-hint {
+  margin-left: auto;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+  color: var(--ink-2);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
+  font-weight: var(--fw-body);
+}
 .home-stat-label {
   font-size: var(--fs-sm);
   line-height: var(--lh-sm);
+  min-height: var(--lh-sm);
   color: var(--ink);
   font-weight: var(--fw-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .home-stat-value {
   font-size: var(--fs-3xl);
@@ -2207,7 +2198,7 @@ select:focus {
   color: var(--ink);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
-  transition: color 0.18s ease;
+  transition: color 0.16s ease;
 }
 .home-stat:hover .home-stat-kicker,
 .home-stat:focus-visible .home-stat-kicker,
@@ -2218,12 +2209,14 @@ select:focus {
 .home-stat-foot {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px 8px;
   min-height: 20px;
   font-size: var(--fs-xs);
   line-height: var(--lh-xs);
   color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
 }
 .home-stat-delta {
   display: inline-flex;
@@ -2309,16 +2302,13 @@ select:focus {
 @media (prefers-reduced-motion: reduce) {
   .home-stat,
   .home-stat::before,
-  .home-stat::after,
   .home-stat-kicker,
-  .home-stat-value {
+  .home-stat-value,
+  .home-stat-hint {
     transition: none;
   }
   .home-stat:hover,
   .home-stat:focus-visible {
     transform: none;
-  }
-  .home-stat::after {
-    display: none;
   }
 }
