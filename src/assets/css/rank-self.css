@@ -1,0 +1,129 @@
+/* 排行榜：我的排名置顶条与列表内本人行高亮。
+ * 独立文件承载，避免与并行需求改共享 design-system.css 冲突。
+ * 垫色背景上的文字一律用 --ink：--ink-2/--ink-3 在 dark 的 accent-soft 上不足 4.5:1。 */
+
+.rank-name-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.my-rank-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+  margin: 12px var(--pad-card-x);
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: var(--r-ctl);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+
+/* 班内榜放在 card-b 里，左右留白已经由卡片提供。 */
+.card-b .my-rank-bar {
+  margin-inline: 0;
+}
+
+.my-rank-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  white-space: nowrap;
+}
+
+.my-rank-title {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-medium);
+}
+
+.my-rank-pos {
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.my-rank-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.my-rank-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+  margin: 0 0 0 auto;
+}
+
+.my-rank-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.my-rank-stat dt {
+  display: inline;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-body);
+}
+
+.my-rank-stat dd {
+  display: inline;
+  margin: 0;
+  font-weight: var(--fw-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 只换底色，不添加边框或改行高，列宽保持稳定。
+ * AppTable 的 scoped hover 与自己同为 tr 级选择器，这里用更高优先级保证本人行 hover 后仍有高亮。 */
+:root table.table tbody tr.rank-self-row {
+  background-color: var(--accent-soft);
+}
+
+:root table.table tbody tr.rank-self-row:hover {
+  background-color: color-mix(in srgb, var(--accent) 16%, var(--card));
+}
+
+:root table.table tbody tr.rank-self-row td {
+  color: var(--ink);
+}
+
+:root table.table tbody tr.rank-self-row .cell-sub,
+:root table.table tbody tr.rank-self-row .muted {
+  color: var(--ink);
+}
+
+/* 与首页同款 .me-tag 外框；在垫色底上改用主文字色保证三主题对比度。 */
+.my-rank-bar .me-tag,
+.rank-self-row .me-tag {
+  color: var(--ink);
+}
+
+/* dark 下 accent 文字压在 accent-soft 上只有约 3.4:1；保持主文字色，用下划线做链接反馈。 */
+:root .my-rank-bar a.user-link:hover .user-link-name,
+:root .my-rank-bar a.user-link:focus-visible .user-link-name,
+:root .rank-self-row a.user-link:hover .user-link-name,
+:root .rank-self-row a.user-link:focus-visible .user-link-name {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .my-rank-stats {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}

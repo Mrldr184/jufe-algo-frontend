@@ -1,17 +1,58 @@
 /**
  * W6-06：排行榜表格（null 周增量 → 「—」、空态、错误重试）。
  */
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 import { h } from "vue"
 import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import RankingTable from "../RankingTable.vue"
 import { rankingsPage } from "@/test/msw/handlers"
+import { useAuthStore } from "@/shared/stores/auth"
+import type { RankingRow } from "../../api"
 
 const routerStubs = {
   RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
 }
 
+const SELF_ID = "01930000-0000-7000-8000-000000000001"
+
+const signIn = (id = SELF_ID, name = "张三"): void => {
+  useAuthStore().setSession({
+    user: {
+      id,
+      username: "s20230001",
+      name,
+      role: "STUDENT",
+      student_id: null,
+      avatar_url: "",
+    },
+    csrf_token: "a".repeat(64),
+    must_change_password: false,
+  })
+}
+
+const makeRow = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  rank: 65,
+  user_id: SELF_ID,
+  username: "s20230001",
+  name: "张三",
+  role: "STUDENT",
+  class_name: "2202 班",
+  team_name: null,
+  score: 420,
+  week_score: 12,
+  last_submit_at: null,
+  ...overrides,
+})
+
+const myRankOf = (overrides: Record<string, unknown> = {}): RankingRow =>
+  makeRow(overrides) as unknown as RankingRow
+
 describe("排行榜表格（W6-06）", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
   it("null 周增量显示「—」而不是 0；名次/分数/班级/团队正常渲染", () => {
     const wrapper = mount(RankingTable, {
       props: { rows: rankingsPage().items as unknown as Record<string, unknown>[] },
@@ -109,5 +150,150 @@ describe("排行榜表格（W6-06）", () => {
     expect(missing.findAll('a[href^="/users/"]')).toHaveLength(0)
     expect(missing.text()).toContain("张三")
     missing.unmount()
+  })
+})
+
+describe("排行榜表格 · 我的排名与本人标记", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it("myRank 非空：置顶条给出名次、姓名、[我]、score 与本周值，并链接本人主页", () => {
+    signIn()
+    const wrapper = mount(RankingTable, {
+      props: {
+        rows: [makeRow({ rank: 1, user_id: "other", name: "李四" })],
+        myRank: myRankOf(),
+      },
+      global: { stubs: routerStubs },
+    })
+    const bar = wrapper.get('[data-testid="my-rank-bar"]')
+    expect(bar.attributes("aria-label")).toBe("我的排名")
+    expect(bar.text()).toContain("第 65 名")
+    expect(bar.text()).toContain("张三")
+    expect(bar.text()).toContain("我")
+    expect(bar.text()).toContain("已解决题数")
+    expect(bar.text()).toContain("420")
+    expect(bar.text()).toContain("12")
+    const link = bar.get('a[href="/users/' + SELF_ID + '"]')
+    expect(link.attributes("aria-label")).toBe("查看 张三 的主页")
+    expect(link.text()).toContain("张三")
+    wrapper.unmount()
+  })
+
+  it("myRank 为 null 或未传：不渲染置顶条，空态/错误仍照常显示", () => {
+    const empty = mount(RankingTable, { props: { rows: [], myRank: null } })
+    expect(empty.find('[data-testid="my-rank-bar"]').exists()).toBe(false)
+    expect(empty.find('[data-testid="table-empty"]').exists()).toBe(true)
+    empty.unmount()
+
+    const missing = mount(RankingTable, {
+      props: { rows: rankingsPage().items as unknown as Record<string, unknown>[] },
+      global: { stubs: routerStubs },
+    })
+    expect(missing.find('[data-testid="my-rank-bar"]').exists()).toBe(false)
+    expect(missing.findAll('[data-testid="data-row"]')).toHaveLength(2)
+    missing.unmount()
+
+    const failed = mount(RankingTable, {
+      props: { rows: [], errorText: "榜单服务暂时不可用" },
+    })
+    expect(failed.find('[data-testid="my-rank-bar"]').exists()).toBe(false)
+    expect(failed.text()).toContain("榜单服务暂时不可用")
+    failed.unmount()
+  })
+
+  it("myRank 有值但当前页为空：置顶条仍在，不挤掉空态", () => {
+    const wrapper = mount(RankingTable, {
+      props: { rows: [], myRank: myRankOf({ rank: 65, score: 7, week_score: 3 }) },
+      global: { stubs: routerStubs },
+    })
+    expect(wrapper.find('[data-testid="my-rank-bar"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="table-empty"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it("当前页有本人：置顶条与本人行同时出现，只有本人行标「我」并高亮", () => {
+    signIn(SELF_ID, "张三")
+    const wrapper = mount(RankingTable, {
+      props: {
+        rows: [
+          // 同名不同人：不能按姓名误标
+          makeRow({ rank: 1, user_id: "other", name: "张三" }),
+          makeRow({ rank: 2, user_id: SELF_ID, name: "张同学" }),
+        ],
+        myRank: myRankOf({ name: "张同学" }),
+      },
+      global: { stubs: routerStubs },
+    })
+    const rows = wrapper.findAll('[data-testid="data-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.text()).not.toContain("我")
+    expect(rows[1]!.text()).toContain("我")
+    expect(rows[0]!.classes()).not.toContain("rank-self-row")
+    expect(rows[1]!.classes()).toContain("rank-self-row")
+    expect(wrapper.find('[data-testid="my-rank-bar"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it("本人不在当前页：置顶条仍显示，但没有任何行被标成自己", () => {
+    signIn(SELF_ID)
+    const wrapper = mount(RankingTable, {
+      props: {
+        rows: [
+          makeRow({ rank: 1, user_id: "other-1", name: "李四" }),
+          makeRow({ rank: 2, user_id: "other-2", name: "王五" }),
+        ],
+        myRank: myRankOf({ rank: 65 }),
+      },
+      global: { stubs: routerStubs },
+    })
+    for (const row of wrapper.findAll('[data-testid="data-row"]')) {
+      expect(row.text()).not.toContain("我")
+      expect(row.classes()).not.toContain("rank-self-row")
+    }
+    const bar = wrapper.get('[data-testid="my-rank-bar"]')
+    expect(bar.text()).toContain("第 65 名")
+    wrapper.unmount()
+  })
+
+  it("旧后端没有 my_rank：不显示置顶条，但当前页的自己仍被标记", () => {
+    signIn(SELF_ID)
+    const wrapper = mount(RankingTable, {
+      props: { rows: [makeRow({ rank: 1, user_id: SELF_ID, name: "张三" })] },
+      global: { stubs: routerStubs },
+    })
+    expect(wrapper.find('[data-testid="my-rank-bar"]').exists()).toBe(false)
+    const row = wrapper.get('[data-testid="data-row"]')
+    expect(row.text()).toContain("我")
+    expect(row.classes()).toContain("rank-self-row")
+    wrapper.unmount()
+  })
+
+  it("未登录时不误标任何行", () => {
+    const wrapper = mount(RankingTable, {
+      props: { rows: [makeRow({ user_id: "other", name: "李四" })] },
+      global: { stubs: routerStubs },
+    })
+    const row = wrapper.get('[data-testid="data-row"]')
+    expect(row.text()).not.toContain("我")
+    expect(row.classes()).not.toContain("rank-self-row")
+    wrapper.unmount()
+  })
+
+  it("置顶条的名次/分数缺失时显示「—」而不是 0", () => {
+    signIn()
+    const wrapper = mount(RankingTable, {
+      props: {
+        rows: [],
+        myRank: myRankOf({ name: "王五", rank: null, score: null, week_score: null }),
+      },
+      global: { stubs: routerStubs },
+    })
+    const bar = wrapper.get('[data-testid="my-rank-bar"]')
+    expect(bar.text()).toContain("第 — 名")
+    expect(bar.text().match(/—/g)).toHaveLength(3)
+    expect(bar.text()).not.toMatch(/(^|\s)0(\s|$)/)
+    wrapper.unmount()
   })
 })

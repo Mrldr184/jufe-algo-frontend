@@ -36,6 +36,7 @@ export function useRankClasses(options: {
   const classBoard = useRankings()
   const {
     rows: classRankRowsRaw,
+    myRank: classRankMyRank,
     loading: classRankLoading,
     errorText: classRankError,
     hasNext: classRankHasNext,
@@ -242,6 +243,7 @@ export function useRankClasses(options: {
     classListSummary,
     statsNote,
     classRankRows,
+    classRankMyRank,
     classRankLoading,
     classRankError,
     classRankHasNext,

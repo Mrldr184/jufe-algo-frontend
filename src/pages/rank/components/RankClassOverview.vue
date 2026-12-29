@@ -111,6 +111,7 @@
         <div class="card-b">
           <RankingTable
             :rows="classRankRows"
+            :my-rank="classRankMyRank"
             :loading="classRankLoading"
             :error-text="classRankError"
             @retry="emit('retryClassRanking')"
@@ -132,7 +133,7 @@
 <script setup lang="ts">
 import { RouterLink } from "vue-router"
 import type { AdminClass } from "@/features/admin-classes"
-import { RankingTable } from "@/features/rank"
+import { RankingTable, type RankingRow } from "@/features/rank"
 import type { ClassStatistics } from "@/features/stats"
 import AppButton from "@/shared/ui/AppButton.vue"
 import CursorPager from "@/shared/ui/CursorPager.vue"
@@ -154,6 +155,7 @@ defineProps<{
   statsError: string
   statsNote: string
   classRankRows: Record<string, unknown>[]
+  classRankMyRank?: RankingRow | null
   classRankLoading: boolean
   classRankError: string
   classRankHasPrev: boolean
