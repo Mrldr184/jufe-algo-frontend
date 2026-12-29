@@ -169,4 +169,50 @@ describe("首页平台最近比赛卡", () => {
     expect(wrapper.find("[data-testid='home-contest-row']").text()).toContain("刷新后的赛程")
     wrapper.unmount()
   })
+
+  it("KeepAlive 回访：上次是空态时，刷新在途仍保留空态且不闪 LoadingState，数据到达后更新", async () => {
+    let calls = 0
+    let releaseRefresh: () => void = () => {}
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve
+    })
+    server.use(
+      http.get("/api/contest-calendar", async () => {
+        calls += 1
+        if (calls > 1) await refreshGate
+        return HttpResponse.json(page(calls > 1 ? [entry(1, "回访后的赛程")] : []))
+      }),
+    )
+    const { show, wrapper } = mountWithKeepAlive(RecentContestsCard)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true))
+    const card = wrapper.get('[data-testid="home-contests"]')
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(card.find(".card-b").attributes("aria-busy")).toBeUndefined()
+
+    show.value = "other"
+    await nextTick()
+    show.value = "cached"
+    await nextTick()
+
+    await vi.waitFor(() => expect(calls).toBe(2))
+    // 刷新被挂起：卡片仍是同一张空态卡，连隐藏的 LoadingState 都不应挂载
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
+    expect(wrapper.find("[data-testid='home-contests-calendar']").exists()).toBe(true)
+    expect(wrapper.get('[data-testid="home-contests"]').element).toBe(card.element)
+    expect(card.find(".card-b").attributes("aria-busy")).toBe("true")
+
+    // 超过 300ms 揭示阈值后仍未揭示任何加载骨架
+    await new Promise((resolve) => setTimeout(resolve, 320))
+    await nextTick()
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
+
+    releaseRefresh()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("回访后的赛程"))
+    expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
+    expect(card.find(".card-b").attributes("aria-busy")).toBeUndefined()
+    wrapper.unmount()
+  })
 })

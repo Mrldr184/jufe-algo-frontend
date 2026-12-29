@@ -1,5 +1,10 @@
 <template>
-  <div class="card" data-testid="loading-state" :style="{ opacity: revealed ? 1 : 0 }">
+  <div
+    class="card loading-state"
+    data-testid="loading-state"
+    :class="{ 'is-revealed': revealed }"
+    :style="{ opacity: revealed ? 1 : 0 }"
+  >
     <div class="card-h">
       <div class="card-t">{{ title }}</div>
       <div v-if="subtitle" class="card-s">{{ subtitle }}</div>

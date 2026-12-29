@@ -4,15 +4,10 @@
       <div class="card-t">公告</div>
       <div class="card-s">最新 3 条 · 置顶优先</div>
     </div>
-    <div class="card-b">
+    <div class="card-b" :aria-busy="loading && hasSettled ? 'true' : undefined">
       <ErrorState v-if="errorText" title="公告加载失败" :message="errorText" @retry="load" />
 
-      <LoadingState
-        v-else-if="loading && items.length === 0 && !errorText"
-        title="正在读取公告"
-        subtitle=""
-        :height="72"
-      />
+      <LoadingState v-else-if="showInitialLoading" title="正在读取公告" subtitle="" :height="72" />
 
       <EmptyState
         v-else-if="isEmpty"
@@ -53,7 +48,8 @@ import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import { useAnnouncements } from "./useAnnouncements"
 
-const { items, loading, errorText, isEmpty, load } = useAnnouncements()
+const { items, loading, errorText, hasSettled, showInitialLoading, isEmpty, load } =
+  useAnnouncements()
 
 onMounted(() => {
   void load()
