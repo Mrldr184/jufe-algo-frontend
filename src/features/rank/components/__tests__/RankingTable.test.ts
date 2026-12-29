@@ -1,9 +1,9 @@
 /**
  * W6-06：排行榜表格（null 周增量 → 「—」、空态、错误重试）。
  */
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { h } from "vue"
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import RankingTable from "../RankingTable.vue"
 import { rankingsPage } from "@/test/msw/handlers"
@@ -254,7 +254,43 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
     }
     const bar = wrapper.get('[data-testid="my-rank-bar"]')
     expect(bar.text()).toContain("第 65 名")
+    // 不在当前页就没有可定位的行：不显示无效按钮
+    expect(wrapper.find('[data-testid="my-rank-locate"]').exists()).toBe(false)
     wrapper.unmount()
+  })
+
+  it("本人行在当前页才显示「定位到我」；点击滚动本人行并短暂高亮", async () => {
+    signIn(SELF_ID, "张三")
+    const scroll = vi.fn()
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = scroll as unknown as typeof Element.prototype.scrollIntoView
+    try {
+      const wrapper = mount(RankingTable, {
+        props: {
+          rows: [
+            makeRow({ rank: 1, user_id: "other", name: "李四" }),
+            makeRow({ rank: 2, user_id: SELF_ID, name: "张三" }),
+          ],
+          myRank: myRankOf({ rank: 2 }),
+        },
+        global: { stubs: routerStubs },
+      })
+      const locate = wrapper.get('[data-testid="my-rank-locate"]')
+      expect(locate.text()).toContain("定位到我")
+      vi.useFakeTimers()
+      await locate.trigger("click")
+      await flushPromises()
+      expect(scroll).toHaveBeenCalledTimes(1)
+      const row = wrapper.findAll('[data-testid="data-row"]')[1]!
+      expect(row.classes()).toContain("rank-self-located")
+      vi.advanceTimersByTime(700)
+      await flushPromises()
+      expect(row.classes()).not.toContain("rank-self-located")
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+      Element.prototype.scrollIntoView = original
+    }
   })
 
   it("旧后端没有 my_rank：不显示置顶条，但当前页的自己仍被标记", () => {

@@ -1,129 +1,610 @@
-/* 排行榜：我的排名置顶条与列表内本人行高亮。
+/* 排行榜：工具栏、我的排名置顶条、桌面表格、窄屏两行列表。
  * 独立文件承载，避免与并行需求改共享 design-system.css 冲突。
- * 垫色背景上的文字一律用 --ink：--ink-2/--ink-3 在 dark 的 accent-soft 上不足 4.5:1。 */
+ * 垫色背景（--accent-soft）上的文字一律用 --ink：--ink-2/--ink-3 在 dark 的
+ * accent-soft 上不足 4.5:1；accent 只做边条与链接下划线。 */
 
-.rank-name-line {
+/* ---------- 工具栏：低矮卡片，分段轨道 + 同行标签与下拉 ---------- */
+.rank-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px var(--pad-card-x);
+}
+.rank-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  width: 100%;
   min-width: 0;
 }
+.rank-toolbar-tabs {
+  flex: none;
+}
+.rank-toolbar-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  min-width: 0;
+  margin-left: var(--sp-1);
+}
+.rank-field {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  cursor: pointer;
+}
+.rank-field-label {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-xs);
+  white-space: nowrap;
+}
+.rank-field select {
+  width: 140px;
+  min-width: 0;
+  height: var(--ctl-h-md);
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition:
+    border-color 100ms ease,
+    background-color 100ms ease;
+}
+.rank-field select:hover {
+  border-color: var(--accent-line);
+}
+.rank-field select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
 
+/* ---------- 我的排名置顶条 ---------- */
 .my-rank-bar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 10px var(--sp-3);
   min-width: 0;
+  min-height: 56px;
   margin: 12px var(--pad-card-x);
-  padding: 8px 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  padding: 8px 14px 8px 12px;
+  border: 1px solid var(--accent-line);
+  border-left: 3px solid var(--accent);
   border-radius: var(--r-ctl);
   background: var(--accent-soft);
   color: var(--ink);
   font-size: var(--fs-sm);
   line-height: var(--lh-sm);
 }
-
-/* 班内榜放在 card-b 里，左右留白已经由卡片提供。 */
-.card-b .my-rank-bar {
-  margin-inline: 0;
+/* 班内榜放在 card-b 里：把表格（含置顶条）拉回卡片内边缘，与卡头对齐。 */
+.card-b .rank-table {
+  margin-inline: calc(var(--pad-card-x) * -1);
 }
-
 .my-rank-lead {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  white-space: nowrap;
-}
-
-.my-rank-title {
-  font-size: var(--fs-xs);
-  line-height: var(--lh-xs);
-  font-weight: var(--fw-medium);
-}
-
-.my-rank-pos {
-  font-weight: var(--fw-medium);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.my-rank-person {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 120px;
-  min-width: 0;
-}
-
-.my-rank-stats {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex: none;
-  margin: 0 0 0 auto;
-}
-
-.my-rank-stat {
-  display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: var(--sp-2);
+  flex: none;
+  min-width: 0;
   white-space: nowrap;
 }
-
-.my-rank-stat dt {
-  display: inline;
+.my-rank-title {
+  color: var(--ink);
   font-size: var(--fs-xs);
   line-height: var(--lh-xs);
   font-weight: var(--fw-body);
 }
-
+.my-rank-pos {
+  color: var(--ink);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-xl);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.my-rank-person {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.my-rank-person .user-link-name {
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-base);
+}
+.my-rank-locate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  flex: none;
+  height: var(--ctl-h-sm);
+  min-height: var(--ctl-h-sm);
+  padding: 0 10px;
+  letter-spacing: normal;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-ctl);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 100ms ease,
+    border-color 100ms ease;
+}
+.my-rank-locate:hover {
+  border-color: var(--accent);
+  background: var(--card-2);
+}
+.my-rank-locate:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.my-rank-stats {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  flex: none;
+  margin: 0 0 0 auto;
+}
+.my-rank-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+.my-rank-stat dt {
+  display: inline;
+  color: var(--ink);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
+  font-weight: var(--fw-body);
+}
 .my-rank-stat dd {
   display: inline;
   margin: 0;
-  font-weight: var(--fw-num);
+  color: var(--ink);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
 }
-
-/* 只换底色，不添加边框或改行高，列宽保持稳定。
- * AppTable 的 scoped hover 与自己同为 tr 级选择器，这里用更高优先级保证本人行 hover 后仍有高亮。 */
-:root table.table tbody tr.rank-self-row {
-  background-color: var(--accent-soft);
-}
-
-:root table.table tbody tr.rank-self-row:hover {
-  background-color: color-mix(in srgb, var(--accent) 16%, var(--card));
-}
-
-:root table.table tbody tr.rank-self-row td {
+.my-rank-unit {
   color: var(--ink);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
 }
-
-:root table.table tbody tr.rank-self-row .cell-sub,
-:root table.table tbody tr.rank-self-row .muted {
-  color: var(--ink);
-}
-
-/* 与首页同款 .me-tag 外框；在垫色底上改用主文字色保证三主题对比度。 */
 .my-rank-bar .me-tag,
-.rank-self-row .me-tag {
+.rank-table tr.rank-self-row .me-tag {
   color: var(--ink);
 }
-
 /* dark 下 accent 文字压在 accent-soft 上只有约 3.4:1；保持主文字色，用下划线做链接反馈。 */
 :root .my-rank-bar a.user-link:hover .user-link-name,
 :root .my-rank-bar a.user-link:focus-visible .user-link-name,
-:root .rank-self-row a.user-link:hover .user-link-name,
-:root .rank-self-row a.user-link:focus-visible .user-link-name {
+:root .rank-table tr.rank-self-row a.user-link:hover .user-link-name,
+:root .rank-table tr.rank-self-row a.user-link:focus-visible .user-link-name {
   color: var(--ink);
   text-decoration: underline;
 }
 
+/* ---------- 桌面表格 ---------- */
+.rank-sort-note {
+  display: none;
+}
+.rank-table table.table {
+  table-layout: fixed;
+  background: transparent;
+}
+.rank-table table.table thead th {
+  height: var(--th-h);
+  padding: 0 var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-xs);
+  white-space: nowrap;
+}
+.rank-table table.table thead th:first-child {
+  text-align: center;
+  padding-inline: var(--sp-2);
+}
+.rank-table table.table tbody tr {
+  transition: background-color 100ms ease;
+}
+.rank-table table.table tbody tr:hover {
+  background: var(--card-2);
+}
+.rank-table table.table tbody tr[data-testid="data-row"] td {
+  height: var(--row-h-2);
+  padding: 0 var(--sp-4);
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: middle;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+}
+.rank-table table.table tbody tr[data-testid="data-row"] td:first-child {
+  padding-inline: var(--sp-2);
+  text-align: center;
+}
+.rank-table .rank-name-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.rank-table .user-link {
+  min-width: 0;
+  max-width: 100%;
+  gap: var(--sp-2);
+}
+.rank-table .user-link-name {
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-base);
+}
+.rank-table .cell-sub {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: var(--fs-2xs);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-table .rank-row-meta {
+  display: none;
+}
+.rank-table .rank-pos {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-num);
+  font-variant-numeric: tabular-nums;
+}
+.rank-table .rank-medal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--medal-1) 16%, transparent);
+  color: var(--medal-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.rank-table .rank-medal[data-medal="2"] {
+  background: color-mix(in srgb, var(--medal-2) 16%, transparent);
+  color: var(--medal-2);
+}
+.rank-table .rank-medal[data-medal="3"] {
+  background: color-mix(in srgb, var(--medal-3) 16%, transparent);
+  color: var(--medal-3);
+}
+.rank-table .rank-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-1);
+  width: 100%;
+  min-width: 0;
+}
+.rank-table .rank-score-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  white-space: nowrap;
+}
+.rank-table .rank-score-value .num {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-num);
+  line-height: var(--lh-sm);
+}
+.rank-table .rank-score-unit {
+  display: none;
+}
+.rank-table .rank-score-bar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--bar-track);
+  overflow: hidden;
+}
+.rank-table .rank-score-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bar-fill);
+}
+.rank-table .rank-last {
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rank-table .rank-dim {
+  color: var(--ink-3);
+}
+
+/* 我的行：柔和垫色 + 左侧 accent 条；行高与普通行相同。 */
+:root .rank-table table.table tbody tr.rank-self-row {
+  background-color: var(--accent-soft);
+}
+:root .rank-table table.table tbody tr.rank-self-row:hover {
+  background-color: color-mix(in srgb, var(--accent) 16%, var(--card));
+}
+:root .rank-table table.table tbody tr[data-testid="data-row"].rank-self-row td {
+  color: var(--ink);
+}
+:root .rank-table table.table tbody tr.rank-self-row td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.rank-table tr.rank-self-row .cell-sub,
+.rank-table tr.rank-self-row .rank-last,
+.rank-table tr.rank-self-row .rank-dim,
+.rank-table tr.rank-self-row .rank-score-unit {
+  color: var(--ink);
+}
+.rank-table tr.rank-self-row .rank-score-fill {
+  background: var(--accent);
+}
+/* “定位到我”后的短暂高亮：只变底色，不改行高。 */
+:root .rank-table table.table tbody tr.rank-self-row.rank-self-located {
+  background-color: color-mix(in srgb, var(--accent) 22%, var(--accent-soft));
+}
+
+/* ---------- ≤640：两行列表（无横向滚动、不丢信息） ---------- */
 @media (max-width: 640px) {
-  .my-rank-stats {
-    flex-basis: 100%;
+  .rank-toolbar {
+    padding: 10px 12px;
+  }
+  .rank-toolbar-row {
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .rank-toolbar-tabs {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .rank-toolbar-tabs .seg-item {
+    flex: 1 1 0;
+    padding: 0 var(--sp-2);
+  }
+  .rank-toolbar-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-2);
+    flex: 1 1 100%;
+    width: 100%;
     margin-left: 0;
+  }
+  .rank-field {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px;
+  }
+  .rank-field select {
+    width: 100%;
+    min-width: 0;
+    padding: 0 6px 0 10px;
+    font-size: 16px;
+  }
+
+  .my-rank-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "lead locate"
+      "person stats";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: var(--sp-1);
+    margin: 10px var(--pad-card-x);
+    padding: 8px 10px 8px 11px;
+  }
+  .my-rank-lead {
+    grid-area: lead;
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .my-rank-person {
+    grid-area: person;
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .my-rank-locate {
+    grid-area: locate;
+    justify-self: end;
+  }
+  .my-rank-stats {
+    grid-area: stats;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    margin-left: 0;
+  }
+  .my-rank-unit {
+    display: none;
+  }
+  .my-rank-bar .user-link-name .long-text {
+    display: inline;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .rank-sort-note {
+    display: block;
+    margin: 0;
+    padding: var(--sp-2) var(--pad-card-x) 0;
+    color: var(--ink-3);
+    font-size: var(--fs-2xs);
+    line-height: var(--lh-2xs);
+  }
+  .rank-table div.table-wrap {
+    overflow-x: visible;
+  }
+  .rank-table table.table {
+    display: block;
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  /* 表头只做视觉隐藏：保留表格的列语义，排序口径用上方一行说明。 */
+  .rank-table table.table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .rank-table table.table tbody {
+    display: block;
+    width: 100%;
+  }
+  .rank-table table.table tbody tr:not([data-testid="data-row"]) {
+    display: block;
+    width: 100%;
+  }
+  .rank-table table.table tbody tr:not([data-testid="data-row"]) td {
+    display: block;
+    width: 100%;
+    height: auto;
+    padding: var(--sp-2) var(--sp-3);
+    border-bottom: 0;
+    white-space: normal;
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "rank name score"
+      "meta meta meta";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: var(--sp-1);
+    padding: 10px var(--pad-card-x) 10px calc(var(--pad-card-x) - 3px);
+    border-left: 3px solid transparent;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"]:hover {
+    background: var(--card-2);
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"] td {
+    display: block;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    vertical-align: initial;
+    line-height: var(--lh-sm);
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"] td:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    grid-area: rank;
+    align-self: center;
+    min-width: 24px;
+    padding: 0;
+    text-align: center;
+  }
+  :root .rank-table table.table tbody tr[data-testid="data-row"].rank-self-row td:first-child {
+    box-shadow: none;
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"] td.cell-main {
+    display: contents;
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"] td:nth-child(3) {
+    grid-area: score;
+    align-self: center;
+    justify-self: end;
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"] td:nth-child(4),
+  .rank-table table.table tbody tr[data-testid="data-row"] td:nth-child(5) {
+    display: none;
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"] .rank-name-line {
+    grid-area: name;
+    align-self: center;
+    min-width: 0;
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"] .cell-sub {
+    display: none;
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"] .rank-row-meta {
+    display: block;
+    grid-area: meta;
+    min-width: 0;
+    color: var(--ink-3);
+    font-size: var(--fs-2xs);
+    line-height: var(--lh-2xs);
+    overflow-wrap: anywhere;
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"].rank-self-row {
+    border-left-color: var(--accent);
+  }
+  .rank-table table.table tbody tr[data-testid="data-row"].rank-self-row .rank-row-meta,
+  .rank-table table.table tbody tr[data-testid="data-row"].rank-self-row .rank-score-unit {
+    color: var(--ink);
+  }
+  .rank-table .rank-name-line .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: var(--fs-sm);
+  }
+  .rank-table .user-link-name .long-text {
+    display: inline;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+  }
+  .rank-table .rank-score {
+    gap: 0;
+  }
+  .rank-table .rank-score-bar {
+    display: none;
+  }
+  .rank-table .rank-score-value .num {
+    font-size: var(--fs-base);
+    font-weight: var(--fw-bold);
+  }
+  .rank-table .rank-score-unit {
+    display: inline;
+    color: var(--ink-3);
+    font-size: var(--fs-2xs);
   }
 }
