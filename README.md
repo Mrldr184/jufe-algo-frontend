@@ -55,9 +55,9 @@
 - **openapi-fetch**（生成客户端）+ feature composable（`use<X>.ts`：`ref`/`computed` 持有服务端状态，游标分页与轮询手写在 composable 里）；**当前没有 vue-query**
 - **openapi-typescript** 生成类型（`src/api/gen/types.ts`，禁止手改）
 - ECharts + vue-echarts；Markdown 用 `marked` + `DOMPurify`
-- **纯 CSS 变量**（无 Tailwind、无预处理器、无第三方 UI 组件库）；三主题：白天 / 夜间 / 酱菜红
+- **CSS 变量与组件样式**；三主题：白天 / 夜间 / 酱菜红；图标用 `@lucide/vue`，西文与数字用自托管 Inter，中文回落系统字体
 - **Node 22.12+**（`engines >=22.12 <23`，`.nvmrc` = 22.23.5，`packageManager` = npm 10.9.9）
-- 运行期依赖全部声明在 `dependencies`（含 `openapi-fetch`、`@fortawesome/fontawesome-svg-core`；`@tanstack/vue-query` 已按代码事实移除 —— 全仓 0 引用，详见 [AGENTS.md](./AGENTS.md) §一 口径声明）；v1 遗留的 Axios / crypto-js 与未引用的字体包已移除，`npm audit --omit=dev --audit-level=high` 是 CI 门禁
+- 运行期依赖全部声明在 `dependencies`（含 `openapi-fetch`、`@lucide/vue`、`@fontsource-variable/inter`；全仓没有 vue-query）；`npm audit --omit=dev --audit-level=high` 是 CI 门禁
 
 ## 目录
 
@@ -127,7 +127,7 @@ npm run dev     # http://127.0.0.1:3000
 ## 其他文档
 
 - 开发者 / AI 必读：[AGENTS.md](./AGENTS.md)
-- 视觉与布局规范：[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)（v12 基线）
+- 视觉与布局规范：[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
 - 前端部署速览：[DEPLOYMENT.md](./DEPLOYMENT.md)
 - 历史版本变更：[CHANGELOG.md](./CHANGELOG.md)
 
