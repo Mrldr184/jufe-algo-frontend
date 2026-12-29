@@ -146,10 +146,19 @@ describe("首页我的数据统计", () => {
     expect(
       wrapper.get("[data-testid='dashboard-month-ac-delta']").attributes("data-direction"),
     ).toBe("DOWN")
-    // 上期为 0：后端 percent=null → 显示「—」并注明较上期 0 次，不出现 Infinity / NaN
-    const weekDelta = wrapper.get("[data-testid='dashboard-week-ac-delta']")
-    expect(weekDelta.text()).toContain("—")
-    expect(weekDelta.element.parentElement?.textContent).toContain("较上期 0 次")
+    // 上期为 0：不渲染箭头/破折号与涨跌色，只留中性的「较上期 0 次」
+    expect(wrapper.find("[data-testid='dashboard-week-ac-delta']").exists()).toBe(false)
+    const weekFace = wrapper.get("[data-card='week-ac'] .home-stat-face[data-active='true']")
+    expect(weekFace.text()).toContain("较上期 0 次")
+    expect(weekFace.text()).not.toContain("↑")
+    expect(weekFace.text()).not.toContain("—")
+    expect(weekFace.find(".home-stat-arrow").exists()).toBe(false)
+    expect(wrapper.get("[data-card='week-ac']").attributes("aria-label")).toContain(
+      "本周 AC 5，较上期 0 次",
+    )
+    expect(wrapper.get("[data-card='week-ac']").attributes("aria-label")).not.toContain(
+      "较上期 0 次 —",
+    )
     expect(wrapper.text()).not.toMatch(/NaN|Infinity/)
     const labels = [
       "生涯",
@@ -181,6 +190,24 @@ describe("首页我的数据统计", () => {
         expect(card.attributes("data-showing")).toBe("ac")
       }
     }
+    // 同一张卡的提交面上一期非零，仍显示方向与百分比；切回 AC 仍是中性说明
+    const weekCard = wrapper.get("[data-card='week-ac']")
+    await weekCard.trigger("pointerenter", { pointerType: "mouse" })
+    await vi.waitFor(() =>
+      expect(wrapper.get("[data-testid='dashboard-week-ac']").text()).toBe("0"),
+    )
+    expect(wrapper.get("[data-testid='dashboard-week-ac-delta']").text()).toContain("-100.0%")
+    expect(
+      wrapper.get("[data-testid='dashboard-week-ac-delta']").attributes("data-direction"),
+    ).toBe("DOWN")
+    expect(wrapper.get("[data-card='week-ac']").attributes("aria-label")).toContain(
+      "当前显示本周提交",
+    )
+    await weekCard.trigger("pointerleave", { pointerType: "mouse" })
+    await vi.waitFor(() =>
+      expect(wrapper.get("[data-testid='dashboard-week-ac']").text()).toBe("5"),
+    )
+    expect(wrapper.find("[data-testid='dashboard-week-ac-delta']").exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -252,7 +279,14 @@ describe("首页我的数据统计", () => {
     ]) {
       expect(wrapper.get("[data-testid='" + id + "']").text()).toBe("—")
     }
-    expect(wrapper.get("[data-testid='dashboard-year-ac-delta']").text()).toContain("—")
+    expect(wrapper.find("[data-testid='dashboard-year-ac-delta']").exists()).toBe(false)
+    const missingYearFace = wrapper.get("[data-card='year-ac'] .home-stat-face[data-active='true']")
+    expect(missingYearFace.text()).toContain("上期数据不可用")
+    expect(missingYearFace.find(".home-stat-arrow").exists()).toBe(false)
+    expect(wrapper.get("[data-card='year-ac']").attributes("aria-label")).toContain(
+      "本年 AC —，上期数据不可用",
+    )
+    expect(wrapper.get("[data-card='year-ac']").attributes("aria-label")).not.toContain("较上期")
     expect(wrapper.text()).not.toMatch(/NaN|Infinity/)
     // 旧后端缺 submits：不出现提交备选、双面指示器与提示，也不改变 tab stop
     expect(wrapper.find("[data-testid='home-stats-hint']").exists()).toBe(false)
@@ -339,7 +373,24 @@ describe("首页我的数据统计", () => {
     await wrapper.get("[data-card='career-ac']").trigger("focus")
     expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("5")
     expect(wrapper.get("[data-card='career-ac']").attributes("aria-pressed")).toBe("true")
-    expect(wrapper.get("[data-testid='dashboard-year-ac-delta']").text()).toContain("—")
+    // 本年 AC / 提交的上期都是 0：两面都不出现箭头、破折号或涨跌色
+    const yearCard = wrapper.get("[data-card='year-ac']")
+    expect(wrapper.find("[data-testid='dashboard-year-ac-delta']").exists()).toBe(false)
+    expect(
+      wrapper.get("[data-card='year-ac'] .home-stat-face[data-active='true']").text(),
+    ).toContain("较上期 0 次")
+    expect(yearCard.attributes("aria-label")).not.toContain("↑")
+    expect(yearCard.attributes("aria-label")).not.toContain("较上期 0 次 —")
+    await yearCard.trigger("focus")
+    await nextTick()
+    expect(wrapper.get("[data-testid='dashboard-year-ac']").text()).toBe("2")
+    expect(wrapper.find("[data-testid='dashboard-year-ac-delta']").exists()).toBe(false)
+    const yearSubmitFace = wrapper.get("[data-card='year-ac'] .home-stat-face[data-active='true']")
+    expect(yearSubmitFace.text()).toContain("较上期 0 次")
+    expect(yearSubmitFace.text()).not.toContain("↑")
+    expect(yearSubmitFace.text()).not.toContain("—")
+    expect(yearCard.attributes("aria-label")).toContain("当前显示本年提交")
+    expect(yearCard.attributes("aria-label")).not.toContain("—")
     wrapper.unmount()
   })
 

@@ -48,6 +48,7 @@
         <div class="home-stat-foot" :title="face.view.comparison?.detail">
           <template v-if="face.view.comparison">
             <span
+              v-if="face.view.comparison.hasDelta"
               class="home-stat-delta"
               :data-direction="face.view.comparison.direction"
               :data-testid="face.active ? item.testId + '-delta' : undefined"

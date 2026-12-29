@@ -45,7 +45,7 @@
 /**
  * 首页「我的数据统计」：六张卡按固定顺序展示生涯 / 今日 / 本年 / 本月 / 本周 AC，
  * 其中五张可逐卡切到提交次数（状态机在 DashboardStatCard 内，总题数卡不切换）。
- * 数据全部来自 /statistics/overview；缺失显示「—」，上期为 0 的对比显示「— 较上期 0 次」。
+ * 数据全部来自 /statistics/overview；缺失显示「—」，上期为 0 的对比只显示「较上期 0 次」。
  */
 import { computed, onMounted } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"

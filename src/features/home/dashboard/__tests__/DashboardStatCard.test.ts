@@ -366,4 +366,44 @@ describe("DashboardStatCard", () => {
     expect(labelOf(wrapper)).toBe("累计 AC 次数")
     expect(valueOf(wrapper, "dashboard-career-ac")).toBe("373")
   })
+
+  it("上期为 0 的面不渲染箭头/破折号与涨跌方向；非零上期仍显示方向与百分比", async () => {
+    const zero = metrics({
+      week: comparison(0, 0, 0, null, "UP"),
+      submits: { ...metrics().submits!, week: comparison(30, 0, 30, null, "UP") },
+    })
+    const wrapper = mountCard(cardOf("week-ac", zero))
+    const root = rootOf(wrapper)
+    expect(wrapper.find("[data-testid='dashboard-week-ac-delta']").exists()).toBe(false)
+    expect(activeFaceOf(wrapper).text()).toContain("较上期 0 次")
+    expect(activeFaceOf(wrapper).text()).not.toContain("↑")
+    expect(activeFaceOf(wrapper).text()).not.toContain("—")
+    expect(activeFaceOf(wrapper).find(".home-stat-arrow").exists()).toBe(false)
+    expect(root.attributes("data-direction")).toBe("NONE")
+    expect(root.attributes("aria-label")).not.toContain("—")
+    expect(root.attributes("aria-label")).not.toContain("↑")
+
+    await root.trigger("focus")
+    await nextTick()
+    expect(valueOf(wrapper, "dashboard-week-ac")).toBe("30")
+    expect(wrapper.find("[data-testid='dashboard-week-ac-delta']").exists()).toBe(false)
+    expect(activeFaceOf(wrapper).text()).toContain("较上期 0 次")
+    expect(activeFaceOf(wrapper).text()).not.toContain("↑")
+    expect(activeFaceOf(wrapper).text()).not.toContain("—")
+    expect(root.attributes("data-direction")).toBe("NONE")
+    expect(root.attributes("aria-label")).not.toContain("—")
+    expect(root.attributes("aria-label")).not.toContain("↑")
+
+    const up = mountCard(cardOf("year-ac"))
+    expect(up.get("[data-testid='dashboard-year-ac-delta']").text()).toContain("+355.0%")
+    expect(up.get("[data-testid='dashboard-year-ac-delta']").attributes("data-direction")).toBe(
+      "UP",
+    )
+    await rootOf(up).trigger("focus")
+    await nextTick()
+    expect(up.get("[data-testid='dashboard-year-ac-delta']").text()).toContain("+461.7%")
+    expect(up.get("[data-testid='dashboard-year-ac-delta']").attributes("data-direction")).toBe(
+      "UP",
+    )
+  })
 })

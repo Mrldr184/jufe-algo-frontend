@@ -8,7 +8,14 @@ import {
   readHomeHeatmapStyles,
   translateYOf,
 } from "./home-helpers"
-import { FIXED_NOW_ISO, MOCK_IDS, installApiMocks } from "./mocks"
+import {
+  FIXED_NOW_ISO,
+  MOCK_IDS,
+  VISUAL_ROUTES,
+  VISUAL_THEMES,
+  installApiMocks,
+  openVisualRoute,
+} from "./mocks"
 
 /**
  * 首页验收回归：统计卡四行层级 / 双面指示器 / 换面不抖 / 焦点环 / 减少动态 / 触屏点按 /
@@ -387,6 +394,10 @@ test("统计卡四行层级：六卡等高、数值基线与底部对比行对�
     data.tokens.ink2,
   )
   expect(data.cards.find((item) => item.key === "year-ac")!.styles.caption).toBe(data.tokens.ink3)
+  // 本周上期为 0：不渲染 delta（没有涨跌色），只留中性的 --ink-3 说明
+  const weekCard = data.cards.find((item) => item.key === "week-ac")!
+  expect(weekCard.styles.delta).toBeNull()
+  expect(weekCard.styles.caption).toBe(data.tokens.ink3)
   for (const key of ["career-ac", "career-solved", "today-ac"]) {
     expect(
       data.cards.find((item) => item.key === key)!.styles.delta,
@@ -760,6 +771,130 @@ test("热力图格子不被旧按钮 reset 覆盖：等比 3px 圆角、l1-l4 �
     .toContain("gradient")
   await expect(unavailable).toHaveAttribute("aria-label", /明细不可用/)
   expect(await unavailable.evaluate((el) => getComputedStyle(el).boxShadow)).toContain("inset")
+})
+
+test("热力图年份与口径切换使用统一分段轨道：三主题 × 1440/390 可读、紧凑并排且不溢出", async ({
+  browser,
+}) => {
+  const homeRoute = VISUAL_ROUTES.find((route) => route.name === "home")
+  if (!homeRoute) throw new Error("缺少首页 visual route")
+  for (const theme of VISUAL_THEMES) {
+    for (const width of [1440, 390]) {
+      const context = await browser.newContext({
+        viewport: { width, height: width === 390 ? 844 : 900 },
+        locale: "zh-CN",
+        timezoneId: "Asia/Shanghai",
+        colorScheme: "light",
+      })
+      const page = await context.newPage()
+      try {
+        await openVisualRoute(page, homeRoute, theme)
+        await expect(page.getByTestId("home-heatmap-grid")).toBeVisible()
+        const colors = await tokenColors(page)
+        const data = await page.evaluate(() => {
+          const root = document.querySelector('[data-testid="home-heatmap"]') as HTMLElement
+          const controls = root.querySelector(".hhm-controls") as HTMLElement
+          const rect = (el: Element) => {
+            const r = el.getBoundingClientRect()
+            return {
+              left: r.left,
+              right: r.right,
+              top: r.top,
+              bottom: r.bottom,
+              width: r.width,
+              height: r.height,
+            }
+          }
+          return {
+            root: rect(root),
+            controls: rect(controls),
+            groups: Array.from(controls.querySelectorAll<HTMLElement>('[role="group"]')).map(
+              (group) => ({
+                label: group.getAttribute("aria-label"),
+                rect: rect(group),
+                background: getComputedStyle(group).backgroundColor,
+                borderColor: getComputedStyle(group).borderTopColor,
+                buttons: Array.from(group.querySelectorAll<HTMLButtonElement>("button")).map(
+                  (button) => {
+                    const style = getComputedStyle(button)
+                    return {
+                      text: (button.textContent ?? "").trim(),
+                      type: button.getAttribute("type"),
+                      pressed: button.getAttribute("aria-pressed"),
+                      rect: rect(button),
+                      background: style.backgroundColor,
+                      color: style.color,
+                      borderColor: style.borderTopColor,
+                    }
+                  },
+                ),
+              }),
+            ),
+          }
+        })
+        const label = theme + " / " + width + "px"
+        expect(data.groups, label + " 两组切换").toHaveLength(2)
+        expect(data.groups.map((group) => group.label)).toEqual(["年份", "统计口径"])
+        const [yearsGroup, modeGroup] = data.groups
+        expect(yearsGroup.buttons.map((button) => button.text)).toEqual([
+          CURRENT_YEAR + " 年",
+          PREVIOUS_YEAR + " 年",
+        ])
+        expect(yearsGroup.buttons.map((button) => button.pressed)).toEqual(["true", "false"])
+        expect(modeGroup.buttons.map((button) => button.text)).toEqual(["提交", "AC"])
+        expect(modeGroup.buttons.map((button) => button.pressed)).toEqual(["true", "false"])
+        for (const group of data.groups) {
+          // 轨道 --card-2 + 1px --line；激活滑块 --card + 1px --line，不是 primary 反白块
+          expect(group.background, label + " 轨道底色").toBe(colors.card2)
+          expect(group.borderColor, label + " 轨道描边").toBe(colors.line)
+          expect(group.buttons, label + " 两个选项").toHaveLength(2)
+          expect(group.buttons.filter((button) => button.pressed === "true")).toHaveLength(1)
+          for (const button of group.buttons) {
+            expect(button.type, label + " button type").toBe("button")
+            expect(button.rect.width, label + " " + button.text + " 宽度").toBeGreaterThan(0)
+            expect(button.rect.height, label + " " + button.text + " 高度").toBeGreaterThan(0)
+            expect(button.rect.left).toBeGreaterThanOrEqual(group.rect.left - 0.5)
+            expect(button.rect.right).toBeLessThanOrEqual(group.rect.right + 0.5)
+            expect(button.rect.top).toBeGreaterThanOrEqual(group.rect.top - 0.5)
+            expect(button.rect.bottom).toBeLessThanOrEqual(group.rect.bottom + 0.5)
+            if (button.pressed === "true") {
+              expect(button.background, label + " 激活滑块底色").toBe(colors.card)
+              expect(button.borderColor, label + " 激活滑块描边").toBe(colors.line)
+              expect(button.color, label + " 激活文字").toBe(colors.ink)
+            } else {
+              expect(button.color, label + " 未激活文字").toBe(colors.ink2)
+              expect(button.background, label + " 未激活不反白").not.toBe(colors.card)
+            }
+          }
+        }
+        // 两组控件紧凑并排（同一行），并完整落在卡片内
+        expect(Math.abs(yearsGroup.rect.top - modeGroup.rect.top), label + " 并排").toBeLessThan(
+          0.5,
+        )
+        expect(
+          modeGroup.rect.left - yearsGroup.rect.right,
+          label + " 组间距",
+        ).toBeGreaterThanOrEqual(0)
+        expect(modeGroup.rect.left - yearsGroup.rect.right, label + " 组间距").toBeLessThanOrEqual(
+          12,
+        )
+        for (const group of data.groups) {
+          expect(group.rect.left, label + " 不越出卡片左缘").toBeGreaterThanOrEqual(
+            data.root.left - 0.5,
+          )
+          expect(group.rect.right, label + " 不越出卡片右缘").toBeLessThanOrEqual(
+            data.root.right + 0.5,
+          )
+        }
+        expect(data.controls.right).toBeLessThanOrEqual(data.root.right + 0.5)
+        const overflow = await pageOverflow(page)
+        expect(overflow.doc, label + " 页面横向滚动").toBeLessThanOrEqual(overflow.inner + 1)
+        expect(overflow.body, label + " body 横向滚动").toBeLessThanOrEqual(overflow.inner + 1)
+      } finally {
+        await context.close()
+      }
+    }
+  }
 })
 
 test("响应式统计卡：1440 六列、1024 三列两行、600/390/360 两列三行且页面不横向滚动", async ({
