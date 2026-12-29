@@ -1,4 +1,4 @@
-/** 首页六卡：真实悬停/聚焦变换、扫光与顶部光条走主题 token，并尊重减少动态偏好。 */
+/** 首页六卡：切换只做颜色/顶部光条反馈，不做 3D 位移；布局固定并尊重减少动态偏好。 */
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -11,46 +11,75 @@ const homeBlock = css.slice(
 const compact = homeBlock.replace(/\s+/g, " ")
 const allCss = css.replace(/\s+/g, " ")
 
-describe("首页六卡悬停变换", () => {
-  it("hover 与 focus-visible 共用透视、上浮、轻微缩放和翻转的真实 transform", () => {
-    expect(compact).toMatch(
-      /\.home-stat:hover,\s*\.home-stat:focus-visible\s*\{[^}]*transform:\s*perspective\(1000px\)\s+translateY\(-4px\)\s+scale\(1\.01\)\s+rotateX\(8deg\)/,
-    )
+describe("首页统计卡悬停与切换样式", () => {
+  it("hover / focus-visible 只改边框与底色，不再有 3D 位移、缩放、翻转或扫光位移", () => {
     expect(compact).toMatch(
       /\.home-stat:hover,\s*\.home-stat:focus-visible\s*\{[^}]*border-color:\s*var\(--accent\)/,
     )
     expect(compact).toMatch(
       /\.home-stat:hover,\s*\.home-stat:focus-visible\s*\{[^}]*background:\s*color-mix\(in srgb,\s*var\(--accent\) 7%,\s*var\(--card\)\)/,
     )
+    expect(compact).not.toMatch(/perspective\(/)
+    expect(compact).not.toMatch(/rotateX\(/)
+    expect(compact).not.toMatch(/translateY\(/)
+    expect(compact).not.toMatch(/scale\(1\./)
+    expect(compact).not.toMatch(/\.home-stat::after/)
+    expect(compact).not.toMatch(/background-position/)
+    expect(compact).toMatch(
+      /\.home-stat \{[^}]*transition:\s*background-color 0\.16s ease,\s*border-color 0\.16s ease;/,
+    )
+    expect(compact).not.toMatch(/\.home-stat \{[^}]*transform-/)
+    expect(compact).not.toMatch(/box-shadow:\s*0 10px 24px/)
   })
 
-  it("顶部光条与扫光高光在 hover/focus 时出现，颜色只走主题变量", () => {
+  it("保留顶部光条与主题变量，focus-visible 用独立焦点环", () => {
     expect(compact).toMatch(
       /\.home-stat::before\s*\{[^}]*background:\s*linear-gradient\([^)]*var\(--accent\)/,
     )
     expect(compact).toMatch(
       /\.home-stat:hover::before,\s*\.home-stat:focus-visible::before\s*\{[^}]*opacity:\s*1/,
     )
-    expect(compact).toMatch(/\.home-stat::after\s*\{[^}]*background-size:[^}]*background-position:/)
     expect(compact).toMatch(
-      /\.home-stat:hover::after,\s*\.home-stat:focus-visible::after\s*\{[^}]*opacity:\s*1[^}]*background-position:/,
+      /\.home-stat:focus-visible\s*\{[^}]*outline:\s*none;[^}]*box-shadow:\s*var\(--focus-ring\)/,
     )
     expect(homeBlock).not.toMatch(/(?:color|background|border-color):\s*#[0-9a-fA-F]{3,8}/)
   })
 
-  it("键盘 focus-visible 有焦点环", () => {
-    expect(compact).toMatch(/\.home-stat:focus-visible\s*\{[^}]*box-shadow:\s*var\(--focus-ring\)/)
+  it("换字不换几何：label 固定 min-height、footer 保底、value 可收进卡片", () => {
+    expect(compact).toMatch(/\.home-stat-label\s*\{[^}]*min-height:\s*var\(--lh-sm\)/)
+    expect(compact).toMatch(/\.home-stat-label\s*\{[^}]*white-space:\s*nowrap/)
+    expect(compact).toMatch(/\.home-stat-foot\s*\{[^}]*min-height:\s*20px/)
+    expect(compact).toMatch(/\.home-stat-foot\s*\{[^}]*flex-wrap:\s*nowrap/)
+    expect(compact).toMatch(/\.home-stat\s*\{[^}]*min-width:\s*0/)
+    expect(compact).toMatch(/\.home-stat-value\s*\{[^}]*overflow-wrap:\s*anywhere/)
   })
 
-  it("减少动态偏好下取消位移、透视与扫光，但保留颜色反馈", () => {
+  it("提交提示常驻且为弱提示，不依赖 hover 才出现", () => {
+    expect(compact).toMatch(/\.home-stat-hint\s*\{[^}]*font-size:\s*var\(--fs-2xs\)/)
+    expect(compact).toMatch(/\.home-stat-hint\s*\{[^}]*color:\s*var\(--ink-2\)/)
+    expect(compact).not.toMatch(/\.home-stat-hint\s*\{[^}]*opacity:\s*0/)
+  })
+
+  it("旧按钮兼容层的 !important reset 不命中 home-stat 语义按钮", () => {
+    // 基础 reset 与 hover reset 都不能出现未排除 home-stat 的裸 role=button 选择器
+    expect(css).not.toMatch(/(^|\n)\[role="button"\],/)
+    expect(css).not.toMatch(/(^|\n)\[role="button"\]:hover,/)
+    expect(allCss).toContain('[role="button"]:not(.home-stat),')
+    expect(allCss).toContain('[role="button"]:not(.home-stat):hover,')
+  })
+
+  it("减少动态偏好下关闭所有过渡与位移，但保留颜色反馈", () => {
     const reduce = css.slice(
       css.indexOf("@media (prefers-reduced-motion: reduce)", css.indexOf(".home-stat:hover")),
     )
-    expect(reduce).toContain(".home-stat:hover")
-    expect(reduce).toContain(".home-stat:focus-visible")
-    expect(reduce).toContain("transform: none")
+    expect(reduce).toContain(".home-stat,")
+    expect(reduce).toContain(".home-stat::before")
+    expect(reduce).toContain(".home-stat-kicker")
+    expect(reduce).toContain(".home-stat-value")
+    expect(reduce).toContain(".home-stat-hint")
     expect(reduce).toContain("transition: none")
-    expect(reduce).toMatch(/\.home-stat::after\s*\{[^}]*display:\s*none/)
+    expect(reduce).toContain("transform: none")
+    expect(reduce).not.toContain("::after")
     expect(compact).toMatch(
       /\.home-stat:hover,\s*\.home-stat:focus-visible\s*\{[^}]*border-color:\s*var\(--accent\)/,
     )
