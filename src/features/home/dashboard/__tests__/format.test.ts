@@ -41,37 +41,58 @@ const card = (key: string, value: DashboardMetrics = metrics()) => {
 }
 
 describe("comparisonViewOf", () => {
-  it("上期为 0 / percent=null：显示「—」并注明较上期 0 次，AC 与提交只差名词", () => {
+  it("上期为 0：不计算变化率，不显示箭头/破折号，只留中性「较上期 0 次」", () => {
     const ac = comparisonViewOf(comparison(10, 0, 10, null, "UP"), "AC")
     expect(ac).toMatchObject({
-      percentText: "—",
+      hasDelta: false,
+      direction: "NONE",
+      arrow: "",
+      percentText: "",
       caption: "较上期 0 次",
       tone: "neutral",
-      arrow: "↑",
     })
     expect(ac.detail).toContain("上期 AC 0 次")
     const submit = comparisonViewOf(comparison(10, 0, 10, null, "UP"), "提交")
-    expect(submit.percentText).toBe("—")
-    expect(submit.caption).toBe("较上期 0 次")
+    expect(submit).toMatchObject({
+      hasDelta: false,
+      direction: "NONE",
+      arrow: "",
+      percentText: "",
+      caption: "较上期 0 次",
+      tone: "neutral",
+    })
     expect(submit.detail).toContain("上期提交 0 次")
-    expect(submit.tone).toBe("neutral")
+    // 0 基准上后端即使给出 0% / FLAT 也不能当成有效变化率
+    expect(comparisonViewOf(comparison(0, 0, 0, 0, "FLAT"))).toMatchObject({
+      hasDelta: false,
+      direction: "NONE",
+      arrow: "",
+      percentText: "",
+      tone: "neutral",
+    })
     expect(JSON.stringify([ac, submit])).not.toMatch(/NaN|Infinity/)
   })
 
   it("正负百分比带方向符号，零与负零不出现 -0.0%，非零用对应名词写 detail", () => {
     expect(comparisonViewOf(comparison(236, 200, 36, 18, "UP"))).toMatchObject({
+      hasDelta: true,
       arrow: "↑",
       percentText: "+18.0%",
       caption: "较上期",
       tone: "ok",
     })
     expect(comparisonViewOf(comparison(80, 90, -10, -11.1, "DOWN"))).toMatchObject({
+      hasDelta: true,
       arrow: "↓",
       percentText: "-11.1%",
       tone: "bad",
     })
-    expect(comparisonViewOf(comparison(10, 10, 0, -0.04, "FLAT")).percentText).toBe("0.0%")
+    const nearZero = comparisonViewOf(comparison(10, 10, 0, -0.04, "FLAT"))
+    expect(nearZero.percentText).toBe("0.0%")
+    expect(nearZero.hasDelta).toBe(true)
     expect(comparisonViewOf(comparison(10, 10, 0, 0, "FLAT"))).toMatchObject({
+      hasDelta: true,
+      direction: "FLAT",
       arrow: "→",
       percentText: "0.0%",
       tone: "neutral",
@@ -82,19 +103,33 @@ describe("comparisonViewOf", () => {
     expect(comparisonViewOf(comparison(273, 60, 213, 355, "UP"), "AC").detail).toBe("上期 AC 60 次")
   })
 
-  it("对比缺失、上期缺失或非有限数不抛错、不显示 NaN / Infinity", () => {
+  it("对比缺失、上期缺失或百分比非有限数：不显示假箭头/破折号，不抛错", () => {
     const missing = comparisonViewOf(null)
-    expect(missing.percentText).toBe("—")
-    expect(missing.caption).toBe("较上期")
-    expect(missing.direction).toBe("NONE")
-    expect(missing.detail).toBe("上期数据不可用")
+    expect(missing).toMatchObject({
+      hasDelta: false,
+      direction: "NONE",
+      arrow: "",
+      percentText: "",
+      caption: "上期数据不可用",
+      detail: "上期数据不可用",
+      tone: "neutral",
+    })
     const noPrevious = comparisonViewOf(comparison(10, null, null, 20, "UP"))
-    expect(noPrevious.percentText).toBe("—")
-    expect(noPrevious.tone).toBe("neutral")
+    expect(noPrevious).toMatchObject({
+      hasDelta: false,
+      direction: "NONE",
+      arrow: "",
+      percentText: "",
+      detail: "上期数据不可用",
+      tone: "neutral",
+    })
     const broken = comparisonViewOf(comparison(10, 10, 1, Number.NaN, null))
-    expect(broken.percentText).toBe("—")
+    expect(broken.hasDelta).toBe(false)
     expect(broken.direction).toBe("NONE")
-    expect(broken.percentText).not.toMatch(/NaN|Infinity/)
+    expect(broken.arrow).toBe("")
+    expect(broken.percentText).toBe("")
+    expect(broken.tone).toBe("neutral")
+    expect(JSON.stringify([missing, noPrevious, broken])).not.toMatch(/NaN|Infinity/)
   })
 })
 
@@ -233,19 +268,59 @@ describe("buildDashboardCards", () => {
       valueText: "—",
     })
     expect(cards[3].alternate?.comparison).toMatchObject({
+      hasDelta: false,
       direction: "NONE",
-      percentText: "—",
+      arrow: "",
+      percentText: "",
+      caption: "上期数据不可用",
       tone: "neutral",
       detail: "上期数据不可用",
     })
     expect(cards[4].alternate).toMatchObject({ label: "本月提交", value: null, valueText: "—" })
-    expect(cards[4].alternate?.comparison?.percentText).toBe("—")
+    expect(cards[4].alternate?.comparison).toMatchObject({
+      hasDelta: false,
+      direction: "NONE",
+      arrow: "",
+      percentText: "",
+    })
     expect(cards[5].alternate).toMatchObject({ label: "本周提交", value: 0, valueText: "0" })
     expect(cards[5].alternate?.comparison).toMatchObject({
       direction: "DOWN",
       percentText: "-100.0%",
     })
     expect(JSON.stringify(cards)).not.toMatch(/NaN|Infinity/)
+  })
+
+  it("上期为 0 的 AC / 提交对比只留计数说明，非零上期仍保留变化率", () => {
+    const cards = buildDashboardCards(
+      metrics({
+        week: comparison(5, 0, 5, null, "UP"),
+        submits: { ...metrics().submits!, week: comparison(30, 0, 30, null, "UP") },
+      }),
+    )
+    expect(cards[5].primary.comparison).toMatchObject({
+      hasDelta: false,
+      direction: "NONE",
+      arrow: "",
+      percentText: "",
+      caption: "较上期 0 次",
+      tone: "neutral",
+    })
+    expect(cards[5].alternate?.comparison).toMatchObject({
+      hasDelta: false,
+      direction: "NONE",
+      arrow: "",
+      percentText: "",
+      caption: "较上期 0 次",
+      tone: "neutral",
+    })
+    expect(cards[3].primary.comparison).toMatchObject({
+      hasDelta: true,
+      direction: "UP",
+      arrow: "↑",
+      percentText: "+355.0%",
+      tone: "ok",
+    })
   })
 
   it("主态字段缺失显示「—」，不进空态也不补 0", () => {
@@ -291,6 +366,34 @@ describe("dashboardAriaLabel", () => {
     expect(submit).toContain("本年提交 528")
     expect(submit).toContain("+461.7%")
     expect(submit).toContain("当前显示本年提交")
+  })
+
+  it("上期为 0 或缺失的可访问名称不念占位破折号或箭头", () => {
+    const zero = metrics({
+      week: comparison(5, 0, 5, null, "UP"),
+      submits: { ...metrics().submits!, week: comparison(30, 0, 30, null, "UP") },
+    })
+    const week = card("week-ac", zero)
+    const acLabel = dashboardAriaLabel(week)
+    expect(acLabel).toContain("本周 AC 5，较上期 0 次")
+    expect(acLabel).not.toContain("↑")
+    expect(acLabel).not.toContain("—")
+    const submitLabel = dashboardAriaLabel(week, true)
+    expect(submitLabel).toContain("本周提交 30，较上期 0 次")
+    expect(submitLabel).not.toContain("↑")
+    expect(submitLabel).not.toContain("—")
+
+    const noPrevious = card(
+      "year-ac",
+      metrics({
+        year: comparison(10, null, null, null, "UP"),
+        submits: { ...metrics().submits!, year: comparison(12, null, null, null, "UP") },
+      }),
+    )
+    expect(dashboardAriaLabel(noPrevious)).toContain("本年 AC 10，上期数据不可用")
+    expect(dashboardAriaLabel(noPrevious)).not.toContain("—")
+    expect(dashboardAriaLabel(noPrevious, true)).toContain("本年提交 12，上期数据不可用")
+    expect(dashboardAriaLabel(noPrevious, true)).not.toContain("—")
   })
 
   it("总题数卡与旧后端卡的可访问名称里没有提交口径", () => {
