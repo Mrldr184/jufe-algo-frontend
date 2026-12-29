@@ -10,10 +10,11 @@ import {
 } from "./home-helpers"
 
 /**
- * 首页验收几何回归：六卡栅格、真实悬停变换与减少动态偏好、年度热力图 53×7、
- * 窄屏只让热力图内部滚动、读数的视口/卡片边界，以及热力图格子的 computed style。
+ * 首页验收回归：六卡栅格、hover/键盘在 AC 与提交口径间切换且几何不抖、
+ * 减少动态偏好下仍可切换；年度热力图 53×7；窄屏只让热力图内部滚动、
+ * 读数的视口/卡片边界，以及热力图格子的 computed style。
  */
-test("宽屏六卡一排：悬停有真实位移与缩放，键盘聚焦同效，减少动态偏好只保留颜色反馈", async ({
+test("宽屏六卡一排：hover 切到提交口径且几何不抖，键盘聚焦同效，减少动态偏好仍可切换", async ({
   page,
 }) => {
   await openHome(page, 1440)
@@ -40,25 +41,67 @@ test("宽屏六卡一排：悬停有真实位移与缩放，键盘聚焦同效�
   expect(boxes[5].right).toBeLessThanOrEqual(gridBox!.x + gridBox!.width + 1)
 
   const first = cards.first()
-  const baseBorder = await first.evaluate((el) => getComputedStyle(el).borderTopColor)
-  expect(await translateYOf(first)).toBe(0)
-  await first.hover()
-  await expect.poll(() => translateYOf(first)).toBeLessThan(-1)
-  const lifted = await first.evaluate((el) => {
-    const matrix = new DOMMatrixReadOnly(getComputedStyle(el).transform)
-    return { y: matrix.m42, scale: matrix.m11, border: getComputedStyle(el).borderTopColor }
-  })
-  expect(lifted.y).toBeLessThan(-2)
-  expect(Math.abs(lifted.scale - 1)).toBeGreaterThan(0.005)
-  expect(lifted.border).not.toBe(baseBorder)
+  const value = page.getByTestId("dashboard-career-ac")
+  const geometry = () =>
+    first.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        transform: getComputedStyle(el).transform,
+      }
+    })
+  const expectNoShift = (
+    before: Awaited<ReturnType<typeof geometry>>,
+    after: Awaited<ReturnType<typeof geometry>>,
+  ): void => {
+    expect(before.transform).toBe("none")
+    expect(after.transform).toBe("none")
+    expect(Math.abs(after.left - before.left)).toBeLessThan(0.5)
+    expect(Math.abs(after.top - before.top)).toBeLessThan(0.5)
+    expect(Math.abs(after.width - before.width)).toBeLessThan(0.5)
+    expect(Math.abs(after.height - before.height)).toBeLessThan(0.5)
+  }
 
-  // 减少动态偏好：取消位移/透视，但颜色反馈仍在
+  await expect(first).toHaveAttribute("data-showing", "ac")
+  await expect(first).toHaveAttribute("aria-pressed", "false")
+  await expect(value).toHaveText("712")
+  expect(await translateYOf(first)).toBe(0)
+  const base = await geometry()
+
+  await first.hover()
+  await expect(first).toHaveAttribute("data-showing", "submits")
+  await expect(first).toHaveAttribute("aria-pressed", "true")
+  await expect(value).toHaveText("1,024")
+  await expect(first).toContainText("累计提交次数")
+  expectNoShift(base, await geometry())
+
+  // 减少动态偏好：不位移、不缩放，但悬停仍能切到提交口径
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await expect.poll(() => first.evaluate((el) => getComputedStyle(el).transform)).toBe("none")
-  expect(await first.evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe(baseBorder)
+  const reducedSeconds = await first.evaluate((el) =>
+    Math.max(
+      ...getComputedStyle(el)
+        .transitionDuration.split(",")
+        .map((part) => {
+          const value = part.trim()
+          return value.endsWith("ms") ? parseFloat(value) / 1000 : parseFloat(value)
+        }),
+    ),
+  )
+  expect(reducedSeconds).toBeLessThanOrEqual(0.001)
+  await page.mouse.move(0, 0)
+  await expect(first).toHaveAttribute("data-showing", "ac")
+  await first.hover()
+  await expect(first).toHaveAttribute("data-showing", "submits")
+  await expect(value).toHaveText("1,024")
+  expectNoShift(base, await geometry())
 
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await page.mouse.move(0, 0)
+  await expect(first).toHaveAttribute("data-showing", "ac")
+
   let keyboardFocus = false
   for (let step = 0; step < 80 && !keyboardFocus; step += 1) {
     await page.keyboard.press("Tab")
@@ -68,17 +111,12 @@ test("宽屏六卡一排：悬停有真实位移与缩放，键盘聚焦同效�
         false,
     )
   }
-  expect(keyboardFocus, "Tab 应能到达数据卡").toBe(true)
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const el = document.activeElement
-        if (!(el instanceof HTMLElement)) return 0
-        const raw = getComputedStyle(el).transform
-        return raw === "none" ? 0 : new DOMMatrixReadOnly(raw).m42
-      }),
-    )
-    .toBeLessThan(-1)
+  expect(keyboardFocus, "Tab 应能到达可切换的数据卡").toBe(true)
+  const focused = page.locator('[data-testid="home-dashboard-metrics"] [data-card]:focus')
+  await expect(focused).toHaveAttribute("data-card", "career-ac")
+  await expect(focused).toHaveAttribute("data-showing", "submits")
+  await expect(value).toHaveText("1,024")
+  expect(await focused.evaluate((el) => getComputedStyle(el).transform)).toBe("none")
 })
 
 test("桌面年度热力图：53 周 × 7 天完整显示，标签对齐，卡在视口内且不压排行榜", async ({ page }) => {
