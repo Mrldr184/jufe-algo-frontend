@@ -15,8 +15,8 @@
 /* 1. 老按钮 / 老控件兼容层（新代码不要用这些类名）                            */
 /* ========================================================================== */
 
-/* 首页热力图格子是语义 button，但视觉上不是按钮控件：:not(.hhm-cell) 让它不被下面的 !important reset 命中。 */
-/* 首页统计卡用 role=button 承载切换语义但自带卡片外观：:not(.home-stat) 避免被旧按钮 reset 覆盖圆角/内边距/过渡。 */
+/* 首页热力图格子是语义 button，但视觉上不是按钮控件：:not(.hhm-cell) 让下面的兼容层不命中它。 */
+/* 首页统计卡用 role=button 承载切换语义但自带卡片外观：:not(.home-stat) 避免被旧控件兼容层覆盖圆角/内边距/过渡。 */
 
 :root {
   --ds-font-family: var(--font);
@@ -27,8 +27,8 @@
   --ds-control-height-lg: var(--ctl-h-lg);
   --ds-control-padding-x-sm: 12px;
   --ds-control-padding-x-md: 16px;
-  --ds-control-font-size: var(--fs-xs);
-  --ds-control-font-weight: 500;
+  --ds-control-font-size: var(--fs-sm);
+  --ds-control-font-weight: var(--fw-medium);
   --ds-control-bg: var(--card);
   --ds-control-bg-muted: var(--card-2);
   --ds-control-border: var(--line);
@@ -38,46 +38,50 @@
   --ds-control-primary-text: var(--primary-ink);
   --ds-control-danger: var(--bad);
   --ds-control-danger-soft: var(--bad-soft);
-  --ds-motion-fast: 0.16s ease;
+  --ds-motion-fast: 80ms ease;
   --ds-focus-ring: var(--focus-ring);
 }
 
-button:not(.app-button):not(.t):not(.sb-toggle):not(.hamb):not(.fold-h):not(.theme-opt):not(
-    .retry-btn
-  ):not(.nav-group):not(.sb-logo):not(.acct-item):not(.hhm-cell),
-[role="button"]:not(.home-stat),
-.btn,
-.login-btn,
-.register-btn,
-.team-edit,
-.team-action,
-.team-candidate,
-.achievement-action-button,
-.achievement-drawer-close,
-.invite-action,
-.page-nav-btn,
-.filter-apply-btn,
-.filter-reset-btn,
-.filter-close-btn,
-.action-btn,
-.modal-close,
-.toolbar-btn,
-.ranking-switch button,
-.pageButtons button,
-.pageInput button,
-.dm-search button,
-.compose-footer button,
-.message-tabs button {
-  min-height: var(--ds-control-height-sm) !important;
-  padding: 4px var(--ds-control-padding-x-sm) !important;
-  border: 1px solid var(--ds-control-border) !important;
-  border-radius: var(--r-ctl) !important;
-  color: var(--ds-control-text) !important;
-  background: var(--ds-control-bg) !important;
-  font-family: var(--font) !important;
-  font-size: var(--ds-control-font-size) !important;
-  font-weight: var(--ds-control-font-weight) !important;
-  line-height: 1 !important;
+/* 老控件兼容层只作兜底：统一放进 :where() 保持零特异性，不再用 !important，
+ * 页面自有样式与 AppButton / .seg-item 等新组件始终可以覆盖。 */
+:where(
+  button:not(.app-button):not(.t):not(.seg-item):not(.sb-toggle):not(.hamb):not(.fold-h):not(
+      .theme-opt
+    ):not(.retry-btn):not(.nav-group):not(.sb-logo):not(.acct-item):not(.hhm-cell),
+  [role="button"]:not(.home-stat),
+  .btn,
+  .login-btn,
+  .register-btn,
+  .team-edit,
+  .team-action,
+  .team-candidate,
+  .achievement-action-button,
+  .achievement-drawer-close,
+  .invite-action,
+  .page-nav-btn,
+  .filter-apply-btn,
+  .filter-reset-btn,
+  .filter-close-btn,
+  .action-btn,
+  .modal-close,
+  .toolbar-btn,
+  .ranking-switch button,
+  .pageButtons button,
+  .pageInput button,
+  .dm-search button,
+  .compose-footer button,
+  .message-tabs button
+) {
+  min-height: var(--ds-control-height-sm);
+  padding: 4px var(--ds-control-padding-x-sm);
+  border: 1px solid var(--ds-control-border);
+  border-radius: var(--r-ctl);
+  color: var(--ds-control-text);
+  background: var(--ds-control-bg);
+  font-family: var(--font);
+  font-size: var(--ds-control-font-size);
+  font-weight: var(--ds-control-font-weight);
+  line-height: 1;
   letter-spacing: 0.02em;
   cursor: pointer;
   text-decoration: none;
@@ -86,111 +90,120 @@ button:not(.app-button):not(.t):not(.sb-toggle):not(.hamb):not(.fold-h):not(.the
     border-color var(--ds-motion-fast),
     color var(--ds-motion-fast),
     opacity var(--ds-motion-fast),
-    box-shadow var(--ds-motion-fast) !important;
+    box-shadow var(--ds-motion-fast);
 }
 
-button:not(.app-button):not(.t):not(.sb-toggle):not(.hamb):not(.fold-h):not(.theme-opt):not(
-    .nav-group
-  ):not(.sb-logo):not(.acct-item):not(.hhm-cell):hover:not(:disabled),
-[role="button"]:not(.home-stat):hover,
-.btn:hover,
-.btn.def:hover,
-.btn-default:hover,
-.btn-primary:hover,
-.login-btn:hover:not(:disabled),
-.register-btn:hover:not(:disabled),
-.team-edit:hover,
-.team-action:hover,
-.team-candidate:hover,
-.achievement-action-button:hover,
-.achievement-action-button.active,
-.achievement-drawer-close:hover,
-.invite-action:hover,
-.page-nav-btn:hover:not(:disabled),
-.filter-apply-btn:hover,
-.filter-reset-btn:hover,
-.filter-close-btn:hover,
-.action-btn:hover,
-.modal-close:hover,
-.toolbar-btn:hover,
-.ranking-switch button:hover,
-.pageButtons button:hover,
-.pageInput button:hover,
-.dm-search button:hover:not(:disabled),
-.compose-footer button:hover:not(:disabled),
-.message-tabs button:hover {
-  border-color: var(--accent) !important;
-  color: var(--accent) !important;
-  background: var(--card) !important;
+:where(
+  button:not(.app-button):not(.t):not(.seg-item):not(.sb-toggle):not(.hamb):not(.fold-h):not(
+      .theme-opt
+    ):not(.retry-btn):not(.nav-group):not(.sb-logo):not(.acct-item):not(.hhm-cell):hover:not(
+      :disabled
+    ),
+  [role="button"]:not(.home-stat):hover,
+  .btn:hover,
+  .btn.def:hover,
+  .btn-default:hover,
+  .btn-primary:hover,
+  .login-btn:hover:not(:disabled),
+  .register-btn:hover:not(:disabled),
+  .team-edit:hover,
+  .team-action:hover,
+  .team-candidate:hover,
+  .achievement-action-button:hover,
+  .achievement-action-button.active,
+  .achievement-drawer-close:hover,
+  .invite-action:hover,
+  .page-nav-btn:hover:not(:disabled),
+  .filter-apply-btn:hover,
+  .filter-reset-btn:hover,
+  .filter-close-btn:hover,
+  .action-btn:hover,
+  .modal-close:hover,
+  .toolbar-btn:hover,
+  .ranking-switch button:hover,
+  .pageButtons button:hover,
+  .pageInput button:hover,
+  .dm-search button:hover:not(:disabled),
+  .compose-footer button:hover:not(:disabled),
+  .message-tabs button:hover
+) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--card);
 }
 
-.btn.pri:hover,
-.btn-primary:hover,
-.ranking-switch button.active,
-.message-tabs button.active,
-.pageButtons button.active {
-  border-color: var(--primary) !important;
-  color: var(--primary-ink) !important;
-  background: var(--primary) !important;
+:where(
+  .btn.pri:hover,
+  .btn-primary:hover,
+  .ranking-switch button.active,
+  .message-tabs button.active,
+  .pageButtons button.active
+) {
+  border-color: var(--primary);
+  color: var(--primary-ink);
+  background: var(--primary);
 }
 
-.btn.dan:hover,
-.btn-danger:hover,
-.team-edit.danger:hover,
-.team-action.danger:hover {
-  border-color: var(--bad) !important;
-  color: var(--bad) !important;
-  background: var(--bad-soft) !important;
+:where(.btn.dan:hover, .btn-danger:hover, .team-edit.danger:hover, .team-action.danger:hover) {
+  border-color: var(--bad);
+  color: var(--bad);
+  background: var(--bad-soft);
 }
 
-button:disabled:not(.hhm-cell),
-.btn:disabled,
-.login-btn:disabled,
-.register-btn:disabled,
-.team-action:disabled,
-.page-nav-btn:disabled,
-.dm-search button:disabled,
-.compose-footer button:disabled {
-  cursor: not-allowed !important;
-  opacity: 0.55 !important;
+:where(
+  button:disabled:not(.hhm-cell),
+  .btn:disabled,
+  .login-btn:disabled,
+  .register-btn:disabled,
+  .team-action:disabled,
+  .page-nav-btn:disabled,
+  .dm-search button:disabled,
+  .compose-footer button:disabled
+) {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
-button:focus-visible,
-[role="button"]:focus-visible,
-.btn:focus-visible,
-.login-btn:focus-visible,
-.register-btn:focus-visible,
-.team-edit:focus-visible,
-.team-action:focus-visible,
-.achievement-action-button:focus-visible,
-.invite-action:focus-visible,
-.page-nav-btn:focus-visible,
-.action-btn:focus-visible,
-.modal-close:focus-visible {
-  outline: none !important;
-  box-shadow: var(--focus-ring) !important;
+:where(
+  button:focus-visible,
+  [role="button"]:not(.home-stat):focus-visible,
+  .btn:focus-visible,
+  .login-btn:focus-visible,
+  .register-btn:focus-visible,
+  .team-edit:focus-visible,
+  .team-action:focus-visible,
+  .achievement-action-button:focus-visible,
+  .invite-action:focus-visible,
+  .page-nav-btn:focus-visible,
+  .action-btn:focus-visible,
+  .modal-close:focus-visible
+) {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 input,
 textarea,
 select {
-  font-family: var(--font) !important;
-  border-radius: var(--r-ctl) !important;
+  font-family: var(--font);
+  border-radius: var(--r-ctl);
+  accent-color: var(--accent);
 }
-
 .ds-card {
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--card);
+  box-shadow: var(--shadow);
 }
 
 .ds-section-title {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
   color: var(--ink);
-  font-size: var(--fs-md);
-  line-height: var(--lh-md);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-xl);
   font-weight: var(--fw-medium);
 }
 
@@ -329,7 +342,7 @@ select {
 /* 表格主标识列 / 数值列：AppTable 以列配置套类，页面也可在插槽内直接使用 */
 .cell-main {
   color: var(--ink);
-  font-size: var(--fs-base);
+  font-size: var(--fs-sm);
   line-height: 22px;
   font-weight: var(--fw-body);
 }
@@ -397,8 +410,9 @@ select {
   overflow-wrap: anywhere;
 }
 .body-text {
-  font-size: var(--fs-base);
-  line-height: var(--lh-base);
+  font-size: var(--fs-sm);
+  line-height: 22px;
+  font-weight: var(--fw-body);
   color: var(--ink);
 }
 .item-title {
@@ -557,39 +571,60 @@ select {
   min-width: 0;
 }
 
-/* ---- 分段 Tab ---- */
+/* ---- 分段控件：.seg / .seg-item；.seg-tabs / .t 为兼容别名 ---- */
+.seg,
 .seg-tabs {
   display: inline-flex;
+  align-items: center;
   max-width: 100%;
   padding: 4px;
+  gap: 2px;
   background: var(--card-2);
-  border: 1px solid var(--line-soft);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  gap: 0;
   overflow-x: auto;
 }
+.seg-item,
 .seg-tabs .t {
-  height: 32px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  height: 32px;
   padding: 0 16px;
+  border: 1px solid transparent;
   border-radius: 8px;
-  font-size: var(--fs-sm);
-  color: var(--ink-2);
-  cursor: pointer;
-  border: 0;
   background: transparent;
-  white-space: nowrap;
+  color: var(--ink-2);
   font-family: var(--font);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-body);
+  line-height: var(--lh-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 80ms ease,
+    border-color 80ms ease,
+    color 80ms ease;
 }
+.seg-item:hover,
 .seg-tabs .t:hover {
   color: var(--ink);
 }
-.seg-tabs .t.on {
+.seg-item.on,
+.seg-item.is-active,
+.seg-item[aria-selected="true"],
+.seg-item[aria-pressed="true"],
+.seg-tabs .t.on,
+.seg-tabs .t[aria-selected="true"] {
   background: var(--card);
+  border-color: var(--line);
   color: var(--ink);
-  font-weight: 600;
-  box-shadow: var(--shadow);
+  font-weight: var(--fw-medium);
+}
+.seg-item:focus-visible,
+.seg-tabs .t:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* ---- 网格 ---- */
@@ -819,13 +854,33 @@ select {
 .me-tag {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: var(--fs-2xs);
-  color: var(--ink-3);
+  font-weight: var(--fw-medium);
+  line-height: 1;
+  white-space: nowrap;
+  flex: none;
+}
+/* 中性胶囊标签：后续页面可直接复用；状态 / 强调标签用 .st.* / .me-tag */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 5px;
-  padding: 0 4px;
-  line-height: var(--lh-2xs);
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+  color: var(--ink-2);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  line-height: 1;
+  white-space: nowrap;
   flex: none;
 }
 
@@ -1830,7 +1885,11 @@ select:focus {
 }
 
 @media (max-width: 640px) {
-  :root {
+  /* 三主题选择器特异性与主题块一致，否则 light 的 :root 定义会盖掉移动端留白 */
+  :root,
+  html[data-theme="light"],
+  html[data-theme="dark"],
+  html[data-theme="jufe"] {
     --pad-page: 16px;
     --pad-card-x: 12px;
   }
@@ -2008,7 +2067,6 @@ select:focus {
 .ojs,
 .oj-input,
 .inp,
-.me-tag,
 .ro,
 .plan span,
 .auth .fld,
@@ -2048,14 +2106,6 @@ select:focus {
 .num {
   font-variant-numeric: tabular-nums;
   font-weight: var(--fw-num);
-}
-
-/* 段 Tab 非选中 500、选中 600 */
-.seg-tabs .t {
-  font-weight: var(--fw-body);
-}
-.seg-tabs .t.on {
-  font-weight: var(--fw-medium);
 }
 
 /* ========================================================================== */

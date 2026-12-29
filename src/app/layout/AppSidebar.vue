@@ -17,6 +17,7 @@
         @click="emit('expand')"
       >
         <img class="brand-img" :src="logoUrl" alt="" />
+        <PanelLeft class="sb-logo-icon" :size="18" :stroke-width="1.75" aria-hidden="true" />
       </button>
       <RouterLink v-else class="sb-brand" to="/" data-testid="sidebar-brand">
         <img class="brand-img" :src="logoUrl" alt="" />
@@ -29,10 +30,11 @@
         class="sb-toggle"
         type="button"
         aria-label="折叠侧栏"
+        title="折叠侧栏"
         data-testid="sidebar-collapse"
         @click="emit('collapse')"
       >
-        «
+        <PanelLeft :size="18" :stroke-width="1.75" aria-hidden="true" />
       </button>
     </div>
 
@@ -63,6 +65,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from "vue"
 import { RouterLink } from "vue-router"
+import { PanelLeft } from "@lucide/vue"
 import type { NavBadgeKey, NavSection } from "@/app/nav"
 import AppAccountMenu from "./AppAccountMenu.vue"
 import AppSidebarNav from "./AppSidebarNav.vue"
@@ -155,6 +158,19 @@ watch(
   background: var(--card);
   object-fit: contain;
 }
+.sb-logo > .brand-img,
+.sb-logo > .sb-logo-icon {
+  grid-area: 1 / 1;
+}
+.sb-logo > .brand-img {
+  transition: opacity 80ms ease;
+}
+.sb-logo-icon {
+  color: var(--ink-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 80ms ease;
+}
 .brand-txt {
   font-size: var(--fs-md);
   line-height: var(--lh-md);
@@ -182,10 +198,20 @@ watch(
 .sb-logo:hover {
   background: var(--card-2);
 }
+.sb-logo:hover > .brand-img,
+.sb-logo:focus-visible > .brand-img {
+  opacity: 0;
+}
+.sb-logo:hover > .sb-logo-icon,
+.sb-logo:focus-visible > .sb-logo-icon {
+  opacity: 1;
+  color: var(--ink);
+}
 
 .sb-toggle {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
   flex: none;
@@ -194,9 +220,10 @@ watch(
   border-radius: var(--r-ctl);
   background: transparent;
   color: var(--ink-3);
-  font-size: 14px;
-  line-height: 1;
   cursor: pointer;
+  transition:
+    background-color 80ms ease,
+    color 80ms ease;
 }
 .sb-toggle:hover {
   background: var(--card-2);

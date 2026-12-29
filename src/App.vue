@@ -10,7 +10,12 @@
         data-testid="sidebar-hamburger"
         @click="toggleSidebar"
       >
-        ☰
+        <component
+          :is="sidebarOpen ? X : Menu"
+          :size="18"
+          :stroke-width="1.75"
+          aria-hidden="true"
+        />
       </button>
 
       <AppSidebar
@@ -78,6 +83,7 @@
 <script setup lang="ts">
 import { KeepAlive } from "vue"
 import { RouterView } from "vue-router"
+import { Menu, X } from "@lucide/vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import {
   CACHED_PAGE_COMPONENT_NAMES,
@@ -141,9 +147,10 @@ const { themeLabel, cycleTheme } = useAppTheme()
   border-radius: var(--r-ctl);
   background: var(--card);
   color: var(--ink-2);
-  font-size: 16px;
-  line-height: 1;
   cursor: pointer;
+  transition:
+    background-color 80ms ease,
+    color 80ms ease;
 }
 .hamb:hover {
   background: var(--card-2);
