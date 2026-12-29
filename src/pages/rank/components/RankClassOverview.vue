@@ -191,7 +191,7 @@ const classTypeLabel = (type: unknown): string => (type === "ELECTIVE" ? "选课
 .class-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   max-height: 520px;
   overflow-y: auto;
 }
@@ -199,44 +199,73 @@ const classTypeLabel = (type: unknown): string => (type === "ELECTIVE" ? "选课
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--sp-1);
   width: 100%;
-  padding: 8px 10px;
+  padding: 9px var(--sp-3);
   text-align: left;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
   background: var(--card);
   color: var(--ink);
   cursor: pointer;
+  transition:
+    background-color 100ms ease,
+    border-color 100ms ease;
 }
 .select-item:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--card-2);
 }
 .select-item.on {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.select-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.select-item.on:focus-visible {
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    var(--focus-ring);
 }
 .class-name {
   min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-sm);
   overflow-wrap: anywhere;
+}
+.select-item.on .meta,
+.select-item.on .badge {
+  color: var(--ink);
 }
 .meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
 }
 .kpis {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--sp-2);
   margin: 0;
 }
 .kpi {
   margin: 0;
 }
+.kpi.stat-tile {
+  padding: 10px var(--sp-3);
+  border-color: var(--line-soft);
+  border-radius: 10px;
+  background: var(--card-2);
+}
 .kpi dd {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
 }
 .note {
   margin: 12px 0 0;
@@ -263,8 +292,16 @@ const classTypeLabel = (type: unknown): string => (type === "ELECTIVE" ? "选课
   }
 }
 @media (max-width: 640px) {
+  .grid,
+  .main-col {
+    gap: var(--sp-3);
+  }
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kpi .stat-value-lg {
+    font-size: var(--fs-2xl);
+    line-height: var(--lh-2xl);
   }
 }
 </style>
