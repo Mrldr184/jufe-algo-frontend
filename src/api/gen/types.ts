@@ -883,12 +883,12 @@ export interface paths {
       cookie?: never
     }
     /**
-     * 个人统计总览
-     * @description 主页六项数据：生涯累计 AC 次数与累计通过题数（CAREER 口径，读 v_platform_totals 求和，含力扣快照），
-     *     今日 AC 次数，以及本年 / 本月 / 本周的 AC 次数与较上期变化。窗口按 Asia/Shanghai 自然周期切：
+     * 个人统计总览（AC 与提交次数）
+     * @description 主页统计总览：生涯累计 AC 次数、累计通过题数与累计提交次数（CAREER 口径，读 v_platform_totals 求和，含力扣快照），
+     *     今日 AC 次数与提交次数，以及本年 / 本月 / 本周各自的 AC 次数、提交次数与较上期变化。窗口按 Asia/Shanghai 自然周期切：
      *     今日从当日 00:00 起，本周从周一 00:00 起，本月从 1 日 00:00 起，本年从 1 月 1 日 00:00 起，右端为当前时刻；
-     *     上期分别是上一个完整自然年、上一个完整自然月、上周周一到周日。窗口 AC 次数与 /statistics 的 ac_submits 同口径，
-     *     直接数提交流水，不含力扣（availability.excluded_platforms 声明）。权限与 /statistics 相同：本人或 staff。
+     *     上期分别是上一个完整自然年、上一个完整自然月、上周周一到周日。窗口 AC 次数与提交次数分别与 /statistics 的
+     *     ac_submits、submits 同口径，直接数提交流水，不含力扣（availability.excluded_platforms 声明）。权限与 /statistics 相同：本人或 staff。
      */
     get: operations["getUserStatisticsOverview"]
     put?: never
@@ -1007,6 +1007,8 @@ export interface paths {
      * 排行榜
      * @description 读 ojdata 排行榜快照（60s TTL，《统计怎么算》）。scope=CLASS/TEAM 必须给 scope_id；scope=GLOBAL 不得给 scope_id
      *     （与 DB CHECK 同义，违反返回 400）。统一资格：ACTIVE、未删除、非 TEACHER、非测试号。
+     *     响应同时给出 my_rank：当前登录用户在这次响应所读快照中的完整榜单行，与 items 同一快照；
+     *     带 cursor 续页时仍取该 cursor 钉住的快照。my_rank 只按登录身份查询，教师、无资格或不在该范围成员集合中为 null。
      */
     get: operations["getRankings"]
     put?: never
@@ -3579,10 +3581,33 @@ export interface components {
       delta_percent: number | null
       direction: components["schemas"]["StatisticsChangeDirection"]
     }
+    /** @description 单个自然周期的提交次数与上期对比。本期从周期起点到当前，上期为上一个完整自然年/月/上周。delta = submits - previous_submits；delta_percent 保留 1 位小数，上期为 0 时为 null；direction 由 delta 符号得到。 */
+    StatisticsSubmitPeriodComparison: {
+      /** @description 本期至今提交次数。 */
+      submits: number
+      /** @description 上一完整周期提交次数。 */
+      previous_submits: number
+      /** @description submits - previous_submits。 */
+      delta: number
+      /** @description 相对上期百分比（1 位小数）；上期为 0 时为 null。 */
+      delta_percent: number | null
+      direction: components["schemas"]["StatisticsChangeDirection"]
+    }
+    /** @description 主页提交次数口径；career 含力扣快照，其余窗口只数提交记录、不含力扣；与 /statistics 的 submits 同源。 */
+    StatisticsOverviewSubmits: {
+      /** @description 生涯累计提交次数（全部结果都计；含力扣汇总快照，与 CareerTotals.Submits 一致）。 */
+      career: number
+      /** @description 今日（Asia/Shanghai 00:00 至当前）提交次数，不含力扣。 */
+      today: number
+      year: components["schemas"]["StatisticsSubmitPeriodComparison"]
+      month: components["schemas"]["StatisticsSubmitPeriodComparison"]
+      week: components["schemas"]["StatisticsSubmitPeriodComparison"]
+    }
     /**
      * @description 主页个人统计总览（GET /api/users/{id}/statistics/overview）。
-     *     生涯累计 AC 次数与累计通过题数来自 v_platform_totals 求和（含力扣快照）；
+     *     生涯累计 AC 次数、累计通过题数与累计提交次数来自 v_platform_totals 求和（含力扣快照）；
      *     今日、本年、本月、本周及其上期对比按 Asia/Shanghai 自然周期统计提交流水（不含力扣）。
+     *     顶层 year / month / week 为 AC 对比；submits 给出提交次数与三周期提交对比，与 AC 同源。
      */
     UserStatisticsOverview: {
       /** Format: uuid */
@@ -3596,6 +3621,7 @@ export interface components {
       year: components["schemas"]["StatisticsPeriodComparison"]
       month: components["schemas"]["StatisticsPeriodComparison"]
       week: components["schemas"]["StatisticsPeriodComparison"]
+      submits: components["schemas"]["StatisticsOverviewSubmits"]
       availability: components["schemas"]["StatisticsAvailability"]
     }
     /**
@@ -3760,7 +3786,7 @@ export interface components {
       /** Format: date-time */
       last_submit_at?: string | null
     }
-    /** @description 排行榜页（读快照；含生成/过期时间）。快照总数已知：prev/next 指向相邻页，last 指向真实末页（单页时为第一页 URL；无法编码末页游标时为空字符串 ""）。 */
+    /** @description 排行榜页（读快照；含生成/过期时间）。快照总数已知：prev/next 指向相邻页，last 指向真实末页（单页时为第一页 URL；无法编码末页游标时为空字符串 ""）。my_rank 为当前登录用户在同一快照中的完整榜单行（可为 null），与 self（本请求地址）无关。 */
     RankingsPage: {
       items: components["schemas"]["RankingRow"][]
       scope: components["schemas"]["RankingScope"]
@@ -3778,6 +3804,13 @@ export interface components {
        * @description 真实末页 URL（按快照总数计算；单页时为第一页 URL）；无法编码末页游标时为空字符串 ""。
        */
       last: string
+      /**
+       * @description 当前登录用户在这份响应所读快照中的完整榜单行（rank 在 RankingRow 内），与 items 同一个 snapshot；
+       *     翻页/带 cursor 时仍取该 cursor 钉住的快照，不随快照刷新跳变。教师、未激活/被删除/测试账号、
+       *     以及不在该 scope 成员集合中的用户为 null（不返回名次 0 或空对象）。永远只描述 principal 自己，
+       *     不接受客户端传入用户 id。与既有 self（本请求地址）无关。
+       */
+      my_rank: components["schemas"]["RankingRow"] | null
     }
     /** @description 单条成就。隐藏且未解锁时 description/target 为 null（《成就规则目录》 不泄露条件）。 */
     AchievementItem: {
