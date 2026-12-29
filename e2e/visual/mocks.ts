@@ -575,6 +575,20 @@ const overview = (userId: string) => ({
   },
   month: { ac_submits: 80, previous_ac_submits: 80, delta: 0, delta_percent: 0, direction: "FLAT" },
   week: { ac_submits: 12, previous_ac_submits: 0, delta: 12, delta_percent: null, direction: "UP" },
+  // 提交口径与 AC 同口径：提交次数不低于 AC 次数，三周期对比来自同一份快照。
+  submits: {
+    career: 1024,
+    today: 41,
+    year: { submits: 386, previous_submits: 300, delta: 86, delta_percent: 28.7, direction: "UP" },
+    month: {
+      submits: 120,
+      previous_submits: 120,
+      delta: 0,
+      delta_percent: 0,
+      direction: "FLAT",
+    },
+    week: { submits: 30, previous_submits: 0, delta: 30, delta_percent: null, direction: "UP" },
+  },
   availability,
 })
 
@@ -921,7 +935,7 @@ const RANK_NAMES = [
   "周子轩",
   "吴诗涵",
   "郑凯文",
-  "林晓",
+  "何思远",
 ]
 
 const RANK_CLASSES = [
@@ -955,6 +969,80 @@ const rankingRows = RANK_NAMES.map((name, index) => ({
   week_score: index % 4 === 0 ? null : 132 - index * 9,
   last_submit_at: index % 5 === 0 ? null : TS.lastSubmit,
 }))
+
+/** 默认登录学生（林晓）的完整榜单行；my_rank 只描述登录者本人，字段与 items 同形。 */
+const studentRankingRow = (
+  rank: number,
+  score: number,
+  weekScore: number | null,
+): (typeof rankingRows)[number] => ({
+  rank,
+  user_id: SESSION_USER.student.id,
+  username: SESSION_USER.student.username,
+  name: SESSION_USER.student.name,
+  role: SESSION_USER.student.role,
+  class_id: MOCK_IDS.classId,
+  class_name: RANK_CLASSES[0],
+  team_id: TEAMS_FIXTURE[0].id,
+  team_name: TEAMS_FIXTURE[0].name,
+  score,
+  week_score: weekScore,
+  last_submit_at: TS.lastSubmit,
+})
+
+/** 周榜快照：按 week_score 降序重排名，score 与周口径同值。 */
+const weeklyRankingRows = [...rankingRows]
+  .map((row) => ({ ...row, week_score: row.week_score ?? 0 }))
+  .sort((a, b) => b.week_score - a.week_score)
+  .map((row, index) => ({ ...row, rank: index + 1, score: row.week_score }))
+
+const reranked = <T extends { rank: number }>(rows: T[]): T[] =>
+  rows.map((row, index) => ({ ...row, rank: index + 1 }))
+
+const insertAt = <T>(rows: T[], index: number, row: T): T[] => [
+  ...rows.slice(0, index),
+  row,
+  ...rows.slice(index),
+]
+
+interface RankingSnapshot {
+  items: (typeof rankingRows)[number][]
+  my_rank: (typeof rankingRows)[number] | null
+}
+
+/** 按范围/周期返回与登录身份一致的 items + my_rank（同一对象，字段完整）。 */
+const rankingSnapshot = (
+  session: SessionKind,
+  scope: string,
+  period: string,
+  scopeId: string | null,
+): RankingSnapshot => {
+  const weekly = period === "WEEK"
+
+  if (scope === "CLASS" || scope === "TEAM") {
+    const ownScope =
+      scope === "CLASS" ? scopeId === MOCK_IDS.classId : scopeId === TEAMS_FIXTURE[0].id
+    const pool = weekly ? weeklyRankingRows.slice(0, 6) : rankingRows.slice(0, 6)
+    if (session === "student" && ownScope) {
+      const self = studentRankingRow(0, weekly ? 50 : 700, weekly ? 50 : 55)
+      const items = reranked([...pool, self])
+      return { items, my_rank: items[items.length - 1] }
+    }
+    return { items: reranked(pool), my_rank: null }
+  }
+
+  if (weekly) {
+    if (session !== "student") return { items: weeklyRankingRows, my_rank: null }
+    const self = studentRankingRow(0, 101, 101)
+    const items = reranked(insertAt(weeklyRankingRows, 3, self))
+    return { items, my_rank: items[3] }
+  }
+
+  const items = rankingRows
+  if (session !== "student") return { items, my_rank: null }
+  // 全站生涯榜首屏只放前 12 名：登录者不在当前页（第 65 名），my_rank 独立于 items。
+  return { items, my_rank: studentRankingRow(65, 182, 12) }
+}
 
 const CONTEST_NAMES = [
   "Codeforces Round 1001 (Div. 2) · 2026 冬季热身赛（江财专场）",
@@ -1683,6 +1771,8 @@ export interface ApiMockOptions {
   periodReport?: unknown
   /** 覆盖 /api/oj/sync-overview 响应（/me/oj 多状态矩阵按场景注入） */
   ojOverview?: unknown
+  /** 覆盖 /api/users/{id}/statistics/overview（空态 / 只有 WA 提交的场景注入） */
+  overview?: unknown
 }
 
 export async function installApiMocks(
@@ -1859,7 +1949,7 @@ export async function installApiMocks(
 
       const userOverview = matches(path, /^\/api\/users\/([^/]+)\/statistics\/overview$/)
       if (userOverview) {
-        return sendJson(200, overview(userOverview[1]))
+        return sendJson(200, options.overview ?? overview(userOverview[1]))
       }
 
       const heatmap = matches(path, /^\/api\/users\/([^/]+)\/statistics\/heatmap$/)
@@ -1915,12 +2005,14 @@ export async function installApiMocks(
       if (path === "/api/rankings") {
         const scope = url.searchParams.get("scope") ?? "GLOBAL"
         const period = url.searchParams.get("period") ?? "CAREER"
+        const snapshot = rankingSnapshot(session, scope, period, url.searchParams.get("scope_id"))
         return sendJson(200, {
-          ...pageOf(rankingRows, path, path),
+          ...pageOf(snapshot.items, path, path),
           scope,
           period,
           generated_at: TS.generatedAt,
           expires_at: TS.expiresAt,
+          my_rank: snapshot.my_rank,
         })
       }
 

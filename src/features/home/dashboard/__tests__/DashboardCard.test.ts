@@ -43,6 +43,36 @@ const comparison = (
   direction,
 })
 
+const submitComparison = (
+  submits: number | null,
+  previous: number | null,
+  delta: number | null,
+  deltaPercent: number | null,
+  direction: string | null,
+) => ({
+  submits,
+  previous_submits: previous,
+  delta,
+  delta_percent: deltaPercent,
+  direction,
+})
+
+const allZeroSubmits = () => ({
+  career: 0,
+  today: 0,
+  year: submitComparison(0, 0, 0, null, "FLAT"),
+  month: submitComparison(0, 0, 0, null, "FLAT"),
+  week: submitComparison(0, 0, 0, null, "FLAT"),
+})
+
+const defaultSubmits = () => ({
+  career: 5678,
+  today: 45,
+  year: submitComparison(528, 94, 434, 461.7, "UP"),
+  month: submitComparison(13, 81, -68, -84, "DOWN"),
+  week: submitComparison(0, 7, -7, -100, "DOWN"),
+})
+
 const overview = (overrides: Record<string, unknown> = {}) => ({
   user_id: USER_ID,
   career_ac_submits: 1234,
@@ -51,6 +81,7 @@ const overview = (overrides: Record<string, unknown> = {}) => ({
   year: comparison(236, 200, 36, 18, "UP"),
   month: comparison(80, 90, -10, -11.1, "DOWN"),
   week: comparison(5, 0, 5, null, "UP"),
+  submits: defaultSubmits(),
   availability: {
     submit_history_available: true,
     ac_detail_available: false,
@@ -138,22 +169,42 @@ describe("首页我的数据统计", () => {
     const note = wrapper.get("[data-testid='dashboard-availability-note']").text()
     expect(note).toContain("力扣")
     expect(note).toContain("不含这些平台")
+    expect(note).toContain("提交次数")
     expect(note).toContain("汇总快照")
+    expect(wrapper.get("[data-card='year-ac'] .home-stat-label").text()).toBe("本年 AC")
+    for (const card of wrapper.findAll("[data-card]")) {
+      if (card.attributes("data-card") !== "career-solved") {
+        expect(card.attributes("data-showing")).toBe("ac")
+      }
+    }
     wrapper.unmount()
   })
 
-  it("六张卡可键盘聚焦并带可访问名称", async () => {
+  it("五张可切换卡可键盘聚焦并带可访问名称；总题数卡不 tab 也不切换", async () => {
     seed()
     server.use(useOverview(() => overview()))
     const wrapper = mount(DashboardCard)
     await vi.waitFor(() => expect(wrapper.findAll("[data-card]")).toHaveLength(6))
-    for (const card of wrapper.findAll("[data-card]")) {
+    const cards = wrapper.findAll("[data-card]")
+    for (const card of cards) expect(card.attributes("aria-label")).toBeTruthy()
+    const switchable = cards.filter((card) => card.attributes("data-card") !== "career-solved")
+    expect(switchable).toHaveLength(5)
+    for (const card of switchable) {
       expect(card.attributes("tabindex")).toBe("0")
-      expect(card.attributes("aria-label")).toBeTruthy()
+      expect(card.attributes("role")).toBe("button")
+      expect(card.attributes("aria-pressed")).toBe("false")
+      expect(card.attributes("aria-label")).toContain("当前显示")
+      expect(card.attributes("aria-label")).toContain("提交")
     }
+    const solved = wrapper.get("[data-card='career-solved']")
+    expect(solved.attributes("tabindex")).toBeUndefined()
+    expect(solved.attributes("role")).toBeUndefined()
+    expect(solved.attributes("aria-pressed")).toBeUndefined()
+    expect(solved.attributes("aria-label")).not.toContain("提交")
     const yearCard = wrapper.get("[data-card='year-ac']")
     expect(yearCard.attributes("aria-label")).toContain("本年 AC")
     expect(yearCard.attributes("aria-label")).toContain("236")
+    expect(yearCard.attributes("aria-label")).toContain("本年提交 528")
     wrapper.unmount()
   })
 
@@ -168,6 +219,7 @@ describe("首页我的数据统计", () => {
           year: comparison(null, null, null, null, null),
           month: null,
           week: comparison(null, null, null, null, null),
+          submits: undefined,
         }),
       ),
     )
@@ -189,6 +241,13 @@ describe("首页我的数据统计", () => {
     }
     expect(wrapper.get("[data-testid='dashboard-year-ac-delta']").text()).toContain("—")
     expect(wrapper.text()).not.toMatch(/NaN|Infinity/)
+    // 旧后端缺 submits：不出现提交备选与提示，也不改变 tab stop
+    for (const card of wrapper.findAll("[data-card]")) {
+      expect(card.attributes("tabindex")).toBeUndefined()
+      expect(card.attributes("role")).toBeUndefined()
+      expect(card.attributes("aria-pressed")).toBeUndefined()
+      expect(card.attributes("aria-label")).not.toContain("提交")
+    }
     wrapper.unmount()
   })
 
@@ -203,6 +262,7 @@ describe("首页我的数据统计", () => {
           year: comparison(0, 0, 0, null, "FLAT"),
           month: comparison(0, 0, 0, null, "FLAT"),
           week: comparison(0, 0, 0, null, "FLAT"),
+          submits: allZeroSubmits(),
         }),
       ),
     )
@@ -220,6 +280,7 @@ describe("首页我的数据统计", () => {
           year: comparison(0, 0, 0, null, "FLAT"),
           month: comparison(0, 0, 0, null, "FLAT"),
           week: comparison(0, 0, 0, null, "FLAT"),
+          submits: allZeroSubmits(),
         }),
       ),
     )
@@ -231,6 +292,67 @@ describe("首页我的数据统计", () => {
     expect(mixed.get("[data-testid='dashboard-career-solved']").text()).toBe("—")
     expect(mixed.find("[data-testid='empty-state']").exists()).toBe(false)
     mixed.unmount()
+  })
+
+  it("只有 WA 提交（AC 全 0、提交 > 0）不是空态，可切到提交", async () => {
+    seed()
+    server.use(
+      useOverview(() =>
+        overview({
+          career_ac_submits: 0,
+          career_solved_problems: 0,
+          today_ac_submits: 0,
+          year: comparison(0, 0, 0, null, "FLAT"),
+          month: comparison(0, 0, 0, null, "FLAT"),
+          week: comparison(0, 0, 0, null, "FLAT"),
+          submits: {
+            career: 5,
+            today: 0,
+            year: submitComparison(2, 0, 2, null, "UP"),
+            month: submitComparison(2, 0, 2, null, "UP"),
+            week: submitComparison(1, 0, 1, null, "UP"),
+          },
+        }),
+      ),
+    )
+    const wrapper = mount(DashboardCard)
+    await vi.waitFor(() =>
+      expect(wrapper.find("[data-testid='home-dashboard-metrics']").exists()).toBe(true),
+    )
+    expect(wrapper.find("[data-testid='empty-state']").exists()).toBe(false)
+    expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("0")
+    await wrapper.get("[data-card='career-ac']").trigger("focus")
+    expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("5")
+    expect(wrapper.get("[data-card='career-ac']").attributes("aria-pressed")).toBe("true")
+    expect(wrapper.get("[data-testid='dashboard-year-ac-delta']").text()).toContain("—")
+    wrapper.unmount()
+  })
+
+  it("鼠标 hover 只切换当前卡，其它卡与总题数卡保持 AC", async () => {
+    seed()
+    server.use(useOverview(() => overview()))
+    const wrapper = mount(DashboardCard)
+    await vi.waitFor(() =>
+      expect(wrapper.find("[data-testid='home-dashboard-metrics']").exists()).toBe(true),
+    )
+    await wrapper.get("[data-card='month-ac']").trigger("pointerenter", { pointerType: "mouse" })
+    await vi.waitFor(() =>
+      expect(wrapper.get("[data-testid='dashboard-month-ac']").text()).toBe("13"),
+    )
+    expect(wrapper.get("[data-testid='dashboard-month-ac-delta']").text()).toContain("-84.0%")
+    expect(wrapper.get("[data-card='month-ac']").attributes("aria-pressed")).toBe("true")
+    expect(wrapper.get("[data-testid='dashboard-year-ac']").text()).toBe("236")
+    expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("1,234")
+    expect(wrapper.get("[data-testid='dashboard-today-ac']").text()).toBe("23")
+    expect(wrapper.get("[data-testid='dashboard-career-solved']").text()).toBe("987")
+    expect(wrapper.get("[data-card='year-ac']").attributes("aria-pressed")).toBe("false")
+    expect(wrapper.get("[data-card='career-solved']").attributes("aria-pressed")).toBeUndefined()
+    await wrapper.get("[data-card='month-ac']").trigger("pointerleave", { pointerType: "mouse" })
+    await vi.waitFor(() =>
+      expect(wrapper.get("[data-testid='dashboard-month-ac']").text()).toBe("80"),
+    )
+    expect(wrapper.get("[data-testid='dashboard-month-ac-delta']").text()).toContain("-11.1%")
+    wrapper.unmount()
   })
 
   it("失败给可重试错误态，重试后恢复数据", async () => {
@@ -273,6 +395,12 @@ describe("首页我的数据统计", () => {
                 career_ac_submits: 2222,
                 today_ac_submits: 99,
                 year: comparison(999, 200, 799, 399.5, "UP"),
+                submits: {
+                  ...defaultSubmits(),
+                  career: 3456,
+                  today: 77,
+                  month: submitComparison(55, 81, -26, -32.1, "DOWN"),
+                },
               })
             : overview(),
         )
@@ -284,6 +412,13 @@ describe("首页我的数据统计", () => {
     )
     expect(calls).toBe(1)
     expect(wrapper.find("[data-testid='loading-state']").exists()).toBe(false)
+
+    // 先把「本月」悬停到提交态：刷新不得把它重置回 AC
+    await wrapper.get("[data-card='month-ac']").trigger("pointerenter", { pointerType: "mouse" })
+    await vi.waitFor(() =>
+      expect(wrapper.get("[data-testid='dashboard-month-ac']").text()).toBe("13"),
+    )
+    expect(wrapper.get("[data-card='month-ac']").attributes("aria-pressed")).toBe("true")
 
     show.value = "other"
     await nextTick()
@@ -298,6 +433,8 @@ describe("首页我的数据统计", () => {
     )
     expect(wrapper.get("[data-testid='dashboard-today-ac']").text()).toBe("23")
     expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("1,234")
+    expect(wrapper.get("[data-testid='dashboard-month-ac']").text()).toBe("13")
+    expect(wrapper.get("[data-card='month-ac']").attributes("aria-pressed")).toBe("true")
 
     releaseRefresh()
     await vi.waitFor(() =>
@@ -305,6 +442,9 @@ describe("首页我的数据统计", () => {
     )
     expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("2,222")
     expect(wrapper.get("[data-testid='dashboard-year-ac']").text()).toBe("999")
+    expect(wrapper.get("[data-testid='dashboard-month-ac']").text()).toBe("55")
+    expect(wrapper.get("[data-testid='dashboard-month-ac-delta']").text()).toContain("-32.1%")
+    expect(wrapper.get("[data-card='month-ac']").attributes("aria-pressed")).toBe("true")
     expect(
       wrapper.find("[data-testid='home-dashboard-metrics']").attributes("aria-busy"),
     ).toBeUndefined()

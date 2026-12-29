@@ -30,7 +30,11 @@
 
 后台「用户与名单」（`/dashboard/users-roster`）把用户管理、导入名单、学生名单放在同一页的三个页签；名单导入按「上传即写入 + 导入日志」工作，选择名单类型 / 来源与文件后直接导入，页面展示本次计数与历史日志，不再有预览 / 确认提交两步。旧用户管理与名单管理路径跳到对应页签。
 
-排行榜页（`/rank`）分「排行榜」与「班级总览」两个页签；班级总览对登录用户公开只读，展示班级列表、班级统计与班内榜，旧 `/coach/overview` 跳到 `/rank?tab=classes`。
+首页「我的数据统计」六张卡默认显示 AC；生涯、今日、本年、本月、本周五张卡可逐卡切换到对应提交次数，本年、本月、本周同时切换上期提交对比，鼠标悬停、键盘聚焦或触屏轻点即可切换；「累计通过题」始终显示通过题数。
+
+排行榜页（`/rank`）分「排行榜」与「班级总览」两个页签；班级总览对登录用户公开只读，展示班级列表、班级统计与班内榜，旧 `/coach/overview` 跳到 `/rank?tab=classes`。排行榜的「我的排名」置顶条显示当前登录者在这份榜单中的名次、头像姓名、已解决题数与本周期成绩，翻页时保留；表格内本人所在行高亮并在姓名旁标「我」。教师、未上榜或不在所选范围的用户不显示置顶条。
+
+首页已加载过的列表在返回或后台刷新时保留当前内容与空态，上次结果为空也不会先闪加载骨架；系统开启「减少动态」后，页面转圈、骨架与进度动画、抽屉与弹层过渡改为静态或即时反馈。
 
 作业/任务详情的成员进度表支持按班级筛选、完成度排序与选中班级统计；学号只向助教、教师、管理员显示。
 
@@ -64,7 +68,7 @@
 | `src/features/`        | 16 个域：auth / home / users / team / oj / stats / rank / contest / task / culture / content / exports / admin-*（拆为 `admin-classes` / `admin-ops` / `admin-roster` / `admin-users`）；`org` 能力在 `users` / `admin-classes`（收口过渡） |
 | `src/shared/`          | `api/`（openapi-fetch client + problem/CSRF/401）、`stores/`、`ui/`（AppButton / 五态）、`utils/`                                                                                                                                           |
 | `src/api/gen/`         | openapi-typescript 生成类型（禁止手改）                                                                                                                                                                                                     |
-| `src/assets/css/`      | `theme.css`（唯一调色板）、`design-system.css`（公共类 / 断点）；`table.css` / `navagation.css` 为遗留文件，不再引入                                                                                                                        |
+| `src/assets/css/`      | `theme.css`（唯一调色板）、`design-system.css`（公共类 / 断点）、`rank-self.css`（排行榜本人置顶与高亮）、`motion-stability.css`（减少动态与加载动效兜底）；`table.css` / `navagation.css` 为遗留文件，不再引入                             |
 | `packages/userscript/` | 洛谷 / QOJ / AtCoder 油猴脚本源码、构建与模拟（独立 package；当前 0.4.5）                                                                                                                                                                   |
 | `e2e/`                 | Playwright：真栈链路 + `visual/` 视觉 / a11y                                                                                                                                                                                                |
 | `deploy/`              | 前端部署脚本                                                                                                                                                                                                                                |
@@ -106,7 +110,6 @@ npm run dev     # http://127.0.0.1:3000
 
 - **Vitest + MSW**：组件 / 纯函数 / 流程；测试文件在 `src/**/__tests__`。
 - **Playwright**：`e2e/` 跑真栈关键链路（登录 / 任务 / 团队 / 名单等；先 `npm run e2e:stack -- up`，再按脚本提示带 `E2E_*` 环境变量跑 `npx playwright test`）；`e2e/visual/` 跑三主题 × 1440 / 390 截图与 axe a11y，用 `playwright.visual.config.ts`，只 mock 页面 API、不依赖后端。真栈 e2e 归 CI nightly / 发布前。
-- **验证边界**：报告打印柱图的新布局已同步到全局 `src/assets/css/report-print.css`、`ReportSeries.vue` 与 `e2e/visual/report-pdf.spec.ts` / 夹具，但真实 Chromium / PDF 打印输出未在本机跑通，以 CI 与真机打印为准；插件的 QOJ 新旧模板与 AtCoder 历史 / 提交页解析由 `src/shared/utils/__tests__/pluginSyncOjPage.test.ts`、`pluginSyncAtCoderPage.test.ts` 的夹具单测覆盖，尚无真实登录页面 DOM 实测；会话终态自愈由 `src/__tests__/userscript/syncSessionSelfHeal.test.ts` 覆盖。
 
 ### 代码生成
 

@@ -250,4 +250,108 @@ describe("排行榜页", () => {
     await settle()
     wrapper.unmount()
   })
+
+  describe("我的排名（my_rank）", () => {
+    const selfRow = (overrides: Record<string, unknown> = {}) => ({
+      rank: 65,
+      user_id: "01930000-0000-7000-8000-000000000001",
+      username: "s20230001",
+      name: "张三",
+      role: "STUDENT",
+      class_name: "2202 班",
+      team_name: null,
+      score: 420,
+      week_score: 12,
+      last_submit_at: null,
+      ...overrides,
+    })
+
+    it("主榜：不在第一页也在表格上方显示置顶条；翻页后置顶条与本人行同时存在", async () => {
+      signIn("STUDENT")
+      const me = selfRow()
+      const other = {
+        ...selfRow({
+          rank: 1,
+          user_id: "01930000-0000-7000-8000-000000000702",
+          username: "s20230002",
+          name: "李四",
+        }),
+        week_score: null,
+      }
+      const queries: string[] = []
+      server.use(
+        http.get("/api/rankings", ({ request }) => {
+          const url = new URL(request.url)
+          queries.push(url.search)
+          if (!url.searchParams.get("cursor")) {
+            return HttpResponse.json({ ...rankingsPage(true), items: [other], my_rank: me })
+          }
+          return HttpResponse.json({ ...rankingsPage(false), items: [me], my_rank: me })
+        }),
+      )
+      const wrapper = mountPage()
+      await vi.waitFor(() => expect(wrapper.text()).toContain("第 65 名"))
+      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("我的排名")
+      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("张三")
+      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("已解决题数")
+      let rows = wrapper.findAll('[data-testid="data-row"]')
+      expect(rows).toHaveLength(1)
+      expect(rows[0]!.text()).not.toContain("我")
+
+      const buttons = wrapper.findAll("nav[aria-label='分页'] button")
+      await buttons[1]!.trigger("click")
+      await vi.waitFor(() =>
+        expect(wrapper.findAll('[data-testid="data-row"]')[0]?.text()).toContain("张三"),
+      )
+      rows = wrapper.findAll('[data-testid="data-row"]')
+      expect(rows[0]!.text()).toContain("我")
+      expect(wrapper.findAll('[data-testid="my-rank-bar"]')).toHaveLength(1)
+      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("第 65 名")
+      await vi.waitFor(() => expect(queries.filter((q) => q.includes("cursor="))).toHaveLength(1))
+      expect(queries).toHaveLength(2)
+      await settle()
+      wrapper.unmount()
+    })
+
+    it("切换周期：置顶条换成新响应里的 my_rank，不残留上一份的值", async () => {
+      signIn("STUDENT")
+      server.use(
+        http.get("/api/rankings", ({ request }) => {
+          const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
+          return HttpResponse.json({
+            ...rankingsPage(false),
+            period,
+            items: [selfRow(period === "WEEK" ? { rank: 7, score: 55, week_score: 55 } : {})],
+            my_rank: selfRow(period === "WEEK" ? { rank: 7, score: 55, week_score: 55 } : {}),
+          })
+        }),
+      )
+      const wrapper = mountPage()
+      await vi.waitFor(() => expect(wrapper.text()).toContain("第 65 名"))
+      await wrapper.find('[data-testid="rank-period"]').setValue("WEEK")
+      await vi.waitFor(() => expect(wrapper.text()).toContain("第 7 名"))
+      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).not.toContain("65")
+      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("55")
+      await settle()
+      wrapper.unmount()
+    })
+
+    it("教师 / my_rank 为 null：没有置顶条，也不会给任何行加「我」", async () => {
+      signIn("TEACHER")
+      server.use(
+        http.get("/api/rankings", () =>
+          HttpResponse.json({ ...rankingsPage(false), my_rank: null }),
+        ),
+      )
+      const wrapper = mountPage()
+      await vi.waitFor(() => expect(wrapper.text()).toContain("李四"))
+      expect(wrapper.find('[data-testid="my-rank-bar"]').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain("我的排名")
+      for (const row of wrapper.findAll('[data-testid="data-row"]')) {
+        expect(row.text()).not.toContain("我")
+      }
+      await settle()
+      wrapper.unmount()
+    })
+  })
 })

@@ -17,7 +17,7 @@
     <div v-else-if="isEmpty" class="card home-stats-state">
       <EmptyState
         title="还没有刷题数据"
-        description="绑定 OJ 账号并同步后，这里会显示你的 AC 数据"
+        description="绑定 OJ 账号并同步后，这里会显示你的 AC 与提交数据"
         icon="inbox"
       />
     </div>
@@ -28,32 +28,7 @@
         data-testid="home-dashboard-metrics"
         :aria-busy="loading ? 'true' : undefined"
       >
-        <article
-          v-for="item in cards"
-          :key="item.key"
-          class="home-stat"
-          tabindex="0"
-          :data-card="item.key"
-          :data-direction="item.comparison?.direction"
-          :aria-label="dashboardAriaLabel(item)"
-        >
-          <span class="home-stat-kicker">{{ item.kicker }}</span>
-          <span class="home-stat-label">{{ item.label }}</span>
-          <b class="home-stat-value num" :data-testid="item.testId" :data-value="item.value ?? ''">
-            {{ item.valueText }}
-          </b>
-          <div v-if="item.comparison" class="home-stat-foot" :title="item.comparison.detail">
-            <span
-              class="home-stat-delta"
-              :data-direction="item.comparison.direction"
-              :data-testid="item.testId + '-delta'"
-            >
-              <span aria-hidden="true">{{ item.comparison.arrow }}</span>
-              <span>{{ item.comparison.percentText }}</span>
-            </span>
-            <span class="home-stat-caption">{{ item.comparison.caption }}</span>
-          </div>
-        </article>
+        <DashboardStatCard v-for="item in cards" :key="item.key" :item="item" />
       </div>
       <p v-if="excludedNote" class="note" data-testid="dashboard-availability-note">
         {{ excludedNote }}
@@ -64,7 +39,8 @@
 
 <script setup lang="ts">
 /**
- * 首页「我的数据统计」：六张卡按固定顺序展示生涯 / 今日 / 本年 / 本月 / 本周 AC。
+ * 首页「我的数据统计」：六张卡按固定顺序展示生涯 / 今日 / 本年 / 本月 / 本周 AC，
+ * 其中五张可逐卡切到提交次数（状态机在 DashboardStatCard 内，总题数卡不切换）。
  * 数据全部来自 /statistics/overview；缺失显示「—」，上期为 0 的对比显示「— 较上期 0 次」。
  */
 import { computed, onMounted } from "vue"
@@ -73,7 +49,8 @@ import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
-import { availabilityNoteOf, buildDashboardCards, dashboardAriaLabel } from "./format"
+import DashboardStatCard from "./DashboardStatCard.vue"
+import { availabilityNoteOf, buildDashboardCards } from "./format"
 import { useDashboard } from "./useDashboard"
 
 const auth = useAuthStore()
