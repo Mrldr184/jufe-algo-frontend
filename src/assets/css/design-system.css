@@ -2162,6 +2162,105 @@ select:focus {
   font-size: var(--fs-2xs);
   line-height: var(--lh-2xs);
   font-weight: var(--fw-body);
+  min-height: var(--lh-2xs);
+}
+/* 首屏骨架：与数据态共用 .home-stat-grid / .home-stat 的列数、间距与盒模型，说明行也预留同高。 */
+.home-stats-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  opacity: 0;
+}
+/* 与 LoadingState 的 300ms 揭示共用同一状态，空态重试或二次加载也不会提前露出骨架。 */
+.home-stats:has(.home-stats-status.is-revealed) .home-stats-skeleton {
+  opacity: 1;
+}
+.home-stat-ghost-line {
+  display: block;
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+}
+.home-stat-ghost-kicker {
+  width: 40px;
+  height: 10px;
+}
+.home-stat-ghost-switch {
+  background: var(--card-2);
+}
+.home-stat-ghost-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.home-stat-ghost-label {
+  width: 56px;
+  max-width: 70%;
+  height: 10px;
+}
+.home-stat-ghost-value {
+  width: 72px;
+  max-width: 80%;
+  height: 26px;
+  margin-top: 10px;
+  border-radius: var(--r-ctl);
+}
+.home-stat-ghost-foot {
+  width: 90px;
+  max-width: 76%;
+  height: 10px;
+  margin-top: auto;
+}
+.home-stats-ghost-note {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.home-stat-ghost-note-line {
+  width: min(58%, 360px);
+  height: 8px;
+}
+.home-stats-status.loading-state {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--sp-2);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  min-width: 0;
+}
+.home-stats-status .card-h {
+  flex-wrap: nowrap;
+  min-height: 24px;
+  padding: 0;
+  gap: var(--sp-2);
+}
+.home-stats-status .card-h .r {
+  flex: none;
+  margin-left: 0;
+}
+/* 状态标题已说明在读取数据，只留转圈，不再重复「加载中」并确保窄屏不换行。 */
+.home-stats-status .card-h .r span:last-child {
+  display: none;
+}
+.home-stats-status .card-t {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-body);
+}
+.home-stats-status .card-b {
+  display: none;
+}
+@media (max-width: 1199px) {
+  .home-stats .note {
+    min-height: calc(var(--lh-2xs) * 2);
+  }
 }
 .home-stat-grid {
   display: grid;
@@ -2454,6 +2553,11 @@ select:focus {
     font-size: var(--fs-2xl);
     line-height: var(--lh-2xl);
   }
+  .home-stat-ghost-value {
+    width: 52px;
+    height: 22px;
+    margin-top: 8px;
+  }
 }
 @media (max-width: 380px) {
   .home-stat {
@@ -2465,4 +2569,10 @@ select:focus {
   .home-stat-switch {
     width: 68px;
   }
+}
+
+/* 会话恢复或路由内容尚未挂载时，页脚还没有最终内容高度；先隐藏，避免内容挂载后把页脚从首屏底整块推出。 */
+.main > .content:has(> .boot) + .footer,
+.main > .content:empty + .footer {
+  display: none;
 }
