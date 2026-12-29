@@ -1,11 +1,24 @@
 <template>
   <div ref="root" class="rank-table">
     <MyRankBar v-if="myRank" :my-rank="myRank" :can-locate="selfOnPage" @locate="locateSelf" />
-    <p v-if="rows.length" class="rank-sort-note">排序：{{ RANK_SCORE_TITLE }}</p>
+    <div
+      v-else-if="showInitialLoading"
+      class="rank-loading-bar"
+      data-testid="rank-bar-skeleton"
+      aria-hidden="true"
+    >
+      <span class="rank-loading-line is-lead"></span>
+      <span class="rank-loading-line is-person"></span>
+      <span class="rank-loading-line is-stats"></span>
+    </div>
+    <p v-if="rows.length || showInitialLoading" class="rank-sort-note">
+      排序：{{ RANK_SCORE_TITLE }}
+    </p>
     <AppTable
       :columns="columns"
       :rows="rows"
       :loading="loading"
+      :loading-rows="12"
       :error="errorText"
       :row-key="(row) => String(row.user_id ?? '')"
       :row-class="rowClass"
@@ -109,6 +122,7 @@ const props = withDefaults(
 defineEmits<{ retry: [] }>()
 
 const auth = useAuthStore()
+const showInitialLoading = computed(() => props.loading && props.rows.length === 0)
 
 /** 只认登录用户 id：同名不同人不能误标；旧后端缺 my_rank 时仍能标出当前页的自己 */
 const isSelf = (row: Record<string, unknown>): boolean => {
