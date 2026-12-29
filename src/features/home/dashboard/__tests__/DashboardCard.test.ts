@@ -166,6 +166,10 @@ describe("首页我的数据统计", () => {
       "本周 AC",
     ]
     for (const label of labels) expect(wrapper.text()).toContain(label)
+    // 标题右侧弱提示同时提供鼠标 / 键盘与触屏两种可发现性文案（由样式按 hover 能力切换）
+    const hint = wrapper.get("[data-testid='home-stats-hint']")
+    expect(hint.text()).toContain("悬停或聚焦卡片看提交数")
+    expect(hint.text()).toContain("点按卡片切换 AC / 提交")
     const note = wrapper.get("[data-testid='dashboard-availability-note']").text()
     expect(note).toContain("力扣")
     expect(note).toContain("不含这些平台")
@@ -201,6 +205,15 @@ describe("首页我的数据统计", () => {
     expect(solved.attributes("role")).toBeUndefined()
     expect(solved.attributes("aria-pressed")).toBeUndefined()
     expect(solved.attributes("aria-label")).not.toContain("提交")
+    expect(solved.find(".home-stat-switch").exists()).toBe(false)
+    expect(solved.text()).not.toContain("提交")
+    for (const card of switchable) {
+      const indicator = card.get(".home-stat-switch")
+      expect(indicator.text()).toContain("AC")
+      expect(indicator.text()).toContain("提交")
+      expect(indicator.get(".home-stat-switch-opt[data-on='true']").text()).toBe("AC")
+      expect(card.findAll(".home-stat-face")).toHaveLength(2)
+    }
     const yearCard = wrapper.get("[data-card='year-ac']")
     expect(yearCard.attributes("aria-label")).toContain("本年 AC")
     expect(yearCard.attributes("aria-label")).toContain("236")
@@ -241,7 +254,8 @@ describe("首页我的数据统计", () => {
     }
     expect(wrapper.get("[data-testid='dashboard-year-ac-delta']").text()).toContain("—")
     expect(wrapper.text()).not.toMatch(/NaN|Infinity/)
-    // 旧后端缺 submits：不出现提交备选与提示，也不改变 tab stop
+    // 旧后端缺 submits：不出现提交备选、双面指示器与提示，也不改变 tab stop
+    expect(wrapper.find("[data-testid='home-stats-hint']").exists()).toBe(false)
     for (const card of wrapper.findAll("[data-card]")) {
       expect(card.attributes("tabindex")).toBeUndefined()
       expect(card.attributes("role")).toBeUndefined()
@@ -269,6 +283,7 @@ describe("首页我的数据统计", () => {
     const empty = mount(DashboardCard)
     await vi.waitFor(() => expect(empty.find("[data-testid='empty-state']").exists()).toBe(true))
     expect(empty.find("[data-testid='home-dashboard-metrics']").exists()).toBe(false)
+    expect(empty.find("[data-testid='home-stats-hint']").exists()).toBe(false)
     empty.unmount()
 
     server.use(
@@ -341,6 +356,13 @@ describe("首页我的数据统计", () => {
     )
     expect(wrapper.get("[data-testid='dashboard-month-ac-delta']").text()).toContain("-84.0%")
     expect(wrapper.get("[data-card='month-ac']").attributes("aria-pressed")).toBe("true")
+    expect(wrapper.get("[data-card='month-ac'] .home-stat-switch-opt[data-on='true']").text()).toBe(
+      "提交",
+    )
+    expect(wrapper.get("[data-card='year-ac'] .home-stat-switch-opt[data-on='true']").text()).toBe(
+      "AC",
+    )
+    expect(wrapper.findAll("[data-testid='dashboard-month-ac']")).toHaveLength(1)
     expect(wrapper.get("[data-testid='dashboard-year-ac']").text()).toBe("236")
     expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("1,234")
     expect(wrapper.get("[data-testid='dashboard-today-ac']").text()).toBe("23")

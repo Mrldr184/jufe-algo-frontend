@@ -2124,22 +2124,55 @@ select:focus {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px 12px;
+  min-width: 0;
 }
 .home-stats-title {
   margin: 0;
   font-size: var(--fs-xl);
   line-height: var(--lh-xl);
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-medium);
   color: var(--ink);
+}
+.home-stats-hint {
+  margin: 0 0 0 auto;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-body);
+  text-align: right;
+}
+.home-stats-hint-touch {
+  display: none;
+}
+@media (hover: none) {
+  .home-stats-hint-hover {
+    display: none;
+  }
+  .home-stats-hint-touch {
+    display: inline;
+  }
 }
 .home-stats-state {
   padding: var(--pad-card-y) var(--pad-card-x);
 }
+.home-stats .note {
+  margin: 0;
+  padding: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-2xs);
+  font-weight: var(--fw-body);
+}
 .home-stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--gap);
   min-width: 0;
+}
+@media (min-width: 860px) {
+  .home-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 @media (min-width: 1200px) {
   .home-stat-grid {
@@ -2147,133 +2180,163 @@ select:focus {
   }
 }
 .home-stat {
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   min-width: 0;
-  padding: 14px 16px 12px;
+  min-height: 144px;
+  padding: var(--sp-4);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--card);
   box-shadow: var(--shadow);
   overflow: hidden;
   cursor: default;
-  transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease;
+  transition: border-color 120ms ease-out;
 }
-/* 有提交备选的卡可点可聚焦；总题数卡保持普通展示卡 */
+/* 有提交备选的卡可点可聚焦；总题数卡与旧后端只有 AC 的卡保持普通展示卡 */
 .home-stat[data-showing] {
   cursor: pointer;
 }
-.home-stat > * {
-  position: relative;
-  z-index: 1;
-}
-.home-stat::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 4px;
-  z-index: 2;
-  background: linear-gradient(
-    90deg,
-    var(--accent),
-    color-mix(in srgb, var(--accent) 30%, transparent)
-  );
-  opacity: 0;
-  transition: opacity 0.16s ease;
-  pointer-events: none;
-}
-.home-stat:hover,
-.home-stat:focus-visible {
-  z-index: 3;
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 7%, var(--card));
-}
-.home-stat:hover::before,
-.home-stat:focus-visible::before {
-  opacity: 1;
+.home-stat[data-showing]:hover,
+.home-stat[data-showing]:focus-visible {
+  border-color: var(--accent-line);
 }
 .home-stat:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
-.home-stat-kicker {
-  display: inline-flex;
+.home-stat-head,
+.home-stat-face {
+  pointer-events: none;
+}
+.home-stat-head {
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: 24px;
+  margin-bottom: var(--sp-2);
+}
+.home-stat-kicker {
+  min-width: 0;
+  color: var(--ink-3);
   font-size: var(--fs-xs);
   line-height: var(--lh-xs);
   font-weight: var(--fw-medium);
-  color: var(--ink-2);
-  transition: color 0.16s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.home-stat-kicker::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
+.home-stat-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
   flex: none;
-}
-/* 常驻的弱提示：触屏也能发现有提交口径，不只在 hover 时出现 */
-.home-stat-hint {
-  margin-left: auto;
-  padding: 0 4px;
-  border: 1px solid var(--line);
+  width: 76px;
+  height: 24px;
+  padding: 2px;
   border-radius: var(--r-pill);
   background: var(--card-2);
-  color: var(--ink-2);
+}
+.home-stat-switch-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+.home-stat[data-showing="submits"] .home-stat-switch-thumb {
+  transform: translateX(100%);
+}
+.home-stat-switch-opt {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  color: var(--ink-3);
   font-size: var(--fs-2xs);
-  line-height: var(--lh-2xs);
-  font-weight: var(--fw-body);
+  line-height: 1;
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  transition: color 120ms ease-out;
+}
+.home-stat-switch-opt[data-on="true"] {
+  color: var(--ink);
+}
+.home-stat-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+}
+.home-stat-face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 120ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 120ms;
+}
+.home-stat-face[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 120ms cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear 0s;
+}
+/* 对比脚注的 title 提示要能悬停触发，其余子元素不参与命中避免进出子节点闪动 */
+.home-stat-face[data-active="true"] .home-stat-foot {
+  pointer-events: auto;
 }
 .home-stat-label {
+  color: var(--ink-2);
   font-size: var(--fs-sm);
   line-height: var(--lh-sm);
-  min-height: var(--lh-sm);
-  color: var(--ink);
   font-weight: var(--fw-medium);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .home-stat-value {
+  margin-top: 2px;
+  color: var(--ink);
   font-size: var(--fs-3xl);
   line-height: var(--lh-3xl);
   font-weight: var(--fw-bold);
-  color: var(--ink);
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
-  transition: color 0.16s ease;
-}
-.home-stat:hover .home-stat-kicker,
-.home-stat:focus-visible .home-stat-kicker,
-.home-stat:hover .home-stat-value,
-.home-stat:focus-visible .home-stat-value {
-  color: var(--accent);
 }
 .home-stat-foot {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 4px 8px;
-  min-height: 20px;
+  gap: 0 var(--sp-1);
+  height: 20px;
+  margin-top: auto;
+  color: var(--ink-3);
   font-size: var(--fs-xs);
   line-height: var(--lh-xs);
-  color: var(--ink-2);
+  font-weight: var(--fw-medium);
   white-space: nowrap;
   overflow: hidden;
 }
 .home-stat-delta {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-weight: var(--fw-medium);
+  gap: var(--sp-1);
   color: var(--ink-2);
+  font-weight: var(--fw-medium);
   font-variant-numeric: tabular-nums;
 }
 .home-stat-delta[data-direction="UP"] {
@@ -2287,78 +2350,119 @@ select:focus {
   color: var(--ink-2);
 }
 .home-stat-caption {
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
 
 /* ---- 首页排行榜简易窗口 ---- */
-.home-rank-card {
-  position: relative;
-  overflow: hidden;
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
-}
-.home-rank-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: linear-gradient(
-    90deg,
-    var(--accent),
-    color-mix(in srgb, var(--accent) 25%, transparent)
-  );
-  pointer-events: none;
+.home-rank-card .card-s {
+  color: var(--ink-3);
 }
 .home-rank-row {
-  height: 36px;
-  padding: 0 4px;
-  border-radius: 6px;
+  gap: var(--sp-2);
+  height: 40px;
+  margin: 0 calc(var(--sp-2) * -1);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-ctl);
+  color: var(--ink);
+  transition: background-color 80ms ease;
 }
 .home-rank-row:hover,
 .home-rank-row:focus-visible {
   background: var(--card-2);
+  color: var(--ink);
   outline: none;
 }
 .home-rank-row:focus-visible {
   box-shadow: var(--focus-ring);
 }
-.home-rank-row .rank-name {
+.home-rank-row .rank-no {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--r-pill);
+  color: var(--ink-3);
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  font-weight: var(--fw-medium);
+}
+.home-rank-row[data-medal="1"] .rank-no,
+.home-rank-row[data-medal="2"] .rank-no,
+.home-rank-row[data-medal="3"] .rank-no {
+  font-weight: var(--fw-bold);
+}
+.home-rank-row[data-medal="1"] .rank-no {
+  color: var(--medal-1);
+  background: color-mix(in srgb, var(--medal-1) 16%, transparent);
+}
+.home-rank-row[data-medal="2"] .rank-no {
+  color: var(--medal-2);
+  background: color-mix(in srgb, var(--medal-2) 16%, transparent);
+}
+.home-rank-row[data-medal="3"] .rank-no {
+  color: var(--medal-3);
+  background: color-mix(in srgb, var(--medal-3) 16%, transparent);
+}
+.home-rank-who {
+  display: flex;
+  align-items: center;
   flex: 1;
+  gap: var(--sp-2);
   min-width: 0;
+}
+.home-rank-row .rank-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: var(--fw-medium);
+}
+.home-rank-row .rank-ac {
+  flex: none;
+  margin-left: auto;
+  min-width: 44px;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-sm);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
 .home-rank-foot {
   display: flex;
   justify-content: flex-end;
-  padding-top: 8px;
+  padding-top: var(--sp-2);
 }
 
 @media (max-width: 640px) {
   .home-stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: var(--sp-3);
   }
   .home-stat {
-    padding: 12px;
+    min-height: 128px;
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .home-stat-head {
+    margin-bottom: var(--sp-1);
   }
   .home-stat-value {
     font-size: var(--fs-2xl);
     line-height: var(--lh-2xl);
   }
 }
-@media (max-width: 480px) {
-  .home-stat-grid {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 380px) {
+  .home-stat {
+    padding: var(--sp-3);
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-stat,
-  .home-stat::before,
-  .home-stat-kicker,
-  .home-stat-value,
-  .home-stat-hint {
-    transition: none;
+  .home-stat-head {
+    gap: var(--sp-1);
   }
-  .home-stat:hover,
-  .home-stat:focus-visible {
-    transform: none;
+  .home-stat-switch {
+    width: 68px;
   }
 }

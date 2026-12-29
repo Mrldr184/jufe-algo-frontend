@@ -7,6 +7,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
+import MeBadge from "@/shared/ui/MeBadge.vue"
 import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import HomeRankingCard from "../HomeRankingCard.vue"
 
@@ -102,6 +103,13 @@ describe("首页全站排行榜窗口", () => {
     expect(rows[1].text()).toContain("张三")
     expect(rows[1].text()).toContain("987")
     expect(rows[1].text()).toContain("我")
+    // 本人徽标走共享 MeBadge（me-tag 胶囊），只出现在本人行
+    expect(wrapper.findAllComponents(MeBadge)).toHaveLength(1)
+    expect(rows[1].find(".me-tag").text()).toBe("我")
+    expect(rows[0].find(".me-tag").exists()).toBe(false)
+    // 首页排行窗口不渲染排行榜页的「我的排名」置顶条
+    expect(wrapper.find("[data-testid='my-rank-bar']").exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("我的排名")
     // 隐私字段不渲染
     expect(wrapper.text()).not.toContain("2202500001")
     expect(wrapper.text()).not.toContain("secret@example.com")

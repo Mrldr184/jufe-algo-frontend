@@ -32,21 +32,24 @@
           :key="row.key"
           class="rank-row home-rank-row row-link"
           :class="{ top: row.top }"
+          :data-medal="row.medal ?? undefined"
           :to="row.href"
           data-testid="home-ranking-row"
         >
           <span class="rank-no num">{{ row.rankText }}</span>
           <UserAvatar :name="row.name" size="sm" />
-          <span class="rank-name" :title="row.name">{{ row.name }}</span>
-          <span v-if="row.isMe" class="me-tag">我</span>
+          <span class="home-rank-who">
+            <span class="rank-name" :title="row.name">{{ row.name }}</span>
+            <MeBadge v-if="row.isMe" />
+          </span>
           <span class="rank-ac num" data-testid="home-ranking-score">{{ row.scoreText }}</span>
         </RouterLink>
       </div>
-    </div>
-    <div v-if="!errorText && rows.length > 0" class="card-foot home-rank-foot">
-      <RouterLink class="link" to="/rank" data-testid="home-ranking-all">
-        查看完整排行榜 →
-      </RouterLink>
+      <div v-if="!errorText && rows.length > 0" class="home-rank-foot">
+        <RouterLink class="link" to="/rank" data-testid="home-ranking-all">
+          查看完整排行榜 →
+        </RouterLink>
+      </div>
     </div>
   </section>
 </template>
@@ -61,6 +64,7 @@ import { RouterLink } from "vue-router"
 import { useAuthStore } from "@/shared/stores/auth"
 import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import { nullableCountText } from "@/shared/utils/nullable"
+import MeBadge from "@/shared/ui/MeBadge.vue"
 import UserAvatar from "@/shared/ui/UserAvatar.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
@@ -75,6 +79,7 @@ interface RankingViewRow {
   href: string
   scoreText: string
   top: boolean
+  medal: number | null
   isMe: boolean
 }
 
@@ -82,15 +87,19 @@ const auth = useAuthStore()
 const { rows, loading, errorText, hasSettled, showInitialLoading, isEmpty, load } = useHomeRanking()
 
 const viewRows = computed<RankingViewRow[]>(() =>
-  rows.value.map((row, index) => ({
-    key: row.userId || "rank-" + String(row.rank ?? index),
-    rankText: nullableCountText(row.rank),
-    name: row.name,
-    href: row.userId ? "/users/" + encodeURIComponent(row.userId) : "/rank",
-    scoreText: nullableCountText(row.score),
-    top: row.rank !== null && row.rank >= 1 && row.rank <= 3,
-    isMe: Boolean(auth.user?.id) && row.userId === auth.user?.id,
-  })),
+  rows.value.map((row, index) => {
+    const medal = row.rank !== null && row.rank >= 1 && row.rank <= 3 ? row.rank : null
+    return {
+      key: row.userId || "rank-" + String(row.rank ?? index),
+      rankText: nullableCountText(row.rank),
+      name: row.name,
+      href: row.userId ? "/users/" + encodeURIComponent(row.userId) : "/rank",
+      scoreText: nullableCountText(row.score),
+      top: medal !== null,
+      medal,
+      isMe: Boolean(auth.user?.id) && row.userId === auth.user?.id,
+    }
+  }),
 )
 
 onMounted(() => {

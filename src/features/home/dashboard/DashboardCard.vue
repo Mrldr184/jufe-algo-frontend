@@ -4,6 +4,10 @@
       <h2 id="home-stats-title" class="home-stats-title" data-testid="home-stats-title">
         我的数据统计
       </h2>
+      <p v-if="hasSwitchable" class="home-stats-hint" data-testid="home-stats-hint">
+        <span class="home-stats-hint-hover">悬停或聚焦卡片看提交数</span>
+        <span class="home-stats-hint-touch">点按卡片切换 AC / 提交</span>
+      </p>
     </div>
 
     <div v-if="errorText" class="card home-stats-state">
@@ -57,6 +61,10 @@ const auth = useAuthStore()
 const { metrics, loading, errorText, isEmpty, load } = useDashboard(() => auth.user?.id ?? null)
 
 const cards = computed(() => (metrics.value ? buildDashboardCards(metrics.value) : []))
+const showingCards = computed(() => Boolean(metrics.value) && !errorText.value && !isEmpty.value)
+const hasSwitchable = computed(
+  () => showingCards.value && cards.value.some((card) => card.alternate !== null),
+)
 const excludedNote = computed(() => (metrics.value ? availabilityNoteOf(metrics.value) : ""))
 
 onMounted(() => {
