@@ -2,7 +2,7 @@
   <div class="card no-permission" data-testid="no-permission">
     <div class="empty">
       <div class="ic">
-        <font-awesome-icon icon="fa-solid fa-lock" aria-hidden="true" />
+        <Lock :size="20" :stroke-width="1.75" aria-hidden="true" />
       </div>
       <h3>{{ title }}</h3>
       <p>{{ description }}</p>
@@ -14,6 +14,8 @@
 </template>
 
 <script setup lang="ts">
+import { Lock } from "@lucide/vue"
+
 withDefaults(
   defineProps<{
     title?: string

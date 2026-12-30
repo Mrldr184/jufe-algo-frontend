@@ -1,10 +1,10 @@
 <template>
-  <div class="card">
-    <div class="card-b toolbar">
-      <div class="seg-tabs" role="tablist" aria-label="排行榜视图">
+  <div class="card rank-toolbar">
+    <div class="rank-toolbar-row">
+      <div class="seg rank-toolbar-tabs" role="tablist" aria-label="排行榜视图">
         <button
           type="button"
-          class="t"
+          class="seg-item"
           :class="{ on: tab === 'ranking' }"
           role="tab"
           :aria-selected="tab === 'ranking'"
@@ -15,7 +15,7 @@
         </button>
         <button
           type="button"
-          class="t"
+          class="seg-item"
           :class="{ on: tab === 'classes' }"
           role="tab"
           :aria-selected="tab === 'classes'"
@@ -26,11 +26,12 @@
         </button>
       </div>
 
-      <template v-if="tab === 'ranking'">
-        <label class="field">
-          <span class="stat-label">范围</span>
+      <div v-if="tab === 'ranking'" class="rank-toolbar-filters">
+        <label class="rank-field">
+          <span class="rank-field-label">范围</span>
           <select
             :value="scope"
+            aria-label="范围"
             data-testid="rank-scope"
             @change="emit('scope', ($event.target as HTMLSelectElement).value)"
           >
@@ -40,10 +41,11 @@
           </select>
         </label>
 
-        <label class="field">
-          <span class="stat-label">周期</span>
+        <label class="rank-field">
+          <span class="rank-field-label">周期</span>
           <select
             :value="period"
+            aria-label="周期"
             data-testid="rank-period"
             @change="emit('period', ($event.target as HTMLSelectElement).value)"
           >
@@ -51,7 +53,7 @@
             <option value="WEEK">本周</option>
           </select>
         </label>
-      </template>
+      </div>
     </div>
   </div>
 </template>
@@ -72,12 +74,3 @@ const emit = defineEmits<{
   period: [value: string]
 }>()
 </script>
-
-<style scoped>
-.toolbar {
-  align-items: center;
-}
-.toolbar .field {
-  min-width: 160px;
-}
-</style>

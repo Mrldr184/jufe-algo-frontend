@@ -1,7 +1,7 @@
 <template>
   <div class="err" data-testid="error-state">
     <span class="ic">
-      <font-awesome-icon icon="fa-solid fa-circle-exclamation" aria-hidden="true" />
+      <CircleAlert :size="18" :stroke-width="1.75" aria-hidden="true" />
     </span>
     <span class="msg">
       <b>{{ title }}</b>
@@ -14,6 +14,7 @@
 </template>
 
 <script setup lang="ts">
+import { CircleAlert } from "@lucide/vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 
 withDefaults(

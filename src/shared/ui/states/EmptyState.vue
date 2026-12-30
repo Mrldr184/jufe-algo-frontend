@@ -1,7 +1,12 @@
 <template>
   <div class="empty" :class="{ compact }" data-testid="empty-state">
     <div class="ic">
-      <font-awesome-icon :icon="iconName" aria-hidden="true" />
+      <component
+        :is="iconComponent"
+        :size="compact ? 16 : 20"
+        :stroke-width="1.75"
+        aria-hidden="true"
+      />
     </div>
     <h3>{{ title }}</h3>
     <p v-if="description" :data-testid="descriptionTestId || undefined">{{ description }}</p>
@@ -13,6 +18,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue"
+import { Inbox, Lock, Search, Trophy } from "@lucide/vue"
 
 const props = withDefaults(
   defineProps<{
@@ -33,13 +39,13 @@ const props = withDefaults(
 )
 
 const ICON_MAP = {
-  inbox: "fa-solid fa-inbox",
-  trophy: "fa-solid fa-trophy",
-  lock: "fa-solid fa-lock",
-  search: "fa-solid fa-magnifying-glass",
+  inbox: Inbox,
+  trophy: Trophy,
+  lock: Lock,
+  search: Search,
 } as const
 
-const iconName = computed(() => ICON_MAP[props.icon])
+const iconComponent = computed(() => ICON_MAP[props.icon])
 </script>
 
 <style scoped>
@@ -53,10 +59,6 @@ const iconName = computed(() => ICON_MAP[props.icon])
   height: 24px;
   border-radius: 8px;
   margin-bottom: 8px;
-}
-
-.empty.compact .ic :deep(.fa-solid) {
-  font-size: var(--fs-2xs);
 }
 
 .empty.compact h3 {

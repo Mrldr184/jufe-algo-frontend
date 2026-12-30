@@ -23,8 +23,9 @@
 html[data-theme="light"] {
   color-scheme: light;
 
-  /* 字体：系统无衬线（中文正常）；数字 / 题号用 --mono + tabular-nums */
+  /* 字体：西文与数字用自托管 Inter Variable，中文回落命名系统无衬线；题号 / handle 用 --mono */
   --font:
+    "Inter Variable", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Noto Sans SC",
     ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
     "Noto Color Emoji";
   --mono:
@@ -122,6 +123,14 @@ html[data-theme="light"] {
   --primary: oklch(20.5% 0 0);
   --primary-ink: oklch(98.5% 0 0);
 
+  /* 补充语义 token：奖牌仅用于前三名圆章；条形只作数值的视觉辅助 */
+  --medal-1: #9a6b00;
+  --medal-2: #5f6b7a;
+  --medal-3: #8a5a2b;
+  --accent-line: color-mix(in srgb, var(--accent) 40%, var(--line));
+  --bar-track: var(--card-3);
+  --bar-fill: var(--ink-3);
+
   /* 语义色 */
   --ok: oklch(45% 0.14 152);
   --ok-soft: oklch(45% 0.14 152 / 0.1);
@@ -157,7 +166,7 @@ html[data-theme="dark"] {
   --bg-2: oklch(22% 0 0);
   --card: oklch(24% 0 0);
   --card-2: oklch(30% 0 0);
-  --card-3: oklch(30% 0 0);
+  --card-3: oklch(34% 0 0);
 
   --line: oklch(100% 0 0 / 0.12);
   --line-soft: oklch(100% 0 0 / 0.08);
@@ -171,6 +180,13 @@ html[data-theme="dark"] {
   --accent-soft: oklch(72% 0.16 264.376 / 0.16);
   --primary: oklch(92.2% 0 0);
   --primary-ink: oklch(22% 0 0);
+
+  --medal-1: #f2c14e;
+  --medal-2: #b8c0cc;
+  --medal-3: #d08c54;
+  --accent-line: color-mix(in srgb, var(--accent) 40%, var(--line));
+  --bar-track: var(--card-3);
+  --bar-fill: var(--ink-3);
 
   --ok: oklch(72% 0.17 152);
   --ok-soft: oklch(72% 0.17 152 / 0.14);
@@ -204,6 +220,13 @@ html[data-theme="jufe"] {
   --accent-soft: rgba(200, 16, 46, 0.09);
   --primary: #c8102e;
   --primary-ink: #fff8f6;
+
+  --medal-1: #8f6200;
+  --medal-2: #5e646e;
+  --medal-3: #8a5328;
+  --accent-line: color-mix(in srgb, var(--accent) 40%, var(--line));
+  --bar-track: var(--card-3);
+  --bar-fill: var(--ink-3);
 
   /* W6-05：语义色同时是 .st/.badge 的文字色，浅色底（ok-soft/bad-soft/warn 14%）上也要 AA */
   --ok: #176b42;
@@ -270,20 +293,40 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: var(--font);
-  font-size: var(--fs-base);
+  font-size: var(--fs-sm);
   font-weight: var(--fw-body);
-  line-height: var(--lh-base);
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* 页面标题与小节标题拉开字号、字重；具体组件类可继续覆盖 */
+h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-2xl);
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-xl);
+}
+
 #app {
   min-height: 100vh;
 }
 
-a {
+/* 零特异性：组件类（.btn / .tag 等）可覆盖链接色，裸链接仍使用强调色 */
+:where(a) {
   color: var(--accent);
   text-decoration: none;
 }

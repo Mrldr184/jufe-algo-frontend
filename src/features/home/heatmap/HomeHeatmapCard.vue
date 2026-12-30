@@ -11,35 +11,38 @@
         <template v-if="acUnavailable"> · 每日 AC 明细不可用（力扣采样）</template>
       </div>
       <div class="r hhm-controls">
-        <div class="hhm-switch" role="group" aria-label="年份">
-          <AppButton
+        <div class="seg hhm-switch" role="group" aria-label="年份">
+          <button
             v-for="option in years"
             :key="option"
-            size="sm"
-            :variant="year === option ? 'primary' : 'default'"
+            type="button"
+            class="seg-item"
             :aria-pressed="year === option"
             :data-testid="'heatmap-year-' + option"
             @click="setYear(option)"
-            >{{ option }} 年</AppButton
           >
+            {{ option }} 年
+          </button>
         </div>
-        <div class="hhm-switch" role="group" aria-label="统计口径">
-          <AppButton
-            size="sm"
-            :variant="mode === 'SUBMIT' ? 'primary' : 'default'"
+        <div class="seg hhm-switch" role="group" aria-label="统计口径">
+          <button
+            type="button"
+            class="seg-item"
             :aria-pressed="mode === 'SUBMIT'"
             data-testid="heatmap-mode-submit"
             @click="setMode('SUBMIT')"
-            >提交</AppButton
           >
-          <AppButton
-            size="sm"
-            :variant="mode === 'AC' ? 'primary' : 'default'"
+            提交
+          </button>
+          <button
+            type="button"
+            class="seg-item"
             :aria-pressed="mode === 'AC'"
             data-testid="heatmap-mode-ac"
             @click="setMode('AC')"
-            >AC</AppButton
           >
+            AC
+          </button>
         </div>
       </div>
     </div>
@@ -81,7 +84,6 @@
  * 独立实现可让训练页继续沿用 v3.12 的共享热力图基线。
  */
 import { computed, onMounted } from "vue"
-import AppButton from "@/shared/ui/AppButton.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"

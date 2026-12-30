@@ -517,4 +517,88 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     expect(wrapper.text()).not.toContain("共 1 个在用班级")
     wrapper.unmount()
   })
+
+  it("班内榜各用自己班级的 my_rank：切班同步更新、null 时条消失，刷新后同当前班", async () => {
+    const CLASS_C = { ...CLASS_B, id: "cls-c", name: "算法选班 2403 班" }
+    const selfId = "01930000-0000-7000-8000-000000000001"
+    const classRow = (userId: string, name: string, overrides: Record<string, unknown> = {}) => ({
+      rank: 1,
+      user_id: userId,
+      username: "s20230001",
+      name,
+      role: "STUDENT",
+      class_name: "",
+      team_name: null,
+      score: 300,
+      week_score: 3,
+      last_submit_at: null,
+      ...overrides,
+    })
+    const otherA = classRow("01930000-0000-7000-8000-0000000000b1", "一班同学")
+    const otherB = classRow("01930000-0000-7000-8000-0000000000b2", "二班同学")
+    const otherC = classRow("01930000-0000-7000-8000-0000000000b3", "三班同学")
+    let selfA = classRow(selfId, "张三", { rank: 9, score: 111 })
+    const selfC = classRow(selfId, "张三", { rank: 44, score: 222 })
+    const globalSelf = classRow(selfId, "全站甲", { rank: 1, score: 999 })
+
+    installBase(log, {
+      classes: () => HttpResponse.json(classesPageOf([CLASS_A, CLASS_B, CLASS_C])),
+    })
+    server.use(
+      http.get("/api/rankings", ({ request }) => {
+        const params = new URL(request.url).searchParams
+        if (params.get("scope") !== "CLASS") {
+          return HttpResponse.json({ ...rankingsPage(false), my_rank: globalSelf })
+        }
+        const scopeId = params.get("scope_id")
+        if (scopeId === CLASS_A.id) {
+          return HttpResponse.json({
+            ...rankingsPage(false),
+            items: [otherA, selfA],
+            my_rank: selfA,
+          })
+        }
+        if (scopeId === CLASS_B.id) {
+          return HttpResponse.json({ ...rankingsPage(false), items: [otherB], my_rank: null })
+        }
+        return HttpResponse.json({ ...rankingsPage(false), items: [otherC, selfC], my_rank: selfC })
+      }),
+    )
+    routerMock.route!.query = { tab: "classes", class: CLASS_A.id }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain("一班同学"))
+    const rankingCard = () => wrapper.get('[data-testid="coach-class-ranking"]')
+    const bar = () => rankingCard().find('[data-testid="my-rank-bar"]')
+    await vi.waitFor(() => expect(bar().exists()).toBe(true))
+    expect(bar().text()).toContain("第 9 名")
+    expect(bar().text()).toContain("111")
+    expect(rankingCard().text()).not.toContain("全站甲")
+    let rows = rankingCard().findAll('[data-testid="data-row"]')
+    expect(rows).toHaveLength(2)
+    expect(rows.find((row) => row.text().includes("张三"))?.text()).toContain("我")
+    expect(rows.find((row) => row.text().includes("一班同学"))?.text()).not.toContain("我")
+
+    await clickClass(wrapper, CLASS_B.id)
+    await vi.waitFor(() => expect(rankingCard().text()).toContain("二班同学"))
+    await vi.waitFor(() => expect(bar().exists()).toBe(false))
+    rows = rankingCard().findAll('[data-testid="data-row"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.text()).not.toContain("我")
+
+    await clickClass(wrapper, CLASS_C.id)
+    await vi.waitFor(() => expect(rankingCard().text()).toContain("三班同学"))
+    await vi.waitFor(() => expect(bar().text()).toContain("第 44 名"))
+    expect(bar().text()).toContain("222")
+    rows = rankingCard().findAll('[data-testid="data-row"]')
+    expect(rows.find((row) => row.text().includes("张三"))?.text()).toContain("我")
+
+    await clickClass(wrapper, CLASS_A.id)
+    await vi.waitFor(() => expect(bar().text()).toContain("第 9 名"))
+    selfA = classRow(selfId, "张三", { rank: 12, score: 333 })
+    await wrapper.get('[data-testid="rank-refresh"]').trigger("click")
+    await vi.waitFor(() => expect(bar().text()).toContain("第 12 名"))
+    expect(bar().text()).toContain("333")
+    expect(bar().text()).not.toContain("第 9 名")
+    wrapper.unmount()
+  })
 })

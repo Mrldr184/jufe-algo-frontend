@@ -11,6 +11,7 @@
   <div class="card" data-testid="layout-card">
     <RankingTable
       :rows="rows"
+      :my-rank="myRank"
       :loading="loading"
       :error-text="cursorError ? '' : errorText"
       @retry="emit('refresh')"
@@ -38,12 +39,13 @@
 </template>
 
 <script setup lang="ts">
-import { RankingTable } from "@/features/rank"
+import { RankingTable, type RankingRow } from "@/features/rank"
 import AppButton from "@/shared/ui/AppButton.vue"
 import CursorPager from "@/shared/ui/CursorPager.vue"
 
 defineProps<{
   rows: Record<string, unknown>[]
+  myRank?: RankingRow | null
   loading: boolean
   errorText: string
   cursorError: boolean
