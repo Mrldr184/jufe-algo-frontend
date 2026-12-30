@@ -26,11 +26,34 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-if="loading && !rows.length">
-          <td :colspan="columns.length" class="state">
-            <LoadingState :title="loadingText" :height="90" />
-          </td>
-        </tr>
+        <template v-if="loading && !rows.length">
+          <tr class="table-loading-row">
+            <td :colspan="columns.length" class="state table-loading-cell">
+              <div class="table-loading-stage">
+                <LoadingState class="table-loading-status" :title="loadingText" :height="8" />
+                <div class="table-loading-skeleton" aria-hidden="true">
+                  <div v-for="slot in skeletonRowCount" :key="slot" class="table-skeleton-row">
+                    <span
+                      v-for="(col, index) in columns"
+                      :key="col.key"
+                      class="table-skeleton-col"
+                      :class="[
+                        { 'is-primary': col.primary, 'is-num': col.align === 'right' },
+                        col.hide ? 'hide-' + col.hide : undefined,
+                      ]"
+                      :style="col.width ? { flexBasis: col.width } : undefined"
+                    >
+                      <span
+                        class="table-skeleton-bar"
+                        :style="{ width: skeletonWidth(col, index) }"
+                      ></span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </template>
         <tr v-else-if="error && !loading" data-testid="table-error">
           <td :colspan="columns.length" class="state">
             <ErrorState :title="errorTitle" :message="error" @retry="$emit('retry')" />
@@ -92,6 +115,7 @@
  * 刷新语义：已有行时 loading 不清空数据、不换成整表加载态，只用 aria-busy 标记刷新中；
  * 首次加载（没有行）才显示 LoadingState。错误态仍按既有语义压过数据行。
  */
+import { computed } from "vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
@@ -122,6 +146,8 @@ const props = withDefaults(
     emptyDescription?: string
     /** 给数据行加 class（仅屏幕/打印样式钩子，不改变排序或内容） */
     rowClass?: (row: Row, index: number) => string
+    /** 首次加载时按一页的典型行数占位，含顶部状态行；数据行数不同仍以真实数据为准 */
+    loadingRows?: number
   }>(),
   {
     loading: false,
@@ -132,10 +158,19 @@ const props = withDefaults(
     emptyDescription: "",
     rowKey: undefined,
     rowClass: undefined,
+    loadingRows: 8,
   },
 )
 
 defineEmits<{ retry: [] }>()
+
+const skeletonRowCount = computed(() => Math.max(0, Math.floor(props.loadingRows) - 1))
+const SKELETON_WIDTHS = ["48%", "68%", "52%", "42%", "58%"] as const
+const skeletonWidth = (col: TableColumn, index: number): string => {
+  if (col.primary) return "64%"
+  if (col.align === "right") return "52%"
+  return SKELETON_WIDTHS[index % SKELETON_WIDTHS.length] ?? "48%"
+}
 
 const rowKey = (row: Row, index: number): string | number =>
   props.rowKey ? props.rowKey(row, index) : index
@@ -201,9 +236,109 @@ const formatCell = (value: unknown): string => {
   padding: 0;
   white-space: normal;
 }
+/* 首次加载占位：状态行加同高骨架行，按最终行高占位；LoadingState 保留完整的延迟揭示与动画。 */
+.table-loading-row:hover {
+  background: transparent;
+}
+.table-loading-cell {
+  padding: 0;
+}
+.table-loading-stage {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+.table-loading-status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: var(--row-h);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.table-loading-status :deep(.card-h) {
+  flex: none;
+  flex-wrap: nowrap;
+  min-height: 0;
+  padding: 0;
+  gap: var(--sp-2);
+}
+.table-loading-status :deep(.card-t) {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  font-weight: var(--fw-body);
+}
+.table-loading-status :deep(.card-h .r) {
+  flex: none;
+  margin-left: 0;
+}
+/* 状态行已写「加载中」，转圈旁不再重复一次。 */
+.table-loading-status :deep(.card-h .r span:last-child) {
+  display: none;
+}
+.table-loading-status :deep(.card-b) {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+.table-loading-status :deep(.load-b) {
+  border-radius: var(--r-pill);
+}
+.table-loading-skeleton {
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+}
+/* 骨架的揭示沿用紧随其后的 LoadingState 同一状态，重试/空态刷新也保持 300ms 延迟。 */
+.table-loading-status.is-revealed + .table-loading-skeleton {
+  opacity: 1;
+}
+.table-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  height: var(--row-h);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.table-skeleton-row:last-child {
+  border-bottom: 0;
+}
+.table-skeleton-col {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.table-skeleton-col.is-primary {
+  flex: 1 1 auto;
+}
+.table-skeleton-col.is-num {
+  justify-content: flex-end;
+}
+.table-skeleton-bar {
+  display: block;
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: var(--card-2);
+}
 @media (max-width: 640px) {
   .table th,
   .table td {
+    padding: 0 12px;
+  }
+  .table-loading-status {
+    gap: var(--sp-2);
+    padding: 0 12px;
+  }
+  .table-skeleton-row {
+    gap: var(--sp-3);
     padding: 0 12px;
   }
 }

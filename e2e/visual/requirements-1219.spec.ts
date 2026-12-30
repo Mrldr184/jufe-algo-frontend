@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import {
   FIXED_NOW_ISO,
   MOCK_IDS,
@@ -26,6 +26,9 @@ const RANK = routeOf("rank")
 
 const cardOf = (page: Page, key: string) =>
   page.locator('[data-testid="home-dashboard-metrics"] [data-card="' + key + '"]')
+
+/** 换面时新旧两面同格叠放，只读当前露出的那一面，避免把隐藏文案当成可见。 */
+const activeFaceOf = (card: Locator) => card.locator('[data-face][data-active="true"]')
 
 const pageOverflow = (page: Page) =>
   page.evaluate(() => ({
@@ -99,6 +102,9 @@ test("统计卡：默认 AC，hover 逐卡切到提交标签/值/对比，离开
   await openHome(page)
   const metrics = page.getByTestId("home-dashboard-metrics")
   await expect(metrics).toBeVisible()
+  await expect(page.locator(".home-stats-hint-hover")).toBeVisible()
+  await expect(page.locator(".home-stats-hint-hover")).toHaveText("悬停或聚焦卡片看提交数")
+  await expect(page.locator(".home-stats-hint-touch")).toBeHidden()
 
   const career = cardOf(page, "career-ac")
   await expect(career).toHaveAttribute("role", "button")
@@ -119,7 +125,8 @@ test("统计卡：默认 AC，hover 逐卡切到提交标签/值/对比，离开
     await card.hover()
     await expect(card).toHaveAttribute("data-showing", "submits")
     await expect(card).toHaveAttribute("aria-pressed", "true")
-    await expect(card).toContainText(item.label)
+    await expect(activeFaceOf(card)).toContainText(item.label)
+    await expect(card.locator(".home-stat-switch-opt[data-on='true']")).toHaveText("提交")
     await expect(page.getByTestId("dashboard-" + item.key)).toHaveText(item.value)
   }
 
@@ -132,8 +139,8 @@ test("统计卡：默认 AC，hover 逐卡切到提交标签/值/对比，离开
   await expect(year).toHaveAttribute("aria-label", /当前显示本年提交/)
   await expect(page.getByTestId("dashboard-year-ac-delta")).toContainText("+28.7%")
   await expect(page.getByTestId("dashboard-year-ac-delta")).toHaveAttribute("data-direction", "UP")
-  await expect(year).toContainText("较上期")
-  await expect(year.locator('[title="上期提交 300 次"]')).toHaveCount(1)
+  await expect(activeFaceOf(year)).toContainText("较上期")
+  await expect(activeFaceOf(year).locator('[title="上期提交 300 次"]')).toHaveCount(1)
 
   const month = cardOf(page, "month-ac")
   await month.hover()
@@ -147,19 +154,30 @@ test("统计卡：默认 AC，hover 逐卡切到提交标签/值/对比，离开
   )
 
   const week = cardOf(page, "week-ac")
+  // 本周 AC 与提交的上期都是 0：两面都只留中性「较上期 0 次」，不出现箭头/破折号
+  await expect(activeFaceOf(week)).toContainText("较上期 0 次")
+  await expect(activeFaceOf(week)).not.toContainText("↑")
+  await expect(activeFaceOf(week)).not.toContainText("—")
+  await expect(page.getByTestId("dashboard-week-ac-delta")).toHaveCount(0)
   await week.hover()
   await expect(week).toHaveAttribute("data-showing", "submits")
   await expect(page.getByTestId("dashboard-week-ac")).toHaveText("30")
-  await expect(week).toContainText("较上期 0 次")
-  await expect(week).not.toContainText("NaN")
-  await expect(week).not.toContainText("Infinity")
-  await expect(week).toHaveAttribute("aria-label", /本周提交 30，较上期 0 次 —/)
+  const weekSubmitFace = activeFaceOf(week)
+  await expect(weekSubmitFace).toContainText("较上期 0 次")
+  await expect(weekSubmitFace).not.toContainText("NaN")
+  await expect(weekSubmitFace).not.toContainText("Infinity")
+  await expect(weekSubmitFace).not.toContainText("↑")
+  await expect(weekSubmitFace).not.toContainText("—")
+  await expect(page.getByTestId("dashboard-week-ac-delta")).toHaveCount(0)
+  await expect(week).toHaveAttribute("aria-label", /本周提交 30，较上期 0 次。当前显示本周提交/)
+  await expect(week).not.toHaveAttribute("aria-label", /—/)
 
   await page.mouse.move(0, 0)
   await expect(metrics.locator('[data-showing="submits"]')).toHaveCount(0)
   await expect(career).toHaveAttribute("data-showing", "ac")
   await expect(career).toHaveAttribute("aria-pressed", "false")
-  await expect(career).toContainText("累计 AC 次数")
+  await expect(activeFaceOf(career)).toContainText("累计 AC 次数")
+  await expect(career.locator(".home-stat-switch-opt[data-on='true']")).toHaveText("AC")
   await expect(page.getByTestId("dashboard-career-ac")).toHaveText("712")
 })
 
@@ -179,7 +197,8 @@ test("统计卡：键盘 focus 切换、Enter 钉住、Escape 回 AC；触控 po
   await expect(page.getByRole("button", { name: /总题数/ })).toHaveCount(0)
   await solved.hover()
   await page.waitForTimeout(250)
-  await expect(solved).toContainText("累计通过题")
+  await expect(activeFaceOf(solved)).toContainText("累计通过题")
+  await expect(solved.locator(".home-stat-switch")).toHaveCount(0)
   await expect(page.getByTestId("dashboard-career-solved")).toHaveText("642")
   await page.mouse.move(0, 0)
 
@@ -242,7 +261,7 @@ test("只有 WA 提交的账号仍是数据态：AC 为 0 时可切到提交口�
   const career = cardOf(page, "career-ac")
   await career.hover()
   await expect(career).toHaveAttribute("data-showing", "submits")
-  await expect(career).toContainText("累计提交次数")
+  await expect(activeFaceOf(career)).toContainText("累计提交次数")
   await expect(page.getByTestId("dashboard-career-ac")).toHaveText("37")
 
   const year = cardOf(page, "year-ac")
@@ -381,7 +400,7 @@ for (const theme of VISUAL_THEMES) {
       await year.hover()
       await expect(year).toHaveAttribute("data-showing", "submits")
       await expect(page.getByTestId("dashboard-year-ac")).toHaveText("386")
-      await expect(year).toContainText("+28.7%")
+      await expect(activeFaceOf(year)).toContainText("+28.7%")
       await expectNoHorizontalScroll(page, theme + " 首页 1440 提交态")
 
       await page.setViewportSize({ width: 390, height: 844 })

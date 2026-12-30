@@ -14,12 +14,11 @@
 .hhm-controls {
   flex-wrap: wrap;
   row-gap: 8px;
+  justify-content: flex-end;
 }
 .hhm-switch {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex: none;
+  min-width: 0;
 }
 .hhm-body {
   min-width: 0;

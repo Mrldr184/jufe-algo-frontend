@@ -3,12 +3,12 @@
  *
  * 数字、方向和百分比全部来自后端；这里只做展示文案：
  * - 缺失/非有限数显示「—」，绝不兜底成 0；
- * - 上期为 0 时 delta_percent 是 null → 显示「—」并注明「较上期 0 次」，不出现 NaN / Infinity；
+ * - 只有上期存在且变化百分比有效才展示箭头与百分比；上期为 0 或缺失时 hasDelta=false，只留中性说明；
  * - AC 与提交共用同一套对比格式化，仅 detail 里的名词不同；
  * - 千分位沿用全站可空计数口径。
  */
 import { platformLabelOf } from "@/shared/utils/platform"
-import { nullableCountText, UNAVAILABLE_TEXT } from "@/shared/utils/nullable"
+import { nullableCountText } from "@/shared/utils/nullable"
 import type { DashboardMetrics, MetricComparison, MetricDirection } from "./api"
 
 export type ComparisonTone = "ok" | "bad" | "neutral"
@@ -16,6 +16,8 @@ export type ComparisonDirection = MetricDirection | "NONE"
 
 export interface ComparisonView {
   direction: ComparisonDirection
+  /** 上期存在且变化百分比有效时才渲染箭头与百分比；上期为 0 / 缺失时为 false */
+  hasDelta: boolean
   arrow: string
   percentText: string
   caption: string
@@ -54,8 +56,7 @@ const ARROWS: Record<ComparisonDirection, string> = {
 
 const NOUN_PHRASE: Record<MetricNoun, string> = { AC: " AC ", 提交: "提交 " }
 
-const percentTextOf = (percent: number | null): string => {
-  if (percent === null || !Number.isFinite(percent)) return UNAVAILABLE_TEXT
+const percentTextOf = (percent: number): string => {
   // 四舍五入到 1 位后避免出现「-0.0%」
   const rounded = Math.abs(percent) < 0.05 ? 0 : percent
   const sign = rounded > 0 ? "+" : ""
@@ -73,32 +74,37 @@ export const comparisonViewOf = (
   if (!raw || raw.previous === null || !Number.isFinite(raw.previous)) {
     return {
       direction: "NONE",
-      arrow: ARROWS.NONE,
-      percentText: UNAVAILABLE_TEXT,
-      caption: "较上期",
+      hasDelta: false,
+      arrow: "",
+      percentText: "",
+      caption: "上期数据不可用",
       detail: "上期数据不可用",
       tone: "neutral",
     }
   }
-  const direction: ComparisonDirection = raw.direction ?? "NONE"
   const previous = raw.previous
   if (previous === 0) {
     return {
-      direction,
-      arrow: ARROWS[direction],
-      percentText: UNAVAILABLE_TEXT,
+      direction: "NONE",
+      hasDelta: false,
+      arrow: "",
+      percentText: "",
       caption: "较上期 0 次",
       detail: "上期" + NOUN_PHRASE[noun] + "0 次，未计算变化百分比",
       tone: "neutral",
     }
   }
+  const percent = raw.deltaPercent
+  const hasDelta = percent !== null && Number.isFinite(percent)
+  const direction: ComparisonDirection = hasDelta ? (raw.direction ?? "NONE") : "NONE"
   return {
     direction,
-    arrow: ARROWS[direction],
-    percentText: percentTextOf(raw.deltaPercent),
+    hasDelta,
+    arrow: hasDelta ? ARROWS[direction] : "",
+    percentText: hasDelta ? percentTextOf(percent) : "",
     caption: "较上期",
     detail: "上期" + NOUN_PHRASE[noun] + nullableCountText(previous) + " 次",
-    tone: toneOf(direction),
+    tone: hasDelta ? toneOf(direction) : "neutral",
   }
 }
 
@@ -179,7 +185,9 @@ export const buildDashboardCards = (metrics: DashboardMetrics): DashboardCardIte
 const metricAria = (view: MetricView): string => {
   const base = view.label + " " + view.valueText
   if (!view.comparison) return base
-  return base + "，" + view.comparison.caption + " " + view.comparison.percentText
+  const comparison = view.comparison
+  if (!comparison.hasDelta) return base + "，" + comparison.caption
+  return base + "，" + comparison.caption + " " + comparison.percentText
 }
 
 /** 可访问名称同时给出两项指标与当前显示的那一项；总题数卡没有提交备选。 */

@@ -4,16 +4,16 @@
 
 ## 1. 技术栈
 
-| 层          | 选型                                                                                         |
-| ----------- | -------------------------------------------------------------------------------------------- |
-| 框架        | Vue 3 `<script setup lang="ts">` + TypeScript 5.9                                            |
-| 构建        | Vite 8（rolldown）+ `vue-tsc`；Node 22.12+（`.nvmrc` = 22.23.5，npm 10.9.9）                 |
-| 状态        | Pinia + `vue-router`；服务端状态用 `use<X>.ts` + `ref/computed` + 显式轮询，**无 vue-query** |
-| HTTP        | `openapi-fetch` + 生成类型 `src/api/gen/types.ts`                                            |
-| 图表 / 内容 | ECharts + vue-echarts；`marked` + `DOMPurify`                                                |
-| 样式        | 纯 CSS 变量；三主题（light / dark / jufe）                                                   |
-| 脚本        | `packages/userscript/` 独立 package，esbuild 出 IIFE                                         |
-| 明确没有    | Axios、crypto-js、UI 组件库、Tailwind、CSS 预处理器                                          |
+| 层          | 选型                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| 框架        | Vue 3 `<script setup lang="ts">` + TypeScript 5.9                                                 |
+| 构建        | Vite 8（rolldown）+ `vue-tsc`；Node 22.12+（`.nvmrc` = 22.23.5，npm 10.9.9）                      |
+| 状态        | Pinia + `vue-router`；服务端状态用 `use<X>.ts` + `ref/computed` + 显式轮询，**无 vue-query**      |
+| HTTP        | `openapi-fetch` + 生成类型 `src/api/gen/types.ts`                                                 |
+| 图表 / 内容 | ECharts + vue-echarts；`marked` + `DOMPurify`                                                     |
+| 样式        | CSS 变量 + 组件样式；三主题（light / dark / jufe）；自托管 Inter + 系统中文栈；`@lucide/vue` 图标 |
+| 脚本        | `packages/userscript/` 独立 package，esbuild 出 IIFE                                              |
+| 明确没有    | Axios、crypto-js、vue-query                                                                       |
 
 ## 2. 目录
 
@@ -60,27 +60,22 @@ e2e/                  Playwright：真栈链路 + visual/
 - 前端守卫只管显示与路由，数据权限以后端 403/404 为准。
 - 角色判断用 `shared/utils/role.ts` 与 auth store，**禁止手写角色数字**。
 
-### 3.3 UI
+### 3.3 UI 与交互
 
-- 按钮只用 `AppButton`（variant：default / primary / danger / ghost；size：sm / md / lg / icon）；危险操作用 `ghost` + `.text-danger`。
-- 颜色只走 `theme.css` 变量；字体继承 `--font` / `--mono`；字号只用 `--fs-*` + `--lh-*`（最小 12px，禁止 10/11px）。
-- 间距只用 4 / 8 / 12 / 16 / 20 / 24 / 32（`--sp-*`）；断点只用 1200 / 1024 / 860 / 640 / 480；隐列用 `.hide-*`。
-- 页面容器用 `.page`（1200）/ `.page-mid`（1040）/ `.page-narrow`（720）居中；认证页用 `--w-auth` / `--w-auth-wide`。
-- 卡片 14px 圆角 + 1px 边框 + 无重阴影；卡头最小高 48px；不写死 `height`；宽内容在卡内滚动。
-- 表格用 `AppTable`：列配置 `primary` 标主列、`hide` 折叠次列；长文本单行省略 + `title`；数值列不省略。已有行时 `loading` 保留旧行并在表格容器标 `aria-busy="true"`，仅无行时显示 `LoadingState`；错误态在 `loading` 结束后优先于行/空态展示。
-- 五态用 `states/`：`EmptyState` `LoadingState` `ErrorState` `NoPermission` `LongText`。
-- 加载态延迟揭示：`LoadingState` 挂载后 300ms 内保持不可见但占位（`useDelayedLoading`，阈值 `LOADING_REVEAL_DELAY_MS`），未揭示时只做透明占位并暂停转圈 / 骨架动画，揭示后才运行；超过阈值才显示，阈值内完成的请求不出现加载提示。
-- 已有数据时刷新、换筛选或翻页不得把内容整块替换成骨架/加载态，保留旧内容到新数据返回。
-- 首页统计卡（`DashboardStatCard` / `useStatCardSwitch`）：六卡固定顺序（生涯 AC、累计通过题、今日、本年、本月、本周），默认显示 AC。鼠标悬停 80ms 后显示提交、离开 120ms 后恢复，快速进出取消旧定时器；键盘聚焦立即切换，Enter / Space 或触屏轻点固定提交（再次触发回 AC），Escape 或点卡外恢复；数据刷新不重置当前显示态。切换只影响当前卡，标签、数值、上期对比与可访问名称整组替换；「累计通过题」不切换、不进 Tab 顺序。可切换卡为带 `aria-pressed` 的按钮语义并常驻「提交」弱提示；只有 AC 数据（旧后端无 `submits`）时按 AC-only 展示，不显示提交提示、不可切换。数值缺失显示「—」不当 0，上期为 0 显示「— 较上期 0 次」。空态 `allZero` 同时看 AC 与提交：AC 与提交（有给出时）全为 0 才是空号，只有 WA 提交的账号照常展示；旧后端沿用 AC 空态口径。
-- 平台中文名/品牌色/目录顺序/插件站点统一 `shared/oj/catalog.ts`（协议键与站点边界来自 `packages/oj-protocol`），`shared/utils/platform.ts` 只转出；OJ 色点用 `--oj-*`。
+视觉、排版、配色、字体、图标与动效以 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) 为当前基线。可以引入少量统一的轻量第三方图标、字体或 UI 库；优先复用已有组件与实现，避免同一问题多套代码和多种视觉语言并存。
+
+- 五态继续使用 `states/`：`EmptyState` `LoadingState` `ErrorState` `NoPermission` `LongText`。
+- 加载态延迟揭示：`LoadingState` 挂载后 300ms 内保持不可见但占位，未揭示时暂停转圈 / 骨架动画，超过阈值才显示；阈值内完成的请求不出现加载提示。
+- 已有数据时刷新、换筛选或翻页不得把内容整块替换成骨架/加载态，保留旧内容到新数据返回；已有行时 `loading` 保留旧行并标 `aria-busy="true"`，错误态在 `loading` 结束后优先于行/空态。
+- 首页统计卡（`DashboardStatCard` / `useStatCardSwitch`）：六卡固定顺序（生涯 AC、累计通过题、今日、本年、本月、本周），默认显示 AC。鼠标悬停 80ms 后显示提交、离开 120ms 后恢复，快速进出取消旧定时器；键盘聚焦立即切换，Enter / Space 或触屏轻点固定提交（再次触发回 AC），Escape 或点卡外恢复；数据刷新不重置当前显示态。切换只影响当前卡，标签、数值、上期对比与可访问名称整组替换；「累计通过题」不切换、不进 Tab 顺序。可切换卡为带 `aria-pressed` 的按钮语义并常驻「提交」提示；只有 AC 数据（旧后端无 `submits`）时按 AC-only 展示，不显示提交提示、不可切换。数值缺失显示「—」不当 0，上期为 0 显示「— 较上期 0 次」。空态 `allZero` 同时看 AC 与提交：AC 与提交（有给出时）全为 0 才是空号，只有 WA 提交的账号照常展示；旧后端沿用 AC 空态口径。
+- 平台中文名/品牌色/目录顺序/插件站点统一 `shared/oj/catalog.ts`（协议键与站点边界来自 `packages/oj-protocol`），`shared/utils/platform.ts` 只转出。
 - `/me/oj` 六平台同一 `OjSyncPlatformRow` 骨架（标题、渠道与绑定状态胶囊、账号/授权摘要、同步摘要、失败与换绑提示、限制说明、操作）；操作严格按总览 `actions` 的顺序渲染，不按平台分支补按钮。纯插件未绑定只给插件绑定引导，过期/撤销/仅历史账号如实标不可用；同步状态/失败/确认文案只在 `features/oj/{statusText,failureText,confirmText,syncOverviewView}.ts` 维护。
 - 用户主页 OJ 账号只消费 `UserDetail.oj_accounts`（服务端绑定 + 生效插件授权记录的 `account`，六平台）：`ProfileOjAccounts` 空账号也保留卡与空态（不解释原因），外链只走 `features/users/ojLinks.ts` 的固定平台 https 模板 + `encodeURIComponent(username)`，`target="_blank"` + `rel="noopener noreferrer"`；未知平台、空白或控制字符、超长或不符平台格式的 handle 不渲染；不展示同步/授权状态或绑定版本。
-- 人员头像与主页入口统一 `shared/ui/UserAvatar.vue` + `UserLink.vue`：头像取姓名（空回退用户名）首字，`avatar_url` 有值才渲染图片、加载失败回落首字；尺寸默认 28px / sm 24px / lg 56px（`.avatar-sm` / `.avatar-lg`），装饰性头像 `aria-hidden`；`UserLink` 仅在 `user_id` 非空时链到 `/users/:id`（路径段编码），为空只展示内容，不嵌套在其它链接或按钮内。入口覆盖排行榜（含班级总览班内榜）、班级详情成员榜、团队成员表（含后台成员弹窗）、入队申请审批表、首页全站排行（整行 `RouterLink` 包 `UserAvatar`，有 `user_id` 时进成员主页、缺标识时回退 `/rank`，底部仍去 `/rank`）、任务成员进度表（头像链接）与后台用户管理表（头像链接 + 用户名）；团队成员表不再单列「主页」文字链接。
-- 排行榜本人标识：`RankingTable` 在 `myRank` 非空时于表格上方渲染「我的排名」置顶条（名次、头像/姓名主页链接、`.me-tag`「我」、已解决题数、本周），不进入表体；`myRank` 为 `null`（教师、未激活/删除/测试账号、不在所选范围、空榜、旧后端缺 `my_rank`）时不渲染、不占位。主榜与班级总览班内榜同一套，班内榜随所选班级。表内按登录用户 id 高亮本人行（`rank-self-row`）并在姓名后标「我」，旧后端无 `my_rank` 时当前页的本人仍有高亮与「我」；首页全站排行保持仅在前 10 内标「我」，不加置顶条。
-- 首页统计卡悬停/聚焦只改顶部光条、边框、底色、文字强调色与焦点环，不做 3D 倾斜、缩放、位移或扫光；切换 AC/提交不改变卡片几何。
-- 动效兜底在 `src/assets/css/motion-stability.css`（业务样式之后、`report-print.css` 之前引入）：`prefers-reduced-motion: reduce` 下全站所有元素与伪元素的 transition / animation 近零时长（0.001ms）、无延迟、只播放一次；`.spin` / `.load-b` / `.spinner` / `.progress-in` 等无限循环动画停用并保留静态图形，`scroll-behavior: auto`；颜色、边框、可见性等即时反馈保留，正常动态偏好下既有动效不变。细则见 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)。
-- 页面视觉不写进 `<style scoped>`，scoped 只写布局。
-- 改页面必须过 3 主题 × 1440/390，无页面级横向滚动。
+- 人员头像与主页入口统一 `shared/ui/UserAvatar.vue` + `UserLink.vue`：头像取姓名（空回退用户名）首字，`avatar_url` 有值才渲染图片、加载失败回落首字；装饰性头像 `aria-hidden`；`UserLink` 仅在 `user_id` 非空时链到 `/users/:id`（路径段编码），为空只展示内容，不嵌套在其它链接或按钮内。入口覆盖排行榜（含班级总览班内榜）、班级详情成员榜、团队成员表（含后台成员弹窗）、入队申请审批表、首页全站排行、任务成员进度表与后台用户管理表。
+- 排行榜本人标识：`RankingTable` 在 `myRank` 非空时于表格上方渲染「我的排名」置顶条（名次、头像/姓名主页链接、「我」、已解决题数、本周），不进入表体；`myRank` 为 `null`（教师、未激活/删除/测试账号、不在所选范围、空榜、旧后端缺 `my_rank`）时不渲染、不占位。主榜与班级总览班内榜同一套，班内榜随所选班级。表内按登录用户 id 高亮本人行并在姓名后标「我」，旧后端无 `my_rank` 时当前页的本人仍有高亮与「我」；首页全站排行保持仅在前 10 内标「我」，不加置顶条。
+- 首页统计卡悬停/聚焦只做颜色、边框、状态指示等不改变几何的反馈，不做 3D 倾斜、缩放、位移或扫光；切换 AC/提交不改变卡片几何。
+- 动效兜底在 `src/assets/css/motion-stability.css`：`prefers-reduced-motion: reduce` 下全站过渡与动画即时完成或停用，颜色、边框、可见性等反馈保留；正常动态偏好下既有动效不变。细则见 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)。
+- 改页面必须过三主题 × 1440 / 390，无页面级横向滚动；移动端关键内容与主操作必须可见。
 
 #### 文案
 
@@ -151,7 +146,7 @@ CI 门禁：gitleaks → `npm ci` → audit(high) → lint → format:check → 
 2. 禁止 `|| true` / `continue-on-error` / 删检查项 / 放宽断言。
 3. 不改生成物；契约变更后先更新 OpenAPI 源，再 `npm run gen:api`。
 4. 不提交密钥 / Token / Cookie / 个人数据。
-5. 视觉改动过三主题两宽度；不引入 UI 库或新依赖「顺手美化」。
+5. 视觉改动过三主题两宽度；美化优先选择少量统一的开源图标、字体或组件库，避免多套风格并存。
 
 ### 提交信息
 
