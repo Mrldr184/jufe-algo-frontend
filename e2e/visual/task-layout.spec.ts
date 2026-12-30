@@ -32,20 +32,12 @@ const visualRoute = (name: string): VisualRoute => {
 
 const ADMIN_TASKS_ROUTE = visualRoute("dashboard-tasks")
 
-/** 共享 .toolbar/.field 的既有页面：字段标签继续在上，不因任务页的布局修复而改成横向 */
+/** 仍保持字段标签在上的共享工具条页面；排行榜已改为标签与下拉同行，由下方单独用例守护。 */
 const SHARED_FIELD_CASES: Array<{
   route: VisualRoute
   pageName: string
   fields: Array<[testId: string, label: string]>
 }> = [
-  {
-    route: visualRoute("rank"),
-    pageName: "排行榜",
-    fields: [
-      ["rank-scope", "范围"],
-      ["rank-period", "周期"],
-    ],
-  },
   {
     route: visualRoute("me-submissions"),
     pageName: "我的提交",
@@ -313,6 +305,32 @@ const expectFieldLabelAboveControl = async (
   ).toBeLessThanOrEqual(controlBox.top + 1)
 }
 
+/** 排行榜工具栏：字段标签在控件左侧，且两者纵向中心对齐（不再使用标签在上布局）。 */
+const expectFieldLabelInlineWithControl = async (
+  page: Page,
+  controlTestId: string,
+  labelText: string,
+  what: string,
+): Promise<void> => {
+  const control = page.getByTestId(controlTestId)
+  const field = page.locator("label").filter({ has: control })
+  const labelNode = field.getByText(labelText, { exact: true })
+  await expect(control, what + "：" + labelText + " 控件应可见").toBeVisible()
+  await expect(labelNode, what + "：" + labelText + " 标签应可见").toBeVisible()
+  const controlBox = await boxOf(control, what + " " + labelText + " 控件")
+  const labelBox = await boxOf(labelNode, what + " " + labelText + " 标签")
+  expect(
+    labelBox.right,
+    what + "：" + labelText + " 标签应在控件左侧（同行布局被破坏）",
+  ).toBeLessThanOrEqual(controlBox.left + 1)
+  const labelCenter = (labelBox.top + labelBox.bottom) / 2
+  const controlCenter = (controlBox.top + controlBox.bottom) / 2
+  expect(
+    Math.abs(labelCenter - controlCenter),
+    what + "：" + labelText + " 标签应与控件纵向居中",
+  ).toBeLessThanOrEqual(3)
+}
+
 for (const theme of VISUAL_THEMES) {
   for (const shared of SHARED_FIELD_CASES) {
     test(
@@ -337,6 +355,23 @@ for (const theme of VISUAL_THEMES) {
       },
     )
   }
+}
+
+for (const theme of VISUAL_THEMES) {
+  test("排行榜工具条 · " + theme + " · 范围与周期标签和下拉同行", async ({ page }) => {
+    await openVisualRoute(page, visualRoute("rank"), theme)
+    for (const [width, height, viewport] of [
+      [1440, 900, "1440"],
+      [390, 844, "390"],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await settle(page)
+      const what = label(theme, viewport, "排行榜")
+      await expectNoPageOverflow(page, what)
+      await expectFieldLabelInlineWithControl(page, "rank-scope", "范围", what)
+      await expectFieldLabelInlineWithControl(page, "rank-period", "周期", what)
+    }
+  })
 }
 
 for (const theme of VISUAL_THEMES) {
