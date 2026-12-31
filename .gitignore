@@ -58,3 +58,6 @@ __screenshots__/
 # Playwright run artifacts
 test-results/
 playwright-report/
+
+# Preview screenshots are local evidence, not repository assets
+docs/screenshots/
