@@ -1,4 +1,4 @@
-/** UserLink（独立验证）：路径段编码、null/空白 id 不生成链接、头像可访问名回退。 */
+/** UserLink：路径段编码、null/空白 id 不生成链接、头像可访问名回退。 */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createMemoryHistory, createRouter } from "vue-router"

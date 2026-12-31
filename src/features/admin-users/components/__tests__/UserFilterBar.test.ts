@@ -1,5 +1,5 @@
 /**
- * W6-06：后台用户筛选条（固定角色隐藏下拉、下拉即时生效、关键词回车/失焦才发请求）。
+ * 后台用户筛选条（固定角色隐藏下拉、下拉即时生效、关键词回车/失焦才发请求）。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"

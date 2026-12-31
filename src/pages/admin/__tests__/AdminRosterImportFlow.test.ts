@@ -1,11 +1,11 @@
 /**
- * 后台名单导入页（独立验证）：页面流程只锁可观察行为与数据语义。
+ * 后台名单导入页：页面流程只锁可观察行为与数据语义。
  *
  * 覆盖：上传即导入的计数/请求、413/415 错误码、422 detail + 失败日志刷新、
  * 上传 403 整页无权限、日志 kind 过滤重置分页、游标翻页、模板下载跟随 kind、
  * 空日志、失败原因展示；并断言没有预览/提交时代的 GET/PATCH 详情调用。
  *
- * 期望来源：private.yaml（POST/GET roster-imports、roster-templates）与 t6 任务卡 UI 行为；
+ * 期望来源：private.yaml（POST/GET roster-imports、roster-templates）；
  * 不断言 DOM 结构 / class / 文案措辞。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"

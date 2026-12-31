@@ -1,5 +1,5 @@
 /**
- * 团队红点 composable（R-W4-11）：组长待审批 / 申请人未读两种口径；教师恒 0 且不请求。
+ * 团队红点 composable：组长待审批 / 申请人未读两种口径；教师恒 0 且不请求。
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"

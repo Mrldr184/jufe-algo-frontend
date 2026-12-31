@@ -1,5 +1,5 @@
 /**
- * W5 ADM/OPS：系统配置值纯函数（JSON 语法 / 教师邀请码形状 / 已知键判断）。
+ * 系统配置值纯函数（JSON 语法 / 教师邀请码形状 / 已知键判断）。
  */
 import { describe, expect, it } from "vitest"
 import {

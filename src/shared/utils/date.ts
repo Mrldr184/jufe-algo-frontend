@@ -1,5 +1,5 @@
 /**
- * 统一时间口径工具（BIZ-04 / BIZ-08）。
+ * 统一时间口径工具。
  *
  * 全站统计口径统一为 Asia/Shanghai（UTC+8，1991 年后无夏令时，可固定偏移）：
  * - 日期 key 用 `formatShanghaiDateKey`，禁止再用 `toISOString().slice(0, 10)`（那是 UTC 日期）；

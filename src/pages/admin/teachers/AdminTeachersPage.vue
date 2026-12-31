@@ -49,7 +49,7 @@
 
 <script setup lang="ts">
 /**
- * 后台教师账号（W2-18）：固定 role=TEACHER 的用户列表。
+ * 后台教师账号：固定 role=TEACHER 的用户列表。
  *
  * 与用户管理共用 composable / 表格 / 弹窗，只是固定角色并换了空态文案；
  * 禁用/启用即把 status 改成 DISABLED/ACTIVE（走同一个 PATCH）。

@@ -1,5 +1,5 @@
 /**
- * 导出作业传输层（W5-11 / EXP）。
+ * 导出作业传输层。
  *
  * 契约（private.yaml exports 段）：
  * - GET  /api/export-jobs              我的导出任务列表（游标分页，不返回 total）

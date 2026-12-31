@@ -1,5 +1,5 @@
 /**
- * 学籍信息卡：班级 ClassRef | null → 暂无信息；副标题 D17；学号/状态。
+ * 学籍信息卡：班级 ClassRef | null → 暂无信息；学号/状态。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"

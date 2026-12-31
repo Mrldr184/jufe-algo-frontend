@@ -1,5 +1,5 @@
 /**
- * 任务列表状态（P17 / A09 / 首页卡共用）。
+ * 任务列表状态。
  *
  * - tabs：进行中 ACTIVE / 已归档 ARCHIVED（admin 可再切 ALL）；
  * - 对象筛选：我创建的 creator_id、我班 target_type=CLASS、我队 target_type=TEAM、个人 target_type=USER；

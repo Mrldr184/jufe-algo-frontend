@@ -1,5 +1,5 @@
 /**
- * W6-06：比赛/站内榜/赛历三个展示组件（null 官方名次 → 「—」、空态、错误重试）。
+ * 比赛/站内榜/赛历三个展示组件（null 官方名次 → 「—」、空态、错误重试）。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"

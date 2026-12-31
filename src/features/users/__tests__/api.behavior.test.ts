@@ -1,5 +1,5 @@
 /**
- * 资料页传输层（独立验证）：用户详情、修改用户名、用户所属团队。
+ * 资料页传输层：用户详情、修改用户名、用户所属团队。
  *
  * 期望来源：private.yaml 的 getUser / patchUser / getUserTeam 与 《权限与可见性》：
  * - UserDetail 无邮箱，班级为 ClassRef | null；

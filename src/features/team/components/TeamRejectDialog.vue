@@ -39,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-/** 拒绝申请弹窗（W4-11）：理由必填；后端 reason 可选，但产品要求前端强制填写。 */
+/** 拒绝申请弹窗：理由必填；后端 reason 可选，但产品要求前端强制填写。 */
 import { computed, ref, watch } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppModal from "@/shared/ui/AppModal.vue"

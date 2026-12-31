@@ -1,5 +1,5 @@
 /**
- * 主题选择唯一真相源（v11 换皮，2026-12-04）。
+ * 主题选择唯一真相源。
  *
  * 三套主题：light（白天）/ dark（夜间）/ jufe（酱菜红，暖白 + 江财红强调）。
  * 用户可选四档：system（跟随系统）/ light / dark / jufe；localStorage key 仍是 `theme`。

@@ -1,5 +1,5 @@
 /**
- * W5-10：公告列表（空态 / 置顶与游标加载更多 / 错误态 / staff 删除交互）。
+ * 公告列表（空态 / 置顶与游标加载更多 / 错误态 / staff 删除交互）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

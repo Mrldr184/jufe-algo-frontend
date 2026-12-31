@@ -47,7 +47,7 @@
 
 <script setup lang="ts">
 /**
- * 用户设置弹窗（W2-18）：只改角色与状态。
+ * 用户设置弹窗：只改角色与状态。
  * 后端拒绝改自己 / 改其他管理员（403）与改学号（422），失败按 problem.detail 展示。
  */
 import { ref, watch } from "vue"

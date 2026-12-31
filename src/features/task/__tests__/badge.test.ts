@@ -1,5 +1,5 @@
 /**
- * W4-10：侧栏任务红点的事件刷新（TASK_BADGE_EVENT）。
+ * 侧栏任务红点的事件刷新（TASK_BADGE_EVENT）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

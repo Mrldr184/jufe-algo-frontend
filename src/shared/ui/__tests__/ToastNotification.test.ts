@@ -1,5 +1,5 @@
 /**
- * W6-06：ToastNotification 监听全局 show-toast 事件并渲染/自动消失。
+ * ToastNotification 监听全局 show-toast 事件并渲染/自动消失。
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"

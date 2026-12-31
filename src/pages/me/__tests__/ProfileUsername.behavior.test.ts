@@ -1,5 +1,5 @@
 /**
- * 我的资料页 · 用户名保存（独立验证，页面级 MSW）。
+ * 我的资料页 · 用户名保存（页面级 MSW）。
  *
  * 期望来自 《代码怎么组织》 与 private.yaml patchUser：
  * - PATCH 只带 username；保存成功后页面与 auth store 同步新用户名；

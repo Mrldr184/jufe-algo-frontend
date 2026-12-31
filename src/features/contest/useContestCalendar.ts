@@ -1,5 +1,5 @@
 /**
- * 平台赛历状态（W3e-05）：区间/平台/phase 过滤 + keyset 游标翻页 + 五态。
+ * 平台赛历状态：区间/平台/phase 过滤 + keyset 游标翻页 + 五态。
  */
 import { ref } from "vue"
 import { fetchContestCalendar, type CalendarQuery } from "./api"

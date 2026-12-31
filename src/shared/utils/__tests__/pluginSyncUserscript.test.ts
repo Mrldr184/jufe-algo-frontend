@@ -1,5 +1,5 @@
 /**
- * 油猴脚本协议层/授权/同步状态机的单测（W3d-07/08）。
+ * 油猴脚本协议层/授权/同步状态机的单测。
  *
  * 直接 import packages/userscript/src 的真实实现（vitest 只做转译，不做 tsc），
  * 这样 npm run test 就能覆盖 auth / sync / protocol 的关键分支。

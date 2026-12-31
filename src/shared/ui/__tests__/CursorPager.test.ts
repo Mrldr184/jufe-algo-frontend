@@ -1,5 +1,5 @@
 /**
- * W6-06：CursorPager（游标分页，不显示总页数）的可用性与事件。
+ * CursorPager（游标分页，不显示总页数）的可用性与事件。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"

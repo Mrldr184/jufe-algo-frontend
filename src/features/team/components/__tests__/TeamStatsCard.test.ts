@@ -1,5 +1,5 @@
 /**
- * 团队统计卡五态（W4-11）：loading / error+retry / empty / data / 缺失值「—」。
+ * 团队统计卡五态：loading / error+retry / empty / data / 缺失值「—」。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"

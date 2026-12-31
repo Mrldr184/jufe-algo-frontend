@@ -1,5 +1,5 @@
 /**
- * W6-06：统计三卡（战报/平台/热力图）的 null 语义与状态切换。
+ * 统计三卡（战报/平台/热力图）的 null 语义与状态切换。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"

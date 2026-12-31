@@ -1,5 +1,5 @@
 /**
- * W6-06 页面级 MSW 流程：后台用户改角色/状态、教师禁用→启用（PATCH 后列表刷新）。
+ * 页面级 MSW 流程：后台用户改角色/状态、教师禁用→启用（PATCH 后列表刷新）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

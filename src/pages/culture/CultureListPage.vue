@@ -77,7 +77,7 @@
 
 <script setup lang="ts">
 /**
- * 文化列表页（W5-09，/culture）。
+ * 文化列表页（/culture）。
  *
  * - 4 个普通栏目 Tab（HONOR 不在列表，放荣誉墙入口）；
  * - 置顶优先由服务端排序（pinned DESC, published_at DESC），前端不二次排序；

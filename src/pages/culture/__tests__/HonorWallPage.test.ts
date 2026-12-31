@@ -1,5 +1,5 @@
 /**
- * 荣誉墙（W5-09）：成员 name=null 显示「未知用户」/ 证书图 / 关联长文；
+ * 荣誉墙：成员 name=null 显示「未知用户」/ 证书图 / 关联长文；
  * staff 新增荣誉的 422 映射到表单错误。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"

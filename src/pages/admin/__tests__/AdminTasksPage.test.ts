@@ -1,7 +1,7 @@
 /**
- * W5-12 / A09：后台任务管理页（/dashboard/tasks）。
+ * 后台任务管理页（/dashboard/tasks）。
  *
- * 覆盖（W5-12 的勾选证据）：
+ * 覆盖：
  * - 200 列表：ALL / ACTIVE / ARCHIVED 三个 Tab 都带正确 status 参数，行渲染创建者/对象/题项；
  * - adminMode：管理员页显示「归档」动作（普通任务页没有）；
  * - 403 → NoPermission 五态；
@@ -158,7 +158,7 @@ describe("后台任务管理页 /dashboard/tasks（W5-12 / A09）", () => {
       }),
     )
     const wrapper = mountPage()
-    // useTasks 的 loading 初始 false：挂载首帧会短暂渲染空态（W6-COVERAGE 记录的已知 UX 小问题），
+    // useTasks 的 loading 初始 false：挂载首帧会短暂渲染空态，
     // 这里先等请求完成，避免把「加载前的空态闪现」当成最终空态。
     await vi.waitFor(() => expect(requests).toBe(1))
     await flushPromises()

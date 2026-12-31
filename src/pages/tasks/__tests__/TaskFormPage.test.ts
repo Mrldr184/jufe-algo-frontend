@@ -1,5 +1,5 @@
 /**
- * W4-10：任务表单（新建校验 / 力扣禁选 / 粘贴 ≤20 行 / 成功创建）。
+ * 任务表单（新建校验 / 力扣禁选 / 粘贴 ≤20 行 / 成功创建）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

@@ -1,5 +1,5 @@
 /**
- * W2-18：用户管理页（成功 / 失败 403 → 无权限五态 / 重置密码一次性展示 / 权限隐藏）。
+ * 用户管理页（成功 / 失败 403 → 无权限五态 / 重置密码一次性展示 / 权限隐藏）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

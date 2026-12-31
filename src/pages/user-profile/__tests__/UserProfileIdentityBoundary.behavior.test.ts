@@ -1,4 +1,4 @@
-/** 个人主页身份头（独立验证）：姓名空回退、头像首字与坏图回落、staff 角色学号可见性。 */
+/** 个人主页身份头：姓名空回退、头像首字与坏图回落、staff 角色学号可见性。 */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"

@@ -25,6 +25,7 @@
         />
         <span v-if="applicantUsernameOf(row)" class="muted">@{{ applicantUsernameOf(row) }}</span>
       </div>
+      <span class="cell-sub only-640">{{ String(row.team_name ?? "") }}</span>
     </template>
     <template #cell-team="{ row }">
       <AppButton
@@ -35,6 +36,9 @@
       >
         <LongText :text="String(row.team_name ?? '')" />
       </AppButton>
+      <span class="cell-sub only-640">
+        {{ teamApplicationStatusLabel(row.status) }}{{ isUnread(row) ? " · 未读" : "" }}
+      </span>
     </template>
     <template #cell-status="{ row }">
       <div class="status-cell">
@@ -99,7 +103,7 @@
 
 <script setup lang="ts">
 /**
- * 入队申请表（W4-11）：mode=mine 显示我的申请（状态/理由/时间/撤回/标已读），
+ * 入队申请表：mode=mine 显示我的申请（状态/理由/时间/撤回/标已读），
  * mode=review 显示待我审批（申请人/团队/理由/通过/拒绝）。
  * 审批理由由页面弹窗收集；这里只发事件。
  */
@@ -143,7 +147,7 @@ const columns = computed<TableColumn[]>(() => {
   if (props.mode === "review") {
     return [
       { key: "applicant", title: "申请人", primary: true },
-      { key: "team", title: "团队" },
+      { key: "team", title: "团队", hide: "640" },
       { key: "reason", title: "申请理由", hide: "640" },
       { key: "created", title: "申请时间", width: "120px", hide: "640" },
       { key: "actions", title: "操作", align: "right", width: "152px" },
@@ -151,7 +155,7 @@ const columns = computed<TableColumn[]>(() => {
   }
   return [
     { key: "team", title: "团队", primary: true },
-    { key: "status", title: "状态", width: "120px" },
+    { key: "status", title: "状态", width: "120px", hide: "640" },
     { key: "reason", title: "申请理由", hide: "640" },
     { key: "created", title: "申请时间", width: "120px", hide: "640" },
     { key: "reviewed", title: "审批时间", width: "120px", hide: "640" },

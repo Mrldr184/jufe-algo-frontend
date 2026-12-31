@@ -65,8 +65,8 @@
 /**
  * 统计战报卡：三数（已解决题数 / AC 次数 / 提交次数）+ 活跃天数 + 最近提交。
  *
- * 词表是全站唯一叫法（《统计怎么算》 / 方案 ）：已解决题数、AC 次数、提交次数。
- * CAREER 的三数已含力扣，因此**不再单列「生涯 AC」**（旧口径的重复项）。
+ * 词表是全站唯一叫法（《统计怎么算》）：已解决题数、AC 次数、提交次数。
+ * CAREER 的三数已含力扣，因此**不再单列「生涯 AC」**。
  * 非 CAREER 周期把周期名当前缀（本周已解决题数…）；CAREER 不加前缀，
  * 周期只出现在卡头，避免「生涯已解决题数」这种同义重复。
  *
@@ -123,5 +123,10 @@ const note = computed(() => availabilityNote(props.statistics?.availability, pla
   align-items: baseline;
   gap: 8px;
   margin: 0;
+}
+@media (max-width: 640px) {
+  .grid-even4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

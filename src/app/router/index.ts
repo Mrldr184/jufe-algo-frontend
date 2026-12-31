@@ -1,8 +1,8 @@
 /**
- * 路由与守卫（F03；依据 《接口怎么走》 / 《页面与路由》 / 《权限与可见性》）。
+ * 路由与守卫。
  *
  * 分层：src/app 负责入口与守卫，src/pages 只做路由级编排，features 提供数据与组件。
- * 守卫口径（《页面与路由》）：
+ * 守卫口径：
  * - meta.public：仅 /login、/register；其余要求会话已初始化且已登录。
  * - meta.requiresRole：staff = 助教/管理员/教师；admin = 仅管理员（不再维护第二套 adminGuard）。
  * - 不满足 → /403（显式页，不静默回首页）；未登录 → /login?redirect=<站内路径>。
@@ -88,14 +88,14 @@ export const routes: RouteRecordRaw[] = [
     meta: { public: true, title: "注册" },
   },
   {
-    // P03 是前端私有页（脚本 window.open 打开），不公开：未登录先去登录并带 redirect。
+    // 插件授权页是前端私有页（脚本 window.open 打开），不公开：未登录先去登录并带 redirect。
     path: "/plugin/authorize",
     name: "PluginAuthorize",
     component: () => import("@/pages/plugin-authorize/PluginAuthorizePage.vue"),
     meta: { title: "插件授权" },
   },
 
-  /* ---- 训练 / 用户主页（《页面与路由》 P05/P06） ---- */
+  /* ---- 训练 / 用户主页 ---- */
   {
     path: "/training",
     name: "Training",
@@ -109,7 +109,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "用户主页" },
   },
 
-  /* ---- 我的（《页面与路由》 P07/P08/P09/P10/P11/P12） ---- */
+  /* ---- 我的 ---- */
   {
     path: PROFILE_PATH,
     name: "Profile",
@@ -153,7 +153,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "我的收藏" },
   },
 
-  /* ---- 全站浏览（《页面与路由》 P13/P14） ---- */
+  /* ---- 全站浏览 ---- */
   {
     path: "/rank",
     name: "Rank",
@@ -167,7 +167,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "班级详情" },
   },
 
-  /* ---- 团队（P15/P16） ---- */
+  /* ---- 团队 ---- */
   {
     path: "/teams",
     name: "Teams",
@@ -187,7 +187,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "团队详情" },
   },
 
-  /* ---- 任务（P17/P18/P19）：/tasks/new 必须在 /tasks/:id 之前 ---- */
+  /* ---- 任务：/tasks/new 必须在 /tasks/:id 之前 ---- */
   {
     path: "/tasks",
     name: "Tasks",
@@ -213,7 +213,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "作业/任务详情" },
   },
 
-  /* ---- 比赛（P20/P21）：赛历已是 /contests 的一个 tab，旧路径保留永久 redirect ---- */
+  /* ---- 比赛：赛历已是 /contests 的一个 tab，旧路径保留永久 redirect ---- */
   {
     path: "/contests",
     name: "Contests",
@@ -232,7 +232,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "比赛排行榜" },
   },
 
-  /* ---- 文化（P23~P27）：静态段在前，动态段 /culture/:id 放最后 ---- */
+  /* ---- 文化：静态段在前，动态段 /culture/:id 放最后 ---- */
   {
     path: "/culture",
     name: "CultureList",
@@ -273,7 +273,7 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "编辑文章" },
   },
 
-  /* ---- 内容（P28/P29）：/bulletins/new 必须在 /bulletins/:id 之前 ---- */
+  /* ---- 内容：/bulletins/new 必须在 /bulletins/:id 之前 ---- */
   {
     path: "/bulletins",
     name: "BulletinList",
@@ -337,7 +337,7 @@ export const routes: RouteRecordRaw[] = [
     redirect: { path: "/rank", query: { tab: "classes" } },
   },
 
-  /* ---- 后台（《页面与路由》 A01~A11，统一 /dashboard/*；全部仅管理员） ---- */
+  /* ---- 后台（统一 /dashboard/*；全部仅管理员） ---- */
   {
     path: "/dashboard",
     name: "AdminHome",

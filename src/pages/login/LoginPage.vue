@@ -17,7 +17,7 @@
 
 <script setup lang="ts">
 /**
- * 登录页（W2-16）。
+ * 登录页。
  * - 失败提示由 LoginForm 用 problem.detail 呈现
  * - 成功后按 safeRedirect 回跳；must_change_password=true 时强制去 /me/profile（《用户与登录》 #6）
  */
@@ -58,7 +58,7 @@ const onSuccess = async (): Promise<void> => {
 .auth-wrap {
   width: 100%;
   max-width: var(--w-auth);
-  min-height: calc(100vh - 200px);
+  min-height: calc(100dvh - 200px);
   margin: 0 auto;
   padding: 24px 0;
   display: grid;

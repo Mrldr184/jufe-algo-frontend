@@ -1,5 +1,5 @@
 /**
- * 团队红点跨组件刷新事件（R-W4-11）。
+ * 团队红点跨组件刷新事件。
  *
  * 团队写操作（建队 / 申请 / 审批 / 撤回 / 移出 / 转让 / 解散 / 标记已读）成功后广播
  * TEAM_BADGE_UPDATED_EVENT；壳层（App.vue 侧栏）据此重新拉 GET /api/team-badge-counts。

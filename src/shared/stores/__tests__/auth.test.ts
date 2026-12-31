@@ -1,5 +1,5 @@
 /**
- * F03：auth store 行为测试（MSW 拦截）。
+ * auth store 行为测试（MSW 拦截）。
  * 覆盖：未登录恢复、登录成功写入 user+csrf、登出清空、并发去重、safeRedirect 防开放重定向。
  */
 import { beforeEach, describe, expect, it } from "vitest"

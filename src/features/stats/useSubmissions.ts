@@ -1,9 +1,9 @@
 /**
- * 我的提交（P10）：游标分页 + 平台/判题筛选 + 五态。
+ * 我的提交：游标分页 + 平台/判题筛选 + 五态。
  *
  * - 契约口径：GET /api/submissions 本人或 staff；游标 opaque base64url，只从 next 链接原样回传；
  * - 力扣没有提交流水：availability.history_available=false 与 excluded_platforms 必须显式提示，
- *   **不能把空 items 伪装成「没有提交」**（《统计怎么算》 / P10）；
+ *   **不能把空 items 伪装成「没有提交」**（《统计怎么算》）；
  * - 首屏就是加载态（loading 初始 true），避免先闪空态。
  */
 import { computed, ref } from "vue"

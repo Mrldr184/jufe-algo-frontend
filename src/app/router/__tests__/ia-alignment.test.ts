@@ -15,7 +15,7 @@ import { createMemoryHistory, type RouteLocationNormalized, type RouteRecordRaw 
 import { createAppRouter, routes } from "@/app/router"
 import { navRouteTargets, type NavContext } from "@/app/nav"
 
-/** 旧后台路径 → 新路径（W6-01b：保留 redirect，避免死链） */
+/** 旧后台路径 → 新路径（保留 redirect，避免死链） */
 const LEGACY_REDIRECTS: { from: string; to: string }[] = [
   { from: "/admin", to: "/dashboard" },
   { from: "/admin/teachers", to: "/dashboard/teachers" },

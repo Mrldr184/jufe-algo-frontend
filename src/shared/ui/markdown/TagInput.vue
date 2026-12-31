@@ -167,4 +167,9 @@ const removeTag = (tag: string) => {
   color: var(--bad);
   font-size: 12px;
 }
+@media (max-width: 640px) {
+  .tag-inp {
+    font-size: 16px;
+  }
+}
 </style>

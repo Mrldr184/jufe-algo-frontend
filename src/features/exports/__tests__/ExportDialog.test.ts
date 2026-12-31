@@ -1,5 +1,5 @@
 /**
- * W5-11：导出弹窗（422 字段级提示 / Idempotency-Key 失败重试复用 / 班级目标 / 429）。
+ * 导出弹窗（422 字段级提示 / Idempotency-Key 失败重试复用 / 班级目标 / 429）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

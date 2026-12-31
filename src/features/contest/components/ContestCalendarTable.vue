@@ -38,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-/** 平台赛历（W3e-05）：只读；时长取 end-start，缺失时「—」 */
+/** 平台赛历：只读；时长取 end-start，缺失时「—」 */
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import { contestDurationText, contestPhaseText, contestPhaseTone } from "../constants"

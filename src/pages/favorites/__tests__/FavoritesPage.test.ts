@@ -1,5 +1,5 @@
 /**
- * P12 我的收藏（W7-R35）：服务端列表 favorited=me 的五态与游标翻页。
+ * 我的收藏：服务端列表 favorited=me 的五态与游标翻页。
  *
  * 数据源是 GET /api/culture/articles?favorited=me。
  */

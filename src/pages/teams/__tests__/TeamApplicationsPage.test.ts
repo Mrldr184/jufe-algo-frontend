@@ -1,5 +1,5 @@
 /**
- * 入队申请页（W4-11）：我的申请自动清红点 / 撤回 / 组长审批 / 拒绝必填理由 / 教师无审批 Tab。
+ * 入队申请页：我的申请自动清红点 / 撤回 / 组长审批 / 拒绝必填理由 / 教师无审批 Tab。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

@@ -1,5 +1,5 @@
 /**
- * 用户主页（P06）：班级空值与团队归属、刷新与错误态。
+ * 用户主页：班级空值与团队归属、刷新与错误态。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

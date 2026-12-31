@@ -1,5 +1,5 @@
 /**
- * W5-11：我的导出页（空态 / 轮询 RUNNING→SUCCEEDED 出下载 / 下载 409 继续轮询 / 410 禁用）。
+ * 我的导出页（空态 / 轮询 RUNNING→SUCCEEDED 出下载 / 下载 409 继续轮询 / 410 禁用）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

@@ -1,5 +1,5 @@
 /**
- * W4-10：粘贴解析分类与 ≤20 行上限（纯函数，不依赖网络）。
+ * 粘贴解析分类与 ≤20 行上限（纯函数，不依赖网络）。
  */
 import { describe, expect, it } from "vitest"
 import {

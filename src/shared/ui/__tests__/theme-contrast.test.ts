@@ -1,5 +1,5 @@
 /**
- * W6-05：三主题文字对比度护栏（WCAG AA，普通文字 ≥4.5:1）。
+ * 三主题文字对比度护栏（WCAG AA，普通文字 ≥4.5:1）。
  *
  * 为什么用单测而不是只靠 axe：
  * - 本机沙箱跑不了真实浏览器（Playwright spawn EPERM），axe 只在 CI 跑；
@@ -137,7 +137,7 @@ describe("W6-05 三主题文字对比度 ≥4.5:1", () => {
 
   /**
    * 语义色同时是 .st.ok/.st.bad/.st.wait/.badge.ac/.badge.wa 的文字色，
-   * 背景是 10%~14% 的同色浅底；axe 2026-12-09 首跑就是这里在 card-2 上不达标。
+   * 背景是 10%~14% 的同色浅底，在 card-2 上对比度容易不达标。
    */
   for (const [theme, block] of Object.entries(THEME_BLOCKS)) {
     for (const background of BACKGROUND_TOKENS) {

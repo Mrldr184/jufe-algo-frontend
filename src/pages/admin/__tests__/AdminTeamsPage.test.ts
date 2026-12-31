@@ -1,5 +1,5 @@
 /**
- * 后台团队治理页（W4-11）：仅管理员 / 列表 / 状态过滤 / 强制解散 / 成员移出。
+ * 后台团队治理页：仅管理员 / 列表 / 状态过滤 / 强制解散 / 成员移出。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

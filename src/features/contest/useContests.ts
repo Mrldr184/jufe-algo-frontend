@@ -1,5 +1,5 @@
 /**
- * 比赛列表 + 站内榜状态（W3e-05）：keyset 游标翻页 + 五态。
+ * 比赛列表 + 站内榜状态：keyset 游标翻页 + 五态。
  */
 import { ref } from "vue"
 import { fetchContestMatrix, fetchContests, type ContestMatrix, type ContestsQuery } from "./api"

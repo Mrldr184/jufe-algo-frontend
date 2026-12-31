@@ -1,5 +1,5 @@
 /**
- * 比赛/赛历传输层（W3e-05）。
+ * 比赛/赛历传输层。
  *
  * - GET /api/contests：phase/platform/user_id + keyset cursor
  * - GET /api/contests/{id}/matrix：站内榜（每题 AC 人数 + 个人 AC + 站内排名）

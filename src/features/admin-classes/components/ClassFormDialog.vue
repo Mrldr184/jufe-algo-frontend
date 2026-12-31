@@ -44,7 +44,7 @@
 </template>
 
 <script setup lang="ts">
-/** 班级新建/改名弹窗（W2-18）：类型不可改；同类型同名冲突由后端 409 返回 */
+/** 班级新建/改名弹窗：类型不可改；同类型同名冲突由后端 409 返回 */
 import { reactive, ref, watch } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppModal from "@/shared/ui/AppModal.vue"

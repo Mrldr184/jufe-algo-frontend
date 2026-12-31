@@ -1,5 +1,5 @@
 /**
- * 文化详情页（W5-09）：404 空态 / 乐观点赞与失败回滚 / staff 字段级权限入口。
+ * 文化详情页：404 空态 / 乐观点赞与失败回滚 / staff 字段级权限入口。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

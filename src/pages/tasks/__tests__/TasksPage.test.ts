@@ -1,5 +1,5 @@
 /**
- * W4-10：任务列表（筛选参数、空态、错误态、403、数据同步水位）。
+ * 任务列表（筛选参数、空态、错误态、403、数据同步水位）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

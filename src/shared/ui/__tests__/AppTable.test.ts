@@ -1,5 +1,5 @@
 /**
- * W6-06：AppTable 单元格口径（null/对象/自定义插槽/内嵌五态/重试）。
+ * AppTable 单元格口径（null/对象/自定义插槽/内嵌五态/重试）。
  * 断言用户可见文本与事件，不断言内部实现。
  */
 import { describe, expect, it, vi } from "vitest"

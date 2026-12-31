@@ -50,9 +50,9 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
+    background-color var(--ds-dur) var(--ds-ease),
+    border-color var(--ds-dur) var(--ds-ease),
+    color var(--ds-dur) var(--ds-ease);
 }
 .ct-chip:hover {
   border-color: var(--accent);
@@ -70,6 +70,10 @@
   color: var(--primary-ink);
   background: var(--accent);
   opacity: 0.92;
+}
+.ct-chip:active:not(:disabled) {
+  background: color-mix(in srgb, var(--card) 88%, var(--ink));
+  color: var(--ink);
 }
 .ct-chip:focus-visible {
   outline: none;

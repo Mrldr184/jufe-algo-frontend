@@ -1,5 +1,5 @@
 /**
- * W2-16：学生认领表单（成功/失败/校验 三类 + 7→10 位归一）。
+ * 学生认领表单（成功/失败/校验 三类 + 7→10 位归一）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

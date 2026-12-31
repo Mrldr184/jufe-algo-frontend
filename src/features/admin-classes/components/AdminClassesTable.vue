@@ -61,7 +61,7 @@
 </template>
 
 <script setup lang="ts">
-/** 班级表格（W2-18）：成员数用于「有成员禁删」的可见提示 */
+/** 班级表格：成员数用于「有成员禁删」的可见提示 */
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"

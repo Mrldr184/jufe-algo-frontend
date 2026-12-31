@@ -1,5 +1,5 @@
 /**
- * Markdown 渲染（二期文化板块，spec §9 / R18/R20）。
+ * Markdown 渲染。
  *
  * 后端只存 Markdown 源，前端用 marked 渲染后必须经 DOMPurify 清洗再交给 v-html：
  *   DOMPurify.sanitize(marked.parse(md))

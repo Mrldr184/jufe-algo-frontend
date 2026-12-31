@@ -1,5 +1,5 @@
 /**
- * 投稿/编辑页（W5-09）：前端校验 / 422 映射 / 学生投稿成功提示 / 编辑回填与会用 PATCH。
+ * 投稿/编辑页：前端校验 / 422 映射 / 学生投稿成功提示 / 编辑回填与会用 PATCH。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

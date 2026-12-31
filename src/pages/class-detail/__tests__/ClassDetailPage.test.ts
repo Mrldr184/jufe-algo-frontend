@@ -1,5 +1,5 @@
 /**
- * W3e-04：班级详情（成功 / 失败 / 权限 / null 语义）。
+ * 班级详情（成功 / 失败 / 权限 / null 语义）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

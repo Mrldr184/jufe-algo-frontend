@@ -24,7 +24,7 @@ src/
 ├── features/     16 个域：auth users home team oj stats rank contest task culture content exports admin-*（admin-classes / admin-ops / admin-roster / admin-users）
 ├── shared/       api/ stores/ ui/ utils/
 ├── api/gen/      生成物，禁止手改
-├── assets/css/   theme.css（唯一调色板）、design-system.css（公共类 / 断点）、rank-self.css（排行榜本人置顶与高亮）、motion-stability.css（全局动效兜底）；table.css、navagation.css 为遗留文件，不再引入
+├── assets/css/   theme.css（唯一调色板）、design-system.css（公共类 / 断点）、home-heatmap.css、rank-self.css、contests*.css、motion-stability.css（全局动效兜底）、report-print.css
 └── test/         Vitest setup + MSW
 packages/userscript/  洛谷 / QOJ / AtCoder 油猴脚本
 e2e/                  Playwright：真栈链路 + visual/

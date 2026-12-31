@@ -103,7 +103,7 @@
 
 <script setup lang="ts">
 /**
- * 布置对象选择器（P19）：个人 / 班级 / 团队混选，选中项以 chips 回显。
+ * 布置对象选择器：个人 / 班级 / 团队混选，选中项以 chips 回显。
  *
  * - 班级按行政班 / 选课班分段（TASK_CLASS_GROUPS），段内保持后端顺序；两段都能多选，
  *   选中项仍是 {type:"CLASS", target_id, name}，payload 不变；

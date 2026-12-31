@@ -1,8 +1,8 @@
 /**
- * 独立验证（t6）：任务永久删除的入口权限与确认后调用的接口。
+ * ：任务永久删除的入口权限与确认后调用的接口。
  *
  * 依据：private.yaml#deleteTask（DELETE /api/tasks/{id}?confirm_title=… → 204；重复删/不存在 404；
- * 权限复用 task.update_archive = 创建者本人或 ADMIN）与 01b spec §8 的四条确认内容。
+ * 权限复用 task.update_archive = 创建者本人或 ADMIN）。
  *
  * 断言只写用户可观察的结果：谁能看到删除入口、确认框是否阻止误删、点完打到哪个接口、
  * 成功后去哪里（404 视为已删，不报失败）。

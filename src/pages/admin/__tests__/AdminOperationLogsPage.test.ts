@@ -1,5 +1,5 @@
 /**
- * W5 ADM/OPS：后台「操作日志」页（成功 / 行点击详情 / 空 detail / 筛选入参 / 游标 / 403 / 空态）。
+ * 后台「操作日志」页（成功 / 行点击详情 / 空 detail / 筛选入参 / 游标 / 403 / 空态）。
  */
 import { describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

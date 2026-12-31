@@ -80,8 +80,7 @@
 /**
  * 首页年度热力图：整年区间 + 提交 / AC + 今年 / 去年。
  *
- * 不复用训练页 StatsHeatmapCard：首页需要年份切换、读数和键盘移动；
- * 独立实现可让训练页继续沿用 v3.12 的共享热力图基线。
+ * 不复用训练页 StatsHeatmapCard：首页需要年份切换、读数和键盘移动。
  */
 import { computed, onMounted } from "vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"

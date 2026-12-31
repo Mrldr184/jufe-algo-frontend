@@ -1,5 +1,5 @@
 /**
- * W6-06：用户设置弹窗（只改 role/status，不碰学号；失败展示 problem.detail）。
+ * 用户设置弹窗（只改 role/status，不碰学号；失败展示 problem.detail）。
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { nextTick } from "vue"

@@ -1,5 +1,5 @@
 /**
- * W5 ADM/OPS：后台「系统配置」页（列表不回显 value / 点 key 读取 / JSON 语法与形状校验 /
+ * 后台「系统配置」页（列表不回显 value / 点 key 读取 / JSON 语法与形状校验 /
  * 二次确认后保存 / 422 字段错误 / 403 无权限）。
  */
 import { describe, expect, it, vi } from "vitest"

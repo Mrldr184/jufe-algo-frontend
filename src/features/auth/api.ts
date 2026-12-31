@@ -1,5 +1,5 @@
 /**
- * features/auth 的传输层适配（W2-16）。
+ * features/auth 的传输层适配。
  *
  * 职责边界（ADR-013）：只有本文件接触生成类型与 HTTP；页面拿到的是「结果 + problem」领域结果。
  * 契约：public.yaml 的 /api/auth/{claim-registrations,teacher-registrations,password,session}。

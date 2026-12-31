@@ -154,7 +154,7 @@
 
 <script setup lang="ts">
 /**
- * 任务表单（P19）：/tasks/new 与 /tasks/:id/edit 复用同一组件。
+ * 任务表单：/tasks/new 与 /tasks/:id/edit 复用同一组件。
  *
  * - 新建 POST /api/tasks → 201 + id → 跳新任务详情；
  * - 修改 PATCH /api/tasks/{id} → 201 + 新 id（旧任务归档），跳新任务详情；

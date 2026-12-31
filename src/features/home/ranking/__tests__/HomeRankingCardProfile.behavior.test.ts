@@ -1,4 +1,4 @@
-/** 首页全站排行榜窗口（独立验证）：行内身份链接目标与缺失 id 回落。 */
+/** 首页全站排行榜窗口：行内身份链接目标与缺失 id 回落。 */
 import { beforeEach, describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"

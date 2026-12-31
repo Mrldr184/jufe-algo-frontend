@@ -1,5 +1,5 @@
 /**
- * W6-06：后台用户表格（不含学号/邮箱列、角色状态中文、操作事件、空态/错误重试）。
+ * 后台用户表格（不含学号/邮箱列、角色状态中文、操作事件、空态/错误重试）。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"

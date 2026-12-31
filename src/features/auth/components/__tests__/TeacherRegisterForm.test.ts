@@ -1,5 +1,5 @@
 /**
- * W2-16：教师邀请码注册（成功/失败/校验 三类）。
+ * 教师邀请码注册（成功/失败/校验 三类）。
  */
 import { describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

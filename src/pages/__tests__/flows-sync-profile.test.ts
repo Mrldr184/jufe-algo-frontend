@@ -1,5 +1,5 @@
 /**
- * W6-06 页面级 MSW 流程：同步作业「重试」重新入队；本人资料保存成功。
+ * 页面级 MSW 流程：同步作业「重试」重新入队；本人资料保存成功。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

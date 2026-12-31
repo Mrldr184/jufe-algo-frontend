@@ -38,7 +38,7 @@
 <script setup lang="ts">
 /**
  * Markdown 编辑器（文化投稿 / 编辑页）：编辑 + 预览两个 Tab。
- * 不做富文本工具栏（R11 明确用 Markdown），预览复用 MarkdownView（marked + DOMPurify）。
+ * 不做富文本工具栏（用 Markdown），预览复用 MarkdownView（marked + DOMPurify）。
  */
 import { computed, ref } from "vue"
 import MarkdownView from "@/shared/ui/markdown/MarkdownView.vue"
@@ -113,6 +113,7 @@ const onInput = (event: Event) => {
 @media (max-width: 640px) {
   .md-textarea {
     min-height: 200px;
+    font-size: 16px;
   }
 
   .md-preview {

@@ -1,5 +1,5 @@
 /**
- * 认证 store（F03 / W2-16）：会话状态的唯一来源。
+ * 认证 store：会话状态的唯一来源。
  *
  * - 会话由后端 HttpOnly Cookie 承载（ADR-001），前端只在内存里保留用户摘要与 CSRF token。
  * - ensureInitialized() 并发去重；失败不缓存（可重试）。

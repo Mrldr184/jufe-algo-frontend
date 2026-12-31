@@ -1,5 +1,5 @@
 /**
- * W6-06：AppPagination 边界（只有一页时不显示、首尾禁用、受控事件、整体 disabled）。
+ * AppPagination 边界（只有一页时不显示、首尾禁用、受控事件、整体 disabled）。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"

@@ -1,5 +1,5 @@
 /**
- * 文化列表页（W5-09）：正常渲染 / 栏目切换 / 空态 / 错误态 / 加载更多。
+ * 文化列表页：正常渲染 / 栏目切换 / 空态 / 错误态 / 加载更多。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

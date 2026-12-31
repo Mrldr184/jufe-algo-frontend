@@ -28,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-/** 学籍信息卡：只读；班级整体可空，空值统一「暂无信息」（A 核心 D11） */
+/** 学籍信息卡：只读；班级整体可空，空值统一「暂无信息」 */
 import { computed } from "vue"
 import { userStatusLabel } from "@/shared/utils/role"
 import { displayClass, type ClassLike } from "@/shared/utils/class"

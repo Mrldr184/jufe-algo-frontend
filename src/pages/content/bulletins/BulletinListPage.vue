@@ -117,7 +117,7 @@
 
 <script setup lang="ts">
 /**
- * 公告列表（W5-10，/bulletins）。
+ * 公告列表（/bulletins）。
  *
  * - 排序由后端给（is_pinned DESC, created_at DESC），前端只呈现「置顶」标记；
  * - 列表项不含 content_md（契约），正文只在详情页取，避免列表拉大对象；

@@ -7,7 +7,7 @@
 /**
  * Markdown 安全渲染（文化文章正文 / 编辑器预览）。
  *
- * 所有内容先 marked 渲染、再 DOMPurify.sanitize 清洗后才交给 v-html（spec §9 / R20），
+ * 所有内容先 marked 渲染、再 DOMPurify.sanitize 清洗后才交给 v-html，
  * 页面里禁止自己拼 HTML 或用 v-html 渲染未清洗内容。
  */
 import { computed } from "vue"

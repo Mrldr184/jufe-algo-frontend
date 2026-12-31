@@ -1,5 +1,5 @@
 /**
- * 文化审核台（W5-09）：驳回理由必填 / 通过即发布并从队列移除 / 403 无权限。
+ * 文化审核台：驳回理由必填 / 通过即发布并从队列移除 / 403 无权限。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

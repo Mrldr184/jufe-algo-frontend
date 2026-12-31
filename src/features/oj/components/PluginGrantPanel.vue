@@ -46,7 +46,7 @@
 
 <script setup lang="ts">
 /**
- * 授权发起结果面板（W3e-02）。
+ * 授权发起结果面板。
  *
  * claim_code 只本次返回：这里只展示+复制，不写 localStorage/URL/日志；
  * 关闭时由父页面 dismissGrant() 把它从内存清掉。

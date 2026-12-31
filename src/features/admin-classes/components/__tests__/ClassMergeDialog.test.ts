@@ -1,5 +1,5 @@
 /**
- * W6-06：班级合并弹窗（目标班只列同类型在用班、提交成功提示、409 冲突回显）。
+ * 班级合并弹窗（目标班只列同类型在用班、提交成功提示、409 冲突回显）。
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { nextTick } from "vue"

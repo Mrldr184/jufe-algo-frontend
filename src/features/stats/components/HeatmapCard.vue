@@ -3,13 +3,7 @@
     <ErrorState :title="errorTitle" :message="error" @retry="emit('retry')" />
   </div>
   <div v-else class="card heat-card">
-    <div
-      ref="scrollEl"
-      class="heat-scroll"
-      tabindex="0"
-      role="region"
-      aria-label="热力图，可横向滚动"
-    >
+    <div ref="scrollEl" class="heat-scroll" tabindex="0" role="region" aria-label="热力图">
       <div class="heat-main">
         <div class="months" aria-hidden="true">
           <span v-for="month in 12" :key="month">{{ month }}月</span>
@@ -67,12 +61,12 @@ import {
 import { shanghaiDateParts } from "@/shared/utils/date"
 
 /**
- * 年度提交热力图卡（PR2 首页 / PR6 训练页复用）。
+ * 年度提交热力图卡（首页 / 训练页复用）。
  *
  * 结构：demo .card.heat-card = 方格区（.heat-scroll > .heat-main > .months + .heat）
  *       + 右侧信息栏（.heat-side）。无卡头、无单独图例行（图例并入信息栏最后一行）。
  *
- * props 约定（稳定，PR6 直接复用）：
+ * props 约定（稳定，训练页直接复用）：
  * - data: 热力图接口数据 [{ date: "YYYY-MM-DD", count }]
  * - year: 展示年份（默认当前上海年）
  * - lastSubmitAt / lastSyncAt: 秒级时间戳，信息栏「最近提交 / 同步」用

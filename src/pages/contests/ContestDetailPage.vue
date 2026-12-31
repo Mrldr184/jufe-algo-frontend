@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 /**
- * 比赛排行榜（P21 /contests/:id）。
+ * 比赛排行榜（/contests/:id）。
  *
  * 契约要点：official_rank_available=false 时 official_rank 为 **null**；
  * 本页经 ContestMatrixTable 统一渲染成「—」，绝不 fallback 成 0。

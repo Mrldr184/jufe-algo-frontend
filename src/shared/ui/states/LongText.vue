@@ -6,7 +6,7 @@
 
 <script setup lang="ts">
 /**
- * 长文本统一组件（DESIGN_SYSTEM 五态 / v11）：
+ * 长文本统一组件（DESIGN_SYSTEM 五态）：
  * - 默认单行省略 + 原生 title（悬停看全文）
  * - 数值列不要用它（数值列不省略）
  * - 表格里用 block 撑满单元格宽度

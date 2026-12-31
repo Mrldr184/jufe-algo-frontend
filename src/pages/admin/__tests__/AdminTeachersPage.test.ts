@@ -1,5 +1,5 @@
 /**
- * W2-18：教师账号页（固定 role=TEACHER / 禁用启用走 PATCH / 403 无权限态）。
+ * 教师账号页（固定 role=TEACHER / 禁用启用走 PATCH / 403 无权限态）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

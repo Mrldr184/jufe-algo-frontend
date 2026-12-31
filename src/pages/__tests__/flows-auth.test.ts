@@ -1,5 +1,5 @@
 /**
- * W6-06 页面级 MSW 流程：登录 401/429/成功落地、学生认领 409/422、教师邀请码 409。
+ * 页面级 MSW 流程：登录 401/429/成功落地、学生认领 409/422、教师邀请码 409。
  * 只走 MSW handlers（src/test/msw/handlers.ts），不碰真实网络。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"

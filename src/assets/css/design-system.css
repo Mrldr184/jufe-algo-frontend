@@ -1,13 +1,12 @@
 /*
- * JUFE Algo UI 公共样式（v12，2026-12-15）
+ * JUFE Algo UI 公共样式。
  *
- * 规格来源：DESIGN_SYSTEM.md（v12）。
  * 这里放全站共用类：卡片 / 分段Tab / 表格网格 / 徽章 / 五态 / 热力图 / OJ 列表等。
  * 页面只允许补排版（列宽、内部布局），颜色圆角字体一律走 theme.css 的 token。
  *
  * 文件分三段：
  *   1) 老按钮兼容层（只给未重画的旧页面兜底；新代码必须用 AppButton）
- *   2) v12 公共组件类
+ *   2) 公共组件类
  *   3) 断点工具类（1200 / 1024 / 860 / 640 / 480）
  */
 
@@ -39,7 +38,15 @@
   --ds-control-danger: var(--bad);
   --ds-control-danger-soft: var(--bad-soft);
   --ds-motion-fast: 80ms ease;
+  --ds-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ds-dur: 120ms;
   --ds-focus-ring: var(--focus-ring);
+}
+
+/* 触屏点按由各组件的 :active 颜色反馈承担，不叠加浏览器默认高亮；manipulation 去掉双击缩放的点击延迟与误缩放。 */
+:where(button, [role="button"], .nav-item, .row) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 /* 老控件兼容层只作兜底：统一放进 :where() 保持零特异性，不再用 !important，
@@ -148,6 +155,28 @@
   border-color: var(--bad);
   color: var(--bad);
   background: var(--bad-soft);
+}
+
+:where(button:active:not(:disabled), [role="button"]:not(.home-stat):active:not(:disabled)) {
+  background: color-mix(in srgb, var(--card) 88%, var(--ink));
+}
+
+:where(.btn.pri:active:not(:disabled), .btn-primary:active:not(:disabled)) {
+  border-color: var(--primary);
+  color: var(--primary-ink);
+  background: var(--primary);
+  opacity: 0.82;
+}
+
+:where(
+  .btn.dan:active:not(:disabled),
+  .btn-danger:active:not(:disabled),
+  .team-edit.danger:active:not(:disabled),
+  .team-action.danger:active:not(:disabled)
+) {
+  border-color: var(--bad);
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad-soft) 70%, var(--bad));
 }
 
 :where(
@@ -259,7 +288,7 @@ select {
 }
 
 /* ========================================================================== */
-/* 2. v12 公共组件类                                                          */
+/* 2. 公共组件类                                                          */
 /* ========================================================================== */
 
 .num {
@@ -284,6 +313,11 @@ select {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.link:focus-visible {
+  outline: none;
+  border-radius: 4px;
+  box-shadow: var(--focus-ring);
+}
 
 /* ---- 页面骨架 / 栅格 / 表格单元格工具 ---- */
 .page {
@@ -294,6 +328,15 @@ select {
   max-width: var(--w-page-wide);
   margin-inline: auto;
   min-width: 0;
+}
+/* 路由重挂时淡入；只动透明度，位移会在动画期间创建包含块。 */
+.page:not(.embedded) {
+  animation: page-in var(--ds-dur) var(--ds-ease) backwards;
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
 }
 .page-mid {
   max-width: var(--w-page-mid);
@@ -610,6 +653,11 @@ select {
 .seg-tabs .t:hover {
   color: var(--ink);
 }
+.seg-item:active:not(:disabled),
+.seg-tabs .t:active:not(:disabled) {
+  background: color-mix(in srgb, var(--card) 88%, var(--ink));
+  color: var(--ink);
+}
 .seg-item.on,
 .seg-item.is-active,
 .seg-item[aria-selected="true"],
@@ -664,15 +712,30 @@ select {
   line-height: var(--lh-sm);
   min-width: 0;
   color: inherit;
+  position: relative;
+  isolation: isolate;
+}
+.row::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  border-radius: 8px;
+  background: var(--card-2);
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 80ms ease;
 }
 .row:last-child {
   border-bottom: 0;
 }
-.row:hover {
-  background: var(--card-2);
-  border-radius: 8px;
-  margin: 0 -8px;
-  padding: 0 8px;
+.row:hover::before {
+  opacity: 1;
+}
+.row:focus-visible,
+.row-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 .row.tall {
   height: var(--row-h-2);
@@ -1428,6 +1491,20 @@ select {
 }
 
 /* ---- 五态：空 / 加载 / 错误 / 无权限 / 长文本 ---- */
+/* 刷新期间保留旧内容，用透明度标出进行中；内层 aria-busy 会被外层连乘，只让外层降透明。 */
+[aria-busy="true"] {
+  opacity: 0.75;
+  transition: opacity var(--ds-dur) var(--ds-ease);
+}
+[aria-busy="true"] [aria-busy="true"] {
+  opacity: 1;
+}
+/* reduce 下逐帧断言 loading-state 子树无 running 动画；只在正常动态偏好声明过渡，避免 0.001ms 过渡被采到一帧。 */
+@media (prefers-reduced-motion: no-preference) {
+  .loading-state {
+    transition: opacity var(--ds-dur) var(--ds-ease);
+  }
+}
 .empty {
   padding: 32px 24px;
   text-align: center;
@@ -2038,7 +2115,7 @@ select:focus {
   }
 }
 /* ========================================================================== */
-/* 4. 字重与可读性（2026-12-05 验收反馈：小字太细看不清，统一调粗一档）      */
+/* 4. 字重与可读性（小字太细看不清，统一调粗一档）      */
 /* ========================================================================== */
 
 /* 正文 / 小字：随全局 --fw-body（500），避免深色底发虚 */
@@ -2575,4 +2652,60 @@ select:focus {
 .main > .content:has(> .boot) + .footer,
 .main > .content:empty + .footer {
   display: none;
+}
+
+/* 数据表格单元格基线：共用 th/td 排版，hover / sticky / 列宽由各组件自持。 */
+.dt {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.dt th,
+.dt td {
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.dt th {
+  height: var(--th-h);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
+  background: var(--card-2);
+  border-bottom-color: var(--line);
+}
+.dt td {
+  height: var(--row-h);
+  line-height: var(--lh-sm);
+}
+.dt .num,
+.dt .cell-num {
+  text-align: right;
+  font-weight: var(--fw-num);
+  font-variant-numeric: tabular-nums;
+}
+.dt .cell-main {
+  color: var(--ink);
+  font-size: var(--fs-base);
+  line-height: 22px;
+  font-weight: var(--fw-body);
+}
+.dt .cell-empty {
+  color: var(--ink-3);
+}
+.dt .state {
+  padding: 0;
+  white-space: normal;
+}
+.dt--tight th,
+.dt--tight td {
+  padding: 0 12px;
+}
+@media (max-width: 640px) {
+  .dt th,
+  .dt td {
+    padding: 0 12px;
+  }
 }

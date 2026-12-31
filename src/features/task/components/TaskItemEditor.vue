@@ -127,7 +127,7 @@
 </template>
 
 <script setup lang="ts">
-/** 题项编辑器（P19）：只编辑草稿，校验在 validation.ts / 页面提交前统一执行。 */
+/** 题项编辑器：只编辑草稿，校验在 validation.ts / 页面提交前统一执行。 */
 import AppButton from "@/shared/ui/AppButton.vue"
 import { platformLabelOf } from "@/shared/utils/platform"
 import type { TaskDraftItem } from "../validation"

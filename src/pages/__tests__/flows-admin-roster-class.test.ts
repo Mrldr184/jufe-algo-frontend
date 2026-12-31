@@ -1,5 +1,5 @@
 /**
- * W6-06 页面级 MSW 流程：名单上传→立即导入→日志可见；班级合并成功。
+ * 页面级 MSW 流程：名单上传→立即导入→日志可见；班级合并成功。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

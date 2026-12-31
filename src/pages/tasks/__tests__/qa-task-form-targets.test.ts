@@ -1,5 +1,5 @@
 /**
- * 独立验证（t6）：任务表单的「布置对象」——行政班/选课班分组 + 提交的 payload 与契约一致。
+ * ：任务表单的「布置对象」——行政班/选课班分组 + 提交的 payload 与契约一致。
  *
  * 依据：components/task.yaml#TaskTargetInput 只有 type + target_id（additionalProperties:false），
  * 展示名 name 只属于读取投影（TaskTarget）；TaskCreateRequest 必填 title/start_at/due_at/targets/items。

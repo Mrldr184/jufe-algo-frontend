@@ -1,9 +1,8 @@
 /**
  * 角色编号唯一真相源。
  *
- * 二期（2026-12-05）定稿：0 = 学生、1 = 助教（原「教练」改称呼，仍有 OJ）、
+ * 0 = 学生、1 = 助教（原「教练」改称呼，仍有 OJ）、
  * 2 = 管理员、3 = 教师（真老师、无 OJ、不进后台）。
- * 后端 0007 迁移把 users.role_id 的 CHECK 放宽到 0–3；
  * 前端禁止再手写数字，一律走本文件的判断函数或 Pinia store 的 isAdmin/isCoach/isTeacher。
  */
 export const ROLE_IDS = {
@@ -27,7 +26,7 @@ export const isCoachRole = (roleId: unknown): boolean => normalizeRoleId(roleId)
 export const isTeacherRole = (roleId: unknown): boolean =>
   normalizeRoleId(roleId) === ROLE_IDS.teacher
 
-/** 登录后默认落地页：教师/助教 → 全组状态；管理员 → 后台首页；学生 → 首页（R15） */
+/** 登录后默认落地页：教师/助教 → 全组状态；管理员 → 后台首页；学生 → 首页 */
 export const roleLandingPath = (roleId: unknown): string => {
   const normalized = normalizeRoleId(roleId)
   if (isAdminRole(normalized)) return "/dashboard"
@@ -46,7 +45,7 @@ export const roleLabel = (roleId: unknown): string => {
 
 /* ---------------- 新架构：后端字符串角色（UserRole，《权限与可见性》） ---------------- */
 
-/** 字符串角色 → 中文展示名（与 v1 roleId 口径一致：学生/助教/管理员/教师） */
+/** 字符串角色 → 中文展示名（学生/助教/管理员/教师） */
 export const ROLE_LABELS: Record<string, string> = {
   STUDENT: "学生",
   ASSISTANT: "助教",

@@ -1,5 +1,5 @@
 /**
- * 删除确认弹窗（详情页与后台审核台共用）：confirm_title 交互的独立验证。
+ * 删除确认弹窗（详情页与后台审核台共用）：confirm_title 交互。
  *
  * 期望来源：DELETE /api/culture/articles/{id} 的 confirm_title 必须与标题（去首尾空白）
  * 完全一致；不一致不发请求。这里只驱动公开 props/emits 与用户动作，不锁布局与样式。

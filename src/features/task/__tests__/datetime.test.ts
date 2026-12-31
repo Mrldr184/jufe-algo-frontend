@@ -1,5 +1,5 @@
 /**
- * W4-10：RFC3339 ↔ datetime-local（Asia/Shanghai），不依赖浏览器时区。
+ * RFC3339 ↔ datetime-local（Asia/Shanghai），不依赖浏览器时区。
  */
 import { describe, expect, it } from "vitest"
 import { formatTaskDateTime, fromDateTimeLocal, toDateTimeLocal, windowSpanMs } from "../datetime"

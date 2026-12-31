@@ -1,5 +1,5 @@
 /**
- * W4-10：任务表单校验（标题/窗口/items 上限/力扣禁选）。
+ * 任务表单校验（标题/窗口/items 上限/力扣禁选）。
  */
 import { describe, expect, it } from "vitest"
 import { validateTaskDraft, type TaskDraft } from "../validation"

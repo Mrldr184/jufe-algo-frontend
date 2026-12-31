@@ -1,5 +1,5 @@
 /**
- * W5-10：公告编辑器（前端校验 / 422 映射到字段 / 201 成功跳详情 / 编辑回填 / 非 staff 无权限）。
+ * 公告编辑器（前端校验 / 422 映射到字段 / 201 成功跳详情 / 编辑回填 / 非 staff 无权限）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

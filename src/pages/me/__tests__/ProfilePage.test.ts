@@ -1,5 +1,5 @@
 /**
- * W2-17：我的资料页（成功/失败/校验 + must_change_password 提示）。
+ * 我的资料页（成功/失败/校验 + must_change_password 提示）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

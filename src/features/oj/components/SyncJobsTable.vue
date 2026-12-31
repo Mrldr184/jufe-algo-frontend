@@ -70,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-/** 同步作业表格（W3e-06）：kind/状态/耗时/失败原因；重试只对终态作业出现 */
+/** 同步作业表格：kind/状态/耗时/失败原因；重试只对终态作业出现 */
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"

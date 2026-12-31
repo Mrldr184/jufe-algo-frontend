@@ -48,6 +48,10 @@
           empty-description="该任务没有题项统计"
         >
           <template #cell-type="{ row }">{{ itemTypeText(row.type) }}</template>
+          <template #cell-label="{ row }">
+            <LongText :text="String(row.label ?? '')" block />
+            <span class="cell-sub only-640">{{ itemTypeText(row.type) }}</span>
+          </template>
           <template #cell-doneCount="{ row }">
             <span class="num">{{ row.done_count ?? 0 }}</span>
           </template>
@@ -59,11 +63,12 @@
 </template>
 
 <script setup lang="ts">
-/** 任务统计卡（P18）：完成人数/完成率 + 题项级完成数；ARCHIVED 明示归档快照。 */
+/** 任务统计卡：完成人数/完成率 + 题项级完成数；ARCHIVED 明示归档快照。 */
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
+import LongText from "@/shared/ui/states/LongText.vue"
 import { nullablePercentText } from "@/shared/utils/nullable"
 import type { TaskStatistics } from "../api"
 import { TASK_ITEM_TYPE_TEXT } from "../constants"
@@ -83,8 +88,8 @@ defineEmits<{ retry: [] }>()
 
 const columns: TableColumn[] = [
   { key: "label", title: "题项" },
-  { key: "type", title: "类型" },
-  { key: "doneCount", title: "完成人数", align: "right" },
+  { key: "type", title: "类型", hide: "640" },
+  { key: "doneCount", title: "完成人数", align: "right", width: "96px" },
 ]
 
 const itemTypeText = (type: unknown): string =>
@@ -100,5 +105,13 @@ const itemTypeText = (type: unknown): string =>
 }
 .summary {
   margin-bottom: 12px;
+}
+@media (max-width: 640px) {
+  .grid-even4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :deep(.table) {
+    table-layout: fixed;
+  }
 }
 </style>

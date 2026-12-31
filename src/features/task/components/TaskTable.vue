@@ -12,7 +12,8 @@
     <template #cell-title="{ row }">
       <LongText :text="String(row.title ?? '')" block />
       <span class="cell-sub only-640">
-        {{ taskStatusText(asTask(row).status) }} · {{ targetsText(asTask(row)) }}
+        {{ taskStatusText(asTask(row).status) }} · {{ targetsText(asTask(row))
+        }}<template v-if="admin"> · {{ myCompletionText(asTask(row)) }}</template>
       </span>
     </template>
     <template v-if="admin" #cell-creator="{ row }">
@@ -66,7 +67,7 @@
 
 <script setup lang="ts">
 /**
- * 任务表格（P17 / A09 共用）。
+ * 任务表格。
  * 行高 40（AppTable 默认）；数值列右对齐 tabular-nums；长文本单行省略 + title。
  * 归档按钮只给管理员页（普通列表的归档入口在详情页，带二次确认）。
  */
@@ -124,8 +125,10 @@ const columns = computed<TableColumn[]>(() => {
     // 日期 + 「已过期」徽标同行至少需要约 208px；窄屏收到 160px，徽标改为换行，仍留在本列。
     { key: "due", title: "截止时间", width: "clamp(160px, 15vw, 216px)", hide: "640" },
     { key: "status", title: "状态", width: "88px", hide: "640" },
-    { key: "mine", title: "我的完成", width: "92px" },
-    { key: "actions", title: "操作", align: "right", width: "72px" },
+    props.admin
+      ? { key: "mine", title: "我的完成", width: "92px", hide: "640" }
+      : { key: "mine", title: "我的完成", width: "92px" },
+    { key: "actions", title: "操作", align: "right", width: props.admin ? "148px" : "72px" },
   )
   return list
 })
@@ -141,6 +144,7 @@ const creatorText = (task: Task): string => taskCreatorLabel(task, auth.user?.id
 <style scoped>
 .acts {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
 }

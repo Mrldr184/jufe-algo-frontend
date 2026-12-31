@@ -94,7 +94,7 @@ export const fetchUserPlatformStats = async (
   return ok(data)
 }
 
-/** 班级统计（P14 班级详情）：汇总 + 成员榜 + 365 天日序列 + 本班团队 */
+/** 班级统计：汇总 + 成员榜 + 365 天日序列 + 本班团队 */
 export const fetchClassStatistics = async (
   classId: string,
 ): Promise<ApiResult<ClassStatistics>> => {
@@ -118,7 +118,7 @@ export const fetchClassBrief = async (
   return ok(data)
 }
 
-/** 提交记录列表（P10）：游标分页；力扣无流水时 items 为空 + availability 说明 */
+/** 提交记录列表：游标分页；力扣无流水时 items 为空 + availability 说明 */
 export const fetchSubmissions = async (
   query: SubmissionsQuery,
 ): Promise<ApiResult<SubmissionsPage>> => {

@@ -1,5 +1,5 @@
 /**
- * W2-18：班级管理页（成功 / 失败 409 归档 / 校验新建 / 成员列表不含学号邮箱）。
+ * 班级管理页（成功 / 失败 409 归档 / 校验新建 / 成员列表不含学号邮箱）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

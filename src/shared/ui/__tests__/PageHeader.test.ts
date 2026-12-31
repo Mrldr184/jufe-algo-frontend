@@ -1,5 +1,5 @@
 /**
- * PageHeader / Breadcrumb（PR1 外壳）：面包屑承载层级，末级即页面标题。
+ * PageHeader / Breadcrumb：面包屑承载层级，末级即页面标题。
  * - 祖先项保持 12px 灰、有 to 才可点；
  * - 末级渲染成唯一 h1，不可点、标 aria-current="page"；
  * - PageHeader 只渲染 Breadcrumb + 右侧操作插槽，标题文案在页面上只出现一次。

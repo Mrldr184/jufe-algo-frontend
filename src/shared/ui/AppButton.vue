@@ -46,11 +46,11 @@ withDefaults(
   white-space: nowrap;
   min-width: 0;
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease,
-    opacity 0.16s ease,
-    box-shadow 0.16s ease;
+    background-color var(--ds-dur) var(--ds-ease),
+    border-color var(--ds-dur) var(--ds-ease),
+    color var(--ds-dur) var(--ds-ease),
+    opacity var(--ds-dur) var(--ds-ease),
+    box-shadow var(--ds-dur) var(--ds-ease);
 }
 
 .app-button-sm {
@@ -124,6 +124,28 @@ withDefaults(
   border-color: transparent;
   background: var(--card-2);
   color: var(--ink);
+}
+
+.app-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--card) 88%, var(--ink));
+}
+
+.app-button-primary:active:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-ink);
+  opacity: 0.82;
+}
+
+.app-button-danger:active:not(:disabled),
+.app-button.text-danger:active:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--bad-soft) 70%, var(--bad));
+  color: var(--bad);
+}
+
+.app-button-ghost:active:not(:disabled) {
+  background: color-mix(in srgb, var(--card) 88%, var(--ink));
 }
 
 .app-button.is-block {

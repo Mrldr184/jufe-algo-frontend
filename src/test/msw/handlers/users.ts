@@ -48,7 +48,7 @@ export const USER_TEAM = {
 
 export const userTeamResponse = () => ({ team: USER_TEAM })
 
-/** 后台用户列表 fixture（W2-18；学号/邮箱不在后台 UI 展示） */
+/** 后台用户列表 fixture（学号/邮箱不在后台 UI 展示） */
 export const ADMIN_USER_ROW = {
   id: "01930000-0000-7000-8000-000000000201",
   username: "s20230001",

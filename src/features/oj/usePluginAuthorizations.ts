@@ -1,11 +1,11 @@
 /**
- * 插件授权状态编排（W3e-02 / W3d-07）。
+ * 插件授权状态编排。
  *
  * 关键约束（契约 + 《数据从哪里来》）：
  * - create 返回的 claim_code **只出现一次**，不回填、不持久化、不写日志；
  * - 领取以 claim-code 轮询为主通道，所以页面要轮询「列表里是否已 ACTIVE」；
  * - PKCE verifier 由授权页生成，只能交给**打开本页的插件窗口**（洛谷/QOJ/AtCoder opener）：
- *   targetOrigin 必须是 pluginBridge 的 opener 白名单，用本站 origin 会被浏览器静默丢弃（I-172）；
+ *   targetOrigin 必须是 pluginBridge 的 opener 白名单，用本站 origin 会被浏览器静默丢弃；
  * - 从插件弹窗进入时（opener 存在）以「等待插件确认」为主路径；拿不到 opener/超时才走手动兜底。
  */
 import { ref } from "vue"
@@ -50,7 +50,7 @@ export interface NotifyOpenerInput extends OpenerContext {
 }
 
 /**
- * 把「PKCE verifier + 领取码」发给打开授权页的插件窗口（I-172 修复点）。
+ * 把「PKCE verifier + 领取码」发给打开授权页的插件窗口。
  *
  * targetOrigin 只取 pluginBridge 白名单里的 opener origin（query.origin → referrer → 平台候选），
  * 绝不使用 window.location.origin（本站与洛谷/QOJ/AtCoder 跨域，传错会被静默丢弃）。

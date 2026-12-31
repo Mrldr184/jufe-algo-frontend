@@ -1,5 +1,5 @@
 /**
- * W6-06：ConfirmDialog（危险操作二次确认）文案、按钮与 busy 态。
+ * ConfirmDialog（危险操作二次确认）文案、按钮与 busy 态。
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { nextTick } from "vue"

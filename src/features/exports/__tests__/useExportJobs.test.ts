@@ -1,5 +1,5 @@
 /**
- * W5-11：useExportJobs 游标加载 + 自动轮询（RUNNING→终态停）+ 2 分钟超时。
+ * useExportJobs 游标加载 + 自动轮询（RUNNING→终态停）+ 2 分钟超时。
  */
 import { defineComponent, h, onMounted } from "vue"
 import { mount } from "@vue/test-utils"

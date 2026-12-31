@@ -1,5 +1,5 @@
 /**
- * 班级列表状态（W2-18）：type/status 筛选 + 游标分页 + 五态。
+ * 班级列表状态：type/status 筛选 + 游标分页 + 五态。
  */
 import { ref } from "vue"
 import {

@@ -1,11 +1,10 @@
 /**
- * 名单导入日志状态（独立验证）：只锁数据语义与请求行为。
+ * 名单导入日志状态：只锁数据语义与请求行为。
  *
  * 覆盖：错误清空旧数据、无 next 不翻页、换筛选重置游标、初始筛选进首屏、
  * 403 无权限清空数据、失败日志行保留失败原因与 0 计数、items 缺失按空列表处理。
  *
  * 期望来源：private.yaml 的 getRosterImports（kind/status/cursor/limit + Page 链接）
- * 与 t6 任务卡（日志分页/kind 过滤/失败原因）。
  */
 import { describe, expect, it } from "vitest"
 import { http, HttpResponse } from "msw"

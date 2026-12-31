@@ -1,5 +1,5 @@
 /**
- * W4-10：任务详情（成员状态来源 / 归档快照只读 / staff 人工确认）。
+ * 任务详情（成员状态来源 / 归档快照只读 / staff 人工确认）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

@@ -1,5 +1,5 @@
 /**
- * 文件下载（W2-18 名单模板）：RFC 6266 附件名 + Blob 落盘。
+ * 文件下载：RFC 6266 附件名 + Blob 落盘。
  *
  * 契约：GET /api/roster-templates 返回 xlsx，Content-Disposition 同时给
  * filename="..." 与 filename*=UTF-8''...；中文名优先用 filename*。

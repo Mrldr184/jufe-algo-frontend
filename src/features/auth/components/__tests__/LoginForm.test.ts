@@ -1,5 +1,5 @@
 /**
- * W2-16：登录表单（成功/失败/校验 三类）。
+ * 登录表单（成功/失败/校验 三类）。
  * MSW 拦截 /api/auth/session；失败提示必须用 problem.detail。
  */
 import { beforeEach, describe, expect, it } from "vitest"

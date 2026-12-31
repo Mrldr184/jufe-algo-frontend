@@ -136,7 +136,7 @@
 
 <script setup lang="ts">
 /**
- * 后台团队治理页（W4-11 / /dashboard/teams；meta.requiresRole=admin，仅管理员）。
+ * 后台团队治理页（/dashboard/teams；meta.requiresRole=admin，仅管理员）。
  *
  * - 按状态过滤（在用 / 已解散）+ 队名搜索 + 游标分页；
  * - 强制解散复用队名二次确认弹窗（后端 confirm_name 422 同口径）；

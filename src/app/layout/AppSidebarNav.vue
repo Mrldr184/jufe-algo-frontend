@@ -59,6 +59,7 @@ defineProps<{
   min-height: 0;
   /* 抽屉/桌面高度不足时导航区自己滚动：底部账号区保持固定，不被导航项压住。 */
   overflow-y: auto;
+  scrollbar-width: thin;
   overscroll-behavior: contain;
 }
 .nav-section {
@@ -128,10 +129,17 @@ defineProps<{
   font-size: var(--fs-sm);
   line-height: var(--lh-sm);
   font-weight: var(--fw-body);
+  transition:
+    background-color 80ms ease,
+    color 80ms ease;
 }
 .nav-item:hover {
   background: var(--card-2);
   color: var(--ink);
+}
+.nav-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 .nav-item.router-link-active {
   background: var(--card-2);

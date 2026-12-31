@@ -1,5 +1,5 @@
 /**
- * F05：五态组件 + F06：AppButton/AppPagination/AppTable 的渲染测试。
+ * 五态组件 + AppButton/AppPagination/AppTable 的渲染测试。
  * 断言的是契约（文本/事件/禁用），不是内部实现。
  */
 import { afterEach, describe, expect, it, vi } from "vitest"

@@ -1,5 +1,5 @@
 /**
- * W3e-06：后台同步作业页（成功 / 失败 / 校验 / 权限 + 202→轮询终态）。
+ * 后台同步作业页（成功 / 失败 / 校验 / 权限 + 202→轮询终态）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"

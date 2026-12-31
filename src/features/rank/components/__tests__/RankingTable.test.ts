@@ -1,5 +1,5 @@
 /**
- * W6-06：排行榜表格（null 周增量 → 「—」、空态、错误重试）。
+ * 排行榜表格（null 周增量 → 「—」、空态、错误重试）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { h } from "vue"

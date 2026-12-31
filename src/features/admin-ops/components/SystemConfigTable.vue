@@ -40,7 +40,7 @@
 
 <script setup lang="ts">
 /**
- * 系统配置键表格（W5 ADM/OPS）。
+ * 系统配置键表格。
  *
  * 列表响应只有配置摘要（key / updated_at / updated_by 及解析出的姓名、用户名，**不回显 value**），
  * 因此这里天然读不到敏感值；点 key（或「编辑」）才走单键接口取 value。

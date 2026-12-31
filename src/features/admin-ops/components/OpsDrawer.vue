@@ -3,9 +3,11 @@
     <Transition name="ops-drawer">
       <div v-if="open" class="mask" role="presentation" @click.self="handleBackdrop">
         <aside
+          ref="panelEl"
           class="drawer"
           role="dialog"
           aria-modal="true"
+          tabindex="-1"
           :aria-label="title"
           :style="{ maxWidth: width + 'px' }"
         >
@@ -48,7 +50,8 @@
  * 内容可纵向滚动，宽度受 max-width 限制（≤640 占满可视宽度）。
  * 交互：Esc / 右上角 × / 点遮罩（closeOnBackdrop）关闭；打开时锁 body 滚动。
  */
-import { onBeforeUnmount, watch } from "vue"
+import { onBeforeUnmount, ref, watch } from "vue"
+import { useDialogFocus } from "@/shared/composables/useDialogFocus"
 import AppButton from "@/shared/ui/AppButton.vue"
 
 const props = withDefaults(
@@ -69,6 +72,9 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ close: [] }>()
+
+const panelEl = ref<HTMLElement | null>(null)
+useDialogFocus(panelEl, () => props.open)
 
 /* body 滚动锁：多个抽屉/弹窗叠加时用计数，避免先关的解锁了后开的 */
 let lockCount = 0
@@ -161,6 +167,9 @@ onBeforeUnmount(() => {
   background: var(--card);
   border-left: 1px solid var(--line);
 }
+.drawer:focus {
+  outline: none;
+}
 
 .drawer-h {
   display: flex;
@@ -216,12 +225,12 @@ onBeforeUnmount(() => {
 
 .ops-drawer-enter-active,
 .ops-drawer-leave-active {
-  transition: opacity 0.16s ease;
+  transition: opacity 0.16s var(--ds-ease);
 }
 
 .ops-drawer-enter-active .drawer,
 .ops-drawer-leave-active .drawer {
-  transition: transform 0.16s ease;
+  transition: transform 0.16s var(--ds-ease);
 }
 
 .ops-drawer-enter-from,

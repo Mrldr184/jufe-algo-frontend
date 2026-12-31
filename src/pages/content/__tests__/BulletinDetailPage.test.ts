@@ -1,5 +1,5 @@
 /**
- * W5-10：公告详情（XSS 清洗 / 404 空态 / staff 删除后回列表）。
+ * 公告详情（XSS 清洗 / 404 空态 / staff 删除后回列表）。
  *
  * XSS 用例直接断言渲染后的 DOM：<script>、onerror、javascript: 都不能出现在 innerHTML 里
  * （内容一律走 shared/ui/markdown/MarkdownView，页面不自己写 v-html）。

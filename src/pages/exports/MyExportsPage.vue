@@ -84,6 +84,19 @@
                     :text="exportTargetDetail(row.target_type, row.target_id)"
                     :title="String(row.target_id ?? '')"
                   />
+                  <span
+                    class="cell-sub only-640"
+                    :class="
+                      noticeOf(row)
+                        ? noticeOf(row)?.tone === 'bad'
+                          ? 'text-danger'
+                          : 'tone-warn'
+                        : ''
+                    "
+                  >
+                    {{ statusInfo(row).text
+                    }}<template v-if="noticeOf(row)"> · {{ noticeOf(row)?.text }}</template>
+                  </span>
                 </div>
               </template>
 
@@ -186,7 +199,7 @@
 
 <script setup lang="ts">
 /**
- * 我的导出页（W5-11 / P11，路由 /me/exports）。
+ * 我的导出页（路由 /me/exports）。
  *
  * - 列表：我的导出任务（游标「加载更多」），目标/格式/状态/行数/学生数/字节/时间
  * - 轮询：QUEUED/RUNNING 自动刷新（3s，页面隐藏暂停，2 分钟超时提示）
@@ -250,7 +263,7 @@ const downloading = ref<Record<string, true>>({})
 const columns: TableColumn[] = [
   { key: "target", title: "目标", primary: true },
   { key: "format", title: "格式", hide: "640" },
-  { key: "status", title: "状态", width: "88px" },
+  { key: "status", title: "状态", width: "88px", hide: "640" },
   { key: "rows", title: "行数", align: "right", width: "72px", hide: "640" },
   { key: "students", title: "学生数", align: "right", width: "80px", hide: "640" },
   { key: "bytes", title: "字节", align: "right", width: "88px", hide: "640" },
@@ -346,5 +359,13 @@ onMounted(() => {
   display: flex;
   justify-content: center;
   padding-top: 12px;
+}
+@media (max-width: 640px) {
+  .target {
+    flex-wrap: wrap;
+  }
+  .target .cell-sub.only-640 {
+    flex-basis: 100%;
+  }
 }
 </style>

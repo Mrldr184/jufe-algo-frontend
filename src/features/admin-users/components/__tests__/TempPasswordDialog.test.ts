@@ -1,5 +1,5 @@
 /**
- * W6-06：一次性临时密码弹窗（只展示一次、关闭即清、复制成功/失败两种提示）。
+ * 一次性临时密码弹窗（只展示一次、关闭即清、复制成功/失败两种提示）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"

@@ -1,5 +1,5 @@
 /**
- * 洛谷 / QOJ 页面解析与 OJ 数据源单测（W3d-07 mock 版本的同一套解析器）。
+ * 洛谷 / QOJ 页面解析与 OJ 数据源单测。
  */
 import { describe, expect, it, vi } from "vitest"
 import {

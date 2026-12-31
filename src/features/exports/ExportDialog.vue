@@ -46,9 +46,9 @@
 
 <script setup lang="ts">
 /**
- * 导出弹窗（W5-11 / EXP）。
+ * 导出弹窗。
  *
- * - 目标：USER=本人（教师禁用）；CLASS/TEAM/TASK=staff 下拉选择（2026-12-09 后端已启用 TEAM/TASK）。
+ * - 目标：USER=本人（教师禁用）；CLASS/TEAM/TASK=staff 下拉选择。
  * - Idempotency-Key 生命周期：首次提交生成；4xx 失败重试复用；表单被修改或创建成功后清空。
  * - 错误映射：409（已有进行中 → 去「我的导出」）、429（限流）、422（字段级）、403（无权限）。
  */

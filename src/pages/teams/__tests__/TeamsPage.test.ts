@@ -1,5 +1,5 @@
 /**
- * 团队列表页（W4-11）：列表/我的团队置顶/搜索/申请错误映射/撤回/教师隐藏入口。
+ * 团队列表页：列表/我的团队置顶/搜索/申请错误映射/撤回/教师隐藏入口。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, onMounted, onUnmounted } from "vue"

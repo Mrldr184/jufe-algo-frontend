@@ -38,27 +38,31 @@
       </button>
     </div>
 
-    <AppSidebarNav
-      v-if="!collapsed"
-      :sections="navSections"
-      :is-group-open="isGroupOpen"
-      :toggle-group="toggleGroup"
-      :badge-text="badgeText"
-      :badge-test-id="badgeTestId"
-      :badge-title="badgeTitle"
-    />
+    <Transition name="sb-fade">
+      <AppSidebarNav
+        v-if="!collapsed"
+        :sections="navSections"
+        :is-group-open="isGroupOpen"
+        :toggle-group="toggleGroup"
+        :badge-text="badgeText"
+        :badge-test-id="badgeTestId"
+        :badge-title="badgeTitle"
+      />
+    </Transition>
 
-    <AppAccountMenu
-      v-if="!collapsed"
-      :account-open="accountOpen"
-      :theme-label="themeLabel"
-      :display-name="displayName"
-      :avatar-initial="avatarInitial"
-      @toggle-account="emit('toggleAccount')"
-      @close-account="emit('closeAccount')"
-      @cycle-theme="emit('cycleTheme')"
-      @logout="emit('logout')"
-    />
+    <Transition name="sb-fade">
+      <AppAccountMenu
+        v-if="!collapsed"
+        :account-open="accountOpen"
+        :theme-label="themeLabel"
+        :display-name="displayName"
+        :avatar-initial="avatarInitial"
+        @toggle-account="emit('toggleAccount')"
+        @close-account="emit('closeAccount')"
+        @cycle-theme="emit('cycleTheme')"
+        @logout="emit('logout')"
+      />
+    </Transition>
   </aside>
 </template>
 
@@ -124,9 +128,10 @@ watch(
   background: var(--bg-2);
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: thin;
   transition:
-    width 0.16s ease,
-    flex-basis 0.16s ease;
+    width 0.16s var(--ds-ease),
+    flex-basis 0.16s var(--ds-ease);
 }
 .sidebar.is-collapsed {
   flex-basis: 72px;
@@ -194,6 +199,7 @@ watch(
   border-radius: var(--r-ctl);
   background: transparent;
   cursor: pointer;
+  animation: sb-logo-in 120ms var(--ds-ease);
 }
 .sb-logo:hover {
   background: var(--card-2);
@@ -235,6 +241,23 @@ watch(
   box-shadow: var(--focus-ring);
 }
 
+.sb-fade-enter-active,
+.sb-fade-leave-active {
+  transition: opacity var(--ds-dur) var(--ds-ease);
+}
+.sb-fade-leave-active {
+  pointer-events: none;
+}
+.sb-fade-enter-from,
+.sb-fade-leave-to {
+  opacity: 0;
+}
+@keyframes sb-logo-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (max-width: 860px) {
   .sidebar {
     position: fixed;
@@ -243,7 +266,7 @@ watch(
     width: 260px;
     flex-basis: 260px;
     transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    transition: transform 0.2s var(--ds-ease);
   }
   .sidebar.is-open {
     transform: translateX(0);

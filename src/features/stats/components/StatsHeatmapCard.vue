@@ -62,7 +62,7 @@
 
 <script setup lang="ts">
 /**
- * 热力图卡（W3e-03）：数据来自 OJD /statistics/heatmap。
+ * 热力图卡：数据来自 OJD /statistics/heatmap。
  *
  * AC 模式注意：day.ac 为 null 表示该平台无每日 AC 明细（力扣），
  * 这里既不做 0 兜底，也不把 null 当 0 画格子，而是显式提示「仅汇总」。

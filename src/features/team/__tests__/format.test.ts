@@ -1,5 +1,5 @@
 /**
- * W4-11 团队展示口径：大写枚举 / RFC3339 / 红点两种口径 / 409 错误映射。
+ * 团队展示口径：大写枚举 / RFC3339 / 红点两种口径 / 409 错误映射。
  */
 import { describe, expect, it } from "vitest"
 import {

@@ -1,5 +1,5 @@
 /**
- * 文化域传输层（CUL / W5）：文章、图片资产、荣誉墙。
+ * 文化域传输层：文章、图片资产、荣誉墙。
  *
  * 契约（private.yaml culture 段，17 个 operation）：
  * - 文章：GET/POST /api/culture/articles、GET/PATCH/DELETE /api/culture/articles/{id}
@@ -8,7 +8,7 @@
  * - 荣誉：GET/POST /api/culture/honors、GET/PATCH/DELETE /api/culture/honors/{id}
  *
  * 本文件只做「调用生成客户端 + 归一成 {data, problem}」，不写展示文案。
- * 文章/荣誉 ID 都是 UUIDv7 字符串（不是 v1 的数字 ID），页面不得自行拼 URL 查询。
+ * 文章/荣誉 ID 都是 UUIDv7 字符串，页面不得自行拼 URL 查询。
  */
 import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
 import { toProblem, type Problem } from "@/shared/api/problem"
@@ -57,7 +57,7 @@ const csrf = (): { header: { "X-CSRF-Token": string } } => ({
 /**
  * 文章列表（游标分页；学生只可见 PUBLISHED；category=HONOR 一律 400）。
  *
- * favorited=me 是服务端收藏过滤（W7-R35）：只返回当前用户收藏的已发布文章，
+ * favorited=me 是服务端收藏过滤：只返回当前用户收藏的已发布文章，
  * 其他取值 400；排序仍按 pinned/published_at（不按收藏时间），游标语义不变。
  */
 export const fetchCultureArticles = async (

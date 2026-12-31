@@ -24,7 +24,7 @@ import { resolveToastId } from "@/shared/ui/toastIds"
 const toasts = ref([])
 
 const showToast = async (message, type = "info", duration = 5000, eventId) => {
-  // BIZ-13：优先使用事件里的单调自增 id 作为列表 key / 定时器标识，
+  // 优先使用事件里的单调自增 id 作为列表 key / 定时器标识，
   // 同毫秒连续弹多个 toast 也不会重复；旧事件没有 id 时回退时间戳。
   const id = resolveToastId(eventId)
   const toast = {
@@ -114,6 +114,10 @@ defineExpose({
   transition:
     opacity 0.16s ease,
     transform 0.16s ease;
+}
+
+.toast-move {
+  transition: transform 0.16s ease;
 }
 
 .toast-enter-from,

@@ -98,7 +98,7 @@
 
 <script setup lang="ts">
 /**
- * 荣誉墙（W5-09，/culture/honors）。
+ * 荣誉墙（/culture/honors）。
  *
  * - 所有登录用户可读；新增/编辑/删除仅 culture.honor_write（管理员/教师）；
  * - 成员删号后 members[].name 为 null，卡片显示「未知用户」；

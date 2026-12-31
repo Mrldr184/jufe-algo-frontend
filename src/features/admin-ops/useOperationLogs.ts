@@ -1,5 +1,5 @@
 /**
- * 操作日志列表状态（W5 ADM/OPS）：多条件筛选 + 游标分页 + 五态。
+ * 操作日志列表状态：多条件筛选 + 游标分页 + 五态。
  *
  * - 筛选条件全部可选、可组合（AND）：actor（姓名/用户名）/ actor_id / action / target_type / from / to；
  * - 分页是 keyset 游标（不返回 total），下一页游标从 next 链接原样取用；

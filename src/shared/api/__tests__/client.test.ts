@@ -1,5 +1,5 @@
 /**
- * F02：shared/api/client 的契约测试（MSW 拦截，不连后端）。
+ * shared/api/client 的契约测试（MSW 拦截，不连后端）。
  * 覆盖：problem 解析、401 触发跳转、CSRF 头、trace_id 透传、非 problem 响应的兜底。
  */
 import { describe, expect, it, vi } from "vitest"

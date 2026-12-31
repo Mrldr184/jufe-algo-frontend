@@ -9,7 +9,7 @@ const normalizeMessage = (message: string, fallback: string) => {
 
 type ToastType = "success" | "info" | "warn" | "error"
 
-/** 自增 toast id（BIZ-13）：同一毫秒内连续触发也不会产生重复 id */
+/** 自增 toast id：同一毫秒内连续触发也不会产生重复 id */
 let toastSequence = 0
 
 /** 生成全局唯一（单调递增）的 toast id，供通知组件作为列表 key 与定时器标识 */

@@ -1,5 +1,5 @@
 /**
- * W6-06：AppModal 交互契约（Teleport 到 body）：标题/插槽、× 关闭、Esc、遮罩、body 锁滚动。
+ * AppModal 交互契约（Teleport 到 body）：标题/插槽、× 关闭、Esc、遮罩、body 锁滚动。
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { nextTick } from "vue"
@@ -93,5 +93,41 @@ describe("AppModal（W6-06）", () => {
     await nextTick()
     expect(wrapper.emitted("close")).toBeUndefined()
     wrapper.unmount()
+  })
+
+  it("open 后焦点进入对话框", async () => {
+    const wrapper = mountModal()
+    await nextTick()
+    expect(dialog()?.contains(document.activeElement)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it("焦点在最后一个可聚焦元素上按 Tab 回到第一个", async () => {
+    const wrapper = mountModal()
+    await nextTick()
+    const buttons = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] button'))
+    const first = buttons[0]!
+    const last = buttons[buttons.length - 1]!
+    last.focus()
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
+    )
+    expect(document.activeElement).toBe(first)
+    wrapper.unmount()
+  })
+
+  it("关闭后焦点回到打开前的元素", async () => {
+    const opener = document.createElement("button")
+    document.body.appendChild(opener)
+    opener.focus()
+    const wrapper = mountModal({ open: false })
+    await nextTick()
+    await wrapper.setProps({ open: true })
+    await nextTick()
+    await wrapper.setProps({ open: false })
+    await nextTick()
+    expect(document.activeElement).toBe(opener)
+    wrapper.unmount()
+    opener.remove()
   })
 })

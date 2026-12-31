@@ -1,5 +1,5 @@
 /**
- * W6-06：班级成员弹窗（打开才拉取、成员表不含学号/邮箱、403 错误可重试）。
+ * 班级成员弹窗（打开才拉取、成员表不含学号/邮箱、403 错误可重试）。
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"

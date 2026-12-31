@@ -167,6 +167,8 @@ const auth = useAuthStore()
   border-radius: var(--r-ctl);
   background: var(--card);
   box-shadow: var(--shadow);
+  transform-origin: bottom;
+  animation: acct-pop 120ms var(--ds-ease);
 }
 .acct-item {
   display: flex;
@@ -200,5 +202,11 @@ const auth = useAuthStore()
   flex: none;
   color: var(--ink-3);
   font-size: var(--fs-xs);
+}
+@keyframes acct-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 </style>

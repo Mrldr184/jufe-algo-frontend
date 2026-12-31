@@ -187,8 +187,8 @@ const pad2 = (value: number): string => (value < 10 ? "0" + value : String(value
 
 /**
  * 兜底文件名：后端一定会给 Content-Disposition（学号-姓名.csv / 班级名-历史做题记录-YYYYMMDD.zip），
- * 这里只在前端拿不到响应头时用，日期按北京时间（《代码怎么组织》）。
- * 班级/队伍拿不到名称时统一回落「历史做题记录-YYYYMMDD.zip」（P2-9，与 《代码怎么组织》 对齐）。
+ * 这里只在前端拿不到响应头时用，日期按北京时间。
+ * 班级/队伍拿不到名称时统一回落「历史做题记录-YYYYMMDD.zip」。
  */
 export const fallbackFilename = (
   scope: ExportScope,

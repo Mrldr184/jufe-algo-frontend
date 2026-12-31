@@ -1,7 +1,7 @@
 /**
- * 年度提交热力图纯函数（PR2 首页 / PR6 训练页复用）。
+ * 年度提交热力图纯函数（首页 / 训练页复用）。
  *
- * 与旧 Calendar.vue 的区别：v11 热力图是「周一起始 × 53/54 周」的 371+ 格网格，
+ * 热力图是「周一起始 × 53/54 周」的 371+ 格网格，
  * 首列/末列用透明格补齐，因此这里按「日顺序」返回格子数组，DOM 顺序即日期顺序
  * （CSS .heat 用 grid-auto-flow: column + 7 行，正好一列一周）。
  *
@@ -47,7 +47,7 @@ export const dateKeyOfYearDay = (year: number, dayIndex: number): string => {
 
 /**
  * 提交次数 → 4 档色阶（对应 design-system 的 .l1-l4）。
- * v11 只有 4 档样式，沿用旧阈值口径收敛：1→l1、2→l2、3~6→l3、7+→l4。
+ * 只有 4 档样式，沿用阈值口径收敛：1→l1、2→l2、3~6→l3、7+→l4。
  */
 export const heatmapLevel4 = (count: number): number => {
   const value = Number(count)

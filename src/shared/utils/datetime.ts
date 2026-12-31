@@ -1,9 +1,9 @@
 /**
- * 首页 / 热力图卡的日期展示工具（PR2；复用 src/shared/utils/date.ts，不在其中新增导出，避免碰共享工具）。
+ * 首页 / 热力图卡的日期展示工具（复用 src/shared/utils/date.ts，不在其中新增导出，避免碰共享工具）。
  *
  * 全部按 Asia/Shanghai 口径（与 utils/date.ts 一致），禁止用 toLocaleString 让浏览器时区参与。
  *
- * 入参口径（新契约见 src/api/gen/types.ts）：后端时间字段是 RFC3339 字符串
+ * 入参口径（见 src/api/gen/types.ts）：后端时间字段是 RFC3339 字符串
  * （如 `2026-12-09T10:00:00Z`，Format: date-time），旧接口给的是秒级时间戳数字/数字串。
  * 统一由 `toShanghaiDate` 解析，格式化函数不再各自 `Number(timestamp)`，否则 RFC3339 字符串
  * 会全部落到 fallback（表现为时间列恒为「—」）。
@@ -78,7 +78,7 @@ export const formatHourMinute = (timestamp: unknown, fallback = "—"): string =
 }
 
 /**
- * 比赛时间的相对展示（PR2 首页「近期比赛」）：
+ * 比赛时间的相对展示（首页「近期比赛」）：
  * - 未来：今天 / 明天 / 后天 / 3 天后 + HH:mm；
  * - 其余（含已结束、超过 3 天、无时间）：MM-DD HH:mm / 「时间待定」。
  */

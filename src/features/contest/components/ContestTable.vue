@@ -33,7 +33,7 @@
 </template>
 
 <script setup lang="ts">
-/** 比赛列表（W3e-05）：阶段色点；rank/ac 为 nullable → 「—」，不渲染成 0 */
+/** 比赛列表：阶段色点；rank/ac 为 nullable → 「—」，不渲染成 0 */
 import { RouterLink } from "vue-router"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
