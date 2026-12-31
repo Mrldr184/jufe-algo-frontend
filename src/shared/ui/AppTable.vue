@@ -3,7 +3,7 @@
     class="table-wrap"
     tabindex="0"
     role="region"
-    aria-label="数据表格，可横向滚动"
+    aria-label="数据表格"
     :aria-busy="loading ? 'true' : undefined"
     data-testid="table-scroll"
   >
