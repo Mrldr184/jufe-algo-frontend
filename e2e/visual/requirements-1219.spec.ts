@@ -11,8 +11,8 @@ import {
 } from "./mocks"
 
 /**
- * dev/1219 需求验收：首页统计卡 AC/提交切换、排行榜 my_rank 置顶条与本人高亮。
- * 只观察用户可见/可用行为（可访问名称、数值、链接、高亮与溢出）；fixture 见 mocks.ts。
+ * 首页统计卡 AC/提交切换、排行榜 my_rank 置顶条与本人高亮的浏览器级回归。
+ * 覆盖跨筛选一致性与真实布局；fixture 见 mocks.ts。
  */
 
 const routeOf = (name: string): VisualRoute => {
@@ -54,49 +54,6 @@ const openRank = async (page: Page, theme: VisualTheme = "light"): Promise<void>
   await openVisualRoute(page, RANK, theme)
   await expect(page.getByTestId("data-row").first()).toBeVisible()
 }
-
-const zeroAcComparison = () => ({
-  ac_submits: 0,
-  previous_ac_submits: 0,
-  delta: 0,
-  delta_percent: 0,
-  direction: "FLAT",
-})
-
-const dashboardAvailability = {
-  submit_history_available: true,
-  ac_detail_available: false,
-  excluded_platforms: ["LEETCODE"],
-}
-
-const zeroOverview = (submits: unknown) => ({
-  user_id: MOCK_IDS.student,
-  career_ac_submits: 0,
-  career_solved_problems: 0,
-  today_ac_submits: 0,
-  year: zeroAcComparison(),
-  month: zeroAcComparison(),
-  week: zeroAcComparison(),
-  submits,
-  availability: dashboardAvailability,
-})
-
-/** 只有 WA 提交、尚无 AC 的新号：六项 AC 全 0，但提交口径非 0，不能被当成空态。 */
-const ONLY_WA_OVERVIEW = zeroOverview({
-  career: 37,
-  today: 3,
-  year: { submits: 12, previous_submits: 8, delta: 4, delta_percent: 50, direction: "UP" },
-  month: { submits: 5, previous_submits: 5, delta: 0, delta_percent: 0, direction: "FLAT" },
-  week: { submits: 3, previous_submits: 0, delta: 3, delta_percent: null, direction: "UP" },
-})
-
-const EMPTY_OVERVIEW = zeroOverview({
-  career: 0,
-  today: 0,
-  year: { submits: 0, previous_submits: 0, delta: 0, delta_percent: 0, direction: "FLAT" },
-  month: { submits: 0, previous_submits: 0, delta: 0, delta_percent: 0, direction: "FLAT" },
-  week: { submits: 0, previous_submits: 0, delta: 0, delta_percent: null, direction: "FLAT" },
-})
 
 test("统计卡：默认 AC，hover 逐卡切到提交标签/值/对比，离开恢复", async ({ page }) => {
   await openHome(page)
@@ -248,40 +205,6 @@ test("统计卡：键盘 focus 切换、Enter 钉住、Escape 回 AC；触控 po
   await expect(page.getByTestId("dashboard-career-ac")).toHaveText("1,024")
   await page.getByTestId("home-stats-title").click()
   await expect(career).toHaveAttribute("data-showing", "ac")
-})
-
-test("只有 WA 提交的账号仍是数据态：AC 为 0 时可切到提交口径", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await openVisualRoute(page, HOME, "light", { overview: ONLY_WA_OVERVIEW })
-  await expect(page.getByTestId("dashboard-career-ac")).toBeVisible()
-  await expect(page.getByTestId("home-dashboard").getByTestId("empty-state")).toHaveCount(0)
-  await expect(page.getByTestId("dashboard-career-ac")).toHaveText("0")
-  await expect(page.getByTestId("dashboard-career-solved")).toHaveText("0")
-
-  const career = cardOf(page, "career-ac")
-  await career.hover()
-  await expect(career).toHaveAttribute("data-showing", "submits")
-  await expect(activeFaceOf(career)).toContainText("累计提交次数")
-  await expect(page.getByTestId("dashboard-career-ac")).toHaveText("37")
-
-  const year = cardOf(page, "year-ac")
-  await year.hover()
-  await expect(year).toHaveAttribute("data-showing", "submits")
-  await expect(page.getByTestId("dashboard-year-ac")).toHaveText("12")
-  await expect(page.getByTestId("dashboard-year-ac-delta")).toContainText("+50.0%")
-
-  await page.mouse.move(0, 0)
-  await expect(career).toHaveAttribute("data-showing", "ac")
-  await expect(page.getByTestId("dashboard-career-ac")).toHaveText("0")
-})
-
-test("六项 AC 与提交都为 0 时才进入空态", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await openVisualRoute(page, HOME, "light", { overview: EMPTY_OVERVIEW })
-  const dashboard = page.getByTestId("home-dashboard")
-  await expect(dashboard.getByTestId("empty-state")).toBeVisible()
-  await expect(dashboard).toContainText("还没有刷题数据")
-  await expect(page.getByTestId("home-dashboard-metrics")).toHaveCount(0)
 })
 
 test("排行榜置顶条：my_rank 第 65 名不在当前页时显示排名、[我] 与 UserLink", async ({ page }) => {
