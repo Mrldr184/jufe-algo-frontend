@@ -59,8 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import type { RankScopeOption, RankingPeriod, RankingScope } from "@/features/rank"
-import type { RankTab } from "../useRankQuery"
+import type { RankScopeOption, RankTab, RankingPeriod, RankingScope } from "@/features/rank"
 
 defineProps<{
   tab: RankTab

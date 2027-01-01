@@ -1,5 +1,6 @@
 import { reactive, ref } from "vue"
-import { useRosterImports, type RosterImport, type RosterQuery } from "@/features/admin-roster"
+import type { RosterImport, RosterQuery } from "./api"
+import { useRosterImports } from "./useRosterImports"
 import { toast } from "@/shared/utils/toast"
 
 /** 「导入名单」页签：上传/导入结果与导入日志分页。 */

@@ -3,12 +3,12 @@ import {
   createRosterStudent,
   deleteRosterStudent,
   updateRosterStudent,
-  useRosterStudents,
   type RosterClearResult,
   type RosterStudent,
   type RosterStudentCreateRequest,
   type RosterStudentUpdateRequest,
-} from "@/features/admin-roster"
+} from "./api"
+import { useRosterStudents } from "./useRosterStudents"
 import { problemMessage } from "@/shared/api/problem"
 import { toast } from "@/shared/utils/toast"
 

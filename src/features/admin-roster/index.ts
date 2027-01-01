@@ -11,6 +11,8 @@ export { default as RosterStudentDeleteDialog } from "./components/RosterStudent
 export { default as RosterClearDialog } from "./components/RosterClearDialog.vue"
 export { useRosterImports } from "./useRosterImports"
 export { useRosterStudents } from "./useRosterStudents"
+export { useUsersRosterImports, type UsersRosterImportsContext } from "./useUsersRosterImports"
+export { useUsersRosterStudents, type UsersRosterStudentsContext } from "./useUsersRosterStudents"
 export {
   listRosterImports,
   uploadRoster,

@@ -1,7 +1,7 @@
 import { computed, ref, watch, type Ref } from "vue"
 import type { RouteLocationNormalizedLoaded } from "vue-router"
 import { listClasses, type AdminClass } from "@/features/admin-classes"
-import { useRankings } from "@/features/rank"
+import { useRankings } from "./useRankings"
 import { fetchClassStatistics, type ClassStatistics } from "@/features/stats"
 import { problemMessage } from "@/shared/api/problem"
 import { platformLabelOf } from "@/shared/utils/platform"

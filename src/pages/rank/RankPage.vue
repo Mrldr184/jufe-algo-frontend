@@ -94,7 +94,16 @@
  */
 import { computed, onMounted, ref, watch } from "vue"
 import { ExportDialog } from "@/features/exports"
-import { useRankings, type RankingPeriod, type RankingScope } from "@/features/rank"
+import {
+  firstQueryValue,
+  tabFromQuery,
+  useRankClasses,
+  useRankings,
+  useRankQuery,
+  type RankTab,
+  type RankingPeriod,
+  type RankingScope,
+} from "@/features/rank"
 import { useAuthStore } from "@/shared/stores/auth"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { useActivationRefresh } from "@/shared/utils/activationRefresh"
@@ -103,8 +112,6 @@ import PageHeader from "@/shared/ui/PageHeader.vue"
 import RankClassOverview from "./components/RankClassOverview.vue"
 import RankingBoard from "./components/RankingBoard.vue"
 import RankToolbar from "./components/RankToolbar.vue"
-import { firstQueryValue, tabFromQuery, useRankQuery, type RankTab } from "./useRankQuery"
-import { useRankClasses } from "./useRankClasses"
 
 const crumbs = [{ label: "排行榜" }]
 

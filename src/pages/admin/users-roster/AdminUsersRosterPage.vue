@@ -32,16 +32,18 @@
  */
 import { computed, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import type { RosterQuery } from "@/features/admin-roster"
+import {
+  useUsersRosterImports,
+  useUsersRosterStudents,
+  type RosterQuery,
+} from "@/features/admin-roster"
+import { useUsersRosterUsers } from "@/features/admin-users"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 import UsersRosterImportPanel from "./components/UsersRosterImportPanel.vue"
 import UsersRosterStudentsPanel from "./components/UsersRosterStudentsPanel.vue"
 import UsersRosterTabs from "./components/UsersRosterTabs.vue"
 import UsersRosterUsersPanel from "./components/UsersRosterUsersPanel.vue"
-import { useUsersRosterImports } from "./useUsersRosterImports"
-import { useUsersRosterStudents } from "./useUsersRosterStudents"
-import { useUsersRosterUsers } from "./useUsersRosterUsers"
 import type { UsersRosterTab } from "./usersRosterTypes"
 
 const route = useRoute()

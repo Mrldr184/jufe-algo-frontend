@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from "vue"
-import { useAdminUsers, type AdminUser } from "@/features/admin-users"
+import type { AdminUser } from "./api"
+import { useAdminUsers } from "./useAdminUsers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { toast } from "@/shared/utils/toast"
 
