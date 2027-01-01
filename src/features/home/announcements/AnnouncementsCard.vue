@@ -24,7 +24,7 @@
           :to="'/bulletins/' + item.id"
           data-testid="home-announcement-row"
         >
-          <span v-if="item.is_pinned" class="badge other">置顶</span>
+          <span v-if="item.is_pinned" class="badge other" data-testid="pinned-badge">置顶</span>
           <LongText class="grow r1" :text="item.title" />
           <span class="muted num hide-480">{{ formatShortDateTime(item.created_at) }}</span>
         </RouterLink>

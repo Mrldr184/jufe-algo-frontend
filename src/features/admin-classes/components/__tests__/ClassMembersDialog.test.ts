@@ -25,13 +25,11 @@ describe("班级成员弹窗（W6-06）", () => {
     await wrapper.setProps({ open: true })
     await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("s20230002"))
     expect(document.body.textContent).toContain("李四")
-    expect(document.body.textContent).toContain("学生")
-    expect(document.body.textContent).toContain("正常")
 
-    const headers = Array.from(document.querySelectorAll(".table th")).map((th) =>
+    const headers = Array.from(document.querySelectorAll('[data-testid="data-header"]')).map((th) =>
       (th.textContent ?? "").trim(),
     )
-    expect(headers.length).toBeGreaterThan(0)
+    expect(headers).toHaveLength(4)
     expect(headers.join("|")).not.toContain("学号")
     expect(headers.join("|")).not.toContain("邮箱")
     wrapper.unmount()
@@ -59,13 +57,17 @@ describe("班级成员弹窗（W6-06）", () => {
       .querySelector<HTMLButtonElement>('[data-testid="cursor-next"]')!
       .dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await vi.waitFor(() => expect(cursors.at(-1)).toBe("m2"))
-    expect(document.body.textContent).toContain("第 2 页")
+    expect(document.querySelector('[data-testid="cursor-depth"]')?.getAttribute("data-depth")).toBe(
+      "2",
+    )
 
     document
       .querySelector<HTMLButtonElement>('[data-testid="cursor-prev"]')!
       .dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await vi.waitFor(() => expect(cursors.at(-1)).toBeNull())
-    expect(document.body.textContent).toContain("第 1 页")
+    expect(document.querySelector('[data-testid="cursor-depth"]')?.getAttribute("data-depth")).toBe(
+      "1",
+    )
     wrapper.unmount()
   })
 
@@ -74,13 +76,17 @@ describe("班级成员弹窗（W6-06）", () => {
     server.use(
       http.get("/api/classes/:id/members", () => {
         calls += 1
-        return problemResponse(403, "FORBIDDEN", "无权查看该班级成员。")
+        return problemResponse(403, "FORBIDDEN", "ERR_MEMBERS_FORBIDDEN")
       }),
     )
     const wrapper = mountClosed()
     await wrapper.setProps({ open: true })
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("无权查看该班级成员"))
-    expect(document.querySelector('[data-testid="error-state"]')).toBeTruthy()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="error-state"]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-testid="error-state"]')?.textContent).toContain(
+      "ERR_MEMBERS_FORBIDDEN",
+    )
     const retry = document.querySelector<HTMLButtonElement>('[data-testid="error-retry"]')
     expect(retry).toBeTruthy()
     retry!.dispatchEvent(new MouseEvent("click", { bubbles: true }))

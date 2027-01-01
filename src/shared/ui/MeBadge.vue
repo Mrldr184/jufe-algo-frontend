@@ -1,5 +1,5 @@
 <template>
-  <component :is="as" class="me-tag">我</component>
+  <component :is="as" class="me-tag" data-testid="me-badge">我</component>
 </template>
 
 <script setup lang="ts">

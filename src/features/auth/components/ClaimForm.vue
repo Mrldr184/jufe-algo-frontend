@@ -15,13 +15,23 @@
         @blur="normalizeHint"
       />
       <em v-if="normalized" class="note">将提交：{{ normalized }}</em>
-      <em v-if="fieldError.studentNo" class="note-bad">{{ fieldError.studentNo }}</em>
+      <em v-if="fieldError.studentNo" class="note-bad" data-testid="field-error">{{
+        fieldError.studentNo
+      }}</em>
     </label>
 
     <label class="fld">
       <span>姓名</span>
-      <input v-model.trim="name" name="name" autocomplete="name" :disabled="submitting" />
-      <em v-if="fieldError.name" class="note-bad">{{ fieldError.name }}</em>
+      <input
+        v-model.trim="name"
+        name="name"
+        autocomplete="name"
+        :disabled="submitting"
+        :aria-invalid="fieldError.name ? 'true' : undefined"
+      />
+      <em v-if="fieldError.name" class="note-bad" data-testid="field-error">{{
+        fieldError.name
+      }}</em>
     </label>
 
     <label class="fld">
@@ -31,8 +41,11 @@
         name="username"
         autocomplete="username"
         :disabled="submitting"
+        :aria-invalid="fieldError.username ? 'true' : undefined"
       />
-      <em v-if="fieldError.username" class="note-bad">{{ fieldError.username }}</em>
+      <em v-if="fieldError.username" class="note-bad" data-testid="field-error">{{
+        fieldError.username
+      }}</em>
     </label>
 
     <label class="fld">
@@ -43,9 +56,12 @@
         type="password"
         autocomplete="new-password"
         :disabled="submitting"
+        :aria-invalid="fieldError.password ? 'true' : undefined"
       />
       <em class="note">至少 10 位</em>
-      <em v-if="fieldError.password" class="note-bad">{{ fieldError.password }}</em>
+      <em v-if="fieldError.password" class="note-bad" data-testid="field-error">{{
+        fieldError.password
+      }}</em>
     </label>
 
     <label class="fld">
@@ -56,8 +72,11 @@
         type="password"
         autocomplete="new-password"
         :disabled="submitting"
+        :aria-invalid="fieldError.confirm ? 'true' : undefined"
       />
-      <em v-if="fieldError.confirm" class="note-bad">{{ fieldError.confirm }}</em>
+      <em v-if="fieldError.confirm" class="note-bad" data-testid="field-error">{{
+        fieldError.confirm
+      }}</em>
     </label>
 
     <AppButton variant="primary" type="submit" block :disabled="submitting">

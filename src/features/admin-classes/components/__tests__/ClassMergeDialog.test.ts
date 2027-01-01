@@ -53,19 +53,20 @@ describe("班级合并弹窗（W6-06）", () => {
     const wrapper = mountDialog()
     await nextTick()
     const source = document.querySelector("[data-testid='merge-source']") as HTMLSelectElement
-    const sourceOptions = Array.from(source.options).map((option) => option.text)
-    expect(sourceOptions.join("|")).toContain("2202 班")
-    expect(sourceOptions.join("|")).toContain("2201 班")
-    expect(sourceOptions.join("|")).not.toContain("已归档")
+    const sourceOptions = Array.from(source.options).map((option) => option.value)
+    expect(sourceOptions).toContain(ADMIN_CLASS.id)
+    expect(sourceOptions).toContain(TARGET_CLASS.id)
+    expect(sourceOptions).not.toContain(ARCHIVED_CLASS.id)
     // 源班可以是任一在用班（含选课班）；目标班才按同类型收窄
-    expect(sourceOptions.join("|")).toContain("算法选班")
+    expect(sourceOptions).toContain(ELECTIVE_CLASS.id)
 
     await selectOption("merge-source", ADMIN_CLASS.id)
     const target = document.querySelector("[data-testid='merge-target']") as HTMLSelectElement
-    const targetOptions = Array.from(target.options).map((option) => option.text)
-    expect(targetOptions.join("|")).toContain("2201 班")
-    expect(targetOptions.join("|")).not.toContain("2202 班")
-    expect(targetOptions.join("|")).not.toContain("算法选班")
+    const targetOptions = Array.from(target.options).map((option) => option.value)
+    expect(targetOptions).toContain(TARGET_CLASS.id)
+    expect(targetOptions).not.toContain(ADMIN_CLASS.id)
+    expect(targetOptions).not.toContain(ELECTIVE_CLASS.id)
+    expect(targetOptions).not.toContain(ARCHIVED_CLASS.id)
     wrapper.unmount()
   })
 
@@ -91,8 +92,9 @@ describe("班级合并弹窗（W6-06）", () => {
     confirm.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("已合并，迁移 2 名成员"),
+      expect(document.querySelector('[data-testid="merge-done"]')).toBeTruthy(),
     )
+    expect(document.querySelector('[data-testid="merge-done"]')?.textContent).toContain("2")
     expect(body).toEqual({
       source_class_id: ADMIN_CLASS.id,
       target_class_id: TARGET_CLASS.id,
@@ -104,7 +106,7 @@ describe("班级合并弹窗（W6-06）", () => {
   it("失败 409（重复合并/状态不符）：展示 problem.detail，不谎报成功", async () => {
     server.use(
       http.post("/api/class-merges", () =>
-        problemResponse(409, "FAILED_PRECONDITION", "源班已归档或目标班类型不一致。"),
+        problemResponse(409, "FAILED_PRECONDITION", "ERR_MERGE_CONFLICT"),
       ),
     )
     const wrapper = mountDialog()
@@ -115,9 +117,12 @@ describe("班级合并弹窗（W6-06）", () => {
       new MouseEvent("click", { bubbles: true }),
     )
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("源班已归档或目标班类型不一致"),
+      expect(document.querySelector('[data-testid="error-state"]')).toBeTruthy(),
     )
-    expect(document.body.textContent ?? "").not.toContain("已合并，迁移")
+    expect(document.querySelector('[data-testid="error-state"]')?.textContent).toContain(
+      "ERR_MERGE_CONFLICT",
+    )
+    expect(document.querySelector('[data-testid="merge-done"]')).toBeNull()
     expect(wrapper.emitted("merged")).toBeUndefined()
     wrapper.unmount()
   })

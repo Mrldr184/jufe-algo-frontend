@@ -7,7 +7,7 @@
   >
     <div class="body">
       <ErrorState v-if="errorText" title="合并失败" :message="errorText" @retry="submit" />
-      <p v-if="doneText" class="ok">{{ doneText }}</p>
+      <p v-if="doneText" class="ok" data-testid="merge-done">{{ doneText }}</p>
 
       <label class="fld">
         <span>源班（合并后归档）</span>

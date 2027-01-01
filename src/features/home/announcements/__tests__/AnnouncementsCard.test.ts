@@ -39,7 +39,10 @@ describe("首页公告卡", () => {
       http.get("/api/bulletins", ({ request }) => {
         requests.push(request.url)
         return json(
-          page([bulletin(PINNED_ID, "置顶公告", true), bulletin(NORMAL_ID, "普通公告", false)]),
+          page([
+            bulletin(PINNED_ID, "notice-pinned", true),
+            bulletin(NORMAL_ID, "notice-normal", false),
+          ]),
         )
       }),
     )
@@ -48,10 +51,10 @@ describe("首页公告卡", () => {
       expect(wrapper.findAll("[data-testid='home-announcement-row']").length).toBe(2),
     )
     const rows = wrapper.findAll("[data-testid='home-announcement-row']")
-    expect(rows[0]!.text()).toContain("置顶公告")
-    expect(rows[0]!.text()).toContain("置顶")
-    expect(rows[1]!.text()).toContain("普通公告")
-    expect(rows[1]!.text()).not.toContain("置顶")
+    expect(rows[0]!.text()).toContain("notice-pinned")
+    expect(rows[0]!.find('[data-testid="pinned-badge"]').exists()).toBe(true)
+    expect(rows[1]!.text()).toContain("notice-normal")
+    expect(rows[1]!.find('[data-testid="pinned-badge"]').exists()).toBe(false)
     expect(wrapper.find('a[href="/bulletins/' + PINNED_ID + '"]').exists()).toBe(true)
     expect(new URL(requests[0]!).searchParams.get("limit")).toBe("3")
     wrapper.unmount()
@@ -70,15 +73,17 @@ describe("首页公告卡", () => {
     server.use(
       http.get("/api/bulletins", () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "公告服务暂时不可用")
-        return json(page([bulletin(NORMAL_ID, "恢复后的公告", false)]))
+        if (calls === 1) return problemResponse(500, "INTERNAL", "ERR_ANNOUNCEMENTS_DOWN")
+        return json(page([bulletin(NORMAL_ID, "notice-recovered", false)]))
       }),
     )
     const wrapper = mount(AnnouncementsCard, { global: { stubs } })
-    await vi.waitFor(() => expect(wrapper.text()).toContain("公告服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
     const retry = wrapper.find('[data-testid="error-retry"]')
     await retry.trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("恢复后的公告"))
+    await vi.waitFor(() =>
+      expect(wrapper.findAll("[data-testid='home-announcement-row']")).toHaveLength(1),
+    )
     expect(calls).toBe(2)
     wrapper.unmount()
   })
@@ -94,11 +99,13 @@ describe("首页公告卡", () => {
         calls += 1
         const refreshing = calls > 1
         if (refreshing) await refreshGate
-        return json(page([bulletin(NORMAL_ID, refreshing ? "刷新后的公告" : "旧公告", false)]))
+        return json(
+          page([bulletin(NORMAL_ID, refreshing ? "notice-refreshed" : "notice-old", false)]),
+        )
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(AnnouncementsCard, { stubs })
-    await vi.waitFor(() => expect(wrapper.text()).toContain("旧公告"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("notice-old"))
     expect(calls).toBe(1)
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
 
@@ -109,13 +116,15 @@ describe("首页公告卡", () => {
 
     await vi.waitFor(() => expect(calls).toBe(2))
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain("旧公告")
-    expect(wrapper.text()).not.toContain("刷新后的公告")
+    expect(wrapper.text()).toContain("notice-old")
+    expect(wrapper.text()).not.toContain("notice-refreshed")
 
     releaseRefresh()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("刷新后的公告"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("notice-refreshed"))
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
-    expect(wrapper.find("[data-testid='home-announcement-row']").text()).toContain("刷新后的公告")
+    expect(wrapper.find("[data-testid='home-announcement-row']").text()).toContain(
+      "notice-refreshed",
+    )
     wrapper.unmount()
   })
 
@@ -129,7 +138,7 @@ describe("首页公告卡", () => {
       http.get("/api/bulletins", async () => {
         calls += 1
         if (calls > 1) await refreshGate
-        return json(page(calls > 1 ? [bulletin(NORMAL_ID, "回访后的公告", false)] : []))
+        return json(page(calls > 1 ? [bulletin(NORMAL_ID, "notice-revisit", false)] : []))
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(AnnouncementsCard, { stubs })
@@ -155,7 +164,7 @@ describe("首页公告卡", () => {
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
 
     releaseRefresh()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("回访后的公告"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("notice-revisit"))
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
     expect(card.find(".card-b").attributes("aria-busy")).toBeUndefined()

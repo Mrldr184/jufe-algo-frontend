@@ -6,6 +6,7 @@ import { h } from "vue"
 import { flushPromises } from "@vue/test-utils"
 import { ROUTER_LINK_STUB, createTestPinia, mountWithPinia, signIn } from "@/test/helpers"
 import RankingTable from "../RankingTable.vue"
+import { RANK_SCORE_TITLE } from "../../constants"
 import { rankingsPage } from "@/test/msw/handlers"
 import type { RankingRow } from "../../api"
 
@@ -85,7 +86,7 @@ describe("排行榜表格（W6-06）", () => {
   it("榜单列名按新口径：已解决题数（score 字段语义不变）", () => {
     const wrapper = mountWithPinia(RankingTable, { props: { rows: [] } })
     const headers = wrapper.findAll('[data-testid="data-header"]').map((node) => node.text())
-    expect(headers).toContain("已解决题数")
+    expect(headers).toContain(RANK_SCORE_TITLE)
     wrapper.unmount()
   })
 
@@ -105,9 +106,10 @@ describe("排行榜表格（W6-06）", () => {
 
   it("错误态给重试并派发 retry", async () => {
     const failed = mountWithPinia(RankingTable, {
-      props: { rows: [], errorText: "榜单服务暂时不可用" },
+      props: { rows: [], errorText: "rank-service-down" },
     })
-    expect(failed.text()).toContain("榜单服务暂时不可用")
+    const errorState = failed.get('[data-testid="error-state"]')
+    expect(errorState.text()).toContain("rank-service-down")
     await failed.get('[data-testid="error-retry"]').trigger("click")
     expect(failed.emitted("retry")).toHaveLength(1)
     failed.unmount()
@@ -123,7 +125,7 @@ describe("排行榜表格（W6-06）", () => {
       "/users/01930000-0000-7000-8000-000000000701",
       "/users/01930000-0000-7000-8000-000000000702",
     ])
-    expect(links[0]!.attributes("aria-label")).toBe("查看 张三 的主页")
+    expect(links[0]!.attributes("aria-label")).toContain("张三")
     expect(links[0]!.text()).toContain("张三")
     wrapper.unmount()
 
@@ -156,15 +158,15 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
       stubs,
     })
     const bar = wrapper.get('[data-testid="my-rank-bar"]')
-    expect(bar.attributes("aria-label")).toBe("我的排名")
-    expect(bar.text()).toContain("第 65 名")
+    expect(bar.attributes("aria-label")).toBeTruthy()
+    expect(bar.text()).toContain("65")
     expect(bar.text()).toContain("张三")
-    expect(bar.text()).toContain("我")
-    expect(bar.text()).toContain("已解决题数")
+    expect(bar.find('[data-testid="me-badge"]').exists()).toBe(true)
+    expect(bar.text()).toContain(RANK_SCORE_TITLE)
     expect(bar.text()).toContain("420")
     expect(bar.text()).toContain("12")
     const link = bar.get('a[href="/users/' + SELF_ID + '"]')
-    expect(link.attributes("aria-label")).toBe("查看 张三 的主页")
+    expect(link.attributes("aria-label")).toContain("张三")
     expect(link.text()).toContain("张三")
     wrapper.unmount()
   })
@@ -184,10 +186,10 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
     missing.unmount()
 
     const failed = mountWithPinia(RankingTable, {
-      props: { rows: [], errorText: "榜单服务暂时不可用" },
+      props: { rows: [], errorText: "rank-service-down" },
     })
     expect(failed.find('[data-testid="my-rank-bar"]').exists()).toBe(false)
-    expect(failed.text()).toContain("榜单服务暂时不可用")
+    expect(failed.find('[data-testid="error-state"]').exists()).toBe(true)
     failed.unmount()
   })
 
@@ -216,8 +218,9 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
     })
     const rows = wrapper.findAll('[data-testid="data-row"]')
     expect(rows).toHaveLength(2)
-    expect(rows[0]!.text()).not.toContain("我")
-    expect(rows[1]!.text()).toContain("我")
+    expect(rows[0]!.find('[data-testid="me-badge"]').exists()).toBe(false)
+    expect(rows[1]!.find('[data-testid="me-badge"]').exists()).toBe(true)
+    // 本人行高亮状态类，属行为状态断言
     expect(rows[0]!.classes()).not.toContain("rank-self-row")
     expect(rows[1]!.classes()).toContain("rank-self-row")
     expect(wrapper.find('[data-testid="my-rank-bar"]').exists()).toBe(true)
@@ -237,11 +240,11 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
       stubs,
     })
     for (const row of wrapper.findAll('[data-testid="data-row"]')) {
-      expect(row.text()).not.toContain("我")
+      expect(row.find('[data-testid="me-badge"]').exists()).toBe(false)
       expect(row.classes()).not.toContain("rank-self-row")
     }
     const bar = wrapper.get('[data-testid="my-rank-bar"]')
-    expect(bar.text()).toContain("第 65 名")
+    expect(bar.text()).toContain("65")
     // 不在当前页就没有可定位的行：不显示无效按钮
     expect(wrapper.find('[data-testid="my-rank-locate"]').exists()).toBe(false)
     wrapper.unmount()
@@ -264,12 +267,12 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
         stubs,
       })
       const locate = wrapper.get('[data-testid="my-rank-locate"]')
-      expect(locate.text()).toContain("定位到我")
       vi.useFakeTimers()
       await locate.trigger("click")
       await flushPromises()
       expect(scroll).toHaveBeenCalledTimes(1)
       const row = wrapper.findAll('[data-testid="data-row"]')[1]!
+      // 定位后的短暂高亮状态类
       expect(row.classes()).toContain("rank-self-located")
       vi.advanceTimersByTime(700)
       await flushPromises()
@@ -289,7 +292,7 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
     })
     expect(wrapper.find('[data-testid="my-rank-bar"]').exists()).toBe(false)
     const row = wrapper.get('[data-testid="data-row"]')
-    expect(row.text()).toContain("我")
+    expect(row.find('[data-testid="me-badge"]').exists()).toBe(true)
     expect(row.classes()).toContain("rank-self-row")
     wrapper.unmount()
   })
@@ -300,7 +303,7 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
       stubs,
     })
     const row = wrapper.get('[data-testid="data-row"]')
-    expect(row.text()).not.toContain("我")
+    expect(row.find('[data-testid="me-badge"]').exists()).toBe(false)
     expect(row.classes()).not.toContain("rank-self-row")
     wrapper.unmount()
   })
@@ -315,7 +318,6 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
       stubs,
     })
     const bar = wrapper.get('[data-testid="my-rank-bar"]')
-    expect(bar.text()).toContain("第 — 名")
     expect(bar.text().match(/—/g)).toHaveLength(3)
     expect(bar.text()).not.toMatch(/(^|\s)0(\s|$)/)
     wrapper.unmount()

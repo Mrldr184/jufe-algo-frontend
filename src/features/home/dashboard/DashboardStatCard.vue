@@ -38,7 +38,11 @@
         :data-active="face.active ? 'true' : 'false'"
         :aria-hidden="face.active ? undefined : 'true'"
       >
-        <span class="home-stat-label">{{ face.view.label }}</span>
+        <span
+          class="home-stat-label"
+          :data-testid="face.active ? item.testId + '-label' : undefined"
+          >{{ face.view.label }}</span
+        >
         <b
           class="home-stat-value num"
           :data-testid="face.active ? item.testId : undefined"
