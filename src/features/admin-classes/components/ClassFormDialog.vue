@@ -15,7 +15,9 @@
       <label class="fld">
         <span>名称</span>
         <input v-model.trim="name" data-testid="class-name" maxlength="128" />
-        <em v-if="fieldError.name" class="err">{{ fieldError.name }}</em>
+        <em v-if="fieldError.name" class="err" data-testid="class-name-error">{{
+          fieldError.name
+        }}</em>
       </label>
 
       <label class="fld">

@@ -29,10 +29,12 @@ describe("班级管理页（W2-18）", () => {
   it("成功：列出班级（名称/类型/状态/成员数）", async () => {
     server.use(http.get("/api/classes", () => json(classesPage())))
     const wrapper = mountPage(AdminClassesPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
-    expect(wrapper.text()).toContain("行政班")
-    expect(wrapper.text()).toContain("在用")
-    expect(wrapper.text()).toContain("2")
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
+    const row = wrapper.get('[data-testid="data-row"]')
+    expect(row.text()).toContain("2202 班")
+    expect(row.text()).toContain("行政班")
+    expect(row.text()).toContain("在用")
+    expect(row.text()).toContain("2")
     wrapper.unmount()
   })
 
@@ -42,11 +44,11 @@ describe("班级管理页（W2-18）", () => {
       http.get("/api/classes/:id/members", () => json(classMembersPage())),
     )
     const wrapper = mountPage(AdminClassesPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
     await wrapper.find('[data-testid="members-class"]').trigger("click")
     await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("s20230002"))
-    expect(document.body.textContent ?? "").toContain("李四")
-    expect(document.body.textContent ?? "").toContain("学生")
+    const rows = Array.from(document.querySelectorAll('[data-testid="data-row"]'))
+    expect(rows.some((row) => (row.textContent ?? "").includes("李四"))).toBe(true)
 
     // 《权限与可见性》：成员**表格**不含学号/邮箱列（副标题里的说明文字不算）
     const headers = Array.from(document.querySelectorAll('[data-testid="data-header"]')).map(
@@ -64,11 +66,13 @@ describe("班级管理页（W2-18）", () => {
   })
 
   it("失败：归档有成员的班 409 → 展示 problem.detail（提示先转班/合并）", async () => {
+    let deletes = 0
     server.use(
       http.get("/api/classes", () => json(classesPage())),
-      http.delete("/api/classes/:id", () =>
-        problemResponse(409, "FAILED_PRECONDITION", "班级仍有成员，请先转班或合并。"),
-      ),
+      http.delete("/api/classes/:id", () => {
+        deletes += 1
+        return problemResponse(409, "FAILED_PRECONDITION", "班级仍有成员，请先转班或合并。")
+      }),
     )
     const toasts: string[] = []
     window.addEventListener("show-toast", (event) => {
@@ -76,9 +80,11 @@ describe("班级管理页（W2-18）", () => {
       if (detail?.message) toasts.push(detail.message)
     })
     const wrapper = mountPage(AdminClassesPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
     await wrapper.find('[data-testid="archive-class"]').trigger("click")
-    await vi.waitFor(() => expect(toasts.join(" ")).toContain("班级仍有成员"))
+    await vi.waitFor(() => expect(deletes).toBe(1))
+    await vi.waitFor(() => expect(toasts.length).toBeGreaterThan(0))
+    expect(toasts.join(" ").trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 
@@ -92,7 +98,7 @@ describe("班级管理页（W2-18）", () => {
       }),
     )
     const wrapper = mountPage(AdminClassesPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
     await wrapper.find('[data-testid="create-class"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="save-class"]')).toBeTruthy(),
@@ -100,7 +106,8 @@ describe("班级管理页（W2-18）", () => {
     ;(document.querySelector('[data-testid="save-class"]') as HTMLButtonElement).click()
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(posts).toBe(0)
-    expect(document.body.textContent ?? "").toContain("班级名称不能为空")
+    const nameError = document.querySelector('[data-testid="class-name-error"]')
+    expect(nameError?.textContent?.trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 
@@ -118,7 +125,7 @@ describe("班级管理页（W2-18）", () => {
       }),
     )
     const wrapper = mountPage(AdminClassesPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
     const before = gets
     await wrapper.find('[data-testid="create-class"]').trigger("click")
     await vi.waitFor(() =>

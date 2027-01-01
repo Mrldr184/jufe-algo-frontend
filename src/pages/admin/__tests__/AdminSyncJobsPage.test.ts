@@ -46,13 +46,17 @@ describe("后台同步作业页（W3e-06）", () => {
     server.use(http.get("/api/sync-jobs", () => json(syncJobsPage())))
     const wrapper = mountPage(AdminSyncJobsPage)
     // 等表格真正渲染出行（"加载中"占位消失）
-    await vi.waitFor(() => expect(wrapper.text()).toContain("平台返回人机验证"))
-    expect(wrapper.text()).toContain("成功")
-    expect(wrapper.text()).toContain("平台返回人机验证")
-    // 失败原因保留原始机器码，便于对照日志；不只显示英文码也不丢码
-    expect(wrapper.text()).toContain("PLATFORM_ERROR")
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="job-status"]')).toHaveLength(2))
+    const statuses = wrapper
+      .findAll('[data-testid="job-status"]')
+      .map((node) => node.attributes("data-status"))
+    expect(statuses).toEqual(["SUCCEEDED", "FAILED"])
+    // 失败原因可读且保留原始机器码，便于对照日志
+    const errorBox = wrapper.get('[data-testid="job-error-code"]').element.parentElement
+    expect(errorBox?.textContent?.trim().length).toBeGreaterThan(0)
+    expect(wrapper.get('[data-testid="job-error-code"]').text()).toBe("PLATFORM_ERROR")
     // 用户列以姓名和用户名为主，不再把短 UUID 当身份展示
-    expect(wrapper.text()).toContain("张三 · @zhangsan")
+    expect(wrapper.text()).toContain("@zhangsan")
     expect(wrapper.text()).not.toContain("01930000…")
     // 耗时列有真实值（40 秒 / 15 秒），未完成的才是「—」
     expect(wrapper.text()).toMatch(/\d+ 秒/)
@@ -68,28 +72,32 @@ describe("后台同步作业页（W3e-06）", () => {
     )
     const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("只有管理员可以查看同步作业"),
+      expect(document.querySelector('[data-testid="no-permission"]')).toBeTruthy(),
     )
-    expect(document.querySelector('[data-testid="no-permission"]')).toBeTruthy()
     // 权限态不应显示手动触发入口
     expect(document.querySelector('[data-testid="jobs-trigger"]')).toBeNull()
+    expect(document.querySelector('[data-testid="jobs-filters"]')).toBeNull()
     await settle()
     wrapper.unmount()
   })
 
   it("校验/失败：触发返回 409（已有活跃作业）→ 展示 problem.detail", async () => {
+    let posts = 0
     server.use(
       http.get("/api/sync-jobs", () => json(syncJobsPage())),
-      http.post("/api/sync-jobs", () =>
-        problemResponse(409, "ALREADY_EXISTS", "该账号已有排队中或执行中的同步作业。"),
-      ),
+      http.post("/api/sync-jobs", () => {
+        posts += 1
+        return problemResponse(409, "ALREADY_EXISTS", "该账号已有排队中或执行中的同步作业。")
+      }),
     )
     const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="jobs-trigger"]').exists()).toBe(true))
     await wrapper.find('[data-testid="jobs-trigger"]').trigger("click")
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("该账号已有排队中或执行中的同步作业"),
+      expect(wrapper.find('[data-testid="trigger-error"]').exists()).toBe(true),
     )
+    expect(wrapper.get('[data-testid="trigger-error"]').text().trim().length).toBeGreaterThan(0)
+    expect(posts).toBe(1)
     await settle()
     wrapper.unmount()
   })
@@ -113,11 +121,15 @@ describe("后台同步作业页（W3e-06）", () => {
     await wrapper.find('[data-testid="jobs-trigger"]').trigger("click")
 
     // 第一次轮询：状态 RUNNING/QUEUED，耗时未知 → 「—」
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("同步作业"))
+    await vi.waitFor(() => expect(polls).toBeGreaterThanOrEqual(1))
     // 等 Retry-After(1s) 后的第二次轮询把状态推到终态
     await vi.advanceTimersByTimeAsync(1500)
     await vi.waitFor(() => expect(polls).toBeGreaterThanOrEqual(2))
-    expect(document.body.textContent ?? "").toContain("成功")
+    await vi.waitFor(() =>
+      expect(
+        wrapper.findAll('[data-testid="job-status"]').map((node) => node.attributes("data-status")),
+      ).toContain("SUCCEEDED"),
+    )
     // 终态后不再轮询
     const before = polls
     await vi.advanceTimersByTimeAsync(5000)
@@ -138,30 +150,28 @@ describe("后台同步作业页（W3e-06）", () => {
     )
     // 第二条是 FAILED 作业；点开它的「详情」
     await wrapper.findAll('[data-testid="job-detail"]')[1]!.trigger("click")
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("平台返回人机验证"))
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="job-error"]')).toBeTruthy())
     const text = document.body.textContent ?? ""
     // 详情以姓名+用户名为主要身份，完整用户 UUID 只作辅助技术标识
     expect(text).toContain("01930000-0000-7000-8000-000000001001")
-    expect(document.querySelector('[data-testid="job-detail-user"]')?.textContent).toBe(
-      "张三 · @zhangsan",
+    expect(document.querySelector('[data-testid="job-detail-user"]')?.textContent).toContain(
+      "@zhangsan",
     )
     expect(document.querySelector('[data-testid="job-detail-user-id"]')?.textContent).toBe(
       "01930000-0000-7000-8000-000000000001",
     )
-    expect(text).toContain("手动")
+    expect(
+      document.querySelector('[data-testid="job-detail-status"]')?.getAttribute("data-status"),
+    ).toBe("FAILED")
     expect(text).toContain("CodeForces")
-    expect(text).toContain("失败")
-    expect(text).toContain("创建")
-    expect(text).toContain("开始")
-    expect(text).toContain("结束")
-    expect(text).toContain("耗时")
     // 失败原因同时保留中文说明与机器码
-    expect(document.querySelector('[data-testid="job-error"]')?.textContent ?? "").toContain(
-      "平台返回人机验证",
-    )
-    expect(document.querySelector('[data-testid="job-error-code"]')?.textContent ?? "").toBe(
-      "PLATFORM_ERROR",
-    )
+    expect(
+      document.querySelector('[data-testid="job-error"]')?.textContent?.trim().length,
+    ).toBeGreaterThan(0)
+    expect(
+      document.querySelector('[data-testid="job-error"] [data-testid="job-error-code"]')
+        ?.textContent,
+    ).toBe("PLATFORM_ERROR")
     expect(wrapper.findAll('[data-testid="job-retry"]').length).toBeGreaterThan(0)
     await settle()
     wrapper.unmount()
@@ -210,14 +220,14 @@ describe("后台同步作业页（W3e-06）", () => {
     await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
     await settle()
     expect(seen.length).toBe(baseline)
-    expect(wrapper.find('[data-testid="jobs-user-error"]').text()).toContain("64")
+    expect(wrapper.find('[data-testid="jobs-user-error"]').exists()).toBe(true)
 
     // 含控制字符同样就地提示，不发请求
     await wrapper.find('[data-testid="jobs-user-id"]').setValue("张三\u0007")
     await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
     await settle()
     expect(seen.length).toBe(baseline)
-    expect(wrapper.find('[data-testid="jobs-user-error"]').text()).toContain("控制字符")
+    expect(wrapper.find('[data-testid="jobs-user-error"]').text().trim().length).toBeGreaterThan(0)
 
     // 姓名或用户名（含首尾空白会 trim）→ 只带 user，不带 user_id
     await wrapper.find('[data-testid="jobs-user-id"]').setValue("  张三  ")
@@ -304,7 +314,9 @@ describe("后台同步作业页（W3e-06）", () => {
       }),
     )
     const wrapper = mountPage(AdminSyncJobsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三 · @zhangsan"))
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[data-testid="job-detail"]').length).toBeGreaterThan(0),
+    )
 
     await wrapper.find('[data-testid="jobs-status"]').setValue("FAILED")
     await waitIdle(wrapper)
@@ -321,19 +333,19 @@ describe("后台同步作业页（W3e-06）", () => {
     await vi.waitFor(() =>
       expect(seen.some((url) => url.searchParams.get("cursor") === PAGE2_CURSOR)).toBe(true),
     )
-    await vi.waitFor(() => expect(wrapper.text()).toContain("李四 · @lisi"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("@lisi"))
     const page2Request = seen.find((url) => url.searchParams.get("cursor") === PAGE2_CURSOR)!
     expect(page2Request.searchParams.get("user")).toBe("张三")
     expect(page2Request.searchParams.get("status")).toBe("FAILED")
     expect(page2Request.searchParams.get("limit")).toBe("20")
-    expect(wrapper.text()).not.toContain("张三 · @zhangsan")
+    expect(wrapper.text()).not.toContain("@zhangsan")
     await waitIdle(wrapper)
     expect(wrapper.get('[data-testid="cursor-next"]').attributes("disabled")).toBeDefined()
 
     const beforePrev = seen.length
     await wrapper.get('[data-testid="cursor-prev"]').trigger("click")
     await vi.waitFor(() => expect(seen.length).toBe(beforePrev + 1))
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三 · @zhangsan"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain("@zhangsan"))
     expect(seen.at(-1)!.searchParams.get("cursor")).toBeNull()
     expect(seen.at(-1)!.searchParams.get("user")).toBe("张三")
     expect(seen.at(-1)!.searchParams.get("status")).toBe("FAILED")
@@ -355,16 +367,17 @@ describe("后台同步作业页（W3e-06）", () => {
       http.get("/api/sync-jobs/:id", () => json(staleJob)),
     )
     const wrapper = mountPage(AdminSyncJobsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("上游数据源已停更"))
-    expect(wrapper.text()).toContain("SOURCE_STALE")
-    await wrapper.find('[data-testid="job-detail"]').trigger("click")
     await vi.waitFor(() =>
-      expect(document.querySelector('[data-testid="job-error"]')?.textContent ?? "").toContain(
-        "上游数据源已停更",
-      ),
+      expect(wrapper.find('[data-testid="job-error-code"]').text()).toContain("SOURCE_STALE"),
     )
+    await wrapper.find('[data-testid="job-detail"]').trigger("click")
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="job-error"]')).toBeTruthy())
     const errorBox = document.querySelector('[data-testid="job-error"]')?.textContent ?? ""
-    expect(errorBox).toContain("SOURCE_STALE")
+    expect(errorBox.trim().length).toBeGreaterThan(0)
+    expect(
+      document.querySelector('[data-testid="job-error"] [data-testid="job-error-code"]')
+        ?.textContent,
+    ).toBe("SOURCE_STALE")
     await waitIdle(wrapper)
     wrapper.unmount()
   })

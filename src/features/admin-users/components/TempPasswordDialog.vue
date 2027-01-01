@@ -11,11 +11,13 @@
       <div class="pwd-row">
         <code class="pwd" data-testid="temp-password">{{ password }}</code>
       </div>
-      <p v-if="copyHint" class="hint">{{ copyHint }}</p>
+      <p v-if="copyHint" class="hint" data-testid="copy-hint">{{ copyHint }}</p>
     </div>
     <template #footer>
-      <AppButton size="sm" @click="copy">复制密码</AppButton>
-      <AppButton size="sm" variant="primary" @click="close">我已保存</AppButton>
+      <AppButton size="sm" data-testid="copy-password" @click="copy">复制密码</AppButton>
+      <AppButton size="sm" variant="primary" data-testid="temp-password-close" @click="close"
+        >我已保存</AppButton
+      >
     </template>
   </AppModal>
 </template>

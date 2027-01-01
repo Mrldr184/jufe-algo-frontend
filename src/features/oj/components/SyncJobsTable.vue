@@ -17,7 +17,12 @@
       {{ row.platform ? platformLabelOf(String(row.platform)) : "全部平台" }}
     </template>
     <template #cell-status="{ row }">
-      <span class="st" :class="syncJobStatusTone(String(row.status ?? ''))">
+      <span
+        class="st"
+        :class="syncJobStatusTone(String(row.status ?? ''))"
+        data-testid="job-status"
+        :data-status="String(row.status ?? '')"
+      >
         {{ syncJobStatusText(String(row.status ?? "")) }}
       </span>
     </template>

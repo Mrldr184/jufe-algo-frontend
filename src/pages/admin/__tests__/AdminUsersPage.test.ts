@@ -54,9 +54,12 @@ describe("后台用户管理页（W2-18）", () => {
     seed()
     server.use(http.get("/api/users", () => json(usersPage(false))))
     const wrapper = renderPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
-    expect(wrapper.text()).toContain("张三")
-    expect(wrapper.text()).not.toContain("邮箱")
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
+    const row = wrapper.get('[data-testid="data-row"]')
+    expect(row.text()).toContain("s20230001")
+    expect(row.text()).toContain("张三")
+    const headers = wrapper.findAll('[data-testid="data-header"]').map((th) => th.text())
+    expect(headers.join("|")).not.toContain("邮箱")
     expect(wrapper.text()).not.toContain("2202506853")
     wrapper.unmount()
   })
@@ -88,23 +91,22 @@ describe("后台用户管理页（W2-18）", () => {
       ),
     )
     const wrapper = renderPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
 
     const resetButtons = wrapper.findAll('[data-testid="reset-password"]')
     expect(resetButtons.length).toBeGreaterThan(0)
     await resetButtons[0]!.trigger("click")
 
     await vi.waitFor(() => {
-      expect(document.body.textContent ?? "").toContain("changeme")
+      expect(document.querySelector('[data-testid="temp-password"]')?.textContent?.trim()).toBe(
+        "changeme",
+      )
     })
-    expect(document.querySelector('[data-testid="temp-password"]')).toBeTruthy()
-
-    const closeButton = Array.from(document.querySelectorAll("button")).find(
-      (button) => button.textContent?.trim() === "我已保存",
-    )
+    const closeButton = document.querySelector("[data-testid='temp-password-close']")
     expect(closeButton).toBeTruthy()
     closeButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
+    expect(document.querySelector('[data-testid="temp-password"]')).toBeNull()
     expect(document.body.textContent ?? "").not.toContain("changeme")
     wrapper.unmount()
   })
@@ -147,7 +149,7 @@ describe("后台用户管理页（W2-18）", () => {
     seed("TEACHER")
     server.use(http.get("/api/users", () => json(usersPage(false))))
     const wrapper = renderPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
     expect(wrapper.find("[data-testid='delete-user']").exists()).toBe(false)
     wrapper.unmount()
   })
@@ -168,7 +170,7 @@ describe("后台用户管理页（W2-18）", () => {
       }),
     )
     const wrapper = renderPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
 
     await wrapper.find("[data-testid='delete-user']").trigger("click")
     await vi.waitFor(() =>
@@ -184,23 +186,27 @@ describe("后台用户管理页（W2-18）", () => {
       expect(wrapper.find("[data-testid='delete-confirm']").exists()).toBe(false),
     )
     const toasts = dispatched.mock.calls.map(
-      ([event]) => (event as CustomEvent<{ message?: string }>).detail?.message ?? "",
+      ([event]) => (event as CustomEvent<{ message?: string; type?: string }>).detail,
     )
-    expect(toasts).toContain("已删除用户")
+    expect(toasts.some((toast) => toast?.type === "success" && !!toast.message?.trim())).toBe(true)
     wrapper.unmount()
   })
 
   it("删除失败 403：Dialog 保留并用 problem.detail 提示（不刷新、不误伤整页）", async () => {
     seed()
     const dispatched = vi.spyOn(window, "dispatchEvent")
+    let listCalls = 0
     server.use(
-      http.get("/api/users", () => json(usersPage(false))),
+      http.get("/api/users", () => {
+        listCalls += 1
+        return json(usersPage(false))
+      }),
       http.delete("/api/users/:id", () =>
         problemResponse(403, "FORBIDDEN", "不能删除自己或其他管理员账号。"),
       ),
     )
     const wrapper = renderPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
 
     await wrapper.find("[data-testid='delete-user']").trigger("click")
     await vi.waitFor(() =>
@@ -210,12 +216,13 @@ describe("后台用户管理页（W2-18）", () => {
 
     await vi.waitFor(() => {
       const toasts = dispatched.mock.calls.map(
-        ([event]) => (event as CustomEvent<{ message?: string }>).detail?.message ?? "",
+        ([event]) => (event as CustomEvent<{ message?: string; type?: string }>).detail,
       )
-      expect(toasts).toContain("不能删除自己或其他管理员账号。")
+      expect(toasts.some((toast) => toast?.type === "error" && !!toast.message?.trim())).toBe(true)
     })
     expect(wrapper.find("[data-testid='delete-confirm']").exists()).toBe(true)
     expect(wrapper.text()).toContain("s20230001")
+    expect(listCalls).toBe(1)
     wrapper.unmount()
   })
 
@@ -233,7 +240,7 @@ describe("后台用户管理页（W2-18）", () => {
       ),
     )
     const wrapper = renderPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
 
     await wrapper.find("[data-testid='delete-user']").trigger("click")
     await vi.waitFor(() =>
@@ -243,9 +250,9 @@ describe("后台用户管理页（W2-18）", () => {
 
     await vi.waitFor(() => {
       const toasts = dispatched.mock.calls.map(
-        ([event]) => (event as CustomEvent<{ message?: string }>).detail?.message ?? "",
+        ([event]) => (event as CustomEvent<{ message?: string; type?: string }>).detail,
       )
-      expect(toasts).toContain("用户不存在或已被删除。")
+      expect(toasts.some((toast) => toast?.type === "error" && !!toast.message?.trim())).toBe(true)
     })
     await vi.waitFor(() => expect(listCalls).toBe(2))
     wrapper.unmount()

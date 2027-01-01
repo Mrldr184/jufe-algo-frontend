@@ -17,9 +17,13 @@
 
       <template v-else>
         <div class="head">
-          <span class="st" :class="syncJobStatusTone(job.status)">{{
-            syncJobStatusText(job.status)
-          }}</span>
+          <span
+            class="st"
+            :class="syncJobStatusTone(job.status)"
+            data-testid="job-detail-status"
+            :data-status="job.status"
+            >{{ syncJobStatusText(job.status) }}</span
+          >
           <span class="muted">{{ job.platform ? platformLabelOf(job.platform) : "全部平台" }}</span>
         </div>
 
