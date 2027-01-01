@@ -38,6 +38,34 @@ describe("checkOjUsername（按平台早校验）", () => {
     expect(checkOjUsername("a".repeat(65), "QOJ").ok).toBe(false)
   })
 
+  it("首尾空格/Tab/换行按 Go TrimSpace 放行，内部 Tab/换行仍拒绝", () => {
+    expect(checkOjUsername("\tTourist\n", "CODEFORCES")).toEqual({ ok: true, error: "" })
+    expect(checkOjUsername("  Tourist  ", "CODEFORCES")).toEqual({ ok: true, error: "" })
+    expect(checkOjUsername("Tour\tist", "CODEFORCES")).toEqual({
+      ok: false,
+      error: "用户名不能包含控制字符",
+    })
+    expect(checkOjUsername("Tour\nist", "CODEFORCES")).toEqual({
+      ok: false,
+      error: "用户名不能包含控制字符",
+    })
+  })
+
+  it("显式拒绝 DEL、C1 控制字符与任意位置 BOM", () => {
+    for (const bad of [
+      "tour\u007fist",
+      "tour\u0085ist",
+      "\uFEFFtourist",
+      "tour\uFEFFist",
+      "tourist\uFEFF",
+    ]) {
+      expect(checkOjUsername(bad, "CODEFORCES")).toEqual({
+        ok: false,
+        error: "用户名不能包含控制字符",
+      })
+    }
+  })
+
   it("牛客：数字 ID 与主页链接归一为 1..20 位数字，昵称/外站链接/超长 ID 拒绝", () => {
     expect(checkOjUsername("1234567", "NOWCODER")).toEqual({ ok: true, error: "" })
     expect(checkOjUsername(" 1234567 ", "NOWCODER")).toEqual({ ok: true, error: "" })
@@ -59,6 +87,15 @@ describe("checkOjUsername（按平台早校验）", () => {
       expect(result.ok).toBe(false)
       expect(result.error).toContain("牛客需要填数字 ID")
     }
+  })
+
+  it("牛客长主页链接先归一成数字 ID 再判长/数字，外站链接与超长数字仍拒绝", () => {
+    const longLink =
+      "https://ac.nowcoder.com/acm/contest/profile/1234567?from=share&utm_source=" + "a".repeat(80)
+    expect(longLink.length).toBeGreaterThan(64)
+    expect(checkOjUsername(longLink, "NOWCODER")).toEqual({ ok: true, error: "" })
+    expect(checkOjUsername("1".repeat(21), "NOWCODER").ok).toBe(false)
+    expect(checkOjUsername("https://codeforces.com/profile/1234567", "NOWCODER").ok).toBe(false)
   })
 
   it("力扣：只接受字母、数字、下划线和连字符，拒绝其他字符与超长", () => {
