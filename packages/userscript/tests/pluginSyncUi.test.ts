@@ -216,9 +216,13 @@ describe("ui：检查更新入口", () => {
     const shadow = panel.host.shadowRoot
     const button = shadow?.querySelector('[data-action="check-update"]') as HTMLButtonElement
     button.click()
+    const busyNote = shadow?.querySelector('[data-testid="update-note"]')?.textContent?.trim() ?? ""
+    expect(busyNote.length).toBeGreaterThan(0)
     await vi.waitFor(() => expect(button.disabled).toBe(false))
-    const note = shadow?.querySelector('[data-testid="update-note"]')?.textContent ?? ""
-    expect(note.trim().length).toBeGreaterThan(0)
+    const note = shadow?.querySelector('[data-testid="update-note"]')?.textContent?.trim() ?? ""
+    expect(note.length).toBeGreaterThan(0)
+    expect(note).not.toBe(busyNote)
+    expect(note).toContain("失败")
   })
 })
 

@@ -85,7 +85,7 @@ class FixtureSource implements PluginPageSource {
   readonly platform = "LUOGU" as const
   readonly perPage = 2
   readonly fetched: number[] = []
-  readonly prefetched: number[] = []
+  readonly prefetchCalls: number[] = []
   resetCalls = 0
   private pending = new Map<number, Promise<PluginPageSlice>>()
 
@@ -99,6 +99,7 @@ class FixtureSource implements PluginPageSource {
   }
 
   prefetch(page: number): void {
+    this.prefetchCalls.push(page)
     void this.load(page)
   }
 
@@ -120,7 +121,6 @@ class FixtureSource implements PluginPageSource {
       records: Array.from({ length: size }, (_, index) => record("p" + page + "-" + index)),
       hasNext: page < this.sizes.length,
     }
-    this.prefetched.push(page)
     const promise = (async () => {
       this.inflight.enter()
       try {
@@ -264,8 +264,9 @@ describe("同步页序与限速", () => {
       expect(result.status).toBe("completed")
       expect(client.submits.map((submit) => submit.page)).toEqual(item.expectedPages)
       expect(source.fetched).toEqual(item.expectedPages)
-      // 预取按页序推进且不越过最后一页。
-      expect(source.prefetched).toEqual(item.expectedPages)
+      // 预取按页序覆盖每一页且不越过最后一页（如两页场景不预取第 3 页）。
+      expect([...new Set(source.prefetchCalls)]).toEqual(item.expectedPages)
+      expect(source.prefetchCalls).not.toContain(item.expectedPages.length + 1)
 
       const gaps = client.submits
         .slice(1)
@@ -304,7 +305,8 @@ describe("同步页序与限速", () => {
     expect(client.submits.map((submit) => submit.page)).toEqual([1, 2, 3, 4])
     expect(inflight.peak()).toBeLessThanOrEqual(2)
     // 防止“从未重叠”的空转断言：等待期间确实预取了后续页（spec：抓取与等待重叠）。
-    expect(source.prefetched).toEqual(expect.arrayContaining([2, 3]))
+    expect(source.prefetchCalls).toEqual(expect.arrayContaining([2, 3]))
+    expect(source.prefetchCalls).not.toContain(5)
   })
 })
 
@@ -325,6 +327,10 @@ describe("远端记录变化时的重扫", () => {
       // 第 2 页第一次上报后被告知回第 1 页：从第 1 页重扫，页序重排。
       expect(client.submits.map((submit) => submit.page)).toEqual(item.expectedPages)
       expect(source.resetCalls).toBe(1)
+      // 重扫后从第 1 页重新预取，且不越过末页。
+      expect([...new Set(source.prefetchCalls)]).toEqual(item.sizes.map((_, index) => index + 1))
+      expect(source.prefetchCalls.filter((page) => page === 1)).toHaveLength(2)
+      expect(source.prefetchCalls).not.toContain(item.sizes.length + 1)
     }
   })
 })

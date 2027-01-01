@@ -72,7 +72,8 @@
 ## 命令
 
 ```bash
-# 本包类型检查（根仓库的 npm run build / type-check 不覆盖 packages/）
+# 本包严格类型检查（tsconfig.json 含 noUnusedLocals 等；根 npm run type-check 经
+# tsconfig.userscript-tests.json 检查 tests 及导入的 src，但不启用这些未用项检查）
 node node_modules/typescript/bin/tsc -p packages/userscript/tsconfig.json
 
 # 本包单测（根 npm run test 也会一起跑）
