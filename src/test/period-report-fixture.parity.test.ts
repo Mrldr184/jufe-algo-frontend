@@ -69,7 +69,8 @@ describe("周报月报双夹具一致性", () => {
       PERIOD_REPORT_VISUAL_WEEK.sections[PERIOD_REPORT_VISUAL_WEEK.sections.length - 1]?.key,
     ).toBe("sync_activity")
     for (const removed of REMOVED_OPS_SECTIONS) {
-      expect(expectedKeys, "段定义不应包含 " + removed.key).not.toContain(removed.key)
+      const removedReason = "段定义不应包含 " + removed.key
+      expect(expectedKeys, removedReason).not.toContain(removed.key)
       for (const sections of cases.flatMap(([visual, unit]) => [visual, unit])) {
         expect(
           sections.map((section) => section.key),
@@ -122,7 +123,8 @@ describe("周报月报双夹具一致性", () => {
         expect(visualSection.rows?.length ?? 0, section.key).toBeGreaterThan(0)
         expect(section.rows?.length ?? 0, section.key).toBeGreaterThan(0)
         for (const row of [...visualSection.rows!, ...section.rows!]) {
-          expect(row.cells.length, section.key + " 行宽").toBe(visualSection.columns?.length)
+          const widthReason = section.key + " 行宽"
+          expect(row.cells.length, widthReason).toBe(visualSection.columns?.length)
         }
       }
       const visualClasses = visual.filter(

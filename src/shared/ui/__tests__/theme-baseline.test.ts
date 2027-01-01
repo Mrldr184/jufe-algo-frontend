@@ -51,7 +51,8 @@ describe("三主题（F04/F09）", () => {
 
   it("theme.css 定义三套主题入口（引号/空白不敏感）", () => {
     for (const theme of ["light", "dark", "jufe"]) {
-      expect(themeCss, theme + " 缺少主题入口").toMatch(
+      const missingReason = theme + " 缺少主题入口"
+      expect(themeCss, missingReason).toMatch(
         new RegExp("html\\[[^\\]]*data-theme=[\"']?" + theme + "[\"']?[^\\]]*\\]"),
       )
     }

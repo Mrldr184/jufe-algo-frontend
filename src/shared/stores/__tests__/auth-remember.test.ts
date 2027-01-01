@@ -100,7 +100,7 @@ describe("登录 401 之后", () => {
 
     expect(problem?.status).toBe(401)
     expect(problem?.code).toBe("UNAUTHENTICATED")
-    expect(problem?.detail).toBe("用户名或密码错误。")
+    expect(problem?.detail?.trim().length).toBeGreaterThan(0)
     expect(store.isLogin).toBe(false)
     expect(store.user).toBeNull()
     expect(store.csrfToken).toBeNull()

@@ -65,10 +65,12 @@ describe("路由表自洽", () => {
     const seen = new Set<string>()
     for (const record of ALL_ROUTES) {
       expect(record.path, "路由缺 path").toBeTruthy()
-      expect(seen.has(record.path), "重复路径：" + record.path).toBe(false)
+      const duplicateReason = "重复路径：" + record.path
+      expect(seen.has(record.path), duplicateReason).toBe(false)
       seen.add(record.path)
       if (record.redirect) continue
-      expect(record.name, record.path + " 缺 name").toBeTruthy()
+      const nameReason = record.path + " 缺 name"
+      expect(record.name, nameReason).toBeTruthy()
     }
   })
 
@@ -77,7 +79,8 @@ describe("路由表自洽", () => {
     for (const record of ALL_ROUTES) {
       if (record.redirect) continue
       const resolved = router.resolve(materialize(record.path))
-      expect(resolved.name, record.path + " 未命中自身").toBe(record.name)
+      const selfReason = record.path + " 未命中自身"
+      expect(resolved.name, selfReason).toBe(record.name)
     }
   })
 
@@ -86,9 +89,8 @@ describe("路由表自洽", () => {
       if (record.path === "/dashboard" || record.path.startsWith("/dashboard/")) {
         // 旧报告路径是 redirect（先落 /content/reports 再走 staff 守卫），不挂组件也不设 meta
         if (record.redirect) continue
-        expect(record.meta?.requiresRole, record.path + " 后台路由必须 requiresRole=admin").toBe(
-          "admin",
-        )
+        const roleReason = record.path + " 后台路由必须 requiresRole=admin"
+        expect(record.meta?.requiresRole, roleReason).toBe("admin")
       }
       if (record.meta?.requiresRole) {
         expect(["staff", "admin"]).toContain(record.meta.requiresRole)
@@ -143,10 +145,12 @@ describe("路由表自洽", () => {
   it("旧 /admin/* 全部 redirect 到 /dashboard/*（无死链）", () => {
     for (const legacy of LEGACY_REDIRECTS) {
       const record = byPath.get(legacy.from)
-      expect(record, legacy.from + " 缺少兼容 redirect").toBeTruthy()
+      const missingReason = legacy.from + " 缺少兼容 redirect"
+      expect(record, missingReason).toBeTruthy()
       expect(typeof record?.redirect, legacy.from).toBe("string")
       const target = String(record?.redirect)
-      expect(target.startsWith(legacy.to.split("?")[0]), legacy.from + " → " + target).toBe(true)
+      const targetReason = legacy.from + " → " + target
+      expect(target.startsWith(legacy.to.split("?")[0]), targetReason).toBe(true)
     }
   })
 
@@ -161,7 +165,8 @@ describe("路由表自洽", () => {
     const targetOf = (from: string, query: Record<string, string> = {}) => {
       const record = byPath.get(from)
       const redirect = record?.redirect
-      expect(redirect, from + " 缺少 redirect").toBeTruthy()
+      const missingReason = from + " 缺少 redirect"
+      expect(redirect, missingReason).toBeTruthy()
       if (typeof redirect !== "function") return redirect
       return redirect({ fullPath: from, path: from, query, hash: "" } as RouteLocationNormalized)
     }
@@ -240,8 +245,10 @@ describe("路由表自洽", () => {
     expect(targets.size).toBeGreaterThanOrEqual(29)
     for (const target of targets) {
       const resolved = router.resolve(target)
-      expect(resolved.name, "菜单目标解析失败：" + target).not.toBe("NotFound")
-      expect(resolved.matched.length, "菜单目标没有命中记录：" + target).toBeGreaterThan(0)
+      const resolveReason = "菜单目标解析失败：" + target
+      const matchedReason = "菜单目标没有命中记录：" + target
+      expect(resolved.name, resolveReason).not.toBe("NotFound")
+      expect(resolved.matched.length, matchedReason).toBeGreaterThan(0)
     }
   })
 

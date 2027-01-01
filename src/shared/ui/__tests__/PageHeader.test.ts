@@ -29,26 +29,31 @@ const mountWithRouter = (component: unknown, props: Record<string, unknown>, slo
 
 const countOccurrences = (text: string, needle: string): number => text.split(needle).length - 1
 
+const HOME = "主页"
+const TRAIN = "训练"
+const RANK = "排行榜"
+const ACTION = "刷新"
+
 describe("Breadcrumb（PR1）", () => {
   it("祖先项有 to 才可点；末级是 h1 当前页、不可点且 aria-current=page", () => {
-    const items: Crumb[] = [{ label: "主页", to: "/" }, { label: "训练" }]
+    const items: Crumb[] = [{ label: HOME, to: "/" }, { label: TRAIN }]
     const wrapper = mountWithRouter(Breadcrumb, { items })
     const links = wrapper.findAll("a")
     expect(links.length).toBe(1)
-    expect(links[0]!.text()).toBe("主页")
+    expect(links[0]!.text()).toBe(items[0]!.label)
     expect(links[0]!.attributes("href")).toBe("/")
     const current = wrapper.get('[data-testid="crumb-current"]')
-    expect(current.text()).toBe("训练")
+    expect(current.text()).toBe(items[1]!.label)
     expect(current.element.tagName).toBe("H1")
     expect(wrapper.findAll("h1").length).toBe(1)
     wrapper.unmount()
   })
 
   it("末级即使带了 to 也仍是 h1，不渲染成链接", () => {
-    const wrapper = mountWithRouter(Breadcrumb, { items: [{ label: "训练", to: "/training" }] })
+    const wrapper = mountWithRouter(Breadcrumb, { items: [{ label: TRAIN, to: "/training" }] })
     expect(wrapper.findAll("a").length).toBe(0)
-    expect(wrapper.get("h1").text()).toBe("训练")
-    expect(countOccurrences(wrapper.text(), "训练")).toBe(1)
+    expect(wrapper.get("h1").text()).toBe(TRAIN)
+    expect(countOccurrences(wrapper.text(), TRAIN)).toBe(1)
     wrapper.unmount()
   })
 })
@@ -56,18 +61,19 @@ describe("Breadcrumb（PR1）", () => {
 describe("PageHeader（PR1）", () => {
   it("只渲染面包屑：末级 h1 是唯一标题，标题文案在页面上只出现一次", () => {
     const wrapper = mountWithRouter(PageHeader, {
-      crumbs: [{ label: "主页", to: "/" }, { label: "训练" }],
+      crumbs: [{ label: HOME, to: "/" }, { label: TRAIN }],
     })
-    expect(wrapper.find('[data-testid="crumb-current"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="crumb-current"]').text()).toBe("训练")
+    const current = wrapper.get('[data-testid="crumb-current"]')
+    expect(current.exists()).toBe(true)
+    expect(current.text()).toBe(TRAIN)
     expect(wrapper.findAll("h1").length).toBe(1)
-    expect(countOccurrences(wrapper.text(), "训练")).toBe(1)
+    expect(countOccurrences(wrapper.text(), TRAIN)).toBe(1)
     wrapper.unmount()
   })
 
   it("crumbs 只有一项时就是一行标题，没有多余层级", () => {
-    const wrapper = mountWithRouter(PageHeader, { crumbs: [{ label: "排行榜" }] })
-    expect(wrapper.get('[data-testid="crumb-current"]').text()).toBe("排行榜")
+    const wrapper = mountWithRouter(PageHeader, { crumbs: [{ label: RANK }] })
+    expect(wrapper.get('[data-testid="crumb-current"]').text()).toBe(RANK)
     expect(wrapper.findAll("h1").length).toBe(1)
     wrapper.unmount()
   })
@@ -75,11 +81,11 @@ describe("PageHeader（PR1）", () => {
   it("默认插槽放右侧操作按钮", () => {
     const wrapper = mountWithRouter(
       PageHeader,
-      { crumbs: [{ label: "排行榜" }] },
-      { default: '<button data-testid="action">刷新</button>' },
+      { crumbs: [{ label: RANK }] },
+      { default: `<button data-testid="action">${ACTION}</button>` },
     )
-    expect(wrapper.get('[data-testid="action"]').text()).toBe("刷新")
-    expect(countOccurrences(wrapper.text(), "排行榜")).toBe(1)
+    expect(wrapper.get('[data-testid="action"]').text()).toBe(ACTION)
+    expect(countOccurrences(wrapper.text(), RANK)).toBe(1)
     wrapper.unmount()
   })
 })

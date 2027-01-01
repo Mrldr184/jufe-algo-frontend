@@ -66,7 +66,8 @@ describe("shared/api/client（problem / 401 / CSRF）", () => {
     setupHooks()
     const { data, response } = await client.GET("/api/auth/session")
     const problem = problemOf(response, data) as Problem
-    expect(problemMessage(problem)).toBe("请先登录。")
+    expect(problem.detail).toBeTruthy()
+    expect(problemMessage(problem)).toBe(problem.detail)
   })
 
   it("非 problem 的 JSON 错误体走兜底，不抛异常、不丢 status", async () => {

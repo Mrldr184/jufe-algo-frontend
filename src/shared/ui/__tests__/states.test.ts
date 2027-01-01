@@ -24,13 +24,14 @@ describe("五态组件（F05）", () => {
   })
 
   it("EmptyState 透传标题/描述/动作插槽", () => {
+    const actionText = "下一步"
     const wrapper = mount(EmptyState, {
       props: { title: "T-1", description: "D-1" },
-      slots: { default: "<button>下一步</button>" },
+      slots: { default: `<button>${actionText}</button>` },
     })
     expect(wrapper.text()).toContain("T-1")
     expect(wrapper.text()).toContain("D-1")
-    expect(wrapper.find("button").text()).toBe("下一步")
+    expect(wrapper.find("button").text()).toBe(actionText)
   })
 
   it("LoadingState 前 300ms 不可见（透明度 0、文本仍在 DOM），到点才揭示", async () => {
@@ -87,18 +88,20 @@ describe("五态组件（F05）", () => {
   })
 
   it("LongText 把完整文本放进 title", () => {
-    const wrapper = mount(LongText, { props: { text: "一个很长很长的标题文本" } })
-    expect(wrapper.attributes("title")).toBe("一个很长很长的标题文本")
+    const longText = "一个很长很长的标题文本"
+    const wrapper = mount(LongText, { props: { text: longText } })
+    expect(wrapper.attributes("title")).toBe(longText)
   })
 })
 
 describe("AppButton / AppPagination / AppTable（F06）", () => {
   it("AppButton 透传文案并响应 disabled", () => {
+    const label = "保存"
     const wrapper = mount(AppButton, {
       props: { variant: "primary", size: "sm", disabled: true },
-      slots: { default: "保存" },
+      slots: { default: label },
     })
-    expect(wrapper.text()).toBe("保存")
+    expect(wrapper.text()).toBe(label)
     expect(wrapper.attributes("disabled")).toBeDefined()
   })
 

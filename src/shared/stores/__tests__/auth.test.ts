@@ -79,7 +79,7 @@ describe("shared/stores/auth", () => {
     expect(store.isStudent).toBe(true)
     expect(store.isAdmin).toBe(false)
     expect(store.csrfToken).toHaveLength(64)
-    expect(store.user?.name).toBe("学生甲")
+    expect(store.user?.name).toBe(SESSION_OK.user?.name)
   })
 
   it("登录：remember 默认 true，显式 false 时原样透传给会话接口", async () => {
@@ -96,7 +96,7 @@ describe("shared/stores/auth", () => {
     store.setSession(SESSION_OK)
     store.updateUsername("new_name")
     expect(store.user?.username).toBe("new_name")
-    expect(store.user?.name).toBe("学生甲")
+    expect(store.user?.name).toBe(SESSION_OK.user?.name)
     expect(store.user?.id).toBe(SESSION_OK.user.id)
 
     store.clearSession()

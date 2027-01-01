@@ -33,18 +33,23 @@ const RoleProbe = defineComponent({
   template: '<span data-testid="role">{{ role }}</span>',
 })
 
+const LINK_TEXT = "入口"
+const BUTTON_TEXT = "保存"
+const CONTENT_TEXT = "正文"
+const SLOT_TEXT = "插槽"
+
 const LinkProbe = defineComponent({
   components: { RouterLink },
-  template: '<RouterLink to="/target">入口</RouterLink>',
+  template: `<RouterLink to="/target">${LINK_TEXT}</RouterLink>`,
 })
 
 const ButtonProbe = defineComponent({
   components: { AppButton },
-  template: '<AppButton data-testid="action" disabled>保存</AppButton>',
+  template: `<AppButton data-testid="action" disabled>${BUTTON_TEXT}</AppButton>`,
 })
 
 const IconProbe = defineComponent({
-  template: '<div><font-awesome-icon icon="user" /><span data-testid="content">正文</span></div>',
+  template: `<div><font-awesome-icon icon="user" /><span data-testid="content">${CONTENT_TEXT}</span></div>`,
 })
 
 describe("createTestPinia / signIn", () => {
@@ -174,7 +179,7 @@ describe("mountPage", () => {
     createTestPinia()
     const button = mountPage(ButtonProbe)
     const native = button.get("button")
-    expect(native.text()).toBe("保存")
+    expect(native.text()).toBe(BUTTON_TEXT)
     expect(native.attributes("disabled")).toBeDefined()
     expect(native.attributes("data-testid")).toBe("action")
     expect(native.classes()).not.toContain("app-button")
@@ -182,12 +187,12 @@ describe("mountPage", () => {
 
     const link = mountPage(LinkProbe)
     const anchor = link.get("a")
-    expect(anchor.text()).toBe("入口")
+    expect(anchor.text()).toBe(LINK_TEXT)
     expect(anchor.attributes("href")).toBe("/target")
     link.unmount()
 
     const icon = mountPage(IconProbe)
-    expect(icon.get('[data-testid="content"]').text()).toBe("正文")
+    expect(icon.get('[data-testid="content"]').text()).toBe(CONTENT_TEXT)
     icon.unmount()
   })
 
@@ -238,10 +243,10 @@ describe("mountPage", () => {
       },
     })
     const SlotChild = defineComponent({
-      template: '<span data-testid="slot-content">插槽</span>',
+      template: `<span data-testid="slot-content">${SLOT_TEXT}</span>`,
     })
     const wrapper = mountPage(SlotsProbe, { slots: { default: SlotChild } })
-    expect(wrapper.get('[data-testid="slot-content"]').text()).toBe("插槽")
+    expect(wrapper.get('[data-testid="slot-content"]').text()).toBe(SLOT_TEXT)
     wrapper.unmount()
   })
 })

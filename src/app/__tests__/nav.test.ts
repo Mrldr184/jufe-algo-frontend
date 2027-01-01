@@ -196,8 +196,10 @@ describe("菜单目标与路由对齐", () => {
   it("所有菜单目标都是站内绝对路径（配合路由对齐测试查死链）", () => {
     for (const role of ["guest", "STUDENT", "TEACHER", "ADMIN"] as const) {
       for (const path of routesOf(role)) {
-        expect(path.startsWith("/"), path + " 不是站内绝对路径").toBe(true)
-        expect(path.startsWith("//"), path + " 不能是协议相对地址").toBe(false)
+        const notAbsoluteReason = path + " 不是站内绝对路径"
+        const protocolRelativeReason = path + " 不能是协议相对地址"
+        expect(path.startsWith("/"), notAbsoluteReason).toBe(true)
+        expect(path.startsWith("//"), protocolRelativeReason).toBe(false)
       }
     }
   })

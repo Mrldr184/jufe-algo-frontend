@@ -8,13 +8,18 @@ import AppModal from "@/shared/ui/AppModal.vue"
 
 const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]')
 
+const TITLE = "合并班级"
+const SUBTITLE = "只迁成员关系"
+const BODY = "弹窗正文"
+const FOOTER_TEXT = "确认"
+
 const mountModal = (props: Record<string, unknown> = {}) =>
   mount(AppModal, {
     attachTo: document.body,
-    props: { open: true, title: "合并班级", subtitle: "只迁成员关系", ...props },
+    props: { open: true, title: TITLE, subtitle: SUBTITLE, ...props },
     slots: {
-      default: "<p class='body-text'>弹窗正文</p>",
-      footer: "<button data-testid='footer-ok'>确认</button>",
+      default: `<p class='body-text'>${BODY}</p>`,
+      footer: `<button data-testid='footer-ok'>${FOOTER_TEXT}</button>`,
     },
   })
 
@@ -27,10 +32,10 @@ describe("AppModal（W6-06）", () => {
     const wrapper = mountModal()
     await nextTick()
     expect(dialog()).toBeTruthy()
-    expect(dialog()?.getAttribute("aria-label")).toBe("合并班级")
-    expect(document.body.textContent).toContain("只迁成员关系")
-    expect(document.body.textContent).toContain("弹窗正文")
-    expect(document.querySelector("[data-testid='footer-ok']")).toBeTruthy()
+    expect(dialog()?.getAttribute("aria-label")).toBe(TITLE)
+    expect(document.body.textContent).toContain(SUBTITLE)
+    expect(document.body.textContent).toContain(BODY)
+    expect(document.querySelector("[data-testid='footer-ok']")?.textContent).toBe(FOOTER_TEXT)
 
     await wrapper.setProps({ open: false })
     await nextTick()

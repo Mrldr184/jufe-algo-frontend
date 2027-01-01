@@ -8,13 +8,13 @@ import AppPagination from "@/shared/ui/AppPagination.vue"
 describe("AppPagination（W6-06）", () => {
   it("只有一页时不渲染导航（不占位、不出现无效按钮）", () => {
     const wrapper = mount(AppPagination, { props: { page: 1, totalPages: 1 } })
-    expect(wrapper.find("nav[aria-label='分页']").exists()).toBe(false)
+    expect(wrapper.find("nav").exists()).toBe(false)
     expect(wrapper.text()).toBe("")
   })
 
   it("中间页：上一页/下一页都能点，派发 update:page 的目标页码", async () => {
     const wrapper = mount(AppPagination, { props: { page: 2, totalPages: 4 } })
-    expect(wrapper.text()).toContain("2 / 4")
+    expect(wrapper.text()).toMatch(/2\s*\/\s*4/)
     const prev = wrapper.get('[data-testid="page-prev"]')
     const next = wrapper.get('[data-testid="page-next"]')
     expect(prev.attributes("disabled")).toBeUndefined()

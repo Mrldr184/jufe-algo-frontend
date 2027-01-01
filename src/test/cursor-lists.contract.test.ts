@@ -269,7 +269,8 @@ const assertNextLink = (next: string | null | undefined, current: URL, path: str
   expect(nextUrl.searchParams.get("cursor")).toBe(CURSOR_PAGE2)
   for (const [key, value] of current.searchParams) {
     if (key === "cursor") continue
-    expect(nextUrl.searchParams.get(key), "next 应保留 " + key).toBe(value)
+    const keepReason = "next 应保留 " + key
+    expect(nextUrl.searchParams.get(key), keepReason).toBe(value)
   }
 }
 
@@ -294,7 +295,8 @@ describe.each(CASES)("$name 走统一游标列表", ({ path, create, filter, exp
     expect(lastSeen(requests).cursor).not.toContain("&")
     for (const [key, value] of requests[0]!.url.searchParams) {
       if (key === "cursor") continue
-      expect(lastSeen(requests).url.searchParams.get(key), "翻页应保留 " + key).toBe(value)
+      const keepReason = "翻页应保留 " + key
+      expect(lastSeen(requests).url.searchParams.get(key), keepReason).toBe(value)
     }
     expect(markerOf(state)).toBe("p2")
     expect(state.hasPrev.value).toBe(true)
@@ -313,7 +315,8 @@ describe.each(CASES)("$name 走统一游标列表", ({ path, create, filter, exp
       expect(state.depth.value).toBe(1)
       expect(markerOf(state)).toBe("p1")
       for (const [key, value] of Object.entries(expectedFilters ?? {})) {
-        expect(filtered.url.searchParams.get(key), "筛选参数 " + key).toBe(value)
+        const filterReason = "筛选参数 " + key
+        expect(filtered.url.searchParams.get(key), filterReason).toBe(value)
       }
       assertNextLink(state.page?.value?.next, filtered.url, path)
     }

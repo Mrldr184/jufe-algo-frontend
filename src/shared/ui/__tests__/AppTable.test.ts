@@ -33,14 +33,16 @@ describe("AppTable（W6-06）", () => {
   })
 
   it("cell-<key> 插槽接管渲染（自定义内容优先于默认文本）", () => {
+    const rowName = "张三"
+    const suffix = "同学"
     const wrapper = mount(AppTable, {
-      props: { columns: COLUMNS, rows: [{ name: "张三", ac: 100 }] },
+      props: { columns: COLUMNS, rows: [{ name: rowName, ac: 100 }] },
       slots: {
         "cell-name": (params: { row: Record<string, unknown> }) =>
-          h("strong", { "data-testid": "slot-name" }, String(params.row.name) + "同学"),
+          h("strong", { "data-testid": "slot-name" }, String(params.row.name) + suffix),
       },
     })
-    expect(wrapper.get('[data-testid="slot-name"]').text()).toBe("张三同学")
+    expect(wrapper.get('[data-testid="slot-name"]').text()).toBe(rowName + suffix)
     // 未提供插槽的列仍走默认格式化
     expect(wrapper.findAll('[data-testid="data-cell"]')[1]?.text()).toBe("100")
   })

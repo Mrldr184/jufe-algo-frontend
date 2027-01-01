@@ -358,8 +358,10 @@ describe("学生可见文案门禁（实现说明不得回流）", () => {
     expect(
       scanText("self-check.vue", visibleScope, [visibleScope]).map((hit) => hit.word),
     ).toContain("scope")
-    expect(scanText("self-check.vue", "刷题战报", ["刷题战报"]).map((hit) => hit.word)).toContain(
-      "战报",
+    const sample = "刷题战报"
+    const forbiddenWord = "战报"
+    expect(scanText("self-check.vue", sample, [sample]).map((hit) => hit.word)).toContain(
+      forbiddenWord,
     )
   })
 

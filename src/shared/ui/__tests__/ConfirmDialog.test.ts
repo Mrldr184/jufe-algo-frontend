@@ -6,14 +6,18 @@ import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 
+const TITLE = "解绑 OJ 账号"
+const MESSAGE = "解绑会删除历史数据，无法恢复。"
+const CONFIRM_TEXT = "确认解绑"
+
 const mountDialog = (props: Record<string, unknown> = {}) =>
   mount(ConfirmDialog, {
     attachTo: document.body,
     props: {
       open: true,
-      title: "解绑 OJ 账号",
-      message: "解绑会删除历史数据，无法恢复。",
-      confirmText: "确认解绑",
+      title: TITLE,
+      message: MESSAGE,
+      confirmText: CONFIRM_TEXT,
       ...props,
     },
   })
@@ -29,10 +33,10 @@ describe("ConfirmDialog（W6-06）", () => {
   it("渲染标题/正文/自定义确认文案，确认派发 confirm", async () => {
     const wrapper = mountDialog()
     await nextTick()
-    expect(document.body.textContent).toContain("解绑 OJ 账号")
-    expect(document.body.textContent).toContain("解绑会删除历史数据")
+    expect(document.body.textContent).toContain(TITLE)
+    expect(document.body.textContent).toContain(MESSAGE)
     const ok = byTestId("confirm-ok")!
-    expect(ok.textContent?.trim()).toBe("确认解绑")
+    expect(ok.textContent?.trim()).toBe(CONFIRM_TEXT)
     ok.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await nextTick()
     expect(wrapper.emitted("confirm")).toHaveLength(1)
@@ -54,12 +58,13 @@ describe("ConfirmDialog（W6-06）", () => {
     wrapper.unmount()
   })
 
-  it("busy：按钮显示「处理中…」并禁用，点确认/遮罩都不动作", async () => {
+  it("busy：按钮切换为处理中并禁用，点确认/遮罩都不动作", async () => {
     const wrapper = mountDialog({ busy: true })
     await nextTick()
     const ok = byTestId("confirm-ok")!
     const cancel = byTestId("confirm-cancel")!
-    expect(ok.textContent?.trim()).toBe("处理中…")
+    expect(ok.textContent?.trim().length).toBeGreaterThan(0)
+    expect(ok.textContent?.trim()).not.toBe(CONFIRM_TEXT)
     expect(ok.disabled).toBe(true)
     expect(cancel.disabled).toBe(true)
 

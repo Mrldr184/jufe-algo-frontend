@@ -127,7 +127,7 @@ describe("领域 fixture builder", () => {
     expect(cultureArticle()).toEqual(CULTURE_ARTICLE)
     const pending = cultureArticle({ id: "a1", status: "PENDING", tags: [] })
     expect(pending).toMatchObject({ id: "a1", status: "PENDING", tags: [] })
-    expect(pending.author_name).toBe("张三")
+    expect(pending.author_name).toBe(CULTURE_ARTICLE.author_name)
     expect(CULTURE_ARTICLE.id).toBe("01930000-0000-7000-8000-000000000911")
     expect(CULTURE_ARTICLE).not.toHaveProperty("content_md")
 
@@ -234,7 +234,8 @@ describe("领域 fixture builder", () => {
       start_at: "2026-12-12T12:00:00Z",
       phase: "UPCOMING",
     })
-    expect(homeContestEntry(3, "第三场", { phase: "RUNNING" }).phase).toBe("RUNNING")
+    const contestTitle = "第三场"
+    expect(homeContestEntry(3, contestTitle, { phase: "RUNNING" }).phase).toBe("RUNNING")
     expect(recentSubmission(1, "AC")).toEqual({
       id: "01930000-0000-7000-8000-000000001101",
       user_id: "01930000-0000-7000-8000-000000000101",

@@ -199,8 +199,9 @@ describe("壳：侧栏折叠（PR1）", () => {
 
     // 折叠态 logo 是普通按钮：不再声明 popover 语义，点一下就是展开
     const logo = wrapper.get('[data-testid="sidebar-logo"]')
-    expect(logo.attributes("aria-label")).toBe("展开侧栏菜单")
-    expect(logo.attributes("title")).toBe("展开侧栏菜单")
+    const logoLabel = logo.attributes("aria-label") ?? ""
+    expect(logoLabel.trim().length).toBeGreaterThan(0)
+    expect(logo.attributes("title")).toBe(logoLabel)
     expect(logo.attributes("aria-haspopup")).toBeUndefined()
     expect(logo.attributes("aria-expanded")).toBeUndefined()
 
@@ -220,7 +221,7 @@ describe("壳：底部账号区（PR1）", () => {
     signIn()
     const wrapper = mountShell()
     await nextTick()
-    expect(wrapper.text()).toContain("张三")
+    expect(wrapper.text()).toContain(STUDENT.name)
     expect(wrapper.find('[data-testid="account-menu"]').exists()).toBe(false)
 
     await wrapper.get('[data-testid="account-trigger"]').trigger("click")

@@ -6,7 +6,8 @@ import { LOADING_REVEAL_DELAY_MS, useDelayedLoading } from "@/shared/composables
 const Probe = defineComponent({
   setup() {
     const { revealed } = useDelayedLoading()
-    return () => h("div", { "data-testid": "delayed-probe" }, revealed.value ? "已揭示" : "等待中")
+    return () =>
+      h("div", { "data-testid": "delayed-probe" }, revealed.value ? "revealed" : "waiting")
   },
 })
 
@@ -19,15 +20,15 @@ describe("useDelayedLoading", () => {
     vi.useFakeTimers()
     expect(LOADING_REVEAL_DELAY_MS).toBe(300)
     const wrapper = mount(Probe)
-    expect(wrapper.text()).toBe("等待中")
+    expect(wrapper.text()).toBe("waiting")
 
     await vi.advanceTimersByTimeAsync(LOADING_REVEAL_DELAY_MS - 1)
     await nextTick()
-    expect(wrapper.text()).toBe("等待中")
+    expect(wrapper.text()).toBe("waiting")
 
     await vi.advanceTimersByTimeAsync(1)
     await nextTick()
-    expect(wrapper.text()).toBe("已揭示")
+    expect(wrapper.text()).toBe("revealed")
     wrapper.unmount()
   })
 
@@ -37,7 +38,7 @@ describe("useDelayedLoading", () => {
     const wrapper = mount(Probe)
     await vi.advanceTimersByTimeAsync(100)
     await nextTick()
-    expect(wrapper.text()).toBe("等待中")
+    expect(wrapper.text()).toBe("waiting")
     wrapper.unmount()
     expect(clearSpy).toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(LOADING_REVEAL_DELAY_MS * 2)
