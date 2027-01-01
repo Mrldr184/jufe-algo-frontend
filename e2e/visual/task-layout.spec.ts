@@ -22,6 +22,7 @@ const TASKS_ROUTE: VisualRoute = {
   session: "student",
   note: "任务列表：过期截止时间列宽与工具条对齐",
   landmark: (page) => page.getByTestId("task-refresh"),
+  ready: (page) => page.getByTestId("data-row").first(),
 }
 
 const visualRoute = (name: string): VisualRoute => {

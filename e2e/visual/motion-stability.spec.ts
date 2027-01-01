@@ -45,6 +45,14 @@ const deferred = <T>() => {
 
 const pathnameOf = (page: Page): string => new URL(page.url()).pathname
 
+const nextPaint = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      }),
+  )
+
 const jsonResponse = (status: number, body: unknown) => ({
   status,
   contentType: "application/json; charset=utf-8",
@@ -293,7 +301,7 @@ test("首页空态回访：刷新在途保持空态、不闪 LoadingState，响�
     ).toHaveCount(1)
   }
 
-  // 挂起超过 300ms 揭示阈值：空态仍在，LoadingState 从未挂载
+  // 受控等待：必须跨过 300ms 揭示阈值，才能证明空态回访刷新在途时 LoadingState 始终不挂载
   await page.waitForTimeout(450)
   await expect(page.getByTestId("home-contests-calendar")).toBeVisible()
   for (const testid of EMPTY_CARDS) {
@@ -389,7 +397,7 @@ test.describe("prefers-reduced-motion: reduce", () => {
     await installApiMocks(page, "student")
     await page.goto("/")
     await expect(page.getByTestId("home-dashboard-metrics")).toBeVisible()
-    await page.waitForTimeout(250)
+    await nextPaint(page)
     const drawer = await page.evaluate(async () => {
       const sidebar = document.querySelector('[data-testid="app-sidebar"]') as HTMLElement
       const trigger = document.querySelector('[data-testid="sidebar-hamburger"]') as HTMLElement
@@ -438,7 +446,7 @@ test.describe("prefers-reduced-motion: reduce", () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto("/rank")
     await expect(page.getByTestId("data-row").first()).toBeVisible()
-    await page.waitForTimeout(200)
+    await nextPaint(page)
     const controls = await page.evaluate(() => {
       const read = (selector: string) => {
         const element = document.querySelector(selector) as HTMLElement | null

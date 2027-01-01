@@ -1,4 +1,12 @@
 import { expect, test, type Page } from "@playwright/test"
+
+const nextPaint = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      }),
+  )
 import {
   CURRENT_YEAR,
   PREVIOUS_YEAR,
@@ -151,7 +159,7 @@ test("宽屏统计卡：hover 与键盘聚焦整组换面、几何不抖、焦�
   // 总题数卡没有备选：hover 也不换面、不改边框、不出现指示器
   const solved = metrics.locator("[data-card='career-solved']")
   await solved.hover()
-  await page.waitForTimeout(180)
+  await nextPaint(page)
   await expect(solved).not.toHaveAttribute("data-showing")
   await expect(solved).not.toHaveAttribute("aria-pressed")
   await expect(solved.locator(".home-stat-switch")).toHaveCount(0)
@@ -607,7 +615,6 @@ test("首页排行榜：本人进入前 10 时用共享「我」徽标紧跟姓�
       }),
   )
   await page.goto("/")
-  await page.waitForLoadState("networkidle")
   await page.evaluate(async () => {
     await document.fonts.ready
   })

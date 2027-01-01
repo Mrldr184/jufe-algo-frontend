@@ -22,9 +22,9 @@ const baseURL = "http://127.0.0.1:" + PORT
 
 export default defineConfig({
   testDir: "./e2e/visual",
-  // 两级视口串行执行，避免开发服务器负载抖动。
-  fullyParallel: false,
-  workers: 1,
+  // 路由 × 主题 × 视口彼此独立，并行跑缩短浏览器任务；CI 固定 4 并发控制共享 runner 负载。
+  fullyParallel: true,
+  workers: process.env.CI ? 4 : undefined,
   retries: 0,
   timeout: 90_000,
 
@@ -67,6 +67,18 @@ export default defineConfig({
         isMobile: false,
         hasTouch: false,
       },
+      // 这些 spec 自己在用例内设置 1440/390（或创建独立 context），无需在双 project 重复执行：
+      // home-layout / task-layout / rank-beauty / training-heatmap / acceptance-screens 显式
+      // setViewportSize；report-pdf 走打印媒体 A4 与语义断言，不依赖 project 视口，390 屏幕布局
+      // 由 visual.spec 的 content-reports 覆盖。
+      testIgnore: [
+        "**/home-layout.spec.ts",
+        "**/task-layout.spec.ts",
+        "**/rank-beauty.spec.ts",
+        "**/training-heatmap.spec.ts",
+        "**/acceptance-screens.spec.ts",
+        "**/report-pdf.spec.ts",
+      ],
     },
   ],
 })
