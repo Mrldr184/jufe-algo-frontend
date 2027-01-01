@@ -2,10 +2,9 @@
  * 任务详情（成员状态来源 / 归档快照只读 / staff 人工确认）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import TaskDetailPage from "@/pages/tasks/TaskDetailPage.vue"
 import {
   TASK_ACTIVE,
@@ -17,55 +16,24 @@ import {
   TASK_SESSION_USER_ID,
   problemResponse,
 } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const routeState = vi.hoisted(() => ({ id: "" }))
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRoute: () => ({ params: { id: routeState.id } }),
-    useRouter: () => ({
-      push: vi.fn(),
-      replace: vi.fn(),
-      currentRoute: { value: { name: "TaskDetail" } },
-    }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    route: () => ({ params: { id: routeState.id } }),
+    currentRoute: { value: { name: "TaskDetail" } },
+  })
 })
 
-const mountPage = () =>
-  mount(TaskDetailPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
-  })
-
 const seed = (role: "STUDENT" | "ASSISTANT" = "STUDENT"): void => {
-  const auth = useAuthStore()
-  auth.setSession({
-    user: {
-      id: TASK_SESSION_USER_ID,
-      username: "dev_user",
-      name: "开发用户",
-      role,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
+  signIn(role, { user: { id: TASK_SESSION_USER_ID, username: "dev_user", name: "开发用户" } })
 }
 
 describe("任务详情（W4-10）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     routeState.id = TASK_ACTIVE.id
   })
 
@@ -77,7 +45,7 @@ describe("任务详情（W4-10）", () => {
       http.get("/api/tasks/:id/statistics", () => HttpResponse.json({ from_snapshot: false })),
       http.get("/api/tasks/:id/progress", () => HttpResponse.json(TASK_PROGRESS_ACTIVE)),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(TASK_ACTIVE.title))
     await vi.waitFor(() =>
       expect(wrapper.findAll('[data-testid="task-item-source"]').length).toBe(3),
@@ -101,7 +69,7 @@ describe("任务详情（W4-10）", () => {
       http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ARCHIVED)),
       http.get("/api/tasks/:id/progress", () => HttpResponse.json(TASK_PROGRESS_ARCHIVED)),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(TASK_ARCHIVED.title))
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="task-archived-note"]').exists()).toBe(true),
@@ -131,7 +99,7 @@ describe("任务详情（W4-10）", () => {
         })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskDetailPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-stats"]').exists()).toBe(true))
     await vi.waitFor(() =>
       expect(wrapper.findAll('[data-testid="task-check"]').length).toBeGreaterThan(0),
@@ -160,7 +128,7 @@ describe("任务详情（W4-10）", () => {
       http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ACTIVE)),
       http.get("/api/tasks/:id/progress", () => HttpResponse.json(staffProgress)),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202506853"))
     const ids = wrapper.findAll('[data-testid="task-member-student-id"]')
     expect(ids).toHaveLength(1)
@@ -172,7 +140,7 @@ describe("任务详情（W4-10）", () => {
     seed("STUDENT")
     routeState.id = "missing"
     server.use(http.get("/api/tasks/:id", () => problemResponse(404, "NOT_FOUND", "任务不存在。")))
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskDetailPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true))
     wrapper.unmount()
   })

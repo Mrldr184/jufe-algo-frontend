@@ -3,11 +3,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
-import { useAuthStore } from "@/shared/stores/auth"
+import { createTestPinia, mountWithPinia, signIn } from "@/test/helpers"
 import { ojOverview, pluginAuthorization, problemResponse } from "@/test/msw/handlers"
 import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import OnboardingBar from "../OnboardingBar.vue"
@@ -16,24 +14,15 @@ import { ONBOARDING_DISMISSED_KEY } from "../useOnboarding"
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return { ...actual, useRouter: () => ({ push }) }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, { push })
 })
 
 const USER_ID = "01930000-0000-7000-8000-000000000101"
 
-const seed = (role = "STUDENT"): void => {
-  useAuthStore().setSession({
-    user: {
-      id: USER_ID,
-      username: "s20230001",
-      name: "张三",
-      role: role as never,
-      student_id: role === "STUDENT" ? "2202506853" : null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
+const seed = (role: "STUDENT" | "TEACHER" = "STUDENT"): void => {
+  signIn(role, {
+    user: { id: USER_ID, student_id: role === "STUDENT" ? "2202506853" : null },
   })
 }
 
@@ -66,7 +55,7 @@ const flush = async (): Promise<void> => {
 
 describe("首页新手引导", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     localStorage.clear()
     push.mockClear()
   })
@@ -74,7 +63,7 @@ describe("首页新手引导", () => {
   it("无绑定 OJ 时显示三步引导，「去绑定」跳 /me/oj", async () => {
     seed()
     server.use(http.get("/api/oj/sync-overview", () => HttpResponse.json(ojOverview())))
-    const wrapper = mount(OnboardingBar)
+    const wrapper = mountWithPinia(OnboardingBar)
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='home-onboarding']").exists()).toBe(true),
     )
@@ -92,7 +81,7 @@ describe("首页新手引导", () => {
         return HttpResponse.json(boundOverview())
       }),
     )
-    const wrapper = mount(OnboardingBar)
+    const wrapper = mountWithPinia(OnboardingBar)
     await vi.waitFor(() => expect(calls).toBe(1))
     await flush()
     expect(wrapper.find("[data-testid='home-onboarding']").exists()).toBe(false)
@@ -117,7 +106,7 @@ describe("首页新手引导", () => {
         )
       }),
     )
-    const wrapper = mount(OnboardingBar)
+    const wrapper = mountWithPinia(OnboardingBar)
     await vi.waitFor(() => expect(calls).toBe(1))
     await flush()
     expect(wrapper.find("[data-testid='home-onboarding']").exists()).toBe(false)
@@ -133,7 +122,7 @@ describe("首页新手引导", () => {
         return problemResponse(500, "INTERNAL", "同步总览暂时不可用")
       }),
     )
-    const wrapper = mount(OnboardingBar)
+    const wrapper = mountWithPinia(OnboardingBar)
     await vi.waitFor(() => expect(calls).toBe(1))
     await flush()
     expect(wrapper.find("[data-testid='home-onboarding']").exists()).toBe(false)
@@ -149,7 +138,7 @@ describe("首页新手引导", () => {
         return HttpResponse.json(ojOverview())
       }),
     )
-    const wrapper = mount(OnboardingBar)
+    const wrapper = mountWithPinia(OnboardingBar)
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='home-onboarding']").exists()).toBe(true),
     )
@@ -158,7 +147,7 @@ describe("首页新手引导", () => {
     expect(localStorage.getItem(ONBOARDING_DISMISSED_KEY)).toBe("1")
     wrapper.unmount()
 
-    const again = mount(OnboardingBar)
+    const again = mountWithPinia(OnboardingBar)
     await flush()
     expect(again.find("[data-testid='home-onboarding']").exists()).toBe(false)
     expect(calls).toBe(1)
@@ -175,7 +164,7 @@ describe("首页新手引导", () => {
         return HttpResponse.json(ojOverview())
       }),
     )
-    const dismissed = mount(OnboardingBar)
+    const dismissed = mountWithPinia(OnboardingBar)
     await flush()
     expect(calls).toBe(0)
     expect(dismissed.find("[data-testid='home-onboarding']").exists()).toBe(false)
@@ -183,7 +172,7 @@ describe("首页新手引导", () => {
 
     localStorage.clear()
     seed("TEACHER")
-    const teacher = mount(OnboardingBar)
+    const teacher = mountWithPinia(OnboardingBar)
     await flush()
     expect(calls).toBe(0)
     expect(teacher.find("[data-testid='home-onboarding']").exists()).toBe(false)

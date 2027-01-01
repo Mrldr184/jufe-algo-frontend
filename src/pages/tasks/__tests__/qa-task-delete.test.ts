@@ -8,67 +8,47 @@
  * 成功后去哪里（404 视为已删，不报失败）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import TaskDetailPage from "@/pages/tasks/TaskDetailPage.vue"
 import { TASK_ACTIVE, TASK_SESSION_USER_ID, problemResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
 import { installAuthClientHooks } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({ push: vi.fn() }))
 const routeState = vi.hoisted(() => ({ id: "" }))
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRoute: () => ({ params: { id: routeState.id }, query: {} }),
-    useRouter: () => ({
-      push: routerState.push,
-      replace: vi.fn(),
-      currentRoute: { value: { name: "TaskDetail" } },
-    }),
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: routerState.push,
+    route: () => ({ params: { id: routeState.id }, query: {} }),
+    currentRoute: { value: { name: "TaskDetail" } },
     RouterLink: { template: "<a><slot /></a>" },
-  }
+  })
 })
 
 const CSRF_TOKEN = "a".repeat(64)
 
 const seed = (role: "STUDENT" | "ADMIN" | "ASSISTANT"): void => {
-  useAuthStore().setSession({
-    user: {
-      id: TASK_SESSION_USER_ID,
-      username: "dev_user",
-      name: "开发用户",
-      role,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: CSRF_TOKEN,
-    must_change_password: false,
+  signIn(role, {
+    user: { id: TASK_SESSION_USER_ID, username: "dev_user", name: "开发用户" },
+    csrfToken: CSRF_TOKEN,
   })
   // 真 app 由 main.ts 注入；单测里手动接一次，写请求才会带双提交 token。
   installAuthClientHooks(vi.fn())
 }
 
-const mountPage = () =>
-  mount(TaskDetailPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        // AppModal 用 Teleport 到 body：测试里就地渲染，方便在 wrapper 上查元素
-        teleport: true,
-      },
-    },
+/** AppModal 用 Teleport 到 body：测试里就地渲染，方便在 wrapper 上查元素 */
+const renderPage = () =>
+  mountPage(TaskDetailPage, {
+    stubs: { AppButton: false, RouterLink: false, teleport: true },
   })
 
 /** 让当前会话成为任务创建者（canDelete 的 Self 分支）。 */
 const taskOwnedBySessionUser = () => ({ ...TASK_ACTIVE, creator_id: TASK_SESSION_USER_ID })
 
-const openDeleteDialog = async (wrapper: ReturnType<typeof mountPage>): Promise<void> => {
+const openDeleteDialog = async (wrapper: ReturnType<typeof renderPage>): Promise<void> => {
   await vi.waitFor(() => expect(wrapper.find('[data-testid="task-delete"]').exists()).toBe(true))
   await wrapper.get('[data-testid="task-delete"]').trigger("click")
   await vi.waitFor(() =>
@@ -78,7 +58,7 @@ const openDeleteDialog = async (wrapper: ReturnType<typeof mountPage>): Promise<
 
 describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     routeState.id = TASK_ACTIVE.id
     routerState.push.mockClear()
   })
@@ -87,14 +67,14 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
     // 创建者视角
     seed("STUDENT")
     server.use(http.get("/api/tasks/:id", () => HttpResponse.json(taskOwnedBySessionUser())))
-    let wrapper = mountPage()
+    let wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-delete"]').exists()).toBe(true))
     wrapper.unmount()
 
     // 同任务的普通成员（TASK_ACTIVE.my_completed=false → 参与但不是创建者）
     seed("STUDENT")
     server.use(http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ACTIVE)))
-    wrapper = mountPage()
+    wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain(TASK_ACTIVE.title))
     expect(wrapper.find('[data-testid="task-delete"]').exists()).toBe(false)
     wrapper.unmount()
@@ -103,7 +83,7 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
   it("ADMIN 可删任意任务（复用 task.update_archive 的 Any）", async () => {
     seed("ADMIN")
     server.use(http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ACTIVE)))
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-delete"]').exists()).toBe(true))
     wrapper.unmount()
   })
@@ -130,7 +110,7 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
       }),
     )
 
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await openDeleteDialog(wrapper)
 
     // 01b §8：标题原文 + 不可恢复原话 + 影响对象/数量
@@ -176,7 +156,7 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
       http.get("/api/tasks/:id", () => HttpResponse.json(taskOwnedBySessionUser())),
       http.delete("/api/tasks/:id", () => problemResponse(404, "NOT_FOUND", "任务不存在。")),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await openDeleteDialog(wrapper)
     await wrapper.get('[data-testid="task-delete-confirm-title"]').setValue(TASK_ACTIVE.title)
     await wrapper.get('[data-testid="task-delete-confirm"]').trigger("click")
@@ -195,7 +175,7 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
         return new HttpResponse(null, { status: 204 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await openDeleteDialog(wrapper)
 
     await wrapper.get('[data-testid="confirm-cancel"]').trigger("click")

@@ -3,11 +3,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, onMounted, onUnmounted } from "vue"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { onTeamBadgeUpdated, useTeamBadge } from "@/features/team"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import { problemResponse } from "@/test/msw/handlers"
 import {
   APPLICATION_MINE_APPROVED,
@@ -19,7 +18,6 @@ import {
   teamsPage,
 } from "@/test/msw/teamHandlers"
 import TeamsPage from "@/pages/teams/TeamsPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -27,23 +25,20 @@ const mocks = vi.hoisted(() => ({
   route: { params: {} as Record<string, string>, query: {} as Record<string, string> },
 }))
 
-vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
-  useRoute: () => mocks.route,
-}))
+vi.mock("vue-router", async (importOriginal) => {
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: mocks.push,
+    replace: mocks.replace,
+    route: mocks.route,
+  })
+})
 
 const toastMessages: string[] = []
 window.addEventListener("show-toast", (event) => {
   const detail = (event as CustomEvent<{ message?: string }>).detail
   if (detail?.message) toastMessages.push(detail.message)
 })
-
-const stubs = {
-  "font-awesome-icon": true,
-  AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-}
-
-const mountPage = () => mount(TeamsPage, { attachTo: document.body, global: { stubs } })
 
 /** 侧栏红点契约的替身：App.vue 同样是「挂载即拉一次，收到红点事件再拉一次」 */
 const BadgeProbe = defineComponent({
@@ -63,35 +58,19 @@ const BadgeProbe = defineComponent({
 })
 
 const mountPageWithBadge = () =>
-  mount(
+  mountPage(
     defineComponent({
       components: { TeamsPage, BadgeProbe },
       template: "<div><BadgeProbe /><TeamsPage /></div>",
     }),
-    { attachTo: document.body, global: { stubs } },
   )
-
-const signIn = (role: "STUDENT" | "TEACHER" | "ADMIN" | "ASSISTANT") => {
-  useAuthStore().setSession({
-    user: {
-      id: "01930000-0000-7000-8000-000000000001",
-      username: "s20230001",
-      name: "张三",
-      role,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
-}
 
 const listHandler = (items: Parameters<typeof teamsPage>[0]) =>
   http.get("/api/teams", () => HttpResponse.json(teamsPage(items)))
 
 describe("团队列表页（W4-11）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     toastMessages.length = 0
     mocks.push.mockClear()
     mocks.replace.mockClear()
@@ -103,7 +82,7 @@ describe("团队列表页（W4-11）", () => {
       http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
 
     expect(wrapper.text()).toContain("算法二队")
@@ -121,7 +100,7 @@ describe("团队列表页（W4-11）", () => {
       http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
     expect(wrapper.findAll('[data-testid="apply-team"]').length).toBe(2)
     wrapper.unmount()
@@ -133,7 +112,7 @@ describe("团队列表页（W4-11）", () => {
       http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
     )
     signIn("TEACHER")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
     expect(wrapper.find('[data-testid="create-team"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="apply-team"]').length).toBe(0)
@@ -150,7 +129,7 @@ describe("团队列表页（W4-11）", () => {
       http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamsPage)
     // 先等列表请求落地，避开 onMounted 前的空态闪现
     await vi.waitFor(() => expect(calls).toBeGreaterThanOrEqual(1))
     await vi.waitFor(() =>
@@ -172,7 +151,7 @@ describe("团队列表页（W4-11）", () => {
       http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
     await wrapper.find('[data-testid="team-keyword"]').setValue("算法")
     await wrapper.find('[data-testid="search-teams"]').trigger("click")
@@ -187,7 +166,7 @@ describe("团队列表页（W4-11）", () => {
       http.post("/api/team-applications", () => problemResponse(409, "FAILED_PRECONDITION", "")),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
     await wrapper.find('[data-testid="apply-team"]').trigger("click")
     await vi.waitFor(() =>
@@ -257,7 +236,7 @@ describe("团队列表页（W4-11）", () => {
       }),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
     await wrapper.find('[data-testid="withdraw-application"]').trigger("click")
     await vi.waitFor(() =>

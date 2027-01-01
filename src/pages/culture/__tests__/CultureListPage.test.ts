@@ -2,23 +2,17 @@
  * 文化列表页：正常渲染 / 栏目切换 / 空态 / 错误态 / 加载更多。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import { problemResponse } from "@/test/msw/handlers"
 import CultureListPage from "@/pages/culture/CultureListPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({ push: routerPush, replace: vi.fn() }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, { push: routerPush })
 })
 
 const STUDENT = {
@@ -69,25 +63,10 @@ const pageOf = (items: unknown[], next: string | null = null) => ({
   last: "",
 })
 
-const mountPage = () =>
-  mount(CultureListPage, {
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
-  })
-
 describe("文化列表页（W5-09）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
-    useAuthStore().setSession({
-      user: STUDENT,
-      csrf_token: "csrf-token",
-      must_change_password: false,
-    })
+    createTestPinia()
+    signIn("STUDENT", { user: STUDENT, csrfToken: "csrf-token" })
   })
 
   it("正常：置顶徽章、作者/时间（Asia/Shanghai）/点赞数/标签都渲染", async () => {
@@ -99,7 +78,7 @@ describe("文化列表页（W5-09）", () => {
         return HttpResponse.json(pageOf([ARTICLE, ARTICLE_2]))
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureListPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
 
     expect(wrapper.findAll('[data-testid="culture-card"]')).toHaveLength(2)
@@ -123,7 +102,7 @@ describe("文化列表页（W5-09）", () => {
         return HttpResponse.json(pageOf(url.searchParams.get("category") ? [ARTICLE_2] : [ARTICLE]))
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureListPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     await wrapper.find('[data-testid="culture-tab-NEWS"]').trigger("click")
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE_2.title))
@@ -134,7 +113,7 @@ describe("文化列表页（W5-09）", () => {
 
   it("空态：栏目下没有文章时给出原因与投稿动作", async () => {
     server.use(http.get("/api/culture/articles", () => HttpResponse.json(pageOf([]))))
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureListPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="culture-empty"]').exists()).toBe(true),
     )
@@ -153,7 +132,7 @@ describe("文化列表页（W5-09）", () => {
           : HttpResponse.json(pageOf([ARTICLE]))
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureListPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("文章服务暂时不可用"))
     const retry = wrapper.find('[data-testid="error-retry"]')
     expect(retry).toBeTruthy()
@@ -177,7 +156,7 @@ describe("文化列表页（W5-09）", () => {
         )
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureListPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     await wrapper.find('[data-testid="culture-load-more"]').trigger("click")
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="culture-card"]')).toHaveLength(2))
@@ -191,14 +170,13 @@ describe("文化列表页（W5-09）", () => {
 
   it("staff 可见审核台入口；学生不可见", async () => {
     server.use(http.get("/api/culture/articles", () => HttpResponse.json(pageOf([ARTICLE]))))
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureListPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="culture-review-link"]').exists()).toBe(false)
 
-    useAuthStore().setSession({
-      user: { ...STUDENT, id: "01930000-0000-7000-8000-000000000002", role: "ASSISTANT" },
-      csrf_token: "csrf-token",
-      must_change_password: false,
+    signIn("ASSISTANT", {
+      user: { ...STUDENT, id: "01930000-0000-7000-8000-000000000002" },
+      csrfToken: "csrf-token",
     })
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="culture-review-link"]').exists()).toBe(true)

@@ -2,23 +2,17 @@
  * 文化审核台：驳回理由必填 / 通过即发布并从队列移除 / 403 无权限。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import { problemResponse } from "@/test/msw/handlers"
 import CultureReviewPage from "@/pages/culture/CultureReviewPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({ push: routerPush, replace: vi.fn() }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, { push: routerPush })
 })
 
 const ARTICLE_ID = "01930000-0000-7000-8000-000000000951"
@@ -59,18 +53,7 @@ const pageOf = (items: unknown[]) => ({
   last: "",
 })
 
-const mountPage = (props: Record<string, unknown> = {}) =>
-  mount(CultureReviewPage, {
-    props,
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
-  })
+const renderPage = (props: Record<string, unknown> = {}) => mountPage(CultureReviewPage, { props })
 
 const bodyEl = <T extends Element>(testid: string): T | null =>
   document.body.querySelector<T>('[data-testid="' + testid + '"]')
@@ -85,13 +68,9 @@ const setDialogReason = async (value: string): Promise<void> => {
 
 describe("文化审核台（W5-09）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     routerPush.mockClear()
-    useAuthStore().setSession({
-      user: TEACHER,
-      csrf_token: "csrf-token",
-      must_change_password: false,
-    })
+    signIn("TEACHER", { user: TEACHER, csrfToken: "csrf-token" })
   })
 
   it("查询：只拉 status=PENDING", async () => {
@@ -102,7 +81,7 @@ describe("文化审核台（W5-09）", () => {
         return HttpResponse.json(pageOf([PENDING]))
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain(PENDING.title))
     expect(queries).toEqual(["PENDING"])
     wrapper.unmount()
@@ -119,7 +98,7 @@ describe("文化审核台（W5-09）", () => {
         return HttpResponse.json({ ...PENDING, status: "REJECTED", reject_reason: "请补充来源。" })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain(PENDING.title))
 
     await wrapper.find('[data-testid="review-reject-' + ARTICLE_ID + '"]').trigger("click")
@@ -155,7 +134,7 @@ describe("文化审核台（W5-09）", () => {
         return HttpResponse.json({ ...PENDING, status: "PUBLISHED" })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain(PENDING.title))
     await wrapper.find('[data-testid="review-approve-' + ARTICLE_ID + '"]').trigger("click")
     await vi.waitFor(() => expect(bodyEl("review-dialog-submit")).toBeTruthy())
@@ -174,7 +153,7 @@ describe("文化审核台（W5-09）", () => {
         problemResponse(403, "PERMISSION_DENIED", "学生不能查看待审文章。"),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="no-permission"]')).toBeTruthy(),
     )
@@ -194,7 +173,7 @@ describe("文化审核台（W5-09）", () => {
         )
       }),
     )
-    const wrapper = mountPage({ adminMode: true })
+    const wrapper = renderPage({ adminMode: true })
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="review-tab-published"]').exists()).toBe(true),
     )
@@ -214,7 +193,7 @@ describe("文化审核台（W5-09）", () => {
         return new HttpResponse(null, { status: 204 })
       }),
     )
-    const wrapper = mountPage({ adminMode: true })
+    const wrapper = renderPage({ adminMode: true })
     await vi.waitFor(() => expect(wrapper.text()).toContain(published.title))
 
     await wrapper.find('[data-testid="review-delete-' + ARTICLE_ID + '"]').trigger("click")

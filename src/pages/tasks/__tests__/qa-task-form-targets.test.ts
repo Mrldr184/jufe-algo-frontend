@@ -6,54 +6,40 @@
  * 断言只写用户可观察的结果：分组里有哪些班、选中后提交到后端的 body 形状。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import TaskFormPage from "@/pages/tasks/TaskFormPage.vue"
 import { TEAMS_PAGE } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
 import { installAuthClientHooks } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({ push: vi.fn() }))
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRoute: () => ({ params: {} }),
-    useRouter: () => ({
-      push: routerState.push,
-      replace: vi.fn(),
-      currentRoute: { value: { name: "TaskNew" } },
-    }),
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: routerState.push,
+    route: { params: {} },
+    currentRoute: { value: { name: "TaskNew" } },
     RouterLink: { template: "<a><slot /></a>" },
-  }
+  })
 })
 
 const CSRF_TOKEN = "a".repeat(64)
 
 const seed = (role: "ADMIN" | "TEACHER"): void => {
-  useAuthStore().setSession({
+  signIn(role, {
     user: {
       id: "01930000-0000-7000-8000-000000000001",
       username: "dev_admin",
       name: "管理员",
-      role,
-      student_id: null,
-      avatar_url: "",
     },
-    csrf_token: CSRF_TOKEN,
-    must_change_password: false,
+    csrfToken: CSRF_TOKEN,
   })
   installAuthClientHooks(vi.fn())
 }
 
-const mountPage = () =>
-  mount(TaskFormPage, {
-    attachTo: document.body,
-    global: { stubs: { "font-awesome-icon": true } },
-  })
+const renderPage = () => mountPage(TaskFormPage, { stubs: { AppButton: false, RouterLink: false } })
 
 const classRow = (id: string, type: "ADMIN" | "ELECTIVE", name: string) => ({
   id,
@@ -92,14 +78,14 @@ const serveTargets = () => {
 
 describe("任务表单（qa：班级分组 + payload 契约）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     routerState.push.mockClear()
   })
 
   it("班级候选分成行政班 / 选课班两段，每段只放本类班级且顺序固定", async () => {
     seed("ADMIN")
     serveTargets()
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="target-class-c-admin-2202"]').exists()).toBe(true),
     )
@@ -166,7 +152,7 @@ describe("任务表单（qa：班级分组 + payload 契约）", () => {
       }),
     )
 
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="target-class-c-admin-2202"]').exists()).toBe(true),
     )
@@ -226,7 +212,7 @@ describe("任务表单（qa：班级分组 + payload 契约）", () => {
         return HttpResponse.json({ id: "x" }, { status: 201 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="target-class-c-admin-2202"]').exists()).toBe(true),
     )

@@ -3,23 +3,17 @@
  * staff 新增荣誉的 422 映射到表单错误。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import { problemResponse } from "@/test/msw/handlers"
 import HonorWallPage from "@/pages/culture/HonorWallPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({ push: routerPush, replace: vi.fn() }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, { push: routerPush })
 })
 
 const STUDENT = {
@@ -67,18 +61,6 @@ const pageOf = (items: unknown[]) => ({
   last: "",
 })
 
-const mountPage = () =>
-  mount(HonorWallPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
-  })
-
 const bodyEl = <T extends Element>(testid: string): T | null =>
   document.body.querySelector<T>('[data-testid="' + testid + '"]')
 
@@ -92,18 +74,14 @@ const setInput = async (testid: string, value: string): Promise<void> => {
 
 describe("荣誉墙（W5-09）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     routerPush.mockClear()
-    useAuthStore().setSession({
-      user: STUDENT,
-      csrf_token: "csrf-token",
-      must_change_password: false,
-    })
+    signIn("STUDENT", { user: STUDENT, csrfToken: "csrf-token" })
   })
 
   it("正常：赛事/奖项/日期/成员（name=null → 未知用户）/证书图/相关长文", async () => {
     server.use(http.get("/api/culture/honors", () => HttpResponse.json(pageOf([HONOR]))))
-    const wrapper = mountPage()
+    const wrapper = mountPage(HonorWallPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(HONOR.contest_name))
 
     expect(wrapper.find('[data-testid="honor-card"]').exists()).toBe(true)
@@ -124,7 +102,7 @@ describe("荣誉墙（W5-09）", () => {
 
   it("空态：没有荣誉记录时给出来因与维护入口判断", async () => {
     server.use(http.get("/api/culture/honors", () => HttpResponse.json(pageOf([]))))
-    const wrapper = mountPage()
+    const wrapper = mountPage(HonorWallPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="honor-empty"]').exists()).toBe(true))
     expect(wrapper.find('[data-testid="honor-empty"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="honor-add"]').exists()).toBe(false)
@@ -132,11 +110,7 @@ describe("荣誉墙（W5-09）", () => {
   })
 
   it("staff 新增：搜索成员并加入（GET /api/users?keyword=），提交体带 member_user_ids", async () => {
-    useAuthStore().setSession({
-      user: TEACHER,
-      csrf_token: "csrf-token",
-      must_change_password: false,
-    })
+    signIn("TEACHER", { user: TEACHER, csrfToken: "csrf-token" })
     const MEMBER = {
       id: "01930000-0000-7000-8000-000000000971",
       username: "s20230002",
@@ -167,7 +141,7 @@ describe("荣誉墙（W5-09）", () => {
         return HttpResponse.json(HONOR, { status: 201 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(HonorWallPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="honor-empty"]').exists()).toBe(true))
     await wrapper.find('[data-testid="honor-add"]').trigger("click")
     await vi.waitFor(() => expect(bodyEl("honor-contest-name")).toBeTruthy())
@@ -195,11 +169,7 @@ describe("荣誉墙（W5-09）", () => {
   })
 
   it("staff 新增：422（关联长文不存在）映射到表单错误区", async () => {
-    useAuthStore().setSession({
-      user: TEACHER,
-      csrf_token: "csrf-token",
-      must_change_password: false,
-    })
+    signIn("TEACHER", { user: TEACHER, csrfToken: "csrf-token" })
     let postBody: Record<string, unknown> | null = null
     server.use(
       http.get("/api/culture/honors", () => HttpResponse.json(pageOf([]))),
@@ -208,7 +178,7 @@ describe("荣誉墙（W5-09）", () => {
         return problemResponse(422, "UNPROCESSABLE", "关联的荣誉长文不存在。")
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(HonorWallPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="honor-empty"]').exists()).toBe(true))
     await wrapper.find('[data-testid="honor-add"]').trigger("click")
     await vi.waitFor(() => expect(bodyEl("honor-contest-name")).toBeTruthy())

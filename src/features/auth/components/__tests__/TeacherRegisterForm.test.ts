@@ -1,25 +1,25 @@
 /**
  * 教师邀请码注册（成功/失败/校验 三类）。
  */
-import { describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountWithPinia } from "@/test/helpers"
 import TeacherRegisterForm from "../TeacherRegisterForm.vue"
 import { TEACHER_USER, problemResponse } from "@/test/msw/handlers"
 
-const replace = vi.fn()
+const replace = vi.hoisted(() => vi.fn())
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({ push: vi.fn(), replace, currentRoute: { value: { name: "Register" } } }),
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    replace,
+    currentRoute: { value: { name: "Register" } },
+  })
 })
 
 const mountForm = () =>
-  mount(TeacherRegisterForm, {
-    global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } },
+  mountWithPinia(TeacherRegisterForm, {
+    stubs: { RouterLink: { template: "<a><slot /></a>" } },
   })
 
 const fill = async (wrapper: ReturnType<typeof mountForm>, values: Record<string, string>) => {
@@ -37,6 +37,10 @@ const VALID = {
 }
 
 describe("教师注册表单（W2-16）", () => {
+  beforeEach(() => {
+    createTestPinia()
+  })
+
   it("成功：提交邀请码后跳登录页", async () => {
     replace.mockClear()
     server.use(

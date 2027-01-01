@@ -3,10 +3,9 @@
  * 统计错误态重试 / 成员表不含学号邮箱。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import { problemResponse } from "@/test/msw/handlers"
 import {
   APPLICATION_PENDING,
@@ -19,7 +18,6 @@ import {
   teamWithRole,
 } from "@/test/msw/teamHandlers"
 import TeamDetailPage from "@/pages/teams/TeamDetailPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -27,11 +25,14 @@ const mocks = vi.hoisted(() => ({
   route: { params: {} as Record<string, string>, query: {} as Record<string, string> },
 }))
 
-vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
-  useRoute: () => mocks.route,
-  RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
-}))
+vi.mock("vue-router", async (importOriginal) => {
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: mocks.push,
+    replace: mocks.replace,
+    route: mocks.route,
+  })
+})
 
 const toastMessages: string[] = []
 window.addEventListener("show-toast", (event) => {
@@ -39,37 +40,11 @@ window.addEventListener("show-toast", (event) => {
   if (detail?.message) toastMessages.push(detail.message)
 })
 
-const stubs = {
-  "font-awesome-icon": true,
-  AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-  RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' },
-}
-
-const mountPage = () => mount(TeamDetailPage, { attachTo: document.body, global: { stubs } })
-
-const signIn = (
-  role: "STUDENT" | "TEACHER" | "ADMIN" | "ASSISTANT",
-  id = "01930000-0000-7000-8000-000000000001",
-) => {
-  useAuthStore().setSession({
-    user: {
-      id,
-      username: "s20230001",
-      name: "张三",
-      role,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
-}
-
 const teamHandler = (team = TEAM_A) => http.get("/api/teams/:id", () => HttpResponse.json(team))
 
 describe("团队详情页（W4-11）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     toastMessages.length = 0
     mocks.push.mockClear()
     mocks.replace.mockClear()
@@ -81,7 +56,7 @@ describe("团队详情页（W4-11）", () => {
   it("组长：显示治理入口与待审批，成员表不含学号/邮箱", async () => {
     server.use(teamHandler(teamWithRole(TEAM_A, "LEADER")))
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
 
     expect(wrapper.find('[data-testid="edit-team"]').exists()).toBe(true)
@@ -104,7 +79,7 @@ describe("团队详情页（W4-11）", () => {
   it("成员姓名后提供进入本站主页的链接", async () => {
     server.use(teamHandler(TEAM_A))
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("李四"))
     for (const member of TEAM_MEMBERS) {
       const link = wrapper.get(`a[aria-label="查看 ${member.name} 的主页"]`)
@@ -116,7 +91,7 @@ describe("团队详情页（W4-11）", () => {
   it("普通成员：只能退出，不能治理/审批/申请", async () => {
     server.use(teamHandler(teamWithRole(TEAM_A, "MEMBER")))
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
     expect(wrapper.find('[data-testid="leave-team"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="edit-team"]').exists()).toBe(false)
@@ -130,7 +105,7 @@ describe("团队详情页（W4-11）", () => {
   it("教师：只读，无任何写入口", async () => {
     server.use(teamHandler(TEAM_A))
     signIn("TEACHER")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
     expect(wrapper.find('[data-testid="apply-team"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="edit-team"]').exists()).toBe(false)
@@ -153,7 +128,7 @@ describe("团队详情页（W4-11）", () => {
       }),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
     await wrapper.find('[data-testid="disband-team"]').trigger("click")
     await vi.waitFor(() =>
@@ -188,7 +163,7 @@ describe("团队详情页（W4-11）", () => {
       }),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamDetailPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
     expect(wrapper.text()).toContain("统计快照生成中")
     await wrapper.get('[data-testid="error-retry"]').trigger("click")
@@ -208,7 +183,7 @@ describe("团队详情页（W4-11）", () => {
       }),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
     await wrapper.find('[data-testid="apply-team"]').trigger("click")
     await vi.waitFor(() =>

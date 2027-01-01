@@ -2,52 +2,35 @@
  * 用户管理页（成功 / 失败 403 → 无权限五态 / 重置密码一次性展示 / 权限隐藏）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import AdminUsersPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import { ADMIN_USER_ROW, SESSION_PAYLOAD, problemResponse, usersPage } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
 
-const replace = vi.fn()
+const replace = vi.hoisted(() => vi.fn())
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({ push: vi.fn(), replace, currentRoute: { value: { name: "AdminUsers" } } }),
-    useRoute: () => ({ query: {} }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    replace,
+    route: { query: {} },
+    currentRoute: { value: { name: "AdminUsers" } },
+  })
 })
 
-const mountPage = () =>
-  mount(AdminUsersPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        RouterLink: { template: "<a><slot /></a>" },
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        ConfirmDialog: {
-          props: ["open", "title", "message", "confirmText", "danger", "busy"],
-          emits: ["confirm", "cancel"],
-          template:
-            '<div v-if="open" data-testid="delete-confirm"><span data-testid="delete-message">{{ message }}</span><button data-testid="confirm-ok" @click="$emit(\'confirm\')">确认</button></div>',
-        },
+const renderPage = () =>
+  mountPage(AdminUsersPage, {
+    stubs: {
+      ConfirmDialog: {
+        props: ["open", "title", "message", "confirmText", "danger", "busy"],
+        emits: ["confirm", "cancel"],
+        template:
+          '<div v-if="open" data-testid="delete-confirm"><span data-testid="delete-message">{{ message }}</span><button data-testid="confirm-ok" @click="$emit(\'confirm\')">确认</button></div>',
       },
     },
   })
 
-const seed = (role: "ADMIN" | "TEACHER" = "ADMIN") => {
-  const auth = useAuthStore()
-  auth.setSession({
-    user: { ...SESSION_PAYLOAD.user, role },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
-  return auth
-}
+const seed = (role: "ADMIN" | "TEACHER" = "ADMIN") => signIn(role, { user: SESSION_PAYLOAD.user })
 
 const flush = async () => {
   for (let i = 0; i < 4; i++) await Promise.resolve()
@@ -56,14 +39,14 @@ const flush = async () => {
 
 describe("后台用户管理页（W2-18）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     replace.mockClear()
   })
 
   it("成功：渲染用户行，且不展示学号/邮箱列（《权限与可见性》）", async () => {
     seed()
     server.use(http.get("/api/users", () => HttpResponse.json(usersPage(false))))
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
     expect(wrapper.text()).toContain("张三")
     expect(wrapper.text()).not.toContain("邮箱")
@@ -78,7 +61,7 @@ describe("后台用户管理页（W2-18）", () => {
         problemResponse(403, "FORBIDDEN", "只有管理员可以查看用户列表。"),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
     )
@@ -97,7 +80,7 @@ describe("后台用户管理页（W2-18）", () => {
           HttpResponse.json({ temporary_password: "changeme" }), // gitleaks:allow
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
 
     const resetButtons = wrapper.findAll('[data-testid="reset-password"]')
@@ -128,7 +111,7 @@ describe("后台用户管理页（W2-18）", () => {
         return HttpResponse.json(usersPage(false))
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0))
 
     await wrapper.find('[data-testid="filter-role-select"]').setValue("ADMIN")
@@ -146,7 +129,7 @@ describe("后台用户管理页（W2-18）", () => {
     const auth = seed("TEACHER")
     expect(auth.isAdmin).toBe(false)
     server.use(http.get("/api/users", () => problemResponse(403, "FORBIDDEN", "无权限。")))
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
     )
@@ -156,7 +139,7 @@ describe("后台用户管理页（W2-18）", () => {
   it("删除入口只对 ADMIN 显示：教师看到同一列表但没有删除按钮", async () => {
     seed("TEACHER")
     server.use(http.get("/api/users", () => HttpResponse.json(usersPage(false))))
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
     expect(wrapper.find("[data-testid='delete-user']").exists()).toBe(false)
     wrapper.unmount()
@@ -177,7 +160,7 @@ describe("后台用户管理页（W2-18）", () => {
         return new HttpResponse(null, { status: 204 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
 
     await wrapper.find("[data-testid='delete-user']").trigger("click")
@@ -209,7 +192,7 @@ describe("后台用户管理页（W2-18）", () => {
         problemResponse(403, "FORBIDDEN", "不能删除自己或其他管理员账号。"),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
 
     await wrapper.find("[data-testid='delete-user']").trigger("click")
@@ -242,7 +225,7 @@ describe("后台用户管理页（W2-18）", () => {
         problemResponse(404, "NOT_FOUND", "用户不存在或已被删除。"),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
 
     await wrapper.find("[data-testid='delete-user']").trigger("click")

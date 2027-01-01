@@ -2,10 +2,9 @@
  * 入队申请页：我的申请自动清红点 / 撤回 / 组长审批 / 拒绝必填理由 / 教师无审批 Tab。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import {
   APPLICATION_MINE_APPROVED,
   APPLICATION_PENDING,
@@ -14,7 +13,6 @@ import {
   teamApplicationsPage,
 } from "@/test/msw/teamHandlers"
 import TeamApplicationsPage from "@/pages/teams/TeamApplicationsPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -22,11 +20,14 @@ const mocks = vi.hoisted(() => ({
   route: { params: {} as Record<string, string>, query: {} as Record<string, string> },
 }))
 
-vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
-  useRoute: () => mocks.route,
-  RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
-}))
+vi.mock("vue-router", async (importOriginal) => {
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: mocks.push,
+    replace: mocks.replace,
+    route: mocks.route,
+  })
+})
 
 const toastMessages: string[] = []
 window.addEventListener("show-toast", (event) => {
@@ -34,31 +35,9 @@ window.addEventListener("show-toast", (event) => {
   if (detail?.message) toastMessages.push(detail.message)
 })
 
-const stubs = {
-  "font-awesome-icon": true,
-  AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-}
-
-const mountPage = () => mount(TeamApplicationsPage, { attachTo: document.body, global: { stubs } })
-
-const signIn = (role: "STUDENT" | "TEACHER" | "ADMIN" | "ASSISTANT") => {
-  useAuthStore().setSession({
-    user: {
-      id: "01930000-0000-7000-8000-000000000001",
-      username: "s20230001",
-      name: "张三",
-      role,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
-}
-
 describe("入队申请页（W4-11）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     toastMessages.length = 0
     mocks.push.mockClear()
     mocks.replace.mockClear()
@@ -83,7 +62,7 @@ describe("入队申请页（W4-11）", () => {
       }),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamApplicationsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("想加入二队"))
     expect(wrapper.text()).toContain("待审批")
     expect(wrapper.text()).toContain("已通过")
@@ -117,7 +96,7 @@ describe("入队申请页（W4-11）", () => {
     )
     mocks.route.query = { scope: "REVIEW" }
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamApplicationsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("孙七"))
     await wrapper.find('[data-testid="approve-application"]').trigger("click")
     await vi.waitFor(() =>
@@ -146,7 +125,7 @@ describe("入队申请页（W4-11）", () => {
     )
     mocks.route.query = { scope: "REVIEW" }
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamApplicationsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("孙七"))
     await wrapper.find('[data-testid="reject-application"]').trigger("click")
     await vi.waitFor(() =>
@@ -177,7 +156,7 @@ describe("入队申请页（W4-11）", () => {
     )
     mocks.route.query = { scope: "REVIEW" }
     signIn("TEACHER")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamApplicationsPage)
     await vi.waitFor(() => expect(scopes.length).toBe(1))
     expect(scopes.every((scope) => scope === "MINE")).toBe(true)
     expect(wrapper.find('[data-testid="tab-review"]').exists()).toBe(false)

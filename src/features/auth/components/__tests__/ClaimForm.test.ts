@@ -2,24 +2,23 @@
  * 学生认领表单（成功/失败/校验 三类 + 7→10 位归一）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountWithPinia } from "@/test/helpers"
 import ClaimForm from "../ClaimForm.vue"
 import { CLAIMED_USER, problemResponse } from "@/test/msw/handlers"
 
-const replace = vi.fn()
+const replace = vi.hoisted(() => vi.fn())
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({ push: vi.fn(), replace, currentRoute: { value: { name: "Register" } } }),
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    replace,
+    currentRoute: { value: { name: "Register" } },
+  })
 })
 
 const mountForm = () =>
-  mount(ClaimForm, { global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } } })
+  mountWithPinia(ClaimForm, { stubs: { RouterLink: { template: "<a><slot /></a>" } } })
 
 const fill = async (wrapper: ReturnType<typeof mountForm>, values: Record<string, string>) => {
   for (const [name, value] of Object.entries(values)) {
@@ -37,7 +36,7 @@ const VALID = {
 
 describe("学生认领表单（W2-16）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     replace.mockClear()
   })
 
@@ -137,13 +136,11 @@ describe("学生认领表单（W2-16）", () => {
   })
 
   it("教师入口指向 /register?tab=teacher（不再指向不存在的 /register/teacher）", () => {
-    const wrapper = mount(ClaimForm, {
-      global: {
-        stubs: {
-          RouterLink: {
-            props: ["to"],
-            template: '<a :data-to="to"><slot /></a>',
-          },
+    const wrapper = mountWithPinia(ClaimForm, {
+      stubs: {
+        RouterLink: {
+          props: ["to"],
+          template: '<a :data-to="to"><slot /></a>',
         },
       },
     })

@@ -2,26 +2,18 @@
  * 导出弹窗（422 字段级提示 / Idempotency-Key 失败重试复用 / 班级目标 / 429）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountWithPinia, signIn } from "@/test/helpers"
 import { ADMIN_CLASS, classesPage, problemResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
 import ExportDialog from "../ExportDialog.vue"
 import type { ExportJob } from "../api"
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({
-      push: vi.fn(),
-      replace: vi.fn(),
-      currentRoute: { value: { path: "/rank", name: "Rank" } },
-    }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    currentRoute: { value: { path: "/rank", name: "Rank" } },
+  })
 })
 
 const createdJob: ExportJob = {
@@ -41,27 +33,14 @@ const createdJob: ExportJob = {
   downloadable: false,
 }
 
-const seed = (role: "STUDENT" | "ADMIN") => {
-  const auth = useAuthStore()
-  auth.setSession({
-    user: {
-      id: "01930000-0000-7000-8000-000000000001",
-      username: "dev_user",
-      name: "开发用户",
-      role,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
-}
+const seed = (role: "STUDENT" | "ADMIN") =>
+  signIn(role, { user: { username: "dev_user", name: "开发用户" } })
 
 const mountDialog = () =>
-  mount(ExportDialog, {
+  mountWithPinia(ExportDialog, {
     props: { open: true },
-    attachTo: document.body,
-    global: { stubs: { "font-awesome-icon": true } },
+    attachTo: true,
+    stubs: { "font-awesome-icon": true },
   })
 
 const submitButton = (): HTMLButtonElement =>
@@ -69,7 +48,7 @@ const submitButton = (): HTMLButtonElement =>
 
 describe("导出弹窗（W5-11）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
   })
 
   it("422 目标非法：字段级提示，且请求体是 USER 本人导出", async () => {
@@ -173,14 +152,14 @@ describe("导出弹窗（W5-11）", () => {
         })
       }),
     )
-    const wrapper = mount(ExportDialog, {
+    const wrapper = mountWithPinia(ExportDialog, {
       props: {
         open: true,
         defaultTargetType: "USER",
         defaultOptions: { platforms: ["LUOGU"], onlyAc: true },
       },
-      attachTo: document.body,
-      global: { stubs: { "font-awesome-icon": true } },
+      attachTo: true,
+      stubs: { "font-awesome-icon": true },
     })
     await vi.waitFor(() => expect(submitButton()).toBeTruthy())
     expect(

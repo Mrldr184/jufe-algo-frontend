@@ -2,13 +2,11 @@
  * 投稿/编辑页：前端校验 / 422 映射 / 学生投稿成功提示 / 编辑回填与会用 PATCH。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import { problemResponse } from "@/test/msw/handlers"
 import CultureEditorPage from "@/pages/culture/CultureEditorPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const { routeParams, routerPush } = vi.hoisted(() => ({
   routeParams: { id: "" as string },
@@ -16,13 +14,11 @@ const { routeParams, routerPush } = vi.hoisted(() => ({
 }))
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRoute: () => ({ params: routeParams }),
-    useRouter: () => ({ push: routerPush, replace: vi.fn() }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: routerPush,
+    route: () => ({ params: routeParams }),
+  })
 })
 
 const ARTICLE_ID = "01930000-0000-7000-8000-000000000941"
@@ -58,18 +54,6 @@ const ARTICLE = {
   favorited: false,
 }
 
-const mountPage = () =>
-  mount(CultureEditorPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
-  })
-
 /** 等 MSW/连接清理完成再 unmount，避免环境 teardown 时把在途请求记成 unhandled abort */
 const settle = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 30))
@@ -82,14 +66,10 @@ const fillMinimum = async (wrapper: ReturnType<typeof mountPage>): Promise<void>
 
 describe("文化投稿/编辑页（W5-09）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     routeParams.id = ""
     routerPush.mockClear()
-    useAuthStore().setSession({
-      user: STUDENT,
-      csrf_token: "csrf-token",
-      must_change_password: false,
-    })
+    signIn("STUDENT", { user: STUDENT, csrfToken: "csrf-token" })
   })
 
   it("前端校验：空标题/空正文直接拦下，不发请求", async () => {
@@ -100,7 +80,7 @@ describe("文化投稿/编辑页（W5-09）", () => {
         return HttpResponse.json(ARTICLE, { status: 201 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureEditorPage)
     await wrapper.find('[data-testid="editor-submit"]').trigger("click")
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="editor-title-error"]').text()).toContain("请输入标题"),
@@ -118,7 +98,7 @@ describe("文化投稿/编辑页（W5-09）", () => {
         return problemResponse(422, "UNPROCESSABLE", "标题已存在或包含敏感词。")
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureEditorPage)
     await fillMinimum(wrapper)
     await wrapper.find('[data-testid="editor-submit"]').trigger("click")
     await vi.waitFor(() =>
@@ -137,7 +117,7 @@ describe("文化投稿/编辑页（W5-09）", () => {
         return HttpResponse.json({ ...ARTICLE, id: ARTICLE_ID }, { status: 201 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureEditorPage)
     await fillMinimum(wrapper)
     await wrapper.find('[data-testid="editor-submit"]').trigger("click")
     await vi.waitFor(() =>
@@ -164,7 +144,7 @@ describe("文化投稿/编辑页（W5-09）", () => {
         return HttpResponse.json({ ...ARTICLE, title: "线段树入门（修订）" })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureEditorPage)
     await vi.waitFor(() =>
       expect((wrapper.find('[data-testid="editor-title"]').element as HTMLInputElement).value).toBe(
         ARTICLE.title,
@@ -189,7 +169,7 @@ describe("文化投稿/编辑页（W5-09）", () => {
         HttpResponse.json({ ...ARTICLE, author_id: "01930000-0000-7000-8000-000000000099" }),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureEditorPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
     )

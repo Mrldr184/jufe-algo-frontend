@@ -2,10 +2,9 @@
  * 后台同步作业页（成功 / 失败 / 校验 / 权限 + 202→轮询终态）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage } from "@/test/helpers"
 import AdminSyncJobsPage from "@/pages/admin/sync-jobs/AdminSyncJobsPage.vue"
 import {
   SYNC_JOB,
@@ -16,29 +15,11 @@ import {
 } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({
-      push: vi.fn(),
-      replace: vi.fn(),
-      currentRoute: { value: { name: "AdminSyncJobs" } },
-    }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
-})
-
-const mountPage = () =>
-  mount(AdminSyncJobsPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    currentRoute: { value: { name: "AdminSyncJobs" } },
   })
+})
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 10; i++) await Promise.resolve()
@@ -57,12 +38,12 @@ const waitIdle = async (wrapper: ReturnType<typeof mountPage>): Promise<void> =>
 
 describe("后台同步作业页（W3e-06）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
   })
 
   it("成功：列表展示姓名+用户名、kind/状态/耗时；失败原因可读", async () => {
     server.use(http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage())))
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminSyncJobsPage)
     // 等表格真正渲染出行（"加载中"占位消失）
     await vi.waitFor(() => expect(wrapper.text()).toContain("平台返回人机验证"))
     expect(wrapper.text()).toContain("成功")
@@ -84,7 +65,7 @@ describe("后台同步作业页（W3e-06）", () => {
         problemResponse(403, "FORBIDDEN", "只有管理员可以查看同步作业。"),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() =>
       expect(document.body.textContent ?? "").toContain("只有管理员可以查看同步作业"),
     )
@@ -102,7 +83,7 @@ describe("后台同步作业页（W3e-06）", () => {
         problemResponse(409, "ALREADY_EXISTS", "该账号已有排队中或执行中的同步作业。"),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="jobs-trigger"]').exists()).toBe(true))
     await wrapper.find('[data-testid="jobs-trigger"]').trigger("click")
     await vi.waitFor(() =>
@@ -126,7 +107,7 @@ describe("后台同步作业页（W3e-06）", () => {
         return HttpResponse.json(polls === 1 ? SYNC_JOB : SYNC_JOB_SUCCEEDED)
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="jobs-trigger"]').exists()).toBe(true))
     await wrapper.find('[data-testid="jobs-trigger"]').trigger("click")
 
@@ -150,7 +131,7 @@ describe("后台同步作业页（W3e-06）", () => {
       http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage())),
       http.get("/api/sync-jobs/:id", () => HttpResponse.json(SYNC_JOB_FAILED)),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() =>
       expect(wrapper.findAll('[data-testid="job-detail"]').length).toBeGreaterThan(0),
     )
@@ -201,7 +182,7 @@ describe("后台同步作业页（W3e-06）", () => {
     server.use(
       http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage([usernameOnly, unknown]))),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("only_handle"))
     expect(wrapper.text()).toContain("未知用户")
     expect(wrapper.text()).not.toContain("01930000…")
@@ -217,7 +198,7 @@ describe("后台同步作业页（W3e-06）", () => {
         return HttpResponse.json(syncJobsPage())
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() =>
       expect(wrapper.findAll('[data-testid="job-detail"]').length).toBeGreaterThan(0),
     )
@@ -323,7 +304,7 @@ describe("后台同步作业页（W3e-06）", () => {
         return HttpResponse.json(syncJobsPage([page1Job], null))
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("张三 · @zhangsan"))
 
     await wrapper.find('[data-testid="jobs-status"]').setValue("FAILED")
@@ -374,7 +355,7 @@ describe("后台同步作业页（W3e-06）", () => {
       http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage([staleJob]))),
       http.get("/api/sync-jobs/:id", () => HttpResponse.json(staleJob)),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("上游数据源已停更"))
     expect(wrapper.text()).toContain("SOURCE_STALE")
     await wrapper.find('[data-testid="job-detail"]').trigger("click")

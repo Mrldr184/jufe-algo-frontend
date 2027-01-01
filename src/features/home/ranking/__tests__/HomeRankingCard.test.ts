@@ -1,12 +1,10 @@
 /** 首页全站排行榜窗口：请求参数 / 五态 / 公开字段 / 我 / 去完整榜单入口。 */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { ROUTER_LINK_STUB, createTestPinia, mountWithPinia, signIn } from "@/test/helpers"
 import { problemResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
 import MeBadge from "@/shared/ui/MeBadge.vue"
 import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import HomeRankingCard from "../HomeRankingCard.vue"
@@ -14,18 +12,7 @@ import HomeRankingCard from "../HomeRankingCard.vue"
 const USER_ID = "01930000-0000-7000-8000-000000000101"
 
 const seed = (): void => {
-  useAuthStore().setSession({
-    user: {
-      id: USER_ID,
-      username: "s20230001",
-      name: "张三",
-      role: "STUDENT",
-      student_id: "2202506853",
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
+  signIn("STUDENT", { user: { id: USER_ID, student_id: "2202506853" } })
 }
 
 const rankings = () => ({
@@ -65,17 +52,11 @@ const rankings = () => ({
   last: "/api/rankings?scope=GLOBAL&period=CAREER&limit=10",
 })
 
-const RouterLinkStub = {
-  props: ["to"],
-  template: '<a :href="String(to)"><slot /></a>',
-}
-
-const mountCard = () =>
-  mount(HomeRankingCard, { global: { stubs: { RouterLink: RouterLinkStub } } })
+const mountCard = () => mountWithPinia(HomeRankingCard, { stubs: { RouterLink: ROUTER_LINK_STUB } })
 
 describe("首页全站排行榜窗口", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
   })
 
   it("加载中显示加载态；请求全站生涯前 10 并渲染公开字段与完整榜单入口", async () => {
@@ -166,7 +147,7 @@ describe("首页全站排行榜窗口", () => {
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(HomeRankingCard, {
-      stubs: { RouterLink: RouterLinkStub },
+      stubs: { RouterLink: ROUTER_LINK_STUB },
     })
     await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true))
     const card = wrapper.get('[data-testid="home-ranking"]')

@@ -2,26 +2,22 @@
  * 文化详情页：404 空态 / 乐观点赞与失败回滚 / staff 字段级权限入口。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { delay, http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import { problemResponse } from "@/test/msw/handlers"
 import CultureDetailPage from "@/pages/culture/CultureDetailPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
 
 const ARTICLE_ID = "01930000-0000-7000-8000-000000000921"
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRoute: () => ({ params: { id: ARTICLE_ID }, fullPath: "/culture/" + ARTICLE_ID }),
-    useRouter: () => ({ push: routerPush, replace: vi.fn() }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: routerPush,
+    route: () => ({ params: { id: ARTICLE_ID }, fullPath: "/culture/" + ARTICLE_ID }),
+  })
 })
 
 const STUDENT = {
@@ -59,26 +55,10 @@ const ARTICLE = {
 const bodyEl = <T extends Element>(testid: string): T | null =>
   document.body.querySelector<T>('[data-testid="' + testid + '"]')
 
-const mountPage = () =>
-  mount(CultureDetailPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
-  })
-
 describe("文化详情页（W5-09）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
-    useAuthStore().setSession({
-      user: STUDENT,
-      csrf_token: "csrf-token",
-      must_change_password: false,
-    })
+    createTestPinia()
+    signIn("STUDENT", { user: STUDENT, csrfToken: "csrf-token" })
     routerPush.mockClear()
   })
 
@@ -88,7 +68,7 @@ describe("文化详情页（W5-09）", () => {
         problemResponse(404, "NOT_FOUND", "文章不存在。"),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="detail-not-found"]').exists()).toBe(true),
     )
@@ -99,7 +79,7 @@ describe("文化详情页（W5-09）", () => {
 
   it("不渲染阅读数：服务端还没有写入路径，字段恒 0 不给用户看", async () => {
     server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.text()).not.toContain("阅读")
     expect(wrapper.find('[data-testid="detail-like-count"]').exists()).toBe(true)
@@ -108,7 +88,7 @@ describe("文化详情页（W5-09）", () => {
 
   it("正常：封面/标签/作者/时间/Markdown 正文渲染", async () => {
     server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="detail-cover"]').attributes("src")).toBe(
       "/api/culture/assets/" + ARTICLE.cover_asset_id,
@@ -136,7 +116,7 @@ describe("文化详情页（W5-09）", () => {
         return problemResponse(500, "INTERNAL", "点赞失败，请稍后重试。")
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="detail-like"]').text()).toContain("点赞 2")
 
@@ -162,7 +142,7 @@ describe("文化详情页（W5-09）", () => {
         return HttpResponse.json({ favorited: true, favorite_count: 2 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     await wrapper.find('[data-testid="detail-favorite"]').trigger("click")
     await vi.waitFor(() =>
@@ -175,13 +155,12 @@ describe("文化详情页（W5-09）", () => {
   })
 
   it("staff：已发布文章显示置顶/删除入口；教师会话可见审核入口", async () => {
-    useAuthStore().setSession({
-      user: { ...STUDENT, id: "01930000-0000-7000-8000-000000000002", role: "TEACHER" },
-      csrf_token: "csrf-token",
-      must_change_password: false,
+    signIn("TEACHER", {
+      user: { ...STUDENT, id: "01930000-0000-7000-8000-000000000002" },
+      csrfToken: "csrf-token",
     })
     server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="detail-pin"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="detail-delete"]').exists()).toBe(true)
@@ -201,20 +180,19 @@ describe("文化详情页（W5-09）", () => {
         }),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("缺少题目来源"))
     expect(wrapper.find('[data-testid="detail-reject"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="detail-reject"]').exists()).toBe(true)
     wrapper.unmount()
   })
   it("删除：非作者的学生看不到删除入口", async () => {
-    useAuthStore().setSession({
+    signIn("STUDENT", {
       user: { ...STUDENT, id: "01930000-0000-7000-8000-000000000003" },
-      csrf_token: "csrf-token",
-      must_change_password: false,
+      csrfToken: "csrf-token",
     })
     server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="detail-delete"]').exists()).toBe(false)
     wrapper.unmount()
@@ -231,7 +209,7 @@ describe("文化详情页（W5-09）", () => {
         return new HttpResponse(null, { status: 204 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
 
     await wrapper.find('[data-testid="detail-delete"]').trigger("click")
@@ -263,7 +241,7 @@ describe("文化详情页（W5-09）", () => {
         problemResponse(422, "UNPROCESSABLE", "confirm_title 与文章标题不一致。"),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     await wrapper.find('[data-testid="detail-delete"]').trigger("click")
     await vi.waitFor(() => expect(bodyEl("culture-delete-confirm")).toBeTruthy())
@@ -288,7 +266,7 @@ describe("文化详情页（W5-09）", () => {
         problemResponse(404, "NOT_FOUND", "文章不存在。"),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     await wrapper.find('[data-testid="detail-delete"]').trigger("click")
     await vi.waitFor(() => expect(bodyEl("culture-delete-confirm")).toBeTruthy())
@@ -309,7 +287,7 @@ describe("文化详情页（W5-09）", () => {
         HttpResponse.json({ ...ARTICLE, status: "ARCHIVED", published_at: null }),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="detail-status"]').text()).toContain("已删除")
     expect(wrapper.find('[data-testid="detail-edit"]').exists()).toBe(false)

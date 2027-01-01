@@ -3,31 +3,21 @@
  * MSW 拦截 /api/auth/session；失败提示必须用 problem.detail。
  */
 import { beforeEach, describe, expect, it } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountWithPinia } from "@/test/helpers"
 import LoginForm from "../LoginForm.vue"
 import { PROBLEM_401, SESSION_PAYLOAD } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({
-      push: vi.fn(),
-      replace: vi.fn(),
-      currentRoute: { value: { name: "Login" } },
-    }),
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    currentRoute: { value: { name: "Login" } },
+  })
 })
 
 const mountForm = () =>
-  mount(LoginForm, {
-    global: {
-      stubs: { RouterLink: { template: "<a><slot /></a>" } },
-    },
-  })
+  mountWithPinia(LoginForm, { stubs: { RouterLink: { template: "<a><slot /></a>" } } })
 
 const fill = async (wrapper: ReturnType<typeof mountForm>, username: string, password: string) => {
   await wrapper.find('input[name="username"]').setValue(username)
@@ -36,7 +26,7 @@ const fill = async (wrapper: ReturnType<typeof mountForm>, username: string, pas
 
 describe("登录表单（W2-16）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
   })
 
   it("成功：提交合法凭证后派发 success 事件", async () => {

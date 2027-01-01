@@ -2,10 +2,9 @@
  * 任务表单（新建校验 / 力扣禁选 / 粘贴 ≤20 行 / 成功创建）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import TaskFormPage from "@/pages/tasks/TaskFormPage.vue"
 import {
   ADMIN_CLASS,
@@ -14,52 +13,22 @@ import {
   problemResponse,
   tasksPage,
 } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({
   push: vi.fn(),
 }))
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRoute: () => ({ params: {} }),
-    useRouter: () => ({
-      push: routerState.push,
-      replace: vi.fn(),
-      currentRoute: { value: { name: "TaskNew" } },
-    }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: routerState.push,
+    route: { params: {} },
+    currentRoute: { value: { name: "TaskNew" } },
+  })
 })
 
-const mountPage = () =>
-  mount(TaskFormPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
-  })
-
-const seed = (role = "STUDENT"): void => {
-  const auth = useAuthStore()
-  auth.setSession({
-    user: {
-      id: TASK_SESSION_USER_ID,
-      username: "dev_user",
-      name: "开发用户",
-      role: role as never,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
+const seed = (role: "STUDENT" | "ASSISTANT" | "ADMIN" = "STUDENT"): void => {
+  signIn(role, { user: { id: TASK_SESSION_USER_ID, username: "dev_user", name: "开发用户" } })
 }
 
 const fillTitle = async (wrapper: ReturnType<typeof mountPage>, value: string) => {
@@ -94,7 +63,7 @@ const assistantDetail = (elective: { id: string; name: string } | null) => ({
 
 describe("任务表单（W4-10）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     routerState.push.mockClear()
   })
 
@@ -107,7 +76,7 @@ describe("任务表单（W4-10）", () => {
         return HttpResponse.json({ ...tasksPage().items?.[0], id: "new" }, { status: 201 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await wrapper.find('[data-testid="task-save"]').trigger("click")
     await vi.waitFor(() => expect(wrapper.text()).toContain("请先修正表单中的校验问题再保存"))
@@ -119,7 +88,7 @@ describe("任务表单（W4-10）", () => {
 
   it("指定题平台：只提供 5 个白名单平台，力扣不在选项里", async () => {
     seed()
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await wrapper.find('[data-testid="task-add-problem"]').trigger("click")
     await vi.waitFor(() =>
@@ -143,7 +112,7 @@ describe("任务表单（W4-10）", () => {
         return HttpResponse.json({ items: [] })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     const lines = Array.from(
       { length: 21 },
@@ -169,7 +138,7 @@ describe("任务表单（W4-10）", () => {
         )
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await vi.waitFor(() => {
       const self = wrapper.find('[data-testid="target-self"]')
@@ -201,7 +170,7 @@ describe("任务表单（W4-10）", () => {
         HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').exists()).toBe(
         true,
@@ -222,7 +191,7 @@ describe("任务表单（W4-10）", () => {
         problemResponse(403, "PERMISSION_DENIED", "无权给该班级布置任务。"),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await fillTitle(wrapper, "助教任务")
     await vi.waitFor(() =>
@@ -244,7 +213,7 @@ describe("任务表单（W4-10）", () => {
         HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
       ),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="target-class-' + ADMIN_CLASS.id + '"]').exists()).toBe(
         true,

@@ -2,46 +2,27 @@
  * 班级管理页（成功 / 失败 409 归档 / 校验新建 / 成员列表不含学号邮箱）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage } from "@/test/helpers"
 import AdminClassesPage from "@/pages/admin/classes/AdminClassesPage.vue"
 import { ADMIN_CLASS, classMembersPage, classesPage, problemResponse } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({
-      push: vi.fn(),
-      replace: vi.fn(),
-      currentRoute: { value: { name: "AdminClasses" } },
-    }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
-})
-
-const mountPage = () =>
-  mount(AdminClassesPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    currentRoute: { value: { name: "AdminClasses" } },
   })
+})
 
 describe("班级管理页（W2-18）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
   })
 
   it("成功：列出班级（名称/类型/状态/成员数）", async () => {
     server.use(http.get("/api/classes", () => HttpResponse.json(classesPage())))
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminClassesPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
     expect(wrapper.text()).toContain("行政班")
     expect(wrapper.text()).toContain("在用")
@@ -54,7 +35,7 @@ describe("班级管理页（W2-18）", () => {
       http.get("/api/classes", () => HttpResponse.json(classesPage())),
       http.get("/api/classes/:id/members", () => HttpResponse.json(classMembersPage())),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminClassesPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
     await wrapper.find('[data-testid="members-class"]').trigger("click")
     await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("s20230002"))
@@ -88,7 +69,7 @@ describe("班级管理页（W2-18）", () => {
       const detail = (event as CustomEvent<{ message: string }>).detail
       if (detail?.message) toasts.push(detail.message)
     })
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminClassesPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
     await wrapper.find('[data-testid="archive-class"]').trigger("click")
     await vi.waitFor(() => expect(toasts.join(" ")).toContain("班级仍有成员"))
@@ -104,7 +85,7 @@ describe("班级管理页（W2-18）", () => {
         return HttpResponse.json(ADMIN_CLASS, { status: 201 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminClassesPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
     await wrapper.find('[data-testid="create-class"]').trigger("click")
     await vi.waitFor(() =>
@@ -130,7 +111,7 @@ describe("班级管理页（W2-18）", () => {
         return HttpResponse.json(ADMIN_CLASS, { status: 201 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminClassesPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
     const before = gets
     await wrapper.find('[data-testid="create-class"]').trigger("click")

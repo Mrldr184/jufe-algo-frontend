@@ -3,12 +3,10 @@
  * 晚到的旧响应不能覆盖当前团队。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
 import { nextTick } from "vue"
-import { createPinia, setActivePinia } from "pinia"
-import { createMemoryHistory, createRouter } from "vue-router"
 import { delay, http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, createTestRouter, mountPage, signIn } from "@/test/helpers"
 import { problemResponse } from "@/test/msw/handlers"
 import {
   APPLICATION_PENDING,
@@ -20,22 +18,17 @@ import {
   teamWithRole,
 } from "@/test/msw/teamHandlers"
 import TeamDetailPage from "@/pages/teams/TeamDetailPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
-const buildRouter = async (path: string) => {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
+const buildRouter = (path: string) =>
+  createTestRouter(
+    [
       { path: "/teams", component: { template: "<div />" } },
       { path: "/teams/applications", component: { template: "<div />" } },
       { path: "/teams/:id", component: { template: "<div />" } },
       { path: "/users/:id", component: { template: "<div />" } },
     ],
-  })
-  await router.push(path)
-  await router.isReady()
-  return router
-}
+    path,
+  )
 
 const APPLICATION_A = APPLICATION_PENDING
 const APPLICATION_B = {
@@ -51,33 +44,6 @@ const APPLICATION_B = {
   },
   reason: "想一起练动态规划",
 }
-
-const signIn = (role: "STUDENT" | "ADMIN" = "STUDENT"): void => {
-  useAuthStore().setSession({
-    user: {
-      id: "01930000-0000-7000-8000-000000000001",
-      username: "s20230001",
-      name: "张三",
-      role,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
-}
-
-const mountPage = (router: Awaited<ReturnType<typeof buildRouter>>) =>
-  mount(TeamDetailPage, {
-    attachTo: document.body,
-    global: {
-      plugins: [router],
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-      },
-    },
-  })
 
 interface ServeOptions {
   aDelay?: number
@@ -137,14 +103,14 @@ const serveTeams = (options: ServeOptions = {}): { seen: string[]; reviewRequest
 
 describe("团队详情：同路由参数切换", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     signIn()
   })
 
   it("A→B：切换瞬间旧团队立即消失，重新请求 B 并只显示 B", async () => {
     const { seen } = serveTeams({ bDelay: 60 })
     const router = await buildRouter("/teams/" + TEAM_A.id)
-    const wrapper = mountPage(router)
+    const wrapper = mountPage(TeamDetailPage, { router })
     await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     expect(wrapper.text()).toContain(TEAM_A.intro)
 
@@ -166,7 +132,7 @@ describe("团队详情：同路由参数切换", () => {
   it("A 先发后回：B 已显示后，晚到的 A 响应被丢弃", async () => {
     const { seen } = serveTeams({ aDelay: 140, bDelay: 10 })
     const router = await buildRouter("/teams/" + TEAM_A.id)
-    const wrapper = mountPage(router)
+    const wrapper = mountPage(TeamDetailPage, { router })
     await vi.waitFor(() => expect(seen).toContain(TEAM_A.id))
 
     await router.push("/teams/" + TEAM_B.id)
@@ -183,7 +149,7 @@ describe("团队详情：同路由参数切换", () => {
   it("切到不存在的团队：显示 404 空态，不保留上一团队", async () => {
     serveTeams()
     const router = await buildRouter("/teams/" + TEAM_A.id)
-    const wrapper = mountPage(router)
+    const wrapper = mountPage(TeamDetailPage, { router })
     await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
 
     await router.push("/teams/missing")
@@ -196,7 +162,7 @@ describe("团队详情：同路由参数切换", () => {
     signIn("ADMIN")
     const { seen, reviewRequests } = serveTeams()
     const router = await buildRouter("/teams/" + TEAM_A.id)
-    const wrapper = mountPage(router)
+    const wrapper = mountPage(TeamDetailPage, { router })
     await vi.waitFor(() => expect(wrapper.text()).toContain("孙七"))
     expect(wrapper.text()).not.toContain("周八")
     const before = reviewRequests.length
@@ -214,7 +180,7 @@ describe("团队详情：同路由参数切换", () => {
     signIn("ADMIN")
     const { reviewRequests } = serveTeams({ reviewDelays: [140, 10] })
     const router = await buildRouter("/teams/" + TEAM_A.id)
-    const wrapper = mountPage(router)
+    const wrapper = mountPage(TeamDetailPage, { router })
     await vi.waitFor(() => expect(reviewRequests.length).toBeGreaterThanOrEqual(1))
 
     await router.push("/teams/" + TEAM_B.id)
@@ -232,7 +198,7 @@ describe("团队详情：同路由参数切换", () => {
     signIn("ADMIN")
     const { reviewRequests } = serveTeams()
     const router = await buildRouter("/teams/" + TEAM_A.id)
-    const wrapper = mountPage(router)
+    const wrapper = mountPage(TeamDetailPage, { router })
     await vi.waitFor(() => expect(wrapper.text()).toContain("孙七"))
     await vi.waitFor(() =>
       expect(wrapper.get('[data-testid="refresh-team"]').attributes("disabled")).toBeUndefined(),
@@ -250,7 +216,7 @@ describe("团队详情：同路由参数切换", () => {
     signIn("ADMIN")
     const { seen, reviewRequests } = serveTeams({ aFailures: 1 })
     const router = await buildRouter("/teams/" + TEAM_A.id)
-    const wrapper = mountPage(router)
+    const wrapper = mountPage(TeamDetailPage, { router })
     await vi.waitFor(() => expect(wrapper.text()).toContain("团队加载失败"))
     expect(reviewRequests.length).toBe(0)
 
@@ -265,7 +231,7 @@ describe("团队详情：同路由参数切换", () => {
   it("组长首次加载失败后重试成功：权限就绪后补取待审批", async () => {
     const { seen, reviewRequests } = serveTeams({ aFailures: 1, aRole: "LEADER" })
     const router = await buildRouter("/teams/" + TEAM_A.id)
-    const wrapper = mountPage(router)
+    const wrapper = mountPage(TeamDetailPage, { router })
     await vi.waitFor(() => expect(wrapper.text()).toContain("团队加载失败"))
     expect(reviewRequests.length).toBe(0)
 
@@ -281,7 +247,7 @@ describe("团队详情：同路由参数切换", () => {
     signIn("ADMIN")
     const { reviewRequests } = serveTeams()
     const router = await buildRouter("/teams/missing")
-    const wrapper = mountPage(router)
+    const wrapper = mountPage(TeamDetailPage, { router })
     await vi.waitFor(() => expect(wrapper.text()).toContain("团队不存在或已失效"))
     expect(reviewRequests.length).toBe(0)
     wrapper.unmount()
@@ -291,7 +257,7 @@ describe("团队详情：同路由参数切换", () => {
     signIn("ADMIN")
     const { reviewRequests } = serveTeams({ aForbidden: true })
     const router = await buildRouter("/teams/" + TEAM_A.id)
-    const wrapper = mountPage(router)
+    const wrapper = mountPage(TeamDetailPage, { router })
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
     )
