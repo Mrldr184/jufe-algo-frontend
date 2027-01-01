@@ -112,13 +112,16 @@
       data-testid="report-body"
       :aria-busy="loading ? 'true' : undefined"
       :data-period="report.period"
+      :data-complete="report.is_complete ? 'true' : 'false'"
     >
       <header class="report-print-head" data-testid="report-print-head">
         <p class="report-print-overline">JUFE Algo</p>
-        <h1 class="report-print-title">{{ formatReportKindLabel(report.period) }}</h1>
-        <p class="report-print-period">{{ printPeriodRange }}</p>
-        <p class="report-print-meta">{{ printMetaLine }}</p>
-        <p class="report-print-meta">{{ printScopeLine }}</p>
+        <h1 class="report-print-title" data-testid="report-print-title">
+          {{ formatReportKindLabel(report.period) }}
+        </h1>
+        <p class="report-print-period" data-testid="report-print-period">{{ printPeriodRange }}</p>
+        <p class="report-print-meta" data-testid="report-print-meta">{{ printMetaLine }}</p>
+        <p class="report-print-meta" data-testid="report-print-scope">{{ printScopeLine }}</p>
       </header>
       <section class="card report-summary" data-testid="report-summary">
         <div class="card-h">

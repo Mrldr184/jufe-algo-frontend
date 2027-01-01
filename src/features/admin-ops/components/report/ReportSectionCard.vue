@@ -2,6 +2,7 @@
   <section
     class="card report-section"
     data-testid="report-section"
+    :data-section-key="section.key"
     :data-kind="section.kind"
     :data-status="section.status"
   >

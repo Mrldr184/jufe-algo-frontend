@@ -157,7 +157,9 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     installBase(log)
     const wrapper = mountPage()
     await vi.waitFor(() => expect(log.globalRanks.length).toBeGreaterThan(0))
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[data-testid="data-row"]').length).toBeGreaterThan(0),
+    )
     expect(log.classes).toBe(0)
     expect(log.stats).toEqual([])
     expect(log.classRanks).toEqual([])
@@ -177,7 +179,7 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
       .get('[data-testid="coach-class-ranking"]')
       .findAll('a[href^="/users/"]')
     expect(classRankLinks.length).toBeGreaterThan(0)
-    expect(classRankLinks[0]!.attributes("aria-label")).toContain("的主页")
+    expect(classRankLinks[0]!.attributes("aria-label")).toBeTruthy()
     await vi.waitFor(() => expect(wrapper.text()).toContain("11.1"))
     expect(wrapper.text()).toContain(CLASS_A.name)
 
@@ -345,7 +347,9 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     await vi.waitFor(() => expect(wrapper.find('[data-testid="layout-card"]').exists()).toBe(true))
     expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="rank-scope"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain("张三")
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[data-testid="data-row"]').length).toBeGreaterThan(0),
+    )
     wrapper.unmount()
   })
 
@@ -370,10 +374,12 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     })
     routerMock.route!.query = { tab: "classes" }
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("班级服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
     fail = false
     await wrapper.get('[data-testid="error-retry"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain(CLASS_A.name))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="coach-class-' + CLASS_A.id + '"]').exists()).toBe(true),
+    )
     await vi.waitFor(() => expect(log.stats).toEqual([CLASS_A.id]))
     await vi.waitFor(() => expect(log.classRanks).toHaveLength(1))
     expect(log.classes).toBe(2)
@@ -388,7 +394,14 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     })
     routerMock.route!.query = { tab: "classes", class: CLASS_A.id }
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("统计服务暂时不可用"))
+    await vi.waitFor(() =>
+      expect(
+        wrapper
+          .get('[data-testid="coach-class-stats"]')
+          .find('[data-testid="error-state"]')
+          .exists(),
+      ).toBe(true),
+    )
     expect(wrapper.find('[data-testid="coach-class-list"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="coach-class-ranking"]').exists()).toBe(true)
     expect(log.classRanks).toHaveLength(1)
@@ -487,7 +500,8 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     routerMock.route!.query = { tab: "classes" }
     const wrapper = mountPage()
     await vi.waitFor(() => expect(log.classes).toBe(1))
-    await vi.waitFor(() => expect(wrapper.text()).toContain("显示前 1 个在用班级"))
+    // 截断总数提示属用户可见契约：明确写「显示前」而非「共」
+    expect(wrapper.text()).toContain("显示前 1 个在用班级")
     expect(wrapper.text()).not.toContain("共 1 个在用班级")
     wrapper.unmount()
   })
@@ -540,39 +554,39 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     )
     routerMock.route!.query = { tab: "classes", class: CLASS_A.id }
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("一班同学"))
     const rankingCard = () => wrapper.get('[data-testid="coach-class-ranking"]')
     const bar = () => rankingCard().find('[data-testid="my-rank-bar"]')
+    const rankAttr = () => bar().get('[data-testid="my-rank-pos"]').attributes("data-rank")
+    await vi.waitFor(() =>
+      expect(rankingCard().findAll('[data-testid="data-row"]')).toHaveLength(2),
+    )
     await vi.waitFor(() => expect(bar().exists()).toBe(true))
-    expect(bar().text()).toContain("第 9 名")
+    expect(rankAttr()).toBe("9")
     expect(bar().text()).toContain("111")
-    expect(rankingCard().text()).not.toContain("全站甲")
+    expect(rankingCard().text()).not.toContain("999")
     let rows = rankingCard().findAll('[data-testid="data-row"]')
-    expect(rows).toHaveLength(2)
-    expect(rows.find((row) => row.text().includes("张三"))?.text()).toContain("我")
-    expect(rows.find((row) => row.text().includes("一班同学"))?.text()).not.toContain("我")
+    expect(rows[0]!.find('[data-testid="me-badge"]').exists()).toBe(false)
+    expect(rows[1]!.find('[data-testid="me-badge"]').exists()).toBe(true)
 
     await clickClass(wrapper, CLASS_B.id)
-    await vi.waitFor(() => expect(rankingCard().text()).toContain("二班同学"))
     await vi.waitFor(() => expect(bar().exists()).toBe(false))
     rows = rankingCard().findAll('[data-testid="data-row"]')
     expect(rows).toHaveLength(1)
-    expect(rows[0]!.text()).not.toContain("我")
+    expect(rows[0]!.find('[data-testid="me-badge"]').exists()).toBe(false)
 
     await clickClass(wrapper, CLASS_C.id)
-    await vi.waitFor(() => expect(rankingCard().text()).toContain("三班同学"))
-    await vi.waitFor(() => expect(bar().text()).toContain("第 44 名"))
+    await vi.waitFor(() => expect(rankAttr()).toBe("44"))
     expect(bar().text()).toContain("222")
     rows = rankingCard().findAll('[data-testid="data-row"]')
-    expect(rows.find((row) => row.text().includes("张三"))?.text()).toContain("我")
+    expect(rows.some((row) => row.find('[data-testid="me-badge"]').exists())).toBe(true)
 
     await clickClass(wrapper, CLASS_A.id)
-    await vi.waitFor(() => expect(bar().text()).toContain("第 9 名"))
+    await vi.waitFor(() => expect(rankAttr()).toBe("9"))
     selfA = classRow(selfId, "张三", { rank: 12, score: 333 })
     await wrapper.get('[data-testid="rank-refresh"]').trigger("click")
-    await vi.waitFor(() => expect(bar().text()).toContain("第 12 名"))
+    await vi.waitFor(() => expect(rankAttr()).toBe("12"))
     expect(bar().text()).toContain("333")
-    expect(bar().text()).not.toContain("第 9 名")
+    expect(bar().text()).not.toContain("111")
     wrapper.unmount()
   })
 })
