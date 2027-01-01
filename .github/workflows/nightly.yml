@@ -6,7 +6,7 @@
 #
 # 不在这里重复的（各有唯一落点，避免假 job / 双份实现）：
 #   - Playwright 真栈 e2e：.github/workflows/e2e.yml（nightly 03:00 CST）；
-#   - 契约生成物 diff：.github/workflows/ci.yml 的 frontend job（每次 push / PR 都跑）。
+#   - 契约生成物 diff：.github/workflows/ci.yml 的 quality job（每次 push main / PR 都跑，frontend 聚合校验）。
 #
 # 约定：action 精确 tag；禁止 latest；禁止 || true。
 

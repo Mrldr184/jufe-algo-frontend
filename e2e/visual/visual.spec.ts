@@ -127,7 +127,9 @@ for (const route of VISUAL_ROUTES) {
             EXCLUDED_RULES.includes(violation.id),
         )
 
-        const reportDir = path.join(testInfo.config.rootDir, "test-results", "axe")
+        // rootDir 是配置目录（e2e/visual），不是仓库根；向上两级才与 workflow 上传的
+        // 根 test-results/ 对齐（与 acceptance-screens.spec.ts 同口径）。
+        const reportDir = path.resolve(testInfo.config.rootDir, "..", "..", "test-results", "axe")
         await mkdir(reportDir, { recursive: true })
         const fileName = route.name + "-" + theme + "-" + testInfo.project.name + ".json"
         const reportPath = path.join(reportDir, fileName)
@@ -193,6 +195,12 @@ for (const route of VISUAL_ROUTES) {
           ),
           route.name + " / " + theme + "：存在 serious/critical 可访问性违规，详见 " + reportPath,
         ).toEqual([])
+      })
+
+      // axe 扫描期间页面仍在运行：再查一次未捕获异常与 5xx，确保扫描触发的异步错误也失败。
+      await test.step("扫描后异常与 5xx 复查", async () => {
+        expect(pageErrors, label + "：页面出现未捕获异常：" + pageErrors.join(" | ")).toEqual([])
+        expect(serverErrors, label + "：出现 5xx 响应：" + serverErrors.join(" | ")).toEqual([])
       })
     })
   }

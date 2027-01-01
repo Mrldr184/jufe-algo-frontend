@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer"
+import { randomInt } from "node:crypto"
 import type { APIRequestContext, APIResponse } from "@playwright/test"
 import {
   test,
@@ -26,19 +27,21 @@ import {
  *
  * 账号策略（与 w5-content-export.spec.ts 同口径）：栈只 seed 管理员，没有预置学生；
  * beforeAll 通过真实接口造数据 —— 管理员名单导入两名学生 → claim-registrations 认领 →
- * 首次改密，之后团队链路用真实账号登录并审批，不再依赖外部 E2E_TEAM_* 环境变量，
- * 也不会缺账号永久 skip。
+ * 用真实改密接口设置测试口令，之后团队链路用真实账号登录并审批，不再依赖外部
+ * E2E_TEAM_* 环境变量，也不会缺账号永久 skip。
  */
 
-const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1000).toString(36)}`
+const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const SUFFIX = RUN.slice(-6)
 
-/** 10 位学号：^220[0-9]{2}0[0-9]{4}$（第 3 位固定 0、第 6 位固定 0，见 internal/studentid）。 */
-const STUDENT_TAIL = String(Date.now()).slice(-6)
-const studentIdOf = (index: number): string => {
-  const serial = (Number(STUDENT_TAIL.slice(2)) + index) % 10000
-  return `220${STUDENT_TAIL.slice(0, 2)}0${String(serial).padStart(4, "0")}`
-}
+/**
+ * 10 位学号：^220[0-9]{2}0[0-9]{4}$（第 3 位固定 0、第 6 位固定 0，见 internal/studentid）。
+ * 学号段用随机数，避免复用已有数据库时与历史运行或同毫秒运行撞号。
+ */
+const STUDENT_MID = String(randomInt(0, 100)).padStart(2, "0")
+const STUDENT_BASE = randomInt(0, 10000)
+const studentIdOf = (index: number): string =>
+  `220${STUDENT_MID}0${String((STUDENT_BASE + index) % 10000).padStart(4, "0")}`
 
 interface StudentAccount {
   id: string
@@ -104,7 +107,7 @@ async function importRoster(session: APIRequestContext): Promise<void> {
   expect(imported.inserted_rows).toBe(2)
 }
 
-/** 认领学生；返回的会话仍处于首次强制改密态，交给 settleStudentPassword 处理。 */
+/** 认领学生并返回用户 id；口令设置与最终登录交给 settleStudentPassword 处理。 */
 async function claimStudent(
   anonymous: APIRequestContext,
   account: StudentAccount,
@@ -121,7 +124,10 @@ async function claimStudent(
   return (JSON.parse(await response.text()) as { id: string }).id
 }
 
-/** 自注册账号首次登录必须先改密：用真实 API 改密并在同一会话重新登录，返回最终 CSRF。 */
+/**
+ * 用真实 API 把认领时的初始口令改为测试最终口令，并在同一会话重新登录返回最终 CSRF。
+ * 认领创建的学生已设 password_changed_at，不会进入强制改密态；改密是显式的测试步骤。
+ */
 async function settleStudentPassword(
   ctx: APIRequestContext,
   account: StudentAccount,
@@ -131,7 +137,7 @@ async function settleStudentPassword(
     headers: csrfHeaders(initialCSRF),
     data: { current_password: account.password, new_password: account.finalPassword },
   })
-  await expectStatus(changed, 204, `PATCH /api/auth/password（${account.username} 首次改密）`)
+  await expectStatus(changed, 204, `PATCH /api/auth/password（${account.username} 改密）`)
   const logout = await ctx.delete("/api/auth/session", { headers: csrfHeaders(initialCSRF) })
   await expectStatus(logout, 204, `DELETE /api/auth/session（${account.username} 改密后重登）`)
   return apiLogin(ctx, account.username, account.finalPassword)

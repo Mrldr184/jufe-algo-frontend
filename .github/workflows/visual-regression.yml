@@ -1,6 +1,6 @@
 # 视觉回归 + 可访问性回归（W6-02/03/05/07）
 #
-# 与 ci.yml 分开：CI 只跑 lint/format/test/build；浏览器任务单独一个 workflow，
+# 与 ci.yml 分开：CI 跑静态检查、单测与构建；浏览器任务单独一个 workflow，
 # 避免拖慢主门禁，也便于按需重跑。
 #
 # 触发：push main 与 PR（main / dev/**）。
@@ -10,8 +10,9 @@
 #
 # 与后端契约的关系：**无**。页面 API 由 e2e/visual/mocks.ts 在浏览器层拦截
 # （playwright.visual.config.ts:10-11），不 checkout 后端、不生成类型；契约与生成
-# 类型门禁在 ci.yml 的 frontend job。不要为了「三个 workflow 看起来一致」把跨仓
-# 网络依赖塞进视觉回归——那是假依赖，只会让浏览器任务替后端可用性背锅。
+# 类型门禁在 ci.yml 的 quality job（frontend 只是聚合 required check）。不要为了
+# 「三个 workflow 看起来一致」把跨仓网络依赖塞进视觉回归——那是假依赖，只会让
+# 浏览器任务替后端可用性背锅。
 #
 # 约定（与 ci.yml 一致）：action 精确 tag；禁止 continue-on-error / || true。
 
