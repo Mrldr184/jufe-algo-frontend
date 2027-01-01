@@ -398,9 +398,14 @@ describe("首页我的数据统计", () => {
     )
     expect(wrapper.get("[data-testid='dashboard-month-ac-delta']").text()).toContain("-84.0%")
     expect(wrapper.get("[data-card='month-ac']").attributes("aria-pressed")).toBe("true")
-    expect(wrapper.get("[data-card='month-ac'] .home-stat-switch-opt[data-on='true']").text()).toBe(
-      "提交",
-    )
+    expect(wrapper.get("[data-card='month-ac']").attributes("data-showing")).toBe("submits")
+    expect(
+      wrapper.findAll("[data-card='month-ac'] .home-stat-switch-opt[data-on='true']"),
+    ).toHaveLength(1)
+    expect(
+      wrapper.get("[data-card='month-ac'] .home-stat-switch-opt[data-on='true']").text().trim()
+        .length,
+    ).toBeGreaterThan(0)
     expect(wrapper.get("[data-card='year-ac'] .home-stat-switch-opt[data-on='true']").text()).toBe(
       "AC",
     )

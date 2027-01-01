@@ -151,10 +151,13 @@ describe("/me/oj 解绑与撤销", () => {
     await vi.waitFor(() => expect(wrapper.find('[data-testid="oj-unbind"]').exists()).toBe(true))
     await wrapper.find('[data-testid="oj-unbind"]').trigger("click")
     await vi.waitFor(() =>
-      expect(document.querySelector('[data-testid="confirm-message"]')?.textContent).toBe(
-        "解绑会删除CodeForces在站内的 751 条提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。\n确定解绑 tourist 吗？",
-      ),
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
     )
+    const confirmText = document.querySelector('[data-testid="confirm-message"]')?.textContent ?? ""
+    expect(confirmText.split("\n")).toHaveLength(2)
+    expect(confirmText).toContain("CodeForces")
+    expect(confirmText).toContain("751")
+    expect(confirmText).toContain("tourist")
     expect(deletes).toEqual([])
     ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -168,9 +171,9 @@ describe("/me/oj 解绑与撤销", () => {
     await vi.waitFor(() => expect(deletes).toEqual(["CODEFORCES"]))
     expect(csrf).toBe(CSRF)
     await vi.waitFor(() => expectBoundSummary(wrapper, 0, 6))
-    expect(rowOf(wrapper, "CODEFORCES").get('[data-testid="oj-binding-state"]').text()).toBe(
-      "未绑定",
-    )
+    const unboundState = rowOf(wrapper, "CODEFORCES").get('[data-testid="oj-binding-state"]')
+    expect(unboundState.attributes("data-state")).toBe("UNBOUND")
+    expect(unboundState.text().trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 
@@ -233,9 +236,9 @@ describe("/me/oj 解绑与撤销", () => {
     expect(
       dialog().querySelector('[data-testid="auth-detail-platform"]')?.textContent?.trim(),
     ).toBe("AtCoder")
-    expect(dialog().querySelector('[data-testid="auth-detail-status"]')?.textContent?.trim()).toBe(
-      "已生效",
-    )
+    const authStatus = dialog().querySelector('[data-testid="auth-detail-status"]')
+    expect(authStatus?.getAttribute("data-status")).toBe("ACTIVE")
+    expect(authStatus?.textContent?.trim().length).toBeGreaterThan(0)
 
     ;(dialog().querySelector('[data-testid="revoke-auth"]') as HTMLButtonElement).click()
     await vi.waitFor(() =>

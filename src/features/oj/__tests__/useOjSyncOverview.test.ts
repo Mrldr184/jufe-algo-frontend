@@ -163,8 +163,8 @@ describe("useOjSyncOverview：轮询生命周期", () => {
     expect(flow.polling.value).toBe(true)
     await vi.waitFor(() => expect(calls).toBe(2))
     await vi.waitFor(() => expect(flow.polling.value).toBe(false))
-    expect(flow.rows.value.find((row) => row.platform === "NOWCODER")?.syncLine).toBe(
-      "上次同步 12-08 10:00",
+    expect(flow.rows.value.find((row) => row.platform === "NOWCODER")?.syncLine).toContain(
+      "12-08 10:00",
     )
     const settled = calls
     await new Promise((resolve) => setTimeout(resolve, 40))

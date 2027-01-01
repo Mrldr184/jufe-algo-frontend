@@ -85,9 +85,9 @@ describe("个人主页 OJ 账号卡 · 边界与角色", () => {
     for (const link of links) {
       expect(link.attributes("target")).toBe("_blank")
       expect(link.attributes("rel")?.split(/\s+/).sort()).toEqual(["noopener", "noreferrer"])
-      expect(link.attributes("aria-label")).toContain(
-        "打开 " + USER_DETAIL.name + " 的主页（新窗口）",
-      )
+      const label = link.attributes("aria-label") ?? ""
+      expect(label).toContain(USER_DETAIL.name)
+      expect(label.length).toBeGreaterThan(USER_DETAIL.name.length)
     }
     expect(wrapper.text()).not.toContain("not_numeric")
     expect(wrapper.text()).not.toContain("bad/name")

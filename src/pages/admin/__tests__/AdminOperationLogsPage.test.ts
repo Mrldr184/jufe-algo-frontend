@@ -191,7 +191,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
       expect(document.querySelector('[data-testid="log-detail-target-name"]')).toBeTruthy(),
     )
     expect(document.querySelector('[data-testid="log-detail-target-name"]')?.textContent).toBe(
-      "张三",
+      targetName,
     )
     wrapper.unmount()
   })

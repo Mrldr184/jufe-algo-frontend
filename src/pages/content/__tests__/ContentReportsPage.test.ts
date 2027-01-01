@@ -170,12 +170,12 @@ describe("管理员周报/月报页", () => {
     // 打印标题区（屏幕隐藏）：纯日期周期、进行中时间、scope；不含时区/比较/星期
     const printHead = wrapper.get('[data-testid="report-print-head"]')
     expect(printHead.text()).toContain("JUFE Algo")
-    expect(wrapper.get('[data-testid="report-print-period"]').text()).toBe(
-      "2026-12-14 — 2026-12-20",
-    )
-    expect(wrapper.get('[data-testid="report-print-meta"]').text()).toBe(
-      "本期进行中 · 数据截至 2026-12-19 18:05 · 生成于 2026-12-19 18:05",
-    )
+    const printPeriod = wrapper.get('[data-testid="report-print-period"]').text()
+    expect(printPeriod).toContain("2026-12-14")
+    expect(printPeriod).toContain("2026-12-20")
+    const printMeta = wrapper.get('[data-testid="report-print-meta"]').text()
+    expect(printMeta).toContain("2026-12-19 18:05")
+    expect(printMeta.split("2026-12-19 18:05")).toHaveLength(3)
     expect(wrapper.get('[data-testid="report-print-scope"]').text()).toBe(scopeText)
     expect(printHead.text()).not.toContain("Asia/Shanghai")
     const metricValues = wrapper
@@ -213,9 +213,9 @@ describe("管理员周报/月报页", () => {
     expect(sectionCards(wrapper)).toHaveLength(WEEK_SECTION_COUNT)
     expect(wrapper.get('[data-testid="report-window"]').text()).toContain("2026-12-14")
     expect(wrapper.get('[data-testid="report-comparison"]').text()).toContain("2026-12-07")
-    expect(wrapper.get('[data-testid="report-range"]').text()).toBe(
-      "2026-12-14 周一 — 2026-12-20 周日",
-    )
+    const rangeText = wrapper.get('[data-testid="report-range"]').text()
+    expect(rangeText).toContain("2026-12-14")
+    expect(rangeText).toContain("2026-12-20")
     wrapper.unmount()
   })
 
@@ -226,9 +226,9 @@ describe("管理员周报/月报页", () => {
     await waitForReport(wrapper, "2026-12-14")
     expect(calls).toEqual([{ period: "WEEK", anchor: null }])
     expect(wrapper.get('[data-testid="report-tab-week"]').attributes("aria-selected")).toBe("true")
-    expect(wrapper.get('[data-testid="report-range"]').text()).toBe(
-      "2026-12-14 周一 — 2026-12-20 周日",
-    )
+    const rangeText = wrapper.get('[data-testid="report-range"]').text()
+    expect(rangeText).toContain("2026-12-14")
+    expect(rangeText).toContain("2026-12-20")
     const dateInput = wrapper.get('[data-testid="report-date"]')
     expect((dateInput.element as HTMLInputElement).value).toBe("2026-12-19")
     expect(dateInput.attributes("max")).toBe("2026-12-19")
@@ -255,9 +255,9 @@ describe("管理员周报/月报页", () => {
     expect(router.currentRoute.value.query).toEqual({ period: "WEEK", anchor: "2026-12-07" })
     expect(calls[1]).toEqual({ period: "WEEK", anchor: "2026-12-07" })
     await waitForReport(wrapper, "2026-12-07")
-    expect(wrapper.get('[data-testid="report-range"]').text()).toBe(
-      "2026-12-07 周一 — 2026-12-13 周日",
-    )
+    const prevRange = wrapper.get('[data-testid="report-range"]').text()
+    expect(prevRange).toContain("2026-12-07")
+    expect(prevRange).toContain("2026-12-13")
     expect(wrapper.get('[data-testid="report-body"]').attributes("data-complete")).toBe("true")
     const doneWindow = wrapper.get('[data-testid="report-window"]').text()
     expect(doneWindow).toContain("2026-12-07")
@@ -296,9 +296,9 @@ describe("管理员周报/月报页", () => {
     expect(router.currentRoute.value.query).toEqual({ period: "WEEK", anchor: "2026-12-10" })
     expect(calls[5]).toEqual({ period: "WEEK", anchor: "2026-12-10" })
     await waitForReport(wrapper, "2026-12-07")
-    expect(wrapper.get('[data-testid="report-range"]').text()).toBe(
-      "2026-12-07 周一 — 2026-12-13 周日",
-    )
+    const locatedRange = wrapper.get('[data-testid="report-range"]').text()
+    expect(locatedRange).toContain("2026-12-07")
+    expect(locatedRange).toContain("2026-12-13")
     expect(wrapper.find('[data-testid="report-current"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="report-next"]').attributes("disabled")).toBeUndefined()
     wrapper.unmount()

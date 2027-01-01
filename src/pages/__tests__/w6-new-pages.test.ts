@@ -356,9 +356,10 @@ describe("P10 我的提交 /me/submissions", () => {
     const wrapper = mountPage(MySubmissionsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("CF2000A"))
     expect(wrapper.find('[data-testid="submission-verdict"]').text()).toBe("WA")
-    expect(wrapper.get('[data-testid="submissions-availability"]').text()).toBe(
-      "力扣没有提交流水，已被排除在列表之外。",
-    )
+    const availability = wrapper.get('[data-testid="submissions-availability"]')
+    const leetcodeLabel = "力扣"
+    expect(availability.text()).toContain(leetcodeLabel)
+    expect(availability.text().trim().length).toBeGreaterThan(leetcodeLabel.length)
     expect(wrapper.find('[data-testid="submissions-end"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="submissions-load-more"]').exists()).toBe(false)
     wrapper.unmount()

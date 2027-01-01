@@ -84,6 +84,8 @@ describe("报告通用 section 渲染器", () => {
 
   it("BARS：长 label 带 title/detail，值+share 展示；share=null 不显示百分号；comment 原样一行", () => {
     const comment = "分布类数据点评，含数字 12 与标点。"
+    const longLabel = "一个很长很长的选项标签文本"
+    const longDetail = "补充说明"
     const wrapper = mountSection({
       ...base,
       kind: "BARS",
@@ -92,10 +94,10 @@ describe("报告通用 section 渲染器", () => {
       bars: [
         {
           key: "long",
-          label: "一个很长很长的选项标签文本",
+          label: longLabel,
           value: 12,
           share: 40.0,
-          detail: "补充说明",
+          detail: longDetail,
         },
         { key: "other", label: "其他", value: 18, share: 60.0, detail: null },
         { key: "zero", label: "零值桶", value: 0, share: null, detail: null },
@@ -103,9 +105,7 @@ describe("报告通用 section 渲染器", () => {
     })
     const rows = wrapper.findAll('[data-testid="report-bar"]')
     expect(rows).toHaveLength(3)
-    expect(rows[0]!.find("[title]").attributes("title")).toBe(
-      "一个很长很长的选项标签文本 · 补充说明",
-    )
+    expect(rows[0]!.find("[title]").attributes("title")).toBe(longLabel + " · " + longDetail)
     const firstValue = rows[0]!.get('[data-testid="report-bar-value"]').text()
     expect(firstValue).toContain("12")
     expect(firstValue).toContain("40.0%")
