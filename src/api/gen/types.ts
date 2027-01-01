@@ -3212,18 +3212,20 @@ export interface components {
     OJAccountCreateRequest: {
       platform: components["schemas"]["Platform"]
       /**
-       * @description 平台用户名。NOWCODER 必须是 1..20 位纯数字的用户 ID（个人主页链接里的那串数字）；
-       *     可直接粘贴含 nowcoder.com 的个人主页链接，服务端会提取其中的数字 ID。
-       *     其它平台为平台用户名（Codeforces handle 区分大小写）。
+       * @description 平台用户名。写入校验与公开投影（ojcatalog.PublicHandle）同规则：去首尾空白后 1..64 个 UTF-16 码元，
+       *     且不含空白、控制字符或 BOM；NOWCODER 须为 1..20 位数字用户 ID（可直接粘贴含 nowcoder.com 的个人主页链接，
+       *     服务端自动提取其中的数字 ID）；LEETCODE 限 [A-Za-z0-9_-]+；其它平台为平台用户名（Codeforces handle 区分大小写）。
+       *     非法值返回 400 且不落库。
        */
       username: string
     }
     /** @description 换绑请求（只允许改 username）。 */
     OJAccountPatchRequest: {
       /**
-       * @description 平台用户名。NOWCODER 必须是 1..20 位纯数字的用户 ID（个人主页链接里的那串数字）；
-       *     可直接粘贴含 nowcoder.com 的个人主页链接，服务端会提取其中的数字 ID。
-       *     其它平台为平台用户名（Codeforces handle 区分大小写）。
+       * @description 平台用户名。写入校验与公开投影（ojcatalog.PublicHandle）同规则：去首尾空白后 1..64 个 UTF-16 码元，
+       *     且不含空白、控制字符或 BOM；NOWCODER 须为 1..20 位数字用户 ID（可直接粘贴含 nowcoder.com 的个人主页链接，
+       *     服务端自动提取其中的数字 ID）；LEETCODE 限 [A-Za-z0-9_-]+；其它平台为平台用户名（Codeforces handle 区分大小写）。
+       *     非法值返回 400 且不落库。
        */
       username: string
     }
