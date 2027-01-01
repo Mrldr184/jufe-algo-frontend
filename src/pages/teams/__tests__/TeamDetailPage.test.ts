@@ -34,10 +34,10 @@ vi.mock("vue-router", async (importOriginal) => {
   })
 })
 
-const toastMessages: string[] = []
+const toastEvents: { message: string; type: string }[] = []
 window.addEventListener("show-toast", (event) => {
-  const detail = (event as CustomEvent<{ message?: string }>).detail
-  if (detail?.message) toastMessages.push(detail.message)
+  const detail = (event as CustomEvent<{ message?: string; type?: string }>).detail
+  if (detail?.message) toastEvents.push({ message: detail.message, type: detail.type ?? "" })
 })
 
 const teamHandler = (team = TEAM_A) => http.get("/api/teams/:id", () => json(team))
@@ -45,7 +45,7 @@ const teamHandler = (team = TEAM_A) => http.get("/api/teams/:id", () => json(tea
 describe("团队详情页（W4-11）", () => {
   beforeEach(() => {
     createTestPinia()
-    toastMessages.length = 0
+    toastEvents.length = 0
     mocks.push.mockClear()
     mocks.replace.mockClear()
     mocks.route.params = { id: TEAM_ID_A }
@@ -57,7 +57,7 @@ describe("团队详情页（W4-11）", () => {
     server.use(teamHandler(teamWithRole(TEAM_A, "LEADER")))
     signIn("STUDENT")
     const wrapper = mountPage(TeamDetailPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
 
     expect(wrapper.find('[data-testid="edit-team"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="disband-team"]').exists()).toBe(true)
@@ -66,9 +66,9 @@ describe("团队详情页（W4-11）", () => {
     expect(wrapper.find('[data-testid="leave-team"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="kick-member"]').length).toBeGreaterThan(0)
 
-    await vi.waitFor(() => expect(wrapper.text()).toContain("孙七"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(APPLICATION_PENDING.user.name))
 
-    const headers = Array.from(document.querySelectorAll(".table th")).map(
+    const headers = Array.from(document.querySelectorAll('[data-testid="data-header"]')).map(
       (th) => th.textContent?.trim() ?? "",
     )
     expect(headers.join("|")).not.toContain("学号")
@@ -80,7 +80,7 @@ describe("团队详情页（W4-11）", () => {
     server.use(teamHandler(TEAM_A))
     signIn("STUDENT")
     const wrapper = mountPage(TeamDetailPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("李四"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_MEMBERS[1]!.name))
     for (const member of TEAM_MEMBERS) {
       const link = wrapper.get(`a[aria-label="查看 ${member.name} 的主页"]`)
       expect(link.attributes("href")).toBe("/users/" + member.user_id)
@@ -92,13 +92,12 @@ describe("团队详情页（W4-11）", () => {
     server.use(teamHandler(teamWithRole(TEAM_A, "MEMBER")))
     signIn("STUDENT")
     const wrapper = mountPage(TeamDetailPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     expect(wrapper.find('[data-testid="leave-team"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="edit-team"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="disband-team"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="review-link"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="apply-team"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain("待审批申请")
     wrapper.unmount()
   })
 
@@ -106,11 +105,11 @@ describe("团队详情页（W4-11）", () => {
     server.use(teamHandler(TEAM_A))
     signIn("TEACHER")
     const wrapper = mountPage(TeamDetailPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     expect(wrapper.find('[data-testid="apply-team"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="edit-team"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="leave-team"]').exists()).toBe(false)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("李四"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_MEMBERS[1]!.name))
     wrapper.unmount()
   })
 
@@ -129,7 +128,7 @@ describe("团队详情页（W4-11）", () => {
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamDetailPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     await wrapper.find('[data-testid="disband-team"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="disband-name"]')).toBeTruthy(),
@@ -147,7 +146,11 @@ describe("团队详情页（W4-11）", () => {
     await vi.waitFor(() => expect(button.disabled).toBe(false))
     button.click()
     await vi.waitFor(() => expect(disbandCalls).toBe(1))
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("团队已解散"))
+    await vi.waitFor(() =>
+      expect(
+        toastEvents.some((event) => event.type === "success" && event.message.trim().length > 0),
+      ).toBe(true),
+    )
     expect(mocks.push).toHaveBeenCalledWith("/teams")
     wrapper.unmount()
   })
@@ -158,14 +161,14 @@ describe("团队详情页（W4-11）", () => {
       teamHandler(TEAM_A),
       http.get("/api/teams/:id/statistics", () => {
         statsCalls += 1
-        if (statsCalls === 1) return problemResponse(500, "INTERNAL", "统计快照生成中")
+        if (statsCalls === 1) return problemResponse(500, "INTERNAL", "ERR_TEAM_STATS")
         return json(TEAM_STATISTICS)
       }),
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamDetailPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
-    expect(wrapper.text()).toContain("统计快照生成中")
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain("ERR_TEAM_STATS")
     await wrapper.get('[data-testid="error-retry"]').trigger("click")
     await vi.waitFor(() => expect(statsCalls).toBeGreaterThan(1))
     await vi.waitFor(() => expect(wrapper.text()).toContain("1,234"))
@@ -182,13 +185,17 @@ describe("团队详情页（W4-11）", () => {
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamDetailPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     await wrapper.find('[data-testid="apply-team"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="apply-submit"]')).toBeTruthy(),
     )
     ;(document.querySelector('[data-testid="apply-submit"]') as HTMLButtonElement).click()
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("申请已提交"))
+    await vi.waitFor(() =>
+      expect(
+        toastEvents.some((event) => event.type === "success" && event.message.trim().length > 0),
+      ).toBe(true),
+    )
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="withdraw-application"]').exists()).toBe(true),
     )

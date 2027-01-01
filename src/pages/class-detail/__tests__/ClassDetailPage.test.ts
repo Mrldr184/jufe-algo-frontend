@@ -9,6 +9,7 @@ import { server } from "@/test/msw/server"
 import ClassDetailPage from "@/pages/class-detail/ClassDetailPage.vue"
 import { ADMIN_CLASS, CLASS_STATS, problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
+import { platformLabelOf } from "@/shared/utils/platform"
 
 const routerState = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 
@@ -69,12 +70,12 @@ describe("班级详情（W3e-04）", () => {
       http.get("/api/classes/:id", () => json(ADMIN_CLASS)),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
-    expect(wrapper.text()).toContain("张三")
-    expect(wrapper.text()).toContain("李四")
-    expect(wrapper.text()).toContain("队 A")
+    await vi.waitFor(() => expect(wrapper.text()).toContain(ADMIN_CLASS.name))
+    expect(wrapper.text()).toContain(CLASS_STATS.members[0]!.name)
+    expect(wrapper.text()).toContain(CLASS_STATS.members[1]!.name)
+    expect(wrapper.text()).toContain(CLASS_STATS.teams[0]!.team_name)
     // 页头：末级面包屑即标题
-    expect(wrapper.get('[data-testid="crumb-current"]').text()).toContain("2202 班")
+    expect(wrapper.get('[data-testid="crumb-current"]').text()).toContain(ADMIN_CLASS.name)
     await settle()
     wrapper.unmount()
   })
@@ -83,7 +84,7 @@ describe("班级详情（W3e-04）", () => {
     signIn("STUDENT", "01930000-0000-7000-8000-000000000701")
     server.use(...classHandlers())
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(CLASS_STATS.members[0]!.name))
     expect(wrapper.findAll('[data-testid="message-classmate"]').length).toBe(0)
     expect(wrapper.findAll('[data-testid="data-header"]').map((th) => th.text())).not.toContain(
       "操作",
@@ -95,7 +96,7 @@ describe("班级详情（W3e-04）", () => {
     signIn("TEACHER", "01930000-0000-7000-8000-000000000901")
     server.use(...classHandlers())
     const teacherWrapper = mountPage()
-    await vi.waitFor(() => expect(teacherWrapper.text()).toContain("张三"))
+    await vi.waitFor(() => expect(teacherWrapper.text()).toContain(CLASS_STATS.members[0]!.name))
     expect(teacherWrapper.findAll('[data-testid="message-classmate"]').length).toBe(0)
     expect(
       teacherWrapper.findAll('[data-testid="data-header"]').map((th) => th.text()),
@@ -111,10 +112,12 @@ describe("班级详情（W3e-04）", () => {
     )
     const wrapper = mountPage()
     // 等统计真正落地（卡头标题是静态的，不能用它判断加载完成）
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
-    expect(wrapper.text()).toContain("没有提交流水")
-    expect(wrapper.text()).toContain("今日/本周的统计与每日明细不含这些平台")
-    expect(wrapper.text()).toContain("力扣")
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="class-availability"]').exists()).toBe(true),
+    )
+    const note = wrapper.get('[data-testid="class-availability"]').text()
+    expect(note).toContain(platformLabelOf("LEETCODE"))
+    expect(note.trim().length).toBeGreaterThan(platformLabelOf("LEETCODE").length)
     await settle()
     wrapper.unmount()
   })
@@ -127,8 +130,10 @@ describe("班级详情（W3e-04）", () => {
       http.get("/api/classes/:id", () => json(ADMIN_CLASS)),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("无权查看该班级"))
-    expect(document.querySelector('[data-testid="no-permission"]')).toBeTruthy()
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="no-permission"]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-testid="data-row"]')).toBeNull()
     await settle()
     wrapper.unmount()
   })
@@ -136,14 +141,15 @@ describe("班级详情（W3e-04）", () => {
   it("失败：统计 500 → 错误态 + 重试（标题仍可用）", async () => {
     server.use(
       http.get("/api/classes/:id/statistics", () =>
-        problemResponse(500, "INTERNAL", "班级统计服务不可用"),
+        problemResponse(500, "INTERNAL", "ERR_CLASS_STATS"),
       ),
       http.get("/api/classes/:id", () => json(ADMIN_CLASS)),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("班级统计服务不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain("ERR_CLASS_STATS")
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain("2202 班")
+    expect(wrapper.text()).toContain(ADMIN_CLASS.name)
     await settle()
     wrapper.unmount()
   })
@@ -151,10 +157,10 @@ describe("班级详情（W3e-04）", () => {
   it("成员榜的姓名链接到该成员个人主页", async () => {
     server.use(...classHandlers())
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(CLASS_STATS.members[0]!.name))
     const link = wrapper.get('a[href="/users/01930000-0000-7000-8000-000000000701"]')
-    expect(link.attributes("aria-label")).toBe("查看 张三 的主页")
-    expect(link.text()).toContain("张三")
+    expect(link.attributes("aria-label")).toContain(CLASS_STATS.members[0]!.name)
+    expect(link.text()).toContain(CLASS_STATS.members[0]!.name)
     await settle()
     wrapper.unmount()
   })

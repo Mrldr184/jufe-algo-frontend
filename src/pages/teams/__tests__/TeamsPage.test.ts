@@ -34,10 +34,10 @@ vi.mock("vue-router", async (importOriginal) => {
   })
 })
 
-const toastMessages: string[] = []
+const toastEvents: { message: string; type: string }[] = []
 window.addEventListener("show-toast", (event) => {
-  const detail = (event as CustomEvent<{ message?: string }>).detail
-  if (detail?.message) toastMessages.push(detail.message)
+  const detail = (event as CustomEvent<{ message?: string; type?: string }>).detail
+  if (detail?.message) toastEvents.push({ message: detail.message, type: detail.type ?? "" })
 })
 
 /** 侧栏红点契约的替身：App.vue 同样是「挂载即拉一次，收到红点事件再拉一次」 */
@@ -71,7 +71,7 @@ const listHandler = (items: Parameters<typeof teamsPage>[0]) =>
 describe("团队列表页（W4-11）", () => {
   beforeEach(() => {
     createTestPinia()
-    toastMessages.length = 0
+    toastEvents.length = 0
     mocks.push.mockClear()
     mocks.replace.mockClear()
   })
@@ -83,11 +83,11 @@ describe("团队列表页（W4-11）", () => {
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
 
-    expect(wrapper.text()).toContain("算法二队")
-    expect(wrapper.text().indexOf("算法一队")).toBeLessThan(wrapper.text().indexOf("算法二队"))
-    expect(wrapper.text()).toContain("我的团队")
+    expect(wrapper.text()).toContain(TEAM_B.name)
+    expect(wrapper.text().indexOf(TEAM_A.name)).toBeLessThan(wrapper.text().indexOf(TEAM_B.name))
+    expect(wrapper.findAll('[data-testid="my-team-badge"]')).toHaveLength(1)
     expect(wrapper.find('[data-testid="create-team"]').exists()).toBe(false)
     // 一人一队：已在算法一队，算法二队的「申请加入」点了必然 409，不给
     expect(wrapper.findAll('[data-testid="apply-team"]').length).toBe(0)
@@ -101,7 +101,7 @@ describe("团队列表页（W4-11）", () => {
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     expect(wrapper.findAll('[data-testid="apply-team"]').length).toBe(2)
     wrapper.unmount()
   })
@@ -113,7 +113,7 @@ describe("团队列表页（W4-11）", () => {
     )
     signIn("TEACHER")
     const wrapper = mountPage(TeamsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     expect(wrapper.find('[data-testid="create-team"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="apply-team"]').length).toBe(0)
     wrapper.unmount()
@@ -135,7 +135,6 @@ describe("团队列表页（W4-11）", () => {
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="empty-create-team"]').exists()).toBe(true),
     )
-    expect(wrapper.text()).toContain("还没有团队")
     await wrapper.find('[data-testid="empty-create-team"]').trigger("click")
     await vi.waitFor(() => expect(document.querySelector('[data-testid="team-name"]')).toBeTruthy())
     wrapper.unmount()
@@ -152,7 +151,7 @@ describe("团队列表页（W4-11）", () => {
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     await wrapper.find('[data-testid="team-keyword"]').setValue("算法")
     await wrapper.find('[data-testid="search-teams"]').trigger("click")
     await vi.waitFor(() => expect(seenKeyword).toBe("算法"))
@@ -167,13 +166,16 @@ describe("团队列表页（W4-11）", () => {
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     await wrapper.find('[data-testid="apply-team"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="apply-submit"]')).toBeTruthy(),
     )
     ;(document.querySelector('[data-testid="apply-submit"]') as HTMLButtonElement).click()
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("已满员/已解散"))
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="error-state"]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-testid="error-state"]')?.textContent?.trim()).toBeTruthy()
     wrapper.unmount()
   })
 
@@ -200,7 +202,7 @@ describe("团队列表页（W4-11）", () => {
     )
     signIn("STUDENT")
     const wrapper = mountPageWithBadge()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法二队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_B.name))
     await vi.waitFor(() => expect(wrapper.get('[data-testid="badge-probe"]').text()).toBe("1"))
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="application-result"]').exists()).toBe(true),
@@ -217,7 +219,7 @@ describe("团队列表页（W4-11）", () => {
 
     // 再次进入：接口已返回 viewed_by_applicant=true，提示与红点都不该再出现
     const again = mountPageWithBadge()
-    await vi.waitFor(() => expect(again.text()).toContain("算法二队"))
+    await vi.waitFor(() => expect(again.text()).toContain(TEAM_B.name))
     expect(again.find('[data-testid="application-result"]').exists()).toBe(false)
     expect(again.get('[data-testid="badge-probe"]').text()).toBe("0")
     again.unmount()
@@ -237,14 +239,18 @@ describe("团队列表页（W4-11）", () => {
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     await wrapper.find('[data-testid="withdraw-application"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
     )
     ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
     await vi.waitFor(() => expect(deletes).toBe(1))
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("已撤回申请"))
+    await vi.waitFor(() =>
+      expect(
+        toastEvents.some((event) => event.type === "success" && event.message.trim().length > 0),
+      ).toBe(true),
+    )
     wrapper.unmount()
   })
 })

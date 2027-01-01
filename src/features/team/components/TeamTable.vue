@@ -17,7 +17,7 @@
     <template #cell-name="{ row }">
       <div class="name-cell">
         <LongText :text="String(row.name ?? '')" />
-        <span v-if="row.my_role" class="me-tag">我的团队</span>
+        <span v-if="row.my_role" class="me-tag" data-testid="my-team-badge">我的团队</span>
         <span v-if="row.status === 'DISBANDED'" class="st none">已解散</span>
       </div>
       <div class="leader-line cell-sub">

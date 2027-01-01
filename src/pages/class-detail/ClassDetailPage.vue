@@ -60,7 +60,9 @@
             <div class="card-t">近 365 天每日 AC</div>
             <div class="card-s">
               按 Asia/Shanghai 自然日切分、固定 365 点（含无数据日）
-              <template v-if="excludedNote"> · {{ excludedNote }}</template>
+              <span v-if="excludedNote" data-testid="class-availability">
+                · {{ excludedNote }}</span
+              >
             </div>
           </div>
           <div class="card-b">
