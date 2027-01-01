@@ -132,7 +132,7 @@ const close = (): void => {
 
 const submit = async (): Promise<void> => {
   if (submitting.value) return
-  const check = checkOjUsername(username.value)
+  const check = checkOjUsername(username.value, props.platform)
   fieldError.value = check.error
   if (!check.ok) return
   const account = props.account

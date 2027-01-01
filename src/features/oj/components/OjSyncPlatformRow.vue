@@ -54,7 +54,11 @@
       <p v-if="row.needsRebindHint" class="oj-warn" data-testid="oj-rebind-hint">
         {{ row.needsRebindHint }}
       </p>
-      <p v-if="!row.bound && !row.legacyAccountLabel" class="oj-note meta-text">
+      <p
+        v-if="!row.bound && !row.legacyAccountLabel"
+        class="oj-note meta-text"
+        data-testid="oj-note"
+      >
         {{ row.description }}
       </p>
     </div>

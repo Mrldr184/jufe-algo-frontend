@@ -64,7 +64,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(syncSummary.attributes("data-sync-status")).toBe("SUCCEEDED")
     expect(syncSummary.text()).toContain("12-08 10:00")
     expect(wrapper.find("[data-testid='oj-account']").exists()).toBe(false)
-    expect(wrapper.find(".oj-note").exists()).toBe(false)
+    expect(wrapper.find('[data-testid="oj-note"]').exists()).toBe(false)
     expect(actionIds(wrapper)).toEqual(["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"])
     expect(wrapper.find('[data-testid="oj-bind"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="oj-rebind"]').exists()).toBe(false)
@@ -98,7 +98,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(wrapper.find('[data-testid="oj-public-account"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="oj-account"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain("linxiao_lg")
-    expect(wrapper.find(".oj-note").exists()).toBe(false)
+    expect(wrapper.find('[data-testid="oj-note"]').exists()).toBe(false)
     const syncSummary = wrapper.get('[data-testid="oj-sync-summary"]')
     expect(syncSummary.attributes("data-sync-status")).toBe("RUNNING")
     expect(syncSummary.text().trim().length).toBeGreaterThan(0)
@@ -126,7 +126,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(plugin.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
     expect(plugin.find('[data-testid="oj-account"]').exists()).toBe(false)
     expect(plugin.text()).not.toContain("linxiao_lg")
-    expect(plugin.find(".oj-note").exists()).toBe(false)
+    expect(plugin.find('[data-testid="oj-note"]').exists()).toBe(false)
     plugin.unmount()
 
     const serverRow = rowOf("CODEFORCES", {
@@ -143,7 +143,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(server.get('[data-testid="oj-public-account"]').text()).toBe("@tourist")
     expect(server.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
     expect(server.find('[data-testid="oj-account"]').exists()).toBe(false)
-    expect(server.find(".oj-note").exists()).toBe(false)
+    expect(server.find('[data-testid="oj-note"]').exists()).toBe(false)
     server.unmount()
   })
 
@@ -161,9 +161,10 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     const account = wrapper.get('[data-testid="oj-account"]').text()
     expect(account).toContain("@linxiao_lg")
     expect(account).toContain("需重新授权")
+    expect(account.replace(/\s+/g, " ").trim()).toBe("历史账号 @linxiao_lg · 需重新授权")
     expect(wrapper.find('[data-testid="oj-public-account"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
-    expect(wrapper.find(".oj-note").exists()).toBe(false)
+    expect(wrapper.find('[data-testid="oj-note"]').exists()).toBe(false)
     expect(actionIds(wrapper)).toEqual(["PLUGIN_GUIDE", "UNBIND"])
     wrapper.unmount()
   })
@@ -175,7 +176,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(unbound.get('[data-testid="oj-row"]').attributes("data-bound")).toBe("false")
     expect(unbound.get('[data-testid="oj-binding-state"]').text().trim().length).toBeGreaterThan(0)
     expect(unbound.get('[data-testid="oj-binding-state"]').text()).toBe(unboundRow.stateText)
-    expect(unbound.get(".oj-note").text()).toBe(unboundRow.description)
+    expect(unbound.get('[data-testid="oj-note"]').text()).toBe(unboundRow.description)
     unbound.unmount()
 
     const failedRow = rowOf("NOWCODER", {
@@ -202,7 +203,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(failed.get('[data-testid="oj-public-account"]').text()).toBe("@jufe_lx_nc")
     expect(failed.get('[data-testid="oj-failure"]').text()).toBe(failedRow.failureText)
     expect(failed.find("[data-testid='oj-rebind-hint']").exists()).toBe(true)
-    expect(failed.find(".oj-note").exists()).toBe(false)
+    expect(failed.find('[data-testid="oj-note"]').exists()).toBe(false)
     failed.unmount()
   })
 
