@@ -21,7 +21,7 @@ const badgeState = vi.hoisted(() => ({
   team: { value: 0 },
 }))
 
-vi.mock("@/features/task", async () => {
+vi.mock("@/features/task/badge", async () => {
   const { computed } = await import("vue")
   return {
     useTaskBadge: () => ({
@@ -32,7 +32,7 @@ vi.mock("@/features/task", async () => {
   }
 })
 
-vi.mock("@/features/team", async () => {
+vi.mock("@/features/team/useTeamBadge", async () => {
   const { computed } = await import("vue")
   return {
     useTeamBadge: () => ({
@@ -42,9 +42,12 @@ vi.mock("@/features/team", async () => {
       error: { value: "" },
       refresh: vi.fn(),
     }),
-    onTeamBadgeUpdated: () => () => {},
   }
 })
+
+vi.mock("@/features/team/badge", () => ({
+  onTeamBadgeUpdated: () => () => {},
+}))
 
 const buildRouter = () =>
   createRouter({

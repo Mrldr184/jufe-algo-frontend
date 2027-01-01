@@ -38,12 +38,10 @@ const badgeState = vi.hoisted(() => ({
   team: { value: 0 },
 }))
 
-// App.vue 的待办徽标取数用 mock，避免单测发网络；保留实际导出，页面组件导入不受影响。
-vi.mock("@/features/task", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/task")>()
+// App.vue 的待办徽标取数用 mock，避免单测发网络；页面组件导入不受影响。
+vi.mock("@/features/task/badge", async () => {
   const { computed } = await import("vue")
   return {
-    ...actual,
     useTaskBadge: () => ({
       count: computed(() => badgeState.task.value),
       loading: { value: false },
@@ -52,11 +50,9 @@ vi.mock("@/features/task", async (importOriginal) => {
   }
 })
 
-vi.mock("@/features/team", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/team")>()
+vi.mock("@/features/team/useTeamBadge", async () => {
   const { computed } = await import("vue")
   return {
-    ...actual,
     useTeamBadge: () => ({
       counts: { value: null },
       total: computed(() => badgeState.team.value),
@@ -64,9 +60,12 @@ vi.mock("@/features/team", async (importOriginal) => {
       error: { value: "" },
       refresh: vi.fn(),
     }),
-    onTeamBadgeUpdated: () => () => {},
   }
 })
+
+vi.mock("@/features/team/badge", () => ({
+  onTeamBadgeUpdated: () => () => {},
+}))
 
 /* ------------------------------------------------------------------ *
  * 白名单与真实页面对齐
