@@ -63,7 +63,9 @@
           {{ AGGREGATE_ONLY_TEXT }}模式：该账号存在无每日明细的平台（力扣），这些平台的每日 AC
           不计入。
         </p>
-        <p v-else-if="totalsText" class="note">{{ totalsText }}</p>
+        <p v-else-if="totalsText" class="note" data-testid="heatmap-totals-note">
+          {{ totalsText }}
+        </p>
       </template>
 
       <EmptyState

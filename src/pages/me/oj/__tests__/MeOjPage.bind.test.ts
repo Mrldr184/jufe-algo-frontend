@@ -212,6 +212,13 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
     )
+    const confirmLines = (
+      document.querySelector('[data-testid="confirm-message"]')?.textContent ?? ""
+    ).split("\n")
+    expect(confirmLines).toHaveLength(2)
+    expect(confirmLines[0]).toContain("CodeForces")
+    expect(confirmLines[1]).toContain("tourist")
+    expect(confirmLines[1]).toContain("someone_else")
     expect(patched).toEqual([])
     ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
     await settle()

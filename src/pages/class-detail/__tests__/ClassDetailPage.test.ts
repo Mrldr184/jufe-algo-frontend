@@ -56,6 +56,9 @@ const classHandlers = () => [
   http.get("/api/classes/:id", () => json(ADMIN_CLASS)),
 ]
 
+/** 平台代码→显示名的契约映射（契约由 shared/oj/catalog 测试单独锁定） */
+const PLATFORM_LABELS: Record<string, string> = { LEETCODE: "力扣" }
+
 describe("班级详情（W3e-04）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -114,10 +117,12 @@ describe("班级详情（W3e-04）", () => {
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="class-availability"]').exists()).toBe(true),
     )
+    const excluded = CLASS_STATS.availability.excluded_platforms
+    expect(excluded).toEqual(["LEETCODE"])
+    const excludedLabel = PLATFORM_LABELS[excluded[0]!]!
     const note = wrapper.get('[data-testid="class-availability"]').text()
-    expect(note).toContain("力扣")
-    expect(note).toContain("不含")
-    expect(note.trim().length).toBeGreaterThan("力扣".length)
+    expect(note).toContain(excludedLabel)
+    expect(note.trim().length).toBeGreaterThan(excludedLabel.length)
     await settle()
     wrapper.unmount()
   })

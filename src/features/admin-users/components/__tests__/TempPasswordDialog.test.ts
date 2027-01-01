@@ -52,6 +52,22 @@ describe("临时密码弹窗（W6-06）", () => {
     wrapper.unmount()
   })
 
+  it("剪贴板写入被拒绝时降级到手动复制提示", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("permission denied"))
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    })
+    const wrapper = mountDialog("temp-pass-456")
+    await nextTick()
+    clickButton("copy-password")
+    const hint = () => document.querySelector("[data-testid='copy-hint']")?.textContent ?? ""
+    await vi.waitFor(() => expect(hint()).toBe("复制失败，请手动选中密码复制"))
+    expect(writeText).toHaveBeenCalledWith("temp-pass-456")
+    expect(hint()).not.toContain("temp-pass-456")
+    wrapper.unmount()
+  })
+
   it("剪贴板可用时把密码写入剪贴板并提示已复制", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, "clipboard", {

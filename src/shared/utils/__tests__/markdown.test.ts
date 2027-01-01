@@ -9,15 +9,13 @@ describe("Markdown 渲染（文化板块 R18/R20）", () => {
   })
 
   it("渲染 Markdown 文本，且不输出脚本/事件处理器", () => {
-    const title = "标题"
-    const bold = "粗体"
     const html = renderMarkdown(
-      `# ${title}\n\n**${bold}** <script>alert(1)</script> <img src=x onerror=alert(2)>`,
+      "# 标题\n\n**粗体** <script>alert(1)</script> <img src=x onerror=alert(2)>",
     )
     expect(html).not.toContain("<script")
     expect(html).not.toContain("onerror")
-    expect(html).toContain(title)
-    expect(html).toContain(bold)
+    expect(html).toContain("标题")
+    expect(html).toContain("粗体")
   })
 
   it("正文图片补懒加载属性，但不改尺寸（比例交给 CSS）", () => {

@@ -89,6 +89,7 @@ describe("学生认领表单（W2-16）", () => {
     const errorState = wrapper.get('[data-testid="error-state"]')
     expect(errorState.find("b").text()).toBe("姓名与名单不一致")
     expect(errorState.text()).toContain("核对姓名")
+    expect(errorState.text()).not.toContain("班助")
     expect(errorState.text()).not.toContain(rawDetail)
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     expect(replace).not.toHaveBeenCalled()

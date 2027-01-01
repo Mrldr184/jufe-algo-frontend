@@ -539,6 +539,8 @@ describe("A01 后台首页 /dashboard", () => {
     ]) {
       expect(shortcuts.find(`[data-testid="${testId}"]`).exists()).toBe(true)
     }
+    expect(shortcuts.text()).not.toContain("用户管理")
+    expect(shortcuts.text()).not.toContain("名单导入")
     await wrapper.get('[data-testid="admin-home-report-week"]').trigger("click")
     expect(routerState.push).toHaveBeenLastCalledWith({
       path: "/content/reports",

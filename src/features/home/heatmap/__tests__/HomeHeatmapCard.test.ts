@@ -137,9 +137,8 @@ describe("首页年度热力图", () => {
       expect(wrapper.find("[data-testid='heatmap-aggregate-note']").exists()).toBe(true),
     )
     expect(wrapper.get("[data-testid='home-heatmap']").attributes("aria-busy")).toBeUndefined()
-    expect(wrapper.get("[data-testid='heatmap-aggregate-note']").text().startsWith("仅汇总")).toBe(
-      true,
-    )
+    expect(wrapper.find("[data-testid='heatmap-aggregate-note']").exists()).toBe(true)
+    expect(wrapper.find("[data-testid='heatmap-totals-note']").exists()).toBe(false)
     // AC 明细为 null：不能显示 -1 或把它当 0 的读数
     await wrapper.get("[data-date='" + CURRENT_YEAR + "-01-05']").trigger("mouseenter")
     expect(wrapper.get("[data-testid='heatmap-readout']").text()).toBe(

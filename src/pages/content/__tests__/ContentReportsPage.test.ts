@@ -125,6 +125,13 @@ describe("管理员周报/月报页", () => {
     for (const forbidden of ["Asia/Shanghai", "00:00", "24:00"]) {
       expect(summaryText).not.toContain(forbidden)
     }
+    expect(
+      summary
+        .get(".card-b")
+        .findAll("p")
+        .map((node) => node.attributes("data-testid")),
+    ).toEqual(["report-window", "report-comparison", "report-scope"])
+    expect(summary.findAll("p")).toHaveLength(3)
     expect(wrapper.find('[data-testid="report-generated"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="report-global-note"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="report-status"]').exists()).toBe(false)

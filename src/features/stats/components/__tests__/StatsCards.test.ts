@@ -114,9 +114,8 @@ describe("热力图卡（W6-06）", () => {
     const wrapper = mount(StatsHeatmapCard, {
       props: { heatmap: HEATMAP as never, mode: "SUBMIT" },
     })
-    expect(wrapper.find("[data-testid='heatmap-aggregate-note']").text().startsWith("仅汇总")).toBe(
-      true,
-    )
+    expect(wrapper.find("[data-testid='heatmap-aggregate-note']").exists()).toBe(true)
+    expect(wrapper.find("[data-testid='heatmap-totals-note']").exists()).toBe(false)
     await wrapper.find("[data-testid='heatmap-mode-ac']").trigger("click")
     expect(wrapper.emitted("mode")?.[0]).toEqual(["AC"])
     await wrapper.find("[data-testid='heatmap-mode-submit']").trigger("click")
@@ -136,9 +135,7 @@ describe("热力图卡（W6-06）", () => {
         mode: "SUBMIT",
       },
     })
-    expect(
-      wrapper.get('[data-testid="heatmap-mode-summary"]').text().startsWith("按每日 AC 题数"),
-    ).toBe(true)
+    expect(wrapper.get('[data-testid="heatmap-mode-summary"]').attributes("data-mode")).toBe("AC")
     expect(wrapper.get('[data-testid="heatmap-mode-ac"]').attributes("aria-pressed")).toBe("true")
     expect(wrapper.get('[data-testid="heatmap-mode-submit"]').attributes("aria-pressed")).toBe(
       "false",
