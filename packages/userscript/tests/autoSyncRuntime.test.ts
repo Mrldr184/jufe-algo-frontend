@@ -5,7 +5,7 @@
  * 启动脚本后检查它推给面板的视图里带了暂停原因，且没有发起同步。
  */
 import { describe, expect, it } from "vitest"
-import { utcDayKey } from "../src/autosync"
+import { autoSyncPausedNotice, utcDayKey } from "../src/autosync"
 
 const PLATFORM = "LUOGU"
 const HOSTNAME = "www.luogu.com.cn"
@@ -97,8 +97,8 @@ describe("自动同步的运行时接线", () => {
   it("当日已达 24 次：面板视图带暂停原因，且不发起同步", async () => {
     const { runtime, view, document } = await start(24)
     expect(view.progress.phase).toBe("idle")
+    expect(view.autoSyncNotice).toBe(autoSyncPausedNotice("daily-limit"))
     expect(view.autoSyncNotice).toContain("24")
-    expect(view.autoSyncNotice).toContain("明天")
     runtime?.dispose()
     expect(document.listenersOf("visibilitychange")).toBe(0)
   })

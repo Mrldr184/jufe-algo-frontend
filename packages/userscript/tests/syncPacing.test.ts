@@ -8,7 +8,6 @@
  * （提交页序、提交时间、并发峰值），不连网络、不读 GM 存储。
  */
 import { describe, expect, it } from "vitest"
-import { webcrypto } from "node:crypto"
 import {
   MAX_PAGE_DELAY_SECONDS,
   runSync,
@@ -30,12 +29,9 @@ import type {
   PluginTokenExchangeInput,
   PluginTokenResponse,
 } from "../src/protocol"
+import { ensureTestCrypto } from "./helpers"
 
-// happy-dom 的 window.crypto 可能没有 SubtleCrypto；digest 计算需要它。
-// 只在测试环境补 Node 的 WebCrypto，不触碰产品代码。
-if (!globalThis.crypto?.subtle) {
-  Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true })
-}
+ensureTestCrypto()
 
 /** 一次同步的提交记录（page 与发起时间）。 */
 interface SubmitEvent {
@@ -184,14 +180,16 @@ class FixtureClient implements PluginClient {
       await Promise.resolve()
       await Promise.resolve()
       let next: number | undefined = input.hasNext ? input.page + 1 : undefined
+      let completed = !input.hasNext
       if (this.restartPages.delete(input.page) && input.page > 1) {
         next = 1 // 服务端判定远端记录已变：要求从第 1 页重扫
+        completed = false
       }
       return {
         page: input.page,
         accepted: input.records.length,
         duplicated: false,
-        completed: !input.hasNext,
+        completed,
         next_expected_page: next,
       }
     } finally {
@@ -241,22 +239,42 @@ const runFixture = async (options: {
 }
 
 describe("同步页序与限速", () => {
-  it("按 1,2,3 顺序上报，两次上报起点间隔 ≥ page_delay_seconds", async () => {
-    const { result, client, source, timeline } = await runFixture({
-      sizes: [2, 2, 1],
-      pageDelaySeconds: 2,
-    })
-    expect(result.status).toBe("completed")
-    expect(client.submits.map((submit) => submit.page)).toEqual([1, 2, 3])
-    expect(source.fetched).toEqual([1, 2, 3])
+  it("按 1..N 顺序上报，两次上报起点间隔 ≥ page_delay_seconds，等待期间预取下一页", async () => {
+    const cases = [
+      {
+        sizes: [2, 2, 1],
+        pageDelaySeconds: 2,
+        expectedPages: [1, 2, 3],
+        expectedSleeps: [2000, 2000],
+        expectedGap: 2000,
+      },
+      {
+        sizes: [2, 2],
+        pageDelaySeconds: 1,
+        expectedPages: [1, 2],
+        expectedSleeps: [1000],
+        expectedGap: 1000,
+      },
+    ]
+    for (const item of cases) {
+      const { result, client, source, timeline } = await runFixture({
+        sizes: item.sizes,
+        pageDelaySeconds: item.pageDelaySeconds,
+      })
+      expect(result.status).toBe("completed")
+      expect(client.submits.map((submit) => submit.page)).toEqual(item.expectedPages)
+      expect(source.fetched).toEqual(item.expectedPages)
+      // 预取按页序推进且不越过最后一页。
+      expect(source.prefetched).toEqual(item.expectedPages)
 
-    const gaps = client.submits
-      .slice(1)
-      .map((submit, index) => submit.at - client.submits[index]!.at)
-    expect(gaps).toHaveLength(2)
-    for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(2000)
-    // 注入的 sleep 只用于限速等待（2 页间隔 = 2 次等待）。
-    expect(timeline.sleeps).toEqual([2000, 2000])
+      const gaps = client.submits
+        .slice(1)
+        .map((submit, index) => submit.at - client.submits[index]!.at)
+      expect(gaps).toHaveLength(item.expectedPages.length - 1)
+      for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(item.expectedGap)
+      // 注入的 sleep 只用于限速等待（页数 - 1 次）。
+      expect(timeline.sleeps).toEqual(item.expectedSleeps)
+    }
   })
 
   it("page_delay_seconds=0 时不等待（间隔为 0 也合法）", async () => {
@@ -292,14 +310,21 @@ describe("同步页序与限速", () => {
 
 describe("远端记录变化时的重扫", () => {
   it("回执 next_expected_page=1 且本次页 >1：回到第 1 页重扫，页序重排", async () => {
-    const { result, client, source } = await runFixture({
-      sizes: [2, 2, 1],
-      pageDelaySeconds: 0,
-      restartOnPage: 2,
-    })
-    expect(result.status).toBe("completed")
-    // 第 2 页第一次上报后被告知回第 1 页：1,2,1,2,3。
-    expect(client.submits.map((submit) => submit.page)).toEqual([1, 2, 1, 2, 3])
-    expect(source.resetCalls).toBe(1)
+    const cases = [
+      { sizes: [2, 2, 1], expectedPages: [1, 2, 1, 2, 3] },
+      { sizes: [2, 2], expectedPages: [1, 2, 1, 2] },
+    ]
+    for (const item of cases) {
+      const { result, client, source } = await runFixture({
+        sizes: item.sizes,
+        pageDelaySeconds: 0,
+        restartOnPage: 2,
+      })
+      expect(result.status).toBe("completed")
+      expect(result.progress.restarts).toBe(1)
+      // 第 2 页第一次上报后被告知回第 1 页：从第 1 页重扫，页序重排。
+      expect(client.submits.map((submit) => submit.page)).toEqual(item.expectedPages)
+      expect(source.resetCalls).toBe(1)
+    }
   })
 })

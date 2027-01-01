@@ -2,7 +2,6 @@
  * 插件同步 start 上报当前 OJ 账号（PROFILE 契约）：protocol body 透传 + runSync 透传。
  */
 import { describe, expect, it } from "vitest"
-import { webcrypto } from "node:crypto"
 import {
   PluginApiError,
   createPluginClient,
@@ -11,10 +10,9 @@ import {
   type PluginSyncRecord,
 } from "../src/protocol"
 import { runSync, type PluginPageSource } from "../src/sync"
+import { ensureTestCrypto, jsonResponse } from "./helpers"
 
-if (!globalThis.crypto?.subtle) {
-  Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true })
-}
+ensureTestCrypto()
 
 const sessionBody = () => ({
   session_id: "session-1",
@@ -25,12 +23,6 @@ const sessionBody = () => ({
   limits: { max_pages: 500, max_records: 10000, per_page: 20 },
   status: "ACTIVE" as const,
 })
-
-const jsonResponse = (status: number, body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  })
 
 const createInput = (
   extra: Partial<PluginCreateSyncSessionInput> = {},

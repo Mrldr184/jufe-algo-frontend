@@ -19,8 +19,10 @@ import {
   LUOGU_LANGUAGE_NAMES,
   luoguLanguageName,
 } from "../src/luoguLanguages"
+import { ojErrorCode } from "./helpers"
 
 const UID = "123456"
+const CHINESE_USERNAME = "张三"
 
 const luoguRow = (id: number, status: number, uid = UID, language = 34) => ({
   id,
@@ -119,7 +121,7 @@ describe("ojpages：洛谷解析", () => {
         expectedUid: UID,
         page: 1,
       })
-      expect(page.records[0]?.language, `洛谷语言 ${id}`).toBe(name)
+      expect(page.records[0]?.language, "language=" + id).toBe(name)
     }
     expect(luoguLanguageName(9999)).toBe(LUOGU_LANGUAGE_FALLBACK)
     expect(luoguLanguageName(9999)).toBe("Others")
@@ -472,15 +474,6 @@ describe("ojpages：数据源与 URL 安全", () => {
   })
 })
 
-const ojErrorCode = (fn: () => unknown): string | undefined => {
-  try {
-    fn()
-  } catch (error) {
-    return error instanceof OjPageError ? error.code : "NOT_OJ_ERROR"
-  }
-  return undefined
-}
-
 const qojNewRow = (
   options: {
     id?: number
@@ -574,7 +567,7 @@ describe("ojpages：QOJ 新模板语义解析（P0）", () => {
     })
     expect(emoji.records).toHaveLength(1)
 
-    const chineseAccount = "张三"
+    const chineseAccount = CHINESE_USERNAME
     const chinese = parseQojRecordPage(
       qojNewHtml([qojNewRow({ username: encodeURIComponent(chineseAccount) })]),
       { expectedUsername: chineseAccount, page: 1 },
@@ -762,9 +755,11 @@ describe("ojpages：QOJ 当前用户与请求 URL 校验", () => {
 
     const encoded =
       '<ul class="dropdown-menu"><li><a href="/user/profile/' +
-      encodeURIComponent("张三") +
-      '">张三</a></li></ul><a href="/logout">Logout</a>'
-    expect(parseQojCurrentUsername(encoded)).toBe("张三")
+      encodeURIComponent(CHINESE_USERNAME) +
+      '">' +
+      CHINESE_USERNAME +
+      '</a></li></ul><a href="/logout">Logout</a>'
+    expect(parseQojCurrentUsername(encoded)).toBe(CHINESE_USERNAME)
   })
 
   it("当前用户：挑战页 CHALLENGE；没有 logout LOGIN_REQUIRED", () => {

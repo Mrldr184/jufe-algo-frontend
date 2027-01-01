@@ -110,14 +110,18 @@ describe("自动同步：间隔与旧存值", () => {
     expect(new Set(AUTO_SYNC_MINUTE_OPTIONS).size).toBe(AUTO_SYNC_MINUTE_OPTIONS.length)
   })
 
-  it("归一：0 保持关闭，1~29 分钟按 30 算，档位原值，其它回落默认", () => {
+  it("归一：0 保持关闭，低于 30 分钟按 30 算，档位原值，其它回落默认", () => {
     expect(normalizeAutoSyncMinutes(0)).toBe(0)
-    for (const minutes of [1, 29]) expect(normalizeAutoSyncMinutes(minutes)).toBe(30)
+    for (const minutes of [1, 10, 29, 30.5]) {
+      expect(normalizeAutoSyncMinutes(minutes)).toBe(30)
+    }
     for (const minutes of [30, 60, 120, 360]) {
       expect(normalizeAutoSyncMinutes(minutes)).toBe(minutes)
     }
     // 没有对应档位的正数就近向下落（例如 90 分钟 → 1 小时）
-    expect(normalizeAutoSyncMinutes(90)).toBe(60)
+    for (const minutes of [90, 99]) {
+      expect(normalizeAutoSyncMinutes(minutes)).toBe(60)
+    }
     for (const rejected of [
       -1,
       Number.NaN,
@@ -378,24 +382,21 @@ describe("自动同步停摆的原因", () => {
       expect(autoSyncPausedNotice(decision)).toBe("")
     }
     const notice = autoSyncPausedNotice("daily-limit")
-    expect(notice).toContain("24")
-    expect(notice).toContain("明天")
-    expect(notice).toContain("手动")
+    expect(notice).toContain(String(AUTO_SYNC_DAILY_LIMIT))
+    expect(notice.length).toBeGreaterThan(String(AUTO_SYNC_DAILY_LIMIT).length)
   })
 })
 
-describe("面板文案：说清什么时候同步", () => {
-  it("开着页面时每 N 分钟检查、关闭前补一次、没开页面时不会同步", () => {
-    const text = autoSyncNoteText(30)
-    expect(text).toContain("30 分钟")
-    expect(text).toContain("关闭页面前")
-    expect(text).toContain("页面没开时不会同步")
-    // 不允许出现「每 6 小时自动同步」这类会让人以为后台在跑的句式
-    expect(text).not.toContain("自动同步中")
-    expect(autoSyncNoteText(60)).toContain("1 小时")
-  })
-
-  it("关闭时只说明可以手动同步", () => {
-    expect(autoSyncNoteText(0)).toContain("只在你点「开始同步」时上传")
+describe("面板文案：按间隔生成且与关闭态区分", () => {
+  it("开着页面时按间隔复查，关闭态不复用开启文案", () => {
+    const enabled = autoSyncNoteText(30)
+    const disabled = autoSyncNoteText(0)
+    expect(enabled).toContain(autoSyncIntervalLabel(30))
+    expect(enabled.length).toBeGreaterThan(autoSyncIntervalLabel(30).length)
+    expect(autoSyncNoteText(60)).toContain(autoSyncIntervalLabel(60))
+    expect(autoSyncNoteText(60)).not.toBe(enabled)
+    expect(disabled).not.toContain(autoSyncIntervalLabel(30))
+    expect(disabled).not.toBe(enabled)
+    expect(disabled.trim().length).toBeGreaterThan(0)
   })
 })

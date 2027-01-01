@@ -1,6 +1,7 @@
 /**
- * Vitest 配置（F01）：happy-dom 环境 + 全局 setup（MSW server + 组件挂载清理）。
+ * Vitest 配置：happy-dom 环境 + 全局 setup（MSW server + 组件挂载清理）。
  * 单测不连后端：HTTP 一律由 MSW 拦截（见 src/test/msw/）。
+ * include 同时覆盖 web 应用测试与 packages/userscript 插件测试。
  */
 import { fileURLToPath, URL } from "node:url"
 import { defineConfig } from "vitest/config"

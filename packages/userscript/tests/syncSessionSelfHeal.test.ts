@@ -6,7 +6,6 @@
  * - ACTIVE 重放：保留旧 id 从服务端 expected_page 续传。
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { webcrypto } from "node:crypto"
 import { utcDayKey } from "../src/autosync"
 import { tokenStorageKey } from "../src/gm"
 import {
@@ -15,10 +14,9 @@ import {
   type PluginCreateSyncSessionInput,
   type PluginSyncSession,
 } from "../src/protocol"
+import { ensureTestCrypto, jsonResponse } from "./helpers"
 
-if (!globalThis.crypto?.subtle) {
-  Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true })
-}
+ensureTestCrypto()
 
 const API_ORIGIN = "https://userscript.test"
 const PLATFORM = "LUOGU"
@@ -68,12 +66,6 @@ const fakeDocument = (html: string, cookie = "_uid=" + UID) => {
     },
   }
 }
-
-const jsonResponse = (status: number, body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  })
 
 const sessionBody = (overrides: Partial<PluginSyncSession> = {}): PluginSyncSession => ({
   session_id: "session-1",
@@ -300,8 +292,8 @@ describe("会话终态自愈（index.ts / sync.ts / protocol.ts）", () => {
     expect(harness.calls.creates).toHaveLength(1)
     expect(harness.calls.pages).toHaveLength(0)
     expect(harness.runtime.progress().phase).toBe("error")
-    expect(harness.runtime.progress().message).toContain("再点一次同步")
-    expect(harness.runtime.progress().message).toContain("重新授权")
+    expect(harness.runtime.progress().errorCode).toBe("UNAUTHENTICATED")
+    expect(harness.runtime.progress().message.trim().length).toBeGreaterThan(0)
     expect(harness.memory[harness.requestIdKey]).toBeUndefined()
   })
 

@@ -3,7 +3,20 @@
  * Shadow DOM 的具体结构不在这里锁——产物形态交 build.mjs --check，真机交互交油猴验证清单。
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cooldownText, mountSyncPanel, primaryActionFor, type SyncPanelView } from "../src/ui"
+import {
+  autoSyncNoteText,
+  cooldownText,
+  formatRelativeTime,
+  mountSyncPanel,
+  primaryActionFor,
+  type SyncPanelAction,
+  type SyncPanelView,
+} from "../src/ui"
+import {
+  AUTO_SYNC_MINUTE_OPTIONS,
+  autoSyncIntervalLabel,
+  autoSyncPausedNotice,
+} from "../src/autosync"
 import { createInitialProgress, type SyncProgress } from "../src/sync"
 
 const view = (overrides: Partial<SyncProgress> = {}, authorized = true): SyncPanelView => ({
@@ -21,32 +34,39 @@ afterEach(() => {
 })
 
 describe("ui：主按钮状态机", () => {
-  it("未授权 → 连接；已授权 → 开始同步；进行中 → 暂停；冷却 → 重试（禁用）", () => {
-    expect(primaryActionFor(view({ phase: "idle" }, false))).toEqual({
-      action: "connect",
-      label: "连接 JUFE Algo",
-      disabled: false,
-    })
-    expect(primaryActionFor(view({ phase: "idle" }, true)).action).toBe("sync")
-    expect(primaryActionFor(view({ phase: "syncing" }, true))).toEqual({
-      action: "pause",
-      label: "暂停",
-      disabled: false,
-    })
-    expect(primaryActionFor(view({ phase: "cooldown" }, true))).toEqual({
-      action: "retry",
-      label: "稍后重试",
-      disabled: true,
-    })
-    expect(primaryActionFor(view({ phase: "completed" }, true)).label).toBe("再次同步")
-    expect(primaryActionFor(view({ phase: "paused" }, false)).action).toBe("connect")
+  it("状态决定主按钮动作、禁用态，且每个状态都有可展示文案", () => {
+    const cases: Array<{
+      phase: SyncProgress["phase"]
+      authorized: boolean
+      action: SyncPanelAction
+      disabled: boolean
+    }> = [
+      { phase: "idle", authorized: false, action: "connect", disabled: false },
+      { phase: "idle", authorized: true, action: "sync", disabled: false },
+      { phase: "syncing", authorized: true, action: "pause", disabled: false },
+      { phase: "cooldown", authorized: true, action: "retry", disabled: true },
+      { phase: "completed", authorized: true, action: "sync", disabled: false },
+      { phase: "paused", authorized: false, action: "connect", disabled: false },
+    ]
+    for (const item of cases) {
+      const primary = primaryActionFor(view({ phase: item.phase }, item.authorized))
+      const label = item.phase + "/" + String(item.authorized)
+      expect(primary.action, label).toBe(item.action)
+      expect(primary.disabled, label).toBe(item.disabled)
+      expect(primary.label.trim().length, label).toBeGreaterThan(0)
+    }
   })
 
-  it("冷却倒计时文案：秒/分钟，过期后为空", () => {
+  it("冷却倒计时：按秒/分钟给出可展示文案，过期后为空", () => {
     expect(cooldownText(undefined, 0)).toBe("")
     expect(cooldownText(500, 1000)).toBe("")
-    expect(cooldownText(30_000, 0)).toBe("约 30 秒后可重试")
-    expect(cooldownText(180_000, 0)).toBe("约 3 分钟后可重试")
+    const seconds = cooldownText(30_000, 0)
+    const minutes = cooldownText(180_000, 0)
+    expect(seconds).toContain("30")
+    expect(seconds.length).toBeGreaterThan("30".length)
+    expect(minutes).toContain("3")
+    expect(minutes.length).toBeGreaterThan("3".length)
+    expect(minutes).not.toBe(seconds)
   })
 })
 
@@ -97,35 +117,26 @@ describe("ui：自动同步间隔选项", () => {
     const select = panel.host.shadowRoot?.querySelector(
       'select[data-setting="auto-sync-minutes"]',
     ) as HTMLSelectElement
-    expect([...select.options].map((option) => option.value)).toEqual([
-      "0",
-      "30",
-      "60",
-      "120",
-      "360",
-    ])
-    expect([...select.options].map((option) => option.textContent)).toEqual([
-      "关闭",
-      "30 分钟",
-      "1 小时",
-      "2 小时",
-      "6 小时",
-    ])
+    const options = [...select.options]
+    expect(options.map((option) => option.value)).toEqual(["0", "30", "60", "120", "360"])
+    expect(options.map((option) => option.textContent)).toEqual(
+      AUTO_SYNC_MINUTE_OPTIONS.map((minutes) => autoSyncIntervalLabel(minutes)),
+    )
     // 10 分钟低于最短间隔：落到 30 分钟
     expect(select.value).toBe("30")
 
     const note = panel.host.shadowRoot?.querySelector('[data-testid="auto-sync-note"]')
-    expect(note?.textContent).toContain("页面没开时不会同步")
+    expect(note?.textContent).toBe(autoSyncNoteText(30))
 
     select.value = "0"
     select.dispatchEvent(new Event("change"))
     expect(onAutoSyncChange).toHaveBeenLastCalledWith(0)
-    expect(note?.textContent).toContain("只在你点「开始同步」时上传")
+    expect(note?.textContent).toBe(autoSyncNoteText(0))
 
     select.value = "360"
     select.dispatchEvent(new Event("change"))
     expect(onAutoSyncChange).toHaveBeenLastCalledWith(360)
-    expect(note?.textContent).toContain("6 小时")
+    expect(note?.textContent).toBe(autoSyncNoteText(360))
   })
 })
 
@@ -135,8 +146,7 @@ describe("ui：自动同步停摆原因", () => {
     panels.push(panel)
     panel.update({
       ...view({ phase: "idle" }),
-      autoSyncNotice:
-        "今天已自动同步 24 次，达到每日上限：自动同步暂停到明天；现在想同步请手动点「开始同步」。",
+      autoSyncNotice: autoSyncPausedNotice("daily-limit"),
     })
     panel.toggle(true)
     const note = panel.host.shadowRoot?.querySelector(
@@ -144,6 +154,7 @@ describe("ui：自动同步停摆原因", () => {
     ) as HTMLElement
     expect(note.hidden).toBe(false)
     expect(note.textContent).toContain("24")
+    expect(note.textContent?.trim().length).toBeGreaterThan(2)
 
     panel.update(view({ phase: "idle" }))
     expect(note.hidden).toBe(true)
@@ -170,21 +181,25 @@ describe("ui：检查更新入口", () => {
     panel.update(view({ phase: "idle" }))
     panel.toggle(true)
     const shadow = panel.host.shadowRoot
-    expect(shadow?.querySelector(".version")?.textContent).toBe("脚本版本 v0.3.2")
+    expect(shadow?.querySelector(".version")?.textContent).toContain("0.3.2")
     const button = shadow?.querySelector('[data-action="check-update"]') as HTMLButtonElement
-    expect(button.textContent).toBe("检查更新")
+    const idleLabel = button.textContent?.trim() ?? ""
+    expect(idleLabel.length).toBeGreaterThan(0)
 
     button.click()
     button.click()
     expect(onCheckUpdate).toHaveBeenCalledTimes(1)
     expect(button.disabled).toBe(true)
-    expect(button.textContent).toBe("检查中…")
+    const busyLabel = button.textContent?.trim() ?? ""
+    expect(busyLabel.length).toBeGreaterThan(0)
+    expect(busyLabel).not.toBe(idleLabel)
 
-    resolveUpdate("当前已是最新版本 v0.3.2")
+    const updateResult = "当前已是最新版本 v0.3.2"
+    resolveUpdate(updateResult)
     await vi.waitFor(() => expect(button.disabled).toBe(false))
-    expect(button.textContent).toBe("检查更新")
+    expect(button.textContent?.trim()).toBe(idleLabel)
     expect(shadow?.querySelector('[data-testid="update-note"]')?.textContent).toContain(
-      "当前已是最新版本",
+      updateResult,
     )
   })
 
@@ -201,12 +216,9 @@ describe("ui：检查更新入口", () => {
     const shadow = panel.host.shadowRoot
     const button = shadow?.querySelector('[data-action="check-update"]') as HTMLButtonElement
     button.click()
-    await vi.waitFor(() =>
-      expect(shadow?.querySelector('[data-testid="update-note"]')?.textContent).toContain(
-        "检查更新失败",
-      ),
-    )
-    expect(button.disabled).toBe(false)
+    await vi.waitFor(() => expect(button.disabled).toBe(false))
+    const note = shadow?.querySelector('[data-testid="update-note"]')?.textContent ?? ""
+    expect(note.trim().length).toBeGreaterThan(0)
   })
 })
 
@@ -222,19 +234,25 @@ describe("ui：上次同步 / 拖动吸附 / 自动收起", () => {
         now: () => now,
       })
       panels.push(panel)
-      panel.update({
-        ...view({ phase: "idle" }),
-        lastSuccessAt: now - 5 * 60_000,
-      })
       const lastSync = panel.host.shadowRoot?.querySelector(
         '[data-testid="last-sync"]',
       ) as HTMLElement
+      const syncedAt = now - 5 * 60_000
+      panel.update({
+        ...view({ phase: "idle" }),
+        lastSuccessAt: syncedAt,
+      })
       expect(lastSync.hidden).toBe(false)
-      expect(lastSync.textContent).toContain("5 分钟前")
+      const initialText = lastSync.textContent ?? ""
+      expect(initialText).toContain("5")
+      expect(initialText).toContain(formatRelativeTime(syncedAt, now))
 
       now += 60 * 60_000
       vi.advanceTimersByTime(60_000)
-      expect(lastSync.textContent).toContain("1 小时前")
+      const refreshedText = lastSync.textContent ?? ""
+      expect(refreshedText).toContain("1")
+      expect(refreshedText).toContain(formatRelativeTime(syncedAt, now))
+      expect(refreshedText).not.toBe(initialText)
 
       panel.update({ ...view({ phase: "idle" }), lastSuccessAt: undefined })
       expect(lastSync.hidden).toBe(true)

@@ -16,15 +16,7 @@ import {
 } from "../src/ojpages"
 import { runSync } from "../src/sync"
 import type { PluginClient } from "../src/protocol"
-
-const errorCodeOf = (fn: () => unknown): string | undefined => {
-  try {
-    fn()
-  } catch (error) {
-    return error instanceof OjPageError ? error.code : "NOT_OJ_ERROR"
-  }
-  return undefined
-}
+import { ojErrorCode } from "./helpers"
 
 const errorCodeAsync = async (promise: Promise<unknown>): Promise<string | undefined> => {
   try {
@@ -220,9 +212,9 @@ describe("ojpages：AtCoder 当前用户与历史页", () => {
     expect(parseAtCoderCurrentUsername(settingsMenu)).toBe("chokudai")
     const noNavUser =
       '<html><body><nav><a href="/login">Login</a></nav><main><a href="/users/problemAuthor">problemAuthor</a></main></body></html>'
-    expect(errorCodeOf(() => parseAtCoderCurrentUsername(noNavUser))).toBe("LOGIN_REQUIRED")
-    expect(errorCodeOf(() => parseAtCoderCurrentUsername(atCoderLoginHtml))).toBe("LOGIN_REQUIRED")
-    expect(errorCodeOf(() => parseAtCoderCurrentUsername("<html>Just a moment...</html>"))).toBe(
+    expect(ojErrorCode(() => parseAtCoderCurrentUsername(noNavUser))).toBe("LOGIN_REQUIRED")
+    expect(ojErrorCode(() => parseAtCoderCurrentUsername(atCoderLoginHtml))).toBe("LOGIN_REQUIRED")
+    expect(ojErrorCode(() => parseAtCoderCurrentUsername("<html>Just a moment...</html>"))).toBe(
       "CHALLENGE",
     )
   })
@@ -243,8 +235,8 @@ describe("ojpages：AtCoder 当前用户与历史页", () => {
       "abc099",
       "abc100",
     ])
-    expect(errorCodeOf(() => parseAtCoderHistoryContests(atCoderLoginHtml))).toBe("LOGIN_REQUIRED")
-    expect(errorCodeOf(() => parseAtCoderHistoryContests("<html>Just a moment...</html>"))).toBe(
+    expect(ojErrorCode(() => parseAtCoderHistoryContests(atCoderLoginHtml))).toBe("LOGIN_REQUIRED")
+    expect(ojErrorCode(() => parseAtCoderHistoryContests("<html>Just a moment...</html>"))).toBe(
       "CHALLENGE",
     )
   })
@@ -450,7 +442,7 @@ describe("ojpages：AtCoder 提交页解析", () => {
     expect(emptyMessage).toEqual({ records: [], hasNext: false })
 
     expect(
-      errorCodeOf(() =>
+      ojErrorCode(() =>
         parseAtCoderSubmissionsPage(submissionsPage({ rows: [atCoderRow({ user: "bob" })] }), {
           expectedUsername: "alice",
           contest: "abc001",
@@ -458,7 +450,7 @@ describe("ojpages：AtCoder 提交页解析", () => {
       ),
     ).toBe("ACCOUNT_MISMATCH")
     expect(
-      errorCodeOf(() =>
+      ojErrorCode(() =>
         parseAtCoderSubmissionsPage(atCoderLoginHtml, {
           expectedUsername: "alice",
           contest: "abc001",
@@ -466,7 +458,7 @@ describe("ojpages：AtCoder 提交页解析", () => {
       ),
     ).toBe("LOGIN_REQUIRED")
     expect(
-      errorCodeOf(() =>
+      ojErrorCode(() =>
         parseAtCoderSubmissionsPage("<html>Just a moment... cf-chl-</html>", {
           expectedUsername: "alice",
           contest: "abc001",
@@ -477,7 +469,7 @@ describe("ojpages：AtCoder 提交页解析", () => {
       rows: [atCoderRow({ timeHtml: "<span>not-a-time</span>" })],
     })
     expect(
-      errorCodeOf(() =>
+      ojErrorCode(() =>
         parseAtCoderSubmissionsPage(missingTime, { expectedUsername: "alice", contest: "abc001" }),
       ),
     ).toBe("LAYOUT_CHANGED")
@@ -485,7 +477,7 @@ describe("ojpages：AtCoder 提交页解析", () => {
       rows: [atCoderRow({ verdictHtml: "<span>???</span>" })],
     })
     expect(
-      errorCodeOf(() =>
+      ojErrorCode(() =>
         parseAtCoderSubmissionsPage(missingVerdict, {
           expectedUsername: "alice",
           contest: "abc001",
@@ -513,7 +505,7 @@ describe("ojpages：AtCoder 提交页解析", () => {
     expect(() => buildAtCoderHistoryUrl("https://evil.example", "alice")).toThrow(OjPageError)
 
     const bad = (finalUrl: string, extra: { page?: number } = {}) =>
-      errorCodeOf(() => parseAtCoderSubmissionsPage(html, { ...options, ...extra, finalUrl }))
+      ojErrorCode(() => parseAtCoderSubmissionsPage(html, { ...options, ...extra, finalUrl }))
     expect(bad("https://evil.example/contests/abc001/submissions?f.User=alice")).toBe(
       "PAGE_UNAVAILABLE",
     )
