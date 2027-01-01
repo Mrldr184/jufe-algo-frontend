@@ -3,9 +3,10 @@
 # 与 ci.yml 分开：CI 只跑 lint/format/test/build；浏览器任务单独一个 workflow，
 # 避免拖慢主门禁，也便于按需重跑。
 #
-# 触发：main 与 dev/** 的 push 与 PR。
+# 触发：push main 与 PR（main / dev/**）。
 # 内容：chromium 下跑 playwright.visual.config.ts（2 viewport × 3 主题 × 路由清单），
-#      含 axe 可访问性扫描（serious/critical 阈值）与截图基线。
+#      同一路由一次开页内同时做溢出/5xx/pageerror 与 axe 可访问性扫描（serious/critical 阈值）。
+#      只锁行为，不做像素截图比对，也不生成截图基线。
 #
 # 与后端契约的关系：**无**。页面 API 由 e2e/visual/mocks.ts 在浏览器层拦截
 # （playwright.visual.config.ts:10-11），不 checkout 后端、不生成类型；契约与生成
@@ -17,8 +18,9 @@
 name: Visual Regression
 
 on:
+  # main 是发布分支，push main 跑；dev/** 只在 PR 阶段跑，避免推送 + PR 双跑。
   push:
-    branches: [main, "dev/**"]
+    branches: [main]
   pull_request:
     branches: [main, "dev/**"]
   workflow_dispatch:
@@ -48,8 +50,24 @@ jobs:
       - name: Setup frontend toolchain
         uses: ./.github/actions/setup-frontend
 
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      # 浏览器下载缓存：命中时跳过 Chromium 下载，但仍补系统依赖（apt 包不在缓存里）。
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Chromium and system dependencies
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
 
       # 报告导出 PDF 用 Playwright page.pdf() 出真文件，再由 poppler 的 pdfinfo/pdftotext/
       # pdffonts/pdfimages 断言；fonts-noto-cjk 保证中文可搜索且字体嵌入。缺工具即失败，不 skip。
@@ -77,16 +95,6 @@ jobs:
           name: acceptance-screenshots
           path: test-results/acceptance-screens/
           if-no-files-found: error
-          retention-days: 14
-
-      # 截图（含首次生成的基线）单独上传：基线需要在本地/CI 产物里取回后提交进仓。
-      - name: Upload screenshots (baselines)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-visual-snapshots
-          path: e2e/visual/**/*-snapshots/
-          if-no-files-found: ignore
           retention-days: 14
 
       # 真 PDF 与 pdftotext/pdffonts/pdfimages 检查结果：供验收人直接打开核对，不靠截图猜。
