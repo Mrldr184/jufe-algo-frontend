@@ -24,7 +24,12 @@
     </template>
     <template #cell-platform="{ row }">{{ platformLabelOf(String(row.platform ?? "")) }}</template>
     <template #cell-phase="{ row }">
-      <span class="st" :class="contestPhaseTone(String(row.phase ?? ''))">
+      <span
+        class="st"
+        :class="contestPhaseTone(String(row.phase ?? ''))"
+        data-testid="contest-phase"
+        :data-phase="String(row.phase ?? '')"
+      >
         {{ contestPhaseText(String(row.phase ?? "")) }}
       </span>
     </template>

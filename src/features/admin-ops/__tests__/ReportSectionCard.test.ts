@@ -60,7 +60,9 @@ describe("报告通用 section 渲染器", () => {
     })
     const values = wrapper.findAll('[data-testid="report-metric-value"]').map((node) => node.text())
     expect(values).toEqual(["4321", "—", "0"])
-    expect(wrapper.text()).toContain("提交次数")
+    expect(
+      wrapper.findAll('[data-testid="report-metric-label"]').map((node) => node.text()),
+    ).toEqual(["提交次数", "AC 率", "零值指标"])
     const changes = wrapper
       .findAll('[data-testid="report-metric-change"]')
       .map((node) => node.text())
@@ -100,8 +102,9 @@ describe("报告通用 section 渲染器", () => {
     })
     const rows = wrapper.findAll('[data-testid="report-bar"]')
     expect(rows).toHaveLength(3)
-    expect(rows[0]!.find("[title]").attributes("title")).toContain("一个很长很长的选项标签文本")
-    expect(rows[0]!.find("[title]").attributes("title")).toContain("补充说明")
+    expect(rows[0]!.find("[title]").attributes("title")).toBe(
+      "一个很长很长的选项标签文本 · 补充说明",
+    )
     const firstValue = rows[0]!.get('[data-testid="report-bar-value"]').text()
     expect(firstValue).toContain("12")
     expect(firstValue).toContain("40.0%")
@@ -218,6 +221,7 @@ describe("报告通用 section 渲染器", () => {
 
   it("EMPTY：按 status 优先隐藏载荷；comment 作为空态描述只渲染一次，不把空态渲染成 0", () => {
     const comment = "本期没有符合条件的记录。"
+    const hiddenLabel = "不应渲染"
     const wrapper = mountSection({
       ...base,
       status: "EMPTY",
@@ -225,7 +229,7 @@ describe("报告通用 section 渲染器", () => {
       metrics: [
         {
           key: "should_not_render",
-          label: "不应渲染",
+          label: hiddenLabel,
           value: 0,
           unit: "COUNT",
           previous: null,
@@ -241,7 +245,7 @@ describe("报告通用 section 渲染器", () => {
     expect(countOccurrences(wrapper.text(), comment)).toBe(1)
     expect(wrapper.text()).toContain(base.title)
     expect(wrapper.find('[data-testid="report-metrics"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain("不应渲染")
+    expect(wrapper.text()).not.toContain(hiddenLabel)
   })
 
   it("OK 但载荷为空（防御分支）：只显示标题与一条 comment，不出现空表/暂无数据", () => {
@@ -263,10 +267,12 @@ describe("报告通用 section 渲染器", () => {
   })
 
   it("旧字段哨兵：note 非空也不被渲染；不显示哨兵、null、[] 或额外说明行", () => {
+    const legacyNote = "旧口径哨兵"
+    const okComment = "唯一展示的点评。"
     const okSection: PeriodReportSection = {
       ...base,
-      note: "旧口径哨兵",
-      comment: "唯一展示的点评。",
+      note: legacyNote,
+      comment: okComment,
       metrics: [
         {
           key: "submits",
@@ -280,30 +286,31 @@ describe("报告通用 section 渲染器", () => {
       ],
     }
     const ok = mountSection(okSection)
-    expect(ok.text()).toContain("唯一展示的点评。")
-    expect(ok.text()).not.toContain("旧口径哨兵")
+    expect(ok.text()).toContain(okComment)
+    expect(ok.text()).not.toContain(legacyNote)
     expect(ok.text()).not.toContain("null")
     expect(ok.text()).not.toContain("[]")
     expect(countOccurrences(ok.text(), okSection.comment)).toBe(1)
     expect(ok.findAll('[data-testid="report-section-comment"]')).toHaveLength(1)
-    expect(ok.html()).not.toContain("旧口径哨兵")
+    expect(ok.html()).not.toContain(legacyNote)
 
+    const emptyComment = "空态仍然只显示这句。"
     const emptySection: PeriodReportSection = {
       ...base,
       status: "EMPTY",
-      note: "旧口径哨兵",
-      comment: "空态仍然只显示这句。",
+      note: legacyNote,
+      comment: emptyComment,
       metrics: [],
     }
     const empty = mountSection(emptySection)
-    expect(empty.text()).toContain("空态仍然只显示这句。")
-    expect(empty.text()).not.toContain("旧口径哨兵")
+    expect(empty.text()).toContain(emptyComment)
+    expect(empty.text()).not.toContain(legacyNote)
     expect(empty.text()).not.toContain("null")
     expect(empty.text()).not.toContain("[]")
     const emptyComments = empty.findAll('[data-testid="report-section-comment"]')
     expect(emptyComments).toHaveLength(1)
-    expect(emptyComments[0]!.text()).toBe("空态仍然只显示这句。")
-    expect(countOccurrences(empty.text(), "空态仍然只显示这句。")).toBe(1)
-    expect(empty.html()).not.toContain("旧口径哨兵")
+    expect(emptyComments[0]!.text()).toBe(emptyComment)
+    expect(countOccurrences(empty.text(), emptyComment)).toBe(1)
+    expect(empty.html()).not.toContain(legacyNote)
   })
 })

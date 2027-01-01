@@ -17,25 +17,31 @@
       <template v-else-if="statistics">
         <div class="grid grid-even4">
           <div class="metric">
-            <div class="stat-label">{{ periodMetricLabel("已解决题数") }}</div>
+            <div class="stat-label" data-testid="stat-label">
+              {{ periodMetricLabel("已解决题数") }}
+            </div>
             <div class="stat-value stat-value-lg num" data-testid="stat-solved">
               {{ nullableCountText(statistics.solved_problems) }}
             </div>
           </div>
           <div class="metric">
-            <div class="stat-label">{{ periodMetricLabel("AC 次数") }}</div>
+            <div class="stat-label" data-testid="stat-label">
+              {{ periodMetricLabel("AC 次数") }}
+            </div>
             <div class="stat-value stat-value-lg num" data-testid="stat-ac-submits">
               {{ nullableCountText(statistics.ac_submits) }}
             </div>
           </div>
           <div class="metric">
-            <div class="stat-label">{{ periodMetricLabel("提交次数") }}</div>
+            <div class="stat-label" data-testid="stat-label">
+              {{ periodMetricLabel("提交次数") }}
+            </div>
             <div class="stat-value stat-value-lg num" data-testid="stat-submits">
               {{ nullableCountText(statistics.submits) }}
             </div>
           </div>
           <div class="metric">
-            <div class="stat-label">活跃天数</div>
+            <div class="stat-label" data-testid="stat-label">活跃天数</div>
             <div class="stat-value stat-value-lg num">
               {{ nullableCountText(statistics.active_days) }}
             </div>
@@ -43,7 +49,7 @@
         </div>
 
         <p class="meta">
-          <span class="stat-label">最近提交</span>
+          <span class="stat-label" data-testid="stat-label">最近提交</span>
           <span class="muted num">{{ formatMonthDayTime(statistics.last_submit_at) }}</span>
         </p>
 

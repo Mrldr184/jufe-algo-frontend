@@ -57,65 +57,69 @@ describe("学生认领表单（W2-16）", () => {
   })
 
   it("失败 404（学号不在名单）：引导核对名单/联系班助，不回显后端 detail", async () => {
+    const rawDetail = "名单中未找到该学号的原始报错"
     server.use(
       http.post("/api/auth/claim-registrations", () =>
-        problemResponse(404, "NOT_FOUND", "名单中未找到该学号的原始报错"),
+        problemResponse(404, "NOT_FOUND", rawDetail),
       ),
     )
     const wrapper = mountForm()
     await fill(wrapper, VALID)
     await wrapper.find("form").trigger("submit")
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
-    const text = wrapper.text()
-    expect(text).toContain("班助")
-    expect(text).not.toContain("名单中未找到该学号的原始报错")
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.find("b").text()).toBe("学号不在名单")
+    expect(errorState.text()).toContain("班助")
+    expect(errorState.text()).not.toContain(rawDetail)
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     expect(replace).not.toHaveBeenCalled()
   })
 
   it("失败 422（姓名与名单不一致）：引导核对姓名写法，不用 404 的名单指引", async () => {
+    const rawDetail = "姓名与名单不一致的原始报错"
     server.use(
       http.post("/api/auth/claim-registrations", () =>
-        problemResponse(422, "UNPROCESSABLE", "姓名与名单不一致的原始报错"),
+        problemResponse(422, "UNPROCESSABLE", rawDetail),
       ),
     )
     const wrapper = mountForm()
     await fill(wrapper, VALID)
     await wrapper.find("form").trigger("submit")
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
-    const text = wrapper.text()
-    expect(text).toContain("核对姓名")
-    expect(text).not.toContain("班助")
-    expect(text).not.toContain("姓名与名单不一致的原始报错")
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.find("b").text()).toBe("姓名与名单不一致")
+    expect(errorState.text()).toContain("核对姓名")
+    expect(errorState.text()).not.toContain(rawDetail)
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     expect(replace).not.toHaveBeenCalled()
   })
 
   it("失败 400（参数不合规）：给出字段提示，不落到通用重试文案", async () => {
+    const rawDetail = "学号必须是 10 位数字的原始报错"
     server.use(
       http.post("/api/auth/claim-registrations", () =>
-        problemResponse(400, "INVALID_ARGUMENT", "学号必须是 10 位数字的原始报错"),
+        problemResponse(400, "INVALID_ARGUMENT", rawDetail),
       ),
     )
     const wrapper = mountForm()
     await fill(wrapper, VALID)
     await wrapper.find("form").trigger("submit")
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
-    const text = wrapper.text()
-    expect(text).toContain("输入不符合要求")
-    expect(text).not.toContain("稍后重试")
-    expect(text).not.toContain("学号必须是 10 位数字的原始报错")
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.find("b").text()).toBe("输入不符合要求")
+    expect(errorState.text()).not.toContain(rawDetail)
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     expect(replace).not.toHaveBeenCalled()
   })
 
   it("文案：学号口径只说 7/10 位都可以，密码给出「至少 10 位」规则", () => {
     const wrapper = mountForm()
-    const text = wrapper.text()
-    expect(text).toContain("7 位或 10 位")
-    expect(text).not.toContain("驱动自动归一")
-    expect(text).not.toContain("10..128")
-    expect(text).toContain("至少 10 位")
+    const studentLabel =
+      wrapper.get('input[name="student_no"]').element.closest("label")?.textContent?.trim() ?? ""
+    const passwordLabel =
+      wrapper.get('input[name="password"]').element.closest("label")?.textContent?.trim() ?? ""
+    expect(studentLabel).toBe("学号（7 位或 10 位都可以）")
+    expect(passwordLabel).toBe("密码至少 10 位")
   })
 
   it("校验：密码短于 10 位 / 两次不一致 / 学号非法 都就地拦截", async () => {

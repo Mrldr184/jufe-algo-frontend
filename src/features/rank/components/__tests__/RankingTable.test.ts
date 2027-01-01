@@ -44,10 +44,11 @@ describe("排行榜表格（W6-06）", () => {
       props: { rows: rankingsPage().items as unknown as Record<string, unknown>[] },
       stubs,
     })
+    const items = rankingsPage().items
     const rows = wrapper.findAll('[data-testid="data-row"]')
-    expect(rows[0]!.text()).toContain("张三")
-    expect(rows[0]!.text()).toContain("2202 班")
-    expect(rows[0]!.text()).toContain("队 A")
+    expect(rows[0]!.text()).toContain(items[0]!.name)
+    expect(rows[0]!.text()).toContain(items[0]!.class_name)
+    expect(rows[0]!.text()).toContain(items[0]!.team_name)
     expect(rows[0]!.text()).toContain("420")
 
     const li = rows[1]!.findAll('[data-testid="data-cell"]').map((cell) => cell.text())
@@ -84,8 +85,8 @@ describe("排行榜表格（W6-06）", () => {
 
   it("榜单列名按新口径：已解决题数（score 字段语义不变）", () => {
     const wrapper = mountWithPinia(RankingTable, { props: { rows: [] } })
-    const headers = wrapper.findAll('[data-testid="data-header"]').map((node) => node.text())
-    expect(headers).toContain("已解决题数")
+    const scoreHeader = wrapper.get('[data-testid="data-header"][data-column-key="score"]')
+    expect(scoreHeader.text().trim()).toBe("已解决题数")
     wrapper.unmount()
   })
 
@@ -119,13 +120,14 @@ describe("排行榜表格（W6-06）", () => {
       props: { rows: rankingsPage().items as unknown as Record<string, unknown>[] },
       stubs,
     })
+    const items = rankingsPage().items
     const links = wrapper.findAll('a[href^="/users/"]')
     expect(links.map((link) => link.attributes("href"))).toEqual([
       "/users/01930000-0000-7000-8000-000000000701",
       "/users/01930000-0000-7000-8000-000000000702",
     ])
-    expect(links[0]!.attributes("aria-label")).toContain("张三")
-    expect(links[0]!.text()).toContain("张三")
+    expect(links[0]!.attributes("aria-label")).toContain(items[0]!.name)
+    expect(links[0]!.text()).toContain(items[0]!.name)
     wrapper.unmount()
 
     const missing = mountWithPinia(RankingTable, {
@@ -137,7 +139,7 @@ describe("排行榜表格（W6-06）", () => {
       stubs,
     })
     expect(missing.findAll('a[href^="/users/"]')).toHaveLength(0)
-    expect(missing.text()).toContain("张三")
+    expect(missing.text()).toContain(items[0]!.name)
     missing.unmount()
   })
 })
@@ -149,24 +151,25 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
 
   it("myRank 非空：置顶条给出名次、姓名、[我]、score 与本周值，并链接本人主页", () => {
     signInSelf()
+    const myRank = myRankOf()
     const wrapper = mountWithPinia(RankingTable, {
       props: {
         rows: [makeRow({ rank: 1, user_id: "other", name: "李四" })],
-        myRank: myRankOf(),
+        myRank,
       },
       stubs,
     })
     const bar = wrapper.get('[data-testid="my-rank-bar"]')
     expect(bar.attributes("aria-label")).toBeTruthy()
     expect(bar.text()).toContain("65")
-    expect(bar.text()).toContain("张三")
+    expect(bar.text()).toContain(myRank.name)
     expect(bar.find('[data-testid="me-badge"]').exists()).toBe(true)
-    expect(bar.text()).toContain("已解决题数")
+    expect(bar.findAll("dt").map((node) => node.text())).toEqual(["已解决题数", "本周"])
     expect(bar.text()).toContain("420")
     expect(bar.text()).toContain("12")
     const link = bar.get('a[href="/users/' + SELF_ID + '"]')
-    expect(link.attributes("aria-label")).toContain("张三")
-    expect(link.text()).toContain("张三")
+    expect(link.attributes("aria-label")).toContain(myRank.name)
+    expect(link.text()).toContain(myRank.name)
     wrapper.unmount()
   })
 

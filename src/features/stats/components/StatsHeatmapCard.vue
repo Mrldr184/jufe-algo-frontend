@@ -2,7 +2,7 @@
   <section class="card" data-testid="stats-heatmap">
     <div class="card-h">
       <div class="card-t">近 365 天热力图</div>
-      <div class="card-s">
+      <div class="card-s" data-testid="heatmap-mode-summary">
         {{ activeMode === "AC" ? "按每日 AC 题数" : "按每日提交次数" }}
         <template v-if="acUnavailable"> · 每日 AC 明细不可用（力扣采样）</template>
       </div>

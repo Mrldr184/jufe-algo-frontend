@@ -15,9 +15,16 @@ describe("统计战报卡（W6-06）", () => {
     expect(wrapper.find("[data-testid='stat-ac-submits']").text()).toBe("520")
     expect(wrapper.find("[data-testid='stat-submits']").text()).toBe("900")
     // CAREER 三数已含力扣，不再单列「生涯 AC」
-    expect(wrapper.text()).not.toContain("生涯 AC")
-    expect(wrapper.find("[data-testid='availability-note']").text()).toContain("力扣")
-    expect(wrapper.find("[data-testid='availability-note']").text()).toContain("没有提交流水")
+    expect(wrapper.findAll('[data-testid="stat-label"]').map((node) => node.text())).toEqual([
+      "已解决题数",
+      "AC 次数",
+      "提交次数",
+      "活跃天数",
+      "最近提交",
+    ])
+    expect(wrapper.find("[data-testid='availability-note']").text()).toBe(
+      "力扣没有提交流水：今日/本周的统计与每日明细不含这些平台。",
+    )
     wrapper.unmount()
   })
 
@@ -33,7 +40,7 @@ describe("统计战报卡（W6-06）", () => {
         } as never,
       },
     })
-    expect(wrapper.text()).toContain("本周已解决题数")
+    expect(wrapper.findAll('[data-testid="stat-label"]')[0]!.text()).toBe("本周已解决题数")
     expect(wrapper.find("[data-testid='stat-solved']").text()).toBe("—")
     expect(wrapper.find("[data-testid='stat-ac-submits']").text()).toBe("—")
     expect(wrapper.find("[data-testid='stat-submits']").text()).toBe("—")
@@ -49,10 +56,11 @@ describe("统计战报卡（W6-06）", () => {
     expect(empty.find('[data-testid="empty-state"]').exists()).toBe(true)
     empty.unmount()
 
+    const failureDetail = "统计服务暂时不可用"
     const failed = mount(StatsSummaryCard, {
-      props: { statistics: null, errorText: "统计服务暂时不可用" },
+      props: { statistics: null, errorText: failureDetail },
     })
-    expect(failed.text()).toContain("统计服务暂时不可用")
+    expect(failed.get('[data-testid="error-state"]').text()).toContain(failureDetail)
     await failed.get('[data-testid="error-retry"]').trigger("click")
     expect(failed.emitted("retry")).toHaveLength(1)
     failed.unmount()
@@ -71,8 +79,6 @@ describe("平台维度卡（W6-06）", () => {
     const cells = lc!.findAll('[data-testid="data-cell"]').map((cell) => cell.text())
     // 力扣三数来自平台快照：正常显示数字（不再「仅汇总」）
     expect(cells).toEqual(["力扣", "已绑定", "120", "160", "140"])
-    expect(cells).not.toContain("仅汇总")
-    expect(cells).not.toContain("0")
     wrapper.unmount()
   })
 
@@ -84,9 +90,7 @@ describe("平台维度卡（W6-06）", () => {
       .findAll('[data-testid="data-row"]')[0]!
       .findAll('[data-testid="data-cell"]')
       .map((cell) => cell.text())
-    expect(cells).toContain("—")
-    expect(cells).not.toContain("仅汇总")
-    expect(cells).not.toContain("0")
+    expect(cells).toEqual(["洛谷", "未绑定", "—", "—", "—"])
     wrapper.unmount()
   })
 
@@ -110,7 +114,9 @@ describe("热力图卡（W6-06）", () => {
     const wrapper = mount(StatsHeatmapCard, {
       props: { heatmap: HEATMAP as never, mode: "SUBMIT" },
     })
-    expect(wrapper.find("[data-testid='heatmap-aggregate-note']").text()).toContain("仅汇总")
+    expect(wrapper.find("[data-testid='heatmap-aggregate-note']").text().startsWith("仅汇总")).toBe(
+      true,
+    )
     await wrapper.find("[data-testid='heatmap-mode-ac']").trigger("click")
     expect(wrapper.emitted("mode")?.[0]).toEqual(["AC"])
     await wrapper.find("[data-testid='heatmap-mode-submit']").trigger("click")
@@ -130,7 +136,9 @@ describe("热力图卡（W6-06）", () => {
         mode: "SUBMIT",
       },
     })
-    expect(wrapper.text()).toContain("按每日 AC 题数")
+    expect(
+      wrapper.get('[data-testid="heatmap-mode-summary"]').text().startsWith("按每日 AC 题数"),
+    ).toBe(true)
     expect(wrapper.get('[data-testid="heatmap-mode-ac"]').attributes("aria-pressed")).toBe("true")
     expect(wrapper.get('[data-testid="heatmap-mode-submit"]').attributes("aria-pressed")).toBe(
       "false",

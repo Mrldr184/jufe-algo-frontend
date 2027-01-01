@@ -74,7 +74,9 @@ describe("首页年度热力图", () => {
     expect(queries[0].get("from")).toBe(CURRENT_YEAR + "-01-01")
     expect(queries[0].get("to")).toBe(CURRENT_YEAR + "-12-31")
     expect(queries[0].get("mode")).toBe("SUBMIT")
-    expect(wrapper.text()).toContain("年度热力图")
+    expect(wrapper.get('[data-testid="home-heatmap-scroll"]').attributes("aria-label")).toBe(
+      "年度热力图",
+    )
     expect(
       wrapper.get("[data-testid='heatmap-year-" + CURRENT_YEAR + "']").attributes("aria-pressed"),
     ).toBe("true")
@@ -83,24 +85,25 @@ describe("首页年度热力图", () => {
       "true",
     )
     // 星期与月份标记
-    expect(wrapper.text()).toContain("周一")
-    expect(wrapper.text()).toContain("周三")
-    expect(wrapper.text()).toContain("周五")
-    expect(wrapper.text()).toContain("1月")
-    expect(wrapper.text()).toContain("12月")
+    expect(
+      wrapper.findAll('[data-testid="home-heatmap-weekday"]').map((node) => node.text()),
+    ).toEqual(["周一", "周三", "周五"])
+    const months = wrapper.findAll('[data-testid="home-heatmap-month"]')
+    expect(months).toHaveLength(12)
+    expect(months[0]!.text()).toBe("1月")
+    expect(months[11]!.text()).toBe("12月")
     // hover / focus 提供清晰读数与提示
     const cell = wrapper.get("[data-date='" + CURRENT_YEAR + "-01-05']")
+    const readout = () => wrapper.get("[data-testid='heatmap-readout']").text()
     await cell.trigger("mouseenter")
-    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toContain(CURRENT_YEAR + "-01-05")
-    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toContain("3 次提交")
+    expect(readout()).toBe(CURRENT_YEAR + "-01-05 · 3 次提交")
     await cell.trigger("focus")
     await wrapper
       .get("[data-date='" + CURRENT_YEAR + "-01-05']")
       .trigger("keydown", { key: "ArrowRight" })
     await nextTick()
     await nextTick()
-    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toContain(CURRENT_YEAR + "-01-12")
-    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toContain("5 次提交")
+    expect(readout()).toBe(CURRENT_YEAR + "-01-12 · 5 次提交")
     wrapper.unmount()
   })
 
@@ -134,10 +137,14 @@ describe("首页年度热力图", () => {
       expect(wrapper.find("[data-testid='heatmap-aggregate-note']").exists()).toBe(true),
     )
     expect(wrapper.get("[data-testid='home-heatmap']").attributes("aria-busy")).toBeUndefined()
-    expect(wrapper.text()).toContain("仅汇总")
+    expect(wrapper.get("[data-testid='heatmap-aggregate-note']").text().startsWith("仅汇总")).toBe(
+      true,
+    )
     // AC 明细为 null：不能显示 -1 或把它当 0 的读数
     await wrapper.get("[data-date='" + CURRENT_YEAR + "-01-05']").trigger("mouseenter")
-    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toContain("明细不可用")
+    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toBe(
+      CURRENT_YEAR + "-01-05 · AC每日明细不可用",
+    )
     expect(wrapper.text()).not.toContain("-1")
     wrapper.unmount()
   })
@@ -182,15 +189,17 @@ describe("首页年度热力图", () => {
   it("加载失败显示错误态，重试后恢复", async () => {
     seed()
     let calls = 0
+    const failureDetail = "热力图服务暂时不可用"
     server.use(
       http.get("/api/users/:id/statistics/heatmap", () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "热力图服务暂时不可用")
+        if (calls === 1) return problemResponse(500, "INTERNAL", failureDetail)
         return json(heatmapOf(CURRENT_YEAR, "SUBMIT"))
       }),
     )
     const wrapper = mountCard()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("热力图服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find("[data-testid='error-state']").exists()).toBe(true))
+    expect(wrapper.get("[data-testid='error-state']").text()).toContain(failureDetail)
     await wrapper.get("[data-testid='error-retry']").trigger("click")
     await vi.waitFor(() =>
       expect(wrapper.find("[data-date='" + CURRENT_YEAR + "-01-05']").exists()).toBe(true),

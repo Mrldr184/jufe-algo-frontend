@@ -38,10 +38,11 @@ describe("首页平台最近比赛卡", () => {
 
   it("有赛程：请求带 limit=3 与 from，渲染 3 条平台外链", async () => {
     const requests: URL[] = []
+    const first = entry(1, "第一场")
     server.use(
       http.get("/api/contest-calendar", ({ request }) => {
         requests.push(new URL(request.url))
-        return json(page([entry(1, "第一场"), entry(2, "第二场"), entry(3, "第三场")]))
+        return json(page([first, entry(2, "第二场"), entry(3, "第三场")]))
       }),
     )
     const wrapper = mountCard()
@@ -60,20 +61,19 @@ describe("首页平台最近比赛卡", () => {
     expect(rows[0]!.attributes("rel")).toContain("noopener")
     expect(rows[0]!.attributes("rel")).toContain("noreferrer")
 
-    expect(wrapper.text()).toContain("第一场")
+    expect(rows[0]!.text()).toContain(first.title)
     expect(wrapper.text()).toContain("CodeForces")
-    expect(wrapper.text()).toContain("未开始")
+    const phase = rows[0]!.get('[data-testid="home-contest-phase"]')
+    expect(phase.attributes("data-phase")).toBe(first.phase)
+    expect(phase.text()).toBe("未开始")
     // 点击外链不走进站内详情
     expect(push).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
   it("没有平台链接的赛程条目不渲染成外链", async () => {
-    server.use(
-      http.get("/api/contest-calendar", () =>
-        json(page([entry(1, "无链接赛程", { url: undefined })])),
-      ),
-    )
+    const noLink = entry(1, "无链接赛程", { url: undefined })
+    server.use(http.get("/api/contest-calendar", () => json(page([noLink]))))
     const wrapper = mountCard()
     await vi.waitFor(() =>
       expect(wrapper.findAll("[data-testid='home-contest-row']").length).toBe(1),
@@ -81,7 +81,7 @@ describe("首页平台最近比赛卡", () => {
     const rows = wrapper.findAll("[data-testid='home-contest-row']")
     expect(rows[0]!.element.tagName).not.toBe("A")
     expect(rows[0]!.attributes("href")).toBeUndefined()
-    expect(wrapper.text()).toContain("无链接赛程")
+    expect(rows[0]!.text()).toContain(noLink.title)
     wrapper.unmount()
   })
 
@@ -98,18 +98,21 @@ describe("首页平台最近比赛卡", () => {
 
   it("失败：错误条可重试", async () => {
     let calls = 0
+    const failureDetail = "赛程服务暂时不可用"
+    const recovered = entry(1, "恢复后的赛程")
     server.use(
       http.get("/api/contest-calendar", () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "赛程服务暂时不可用")
-        return json(page([entry(1, "恢复后的赛程")]))
+        if (calls === 1) return problemResponse(500, "INTERNAL", failureDetail)
+        return json(page([recovered]))
       }),
     )
     const wrapper = mountCard()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("赛程服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(failureDetail)
     const retry = wrapper.find('[data-testid="error-retry"]')
     await retry.trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("恢复后的赛程"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(recovered.title))
     expect(calls).toBe(2)
     wrapper.unmount()
   })
@@ -120,16 +123,18 @@ describe("首页平台最近比赛卡", () => {
     const refreshGate = new Promise<void>((resolve) => {
       releaseRefresh = resolve
     })
+    const oldEntry = entry(1, "旧赛程")
+    const newEntry = entry(1, "刷新后的赛程")
     server.use(
       http.get("/api/contest-calendar", async () => {
         calls += 1
         const refreshing = calls > 1
         if (refreshing) await refreshGate
-        return json(page([entry(1, refreshing ? "刷新后的赛程" : "旧赛程")]))
+        return json(page([refreshing ? newEntry : oldEntry]))
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(RecentContestsCard)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("旧赛程"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(oldEntry.title))
     expect(calls).toBe(1)
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
 
@@ -140,13 +145,13 @@ describe("首页平台最近比赛卡", () => {
 
     await vi.waitFor(() => expect(calls).toBe(2))
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain("旧赛程")
-    expect(wrapper.text()).not.toContain("刷新后的赛程")
+    expect(wrapper.text()).toContain(oldEntry.title)
+    expect(wrapper.text()).not.toContain(newEntry.title)
 
     releaseRefresh()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("刷新后的赛程"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(newEntry.title))
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
-    expect(wrapper.find("[data-testid='home-contest-row']").text()).toContain("刷新后的赛程")
+    expect(wrapper.find("[data-testid='home-contest-row']").text()).toContain(newEntry.title)
     wrapper.unmount()
   })
 
@@ -156,11 +161,12 @@ describe("首页平台最近比赛卡", () => {
     const refreshGate = new Promise<void>((resolve) => {
       releaseRefresh = resolve
     })
+    const revisitEntry = entry(1, "回访后的赛程")
     server.use(
       http.get("/api/contest-calendar", async () => {
         calls += 1
         if (calls > 1) await refreshGate
-        return json(page(calls > 1 ? [entry(1, "回访后的赛程")] : []))
+        return json(page(calls > 1 ? [revisitEntry] : []))
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(RecentContestsCard)
@@ -189,7 +195,7 @@ describe("首页平台最近比赛卡", () => {
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true)
 
     releaseRefresh()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("回访后的赛程"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(revisitEntry.title))
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
     expect(card.find(".card-b").attributes("aria-busy")).toBeUndefined()
