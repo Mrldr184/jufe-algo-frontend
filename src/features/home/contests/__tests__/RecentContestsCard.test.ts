@@ -5,9 +5,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { homeContestEntry as entry, json, pageOf, problemResponse } from "@/test/msw/handlers"
 import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import RecentContestsCard from "../RecentContestsCard.vue"
 
@@ -18,27 +18,7 @@ vi.mock("vue-router", async (importOriginal) => {
   return { ...actual, useRouter: () => ({ push }) }
 })
 
-const entry = (index: number, title: string, overrides: Record<string, unknown> = {}) => ({
-  id: "01930000-0000-7000-8000-000000002" + String(100 + index),
-  platform: "CODEFORCES",
-  external_contest_id: String(1900 + index),
-  title,
-  url: "https://codeforces.com/contest/" + String(1900 + index),
-  start_at: "2026-12-1" + String(index) + "T12:00:00Z",
-  end_at: "2026-12-11T14:15:00Z",
-  duration_seconds: 7200,
-  phase: "UPCOMING",
-  ...overrides,
-})
-
-const page = (items: Record<string, unknown>[]) => ({
-  items,
-  self: "/api/contest-calendar?limit=3",
-  first: "/api/contest-calendar?limit=3",
-  prev: null,
-  next: null,
-  last: "",
-})
+const page = (items: Record<string, unknown>[]) => pageOf(items, "/api/contest-calendar?limit=3")
 
 const mountCard = () => mount(RecentContestsCard)
 
@@ -48,7 +28,7 @@ describe("首页平台最近比赛卡", () => {
   })
 
   it("加载中显示加载态", async () => {
-    server.use(http.get("/api/contest-calendar", () => HttpResponse.json(page([]))))
+    server.use(http.get("/api/contest-calendar", () => json(page([]))))
     const wrapper = mountCard()
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(true)
     // 等请求落地再卸载，避免未完成的请求串到下一个用例的 handler
@@ -61,7 +41,7 @@ describe("首页平台最近比赛卡", () => {
     server.use(
       http.get("/api/contest-calendar", ({ request }) => {
         requests.push(new URL(request.url))
-        return HttpResponse.json(page([entry(1, "第一场"), entry(2, "第二场"), entry(3, "第三场")]))
+        return json(page([entry(1, "第一场"), entry(2, "第二场"), entry(3, "第三场")]))
       }),
     )
     const wrapper = mountCard()
@@ -91,7 +71,7 @@ describe("首页平台最近比赛卡", () => {
   it("没有平台链接的赛程条目不渲染成外链", async () => {
     server.use(
       http.get("/api/contest-calendar", () =>
-        HttpResponse.json(page([entry(1, "无链接赛程", { url: undefined })])),
+        json(page([entry(1, "无链接赛程", { url: undefined })])),
       ),
     )
     const wrapper = mountCard()
@@ -106,7 +86,7 @@ describe("首页平台最近比赛卡", () => {
   })
 
   it("空态：暂无平台赛程 + 查看赛历跳 /contest-calendar", async () => {
-    server.use(http.get("/api/contest-calendar", () => HttpResponse.json(page([]))))
+    server.use(http.get("/api/contest-calendar", () => json(page([]))))
     const wrapper = mountCard()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true))
     const calendar = wrapper.find("[data-testid='home-contests-calendar']")
@@ -122,7 +102,7 @@ describe("首页平台最近比赛卡", () => {
       http.get("/api/contest-calendar", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "赛程服务暂时不可用")
-        return HttpResponse.json(page([entry(1, "恢复后的赛程")]))
+        return json(page([entry(1, "恢复后的赛程")]))
       }),
     )
     const wrapper = mountCard()
@@ -145,7 +125,7 @@ describe("首页平台最近比赛卡", () => {
         calls += 1
         const refreshing = calls > 1
         if (refreshing) await refreshGate
-        return HttpResponse.json(page([entry(1, refreshing ? "刷新后的赛程" : "旧赛程")]))
+        return json(page([entry(1, refreshing ? "刷新后的赛程" : "旧赛程")]))
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(RecentContestsCard)
@@ -180,7 +160,7 @@ describe("首页平台最近比赛卡", () => {
       http.get("/api/contest-calendar", async () => {
         calls += 1
         if (calls > 1) await refreshGate
-        return HttpResponse.json(page(calls > 1 ? [entry(1, "回访后的赛程")] : []))
+        return json(page(calls > 1 ? [entry(1, "回访后的赛程")] : []))
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(RecentContestsCard)

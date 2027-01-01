@@ -3,11 +3,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, onMounted, onUnmounted } from "vue"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { onTeamBadgeUpdated, useTeamBadge } from "@/features/team"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json, noContent } from "@/test/msw/handlers"
 import {
   APPLICATION_MINE_APPROVED,
   APPLICATION_MINE_PENDING,
@@ -66,7 +66,7 @@ const mountPageWithBadge = () =>
   )
 
 const listHandler = (items: Parameters<typeof teamsPage>[0]) =>
-  http.get("/api/teams", () => HttpResponse.json(teamsPage(items)))
+  http.get("/api/teams", () => json(teamsPage(items)))
 
 describe("团队列表页（W4-11）", () => {
   beforeEach(() => {
@@ -79,7 +79,7 @@ describe("团队列表页（W4-11）", () => {
   it("学生：我的团队置顶并标记、已在队里时其他队不给申请按钮、隐藏建队", async () => {
     server.use(
       listHandler([TEAM_B, teamWithRole(TEAM_A, "MEMBER")]),
-      http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
+      http.get("/api/team-applications", () => json(teamApplicationsPage([]))),
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamsPage)
@@ -97,7 +97,7 @@ describe("团队列表页（W4-11）", () => {
   it("未入队：非成员团队都出现「申请加入」", async () => {
     server.use(
       listHandler([TEAM_A, TEAM_B]),
-      http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
+      http.get("/api/team-applications", () => json(teamApplicationsPage([]))),
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamsPage)
@@ -109,7 +109,7 @@ describe("团队列表页（W4-11）", () => {
   it("教师：隐藏建队与申请入口，显示只读说明", async () => {
     server.use(
       listHandler([TEAM_A, TEAM_B]),
-      http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
+      http.get("/api/team-applications", () => json(teamApplicationsPage([]))),
     )
     signIn("TEACHER")
     const wrapper = mountPage(TeamsPage)
@@ -124,9 +124,9 @@ describe("团队列表页（W4-11）", () => {
     server.use(
       http.get("/api/teams", () => {
         calls += 1
-        return HttpResponse.json(teamsPage([]))
+        return json(teamsPage([]))
       }),
-      http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
+      http.get("/api/team-applications", () => json(teamApplicationsPage([]))),
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamsPage)
@@ -146,9 +146,9 @@ describe("团队列表页（W4-11）", () => {
     server.use(
       http.get("/api/teams", ({ request }) => {
         seenKeyword = new URL(request.url).searchParams.get("keyword") ?? ""
-        return HttpResponse.json(teamsPage([TEAM_A]))
+        return json(teamsPage([TEAM_A]))
       }),
-      http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
+      http.get("/api/team-applications", () => json(teamApplicationsPage([]))),
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamsPage)
@@ -162,7 +162,7 @@ describe("团队列表页（W4-11）", () => {
   it("申请 409 FAILED_PRECONDITION：提示一人一队/满员（detail 为空时兜底映射）", async () => {
     server.use(
       listHandler([TEAM_A]),
-      http.get("/api/team-applications", () => HttpResponse.json(teamApplicationsPage([]))),
+      http.get("/api/team-applications", () => json(teamApplicationsPage([]))),
       http.post("/api/team-applications", () => problemResponse(409, "FAILED_PRECONDITION", "")),
     )
     signIn("STUDENT")
@@ -183,7 +183,7 @@ describe("团队列表页（W4-11）", () => {
     server.use(
       listHandler([TEAM_A, teamWithRole(TEAM_B, "MEMBER")]),
       http.get("/api/team-applications", () =>
-        HttpResponse.json(
+        json(
           teamApplicationsPage([
             { ...APPLICATION_MINE_APPROVED, viewed_by_applicant: viewed.length > 0 },
           ]),
@@ -192,10 +192,10 @@ describe("团队列表页（W4-11）", () => {
       http.post("/api/team-applications/:id/viewed", ({ params }) => {
         viewed.push(String(params.id))
         updates = 0
-        return HttpResponse.json({ ...APPLICATION_MINE_APPROVED, viewed_by_applicant: true })
+        return json({ ...APPLICATION_MINE_APPROVED, viewed_by_applicant: true })
       }),
       http.get("/api/team-badge-counts", () =>
-        HttpResponse.json({ pending_applications: 0, application_updates: updates }),
+        json({ pending_applications: 0, application_updates: updates }),
       ),
     )
     signIn("STUDENT")
@@ -228,11 +228,11 @@ describe("团队列表页（W4-11）", () => {
     server.use(
       listHandler([TEAM_A]),
       http.get("/api/team-applications", () =>
-        HttpResponse.json(teamApplicationsPage([APPLICATION_MINE_PENDING])),
+        json(teamApplicationsPage([APPLICATION_MINE_PENDING])),
       ),
       http.delete("/api/team-applications/:id", () => {
         deletes += 1
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     signIn("STUDENT")

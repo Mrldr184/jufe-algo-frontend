@@ -2,7 +2,7 @@
  * 任务列表（筛选参数、空态、错误态、403、数据同步水位）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import TasksPage from "@/pages/tasks/TasksPage.vue"
@@ -12,6 +12,7 @@ import {
   TASK_SESSION_USER_ID,
   problemResponse,
   tasksPage,
+  json,
 } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -71,7 +72,7 @@ describe("任务列表（W4-10）", () => {
     server.use(
       http.get("/api/tasks", ({ request }) => {
         lastUrl = request.url
-        return HttpResponse.json(tasksPage([TASK_ACTIVE]))
+        return json(tasksPage([TASK_ACTIVE]))
       }),
     )
     const wrapper = mountPage(TasksPage)
@@ -88,7 +89,7 @@ describe("任务列表（W4-10）", () => {
     server.use(
       http.get("/api/tasks", ({ request }) => {
         lastUrl = request.url
-        return HttpResponse.json(tasksPage([]))
+        return json(tasksPage([]))
       }),
     )
     const wrapper = mountPage(TasksPage)
@@ -100,7 +101,7 @@ describe("任务列表（W4-10）", () => {
 
   it("空态：没有进行中任务", async () => {
     seed()
-    server.use(http.get("/api/tasks", () => HttpResponse.json(tasksPage([]))))
+    server.use(http.get("/api/tasks", () => json(tasksPage([]))))
     const wrapper = mountPage(TasksPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true))
     wrapper.unmount()

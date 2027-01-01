@@ -2,10 +2,16 @@
  * 文化列表页：正常渲染 / 栏目切换 / 空态 / 错误态 / 加载更多。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
-import { problemResponse } from "@/test/msw/handlers"
+import {
+  cultureArticle,
+  json,
+  pageOf as pageWith,
+  problemResponse,
+  STUDENT_USER as STUDENT,
+} from "@/test/msw/handlers"
 import CultureListPage from "@/pages/culture/CultureListPage.vue"
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
@@ -15,53 +21,18 @@ vi.mock("vue-router", async (importOriginal) => {
   return mockRouterModule(importOriginal, { push: routerPush })
 })
 
-const STUDENT = {
-  id: "01930000-0000-7000-8000-000000000001",
-  username: "s20230001",
-  name: "张三",
-  role: "STUDENT",
-  student_id: "2202506853",
-  avatar_url: "",
-}
+const ARTICLE = cultureArticle({ pinned: true })
 
-const ARTICLE = {
-  id: "01930000-0000-7000-8000-000000000911",
-  category: "NOTE",
-  status: "PUBLISHED",
-  title: "线段树入门：从递归到迭代",
-  summary: "把区间操作拆成可合并的标记，配合两道例题。",
-  cover_asset_id: null,
-  author_id: STUDENT.id,
-  author_name: "张三",
-  pinned: true,
-  published_at: "2026-12-08T10:00:00Z",
-  reject_reason: null,
-  view_count: 128,
-  like_count: 42,
-  favorite_count: 3,
-  tags: ["线段树", "题解"],
-  created_at: "2026-12-08T09:00:00Z",
-  updated_at: "2026-12-08T10:00:00Z",
-}
-
-const ARTICLE_2 = {
-  ...ARTICLE,
+const ARTICLE_2 = cultureArticle({
   id: "01930000-0000-7000-8000-000000000912",
   title: "社团秋季招新回顾",
   category: "NEWS",
-  pinned: false,
   like_count: 7,
   tags: ["招新"],
-}
-
-const pageOf = (items: unknown[], next: string | null = null) => ({
-  items,
-  self: "/api/culture/articles?limit=20",
-  first: "/api/culture/articles?limit=20",
-  prev: null,
-  next,
-  last: "",
 })
+
+const pageOf = (items: unknown[], next: string | null = null) =>
+  pageWith(items, "/api/culture/articles?limit=20", { next })
 
 describe("文化列表页（W5-09）", () => {
   beforeEach(() => {
@@ -75,7 +46,7 @@ describe("文化列表页（W5-09）", () => {
       http.get("/api/culture/articles", ({ request }) => {
         const url = new URL(request.url)
         categories.push(url.searchParams.get("category"))
-        return HttpResponse.json(pageOf([ARTICLE, ARTICLE_2]))
+        return json(pageOf([ARTICLE, ARTICLE_2]))
       }),
     )
     const wrapper = mountPage(CultureListPage)
@@ -99,7 +70,7 @@ describe("文化列表页（W5-09）", () => {
       http.get("/api/culture/articles", ({ request }) => {
         const url = new URL(request.url)
         categories.push(url.searchParams.get("category"))
-        return HttpResponse.json(pageOf(url.searchParams.get("category") ? [ARTICLE_2] : [ARTICLE]))
+        return json(pageOf(url.searchParams.get("category") ? [ARTICLE_2] : [ARTICLE]))
       }),
     )
     const wrapper = mountPage(CultureListPage)
@@ -112,7 +83,7 @@ describe("文化列表页（W5-09）", () => {
   })
 
   it("空态：栏目下没有文章时给出原因与投稿动作", async () => {
-    server.use(http.get("/api/culture/articles", () => HttpResponse.json(pageOf([]))))
+    server.use(http.get("/api/culture/articles", () => json(pageOf([]))))
     const wrapper = mountPage(CultureListPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="culture-empty"]').exists()).toBe(true),
@@ -129,7 +100,7 @@ describe("文化列表页（W5-09）", () => {
         count += 1
         return count === 1
           ? problemResponse(500, "INTERNAL", "文章服务暂时不可用。")
-          : HttpResponse.json(pageOf([ARTICLE]))
+          : json(pageOf([ARTICLE]))
       }),
     )
     const wrapper = mountPage(CultureListPage)
@@ -149,7 +120,7 @@ describe("文化列表页（W5-09）", () => {
         const url = new URL(request.url)
         cursorSeen.push(url.searchParams.get("cursor"))
         const cursor = url.searchParams.get("cursor")
-        return HttpResponse.json(
+        return json(
           cursor
             ? pageOf([ARTICLE_2])
             : pageOf([ARTICLE], "/api/culture/articles?limit=20&cursor=page2"),
@@ -169,7 +140,7 @@ describe("文化列表页（W5-09）", () => {
   })
 
   it("staff 可见审核台入口；学生不可见", async () => {
-    server.use(http.get("/api/culture/articles", () => HttpResponse.json(pageOf([ARTICLE]))))
+    server.use(http.get("/api/culture/articles", () => json(pageOf([ARTICLE]))))
     const wrapper = mountPage(CultureListPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="culture-review-link"]').exists()).toBe(false)

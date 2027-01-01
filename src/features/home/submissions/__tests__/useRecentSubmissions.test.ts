@@ -3,33 +3,21 @@
  * 空态回访时 loading 只表示刷新在途，不能再被当成首载去显示 LoadingState。
  */
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import {
+  json,
+  problemResponse,
+  recentSubmission as submission,
+  submissionsPage,
+} from "@/test/msw/handlers"
 import { useRecentSubmissions } from "../useRecentSubmissions"
 
-const USER_ID = "01930000-0000-7000-8000-000000000101"
-
-const submission = (index: number, verdict: string) => ({
-  id: "01930000-0000-7000-8000-000000001" + String(100 + index),
-  user_id: USER_ID,
-  platform: "CODEFORCES",
-  problem_key: "190" + String(index) + "A",
-  problem_name: "测试题 " + String(index),
-  verdict,
-  language: "GNU C++17",
-  submitted_at: "2026-12-08T0" + String(index) + ":00:00Z",
-})
-
-const page = (items: Record<string, unknown>[], excluded: string[] = []) => ({
-  items,
-  availability: { history_available: excluded.length === 0, excluded_platforms: excluded },
-  self: "/api/submissions?limit=5",
-  first: "/api/submissions?limit=5",
-  prev: null,
-  next: null,
-  last: "",
-})
+const page = (items: Parameters<typeof submissionsPage>[0], excluded: string[] = []) =>
+  submissionsPage(items, {
+    path: "/api/submissions?limit=5",
+    availability: { history_available: excluded.length === 0, excluded_platforms: excluded },
+  })
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void
@@ -46,9 +34,9 @@ describe("useRecentSubmissions", () => {
     server.use(
       http.get("/api/submissions", async () => {
         calls += 1
-        if (calls === 1) return HttpResponse.json(page([]))
+        if (calls === 1) return json(page([]))
         await gate.promise
-        return HttpResponse.json(page([submission(9, "AC")]))
+        return json(page([submission(9, "AC")]))
       }),
     )
     const state = useRecentSubmissions()
@@ -86,7 +74,7 @@ describe("useRecentSubmissions", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "提交服务暂时不可用")
         await gate.promise
-        return HttpResponse.json(page([submission(9, "AC")]))
+        return json(page([submission(9, "AC")]))
       }),
     )
     const state = useRecentSubmissions()
@@ -116,9 +104,9 @@ describe("useRecentSubmissions", () => {
     server.use(
       http.get("/api/submissions", async () => {
         calls += 1
-        if (calls === 1) return HttpResponse.json(page([submission(1, "AC")]))
+        if (calls === 1) return json(page([submission(1, "AC")]))
         await gate.promise
-        return HttpResponse.json(page([submission(9, "AC")]))
+        return json(page([submission(9, "AC")]))
       }),
     )
     const state = useRecentSubmissions()

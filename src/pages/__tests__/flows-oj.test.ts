@@ -4,11 +4,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
 import { useAuthStore } from "@/shared/stores/auth"
-import { ojOverview, SESSION_PAYLOAD } from "@/test/msw/handlers"
+import { ojOverview, SESSION_PAYLOAD, json, noContent } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()
@@ -73,7 +73,7 @@ describe("OJ 绑定/解绑流程（页面级 MSW）", () => {
     let body: Record<string, unknown> | null = null
     server.use(
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(
+        json(
           bound
             ? ojOverview({
                 CODEFORCES: boundItem({
@@ -86,7 +86,7 @@ describe("OJ 绑定/解绑流程（页面级 MSW）", () => {
       http.post("/api/oj-accounts", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
         bound = true
-        return HttpResponse.json({}, { status: 201 })
+        return json({}, { status: 201 })
       }),
     )
     const wrapper = mountPage()
@@ -116,12 +116,12 @@ describe("OJ 绑定/解绑流程（页面级 MSW）", () => {
     const deleted: string[] = []
     server.use(
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(bound ? ojOverview({ CODEFORCES: boundItem() }) : ojOverview()),
+        json(bound ? ojOverview({ CODEFORCES: boundItem() }) : ojOverview()),
       ),
       http.delete("/api/oj/bindings/:platform", ({ params }) => {
         deleted.push(String(params.platform))
         bound = false
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = mountPage()

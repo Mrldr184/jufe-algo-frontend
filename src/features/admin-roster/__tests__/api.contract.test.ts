@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from "vitest"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { delay } from "msw"
-import { ROSTER_IMPORT, problemResponse, rosterImportsPage } from "@/test/msw/handlers"
+import { ROSTER_IMPORT, problemResponse, rosterImportsPage, json } from "@/test/msw/handlers"
 import {
   createRosterStudent,
   downloadRosterTemplate,
@@ -41,7 +41,7 @@ describe("名单导入上传（POST /api/roster-imports）", () => {
     server.use(
       http.post("/api/roster-imports", async ({ request }) => {
         form = await request.formData()
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const result = await uploadRoster("ADMIN", "TEMPLATE", makeFile("2202-roster.xlsx"))
@@ -79,9 +79,7 @@ describe("名单导入上传（POST /api/roster-imports）", () => {
       updated_rows: 0,
       unchanged_rows: 2,
     }
-    server.use(
-      http.post("/api/roster-imports", () => HttpResponse.json(unchangedOnly, { status: 201 })),
-    )
+    server.use(http.post("/api/roster-imports", () => json(unchangedOnly, { status: 201 })))
     const result = await uploadRoster("ADMIN", "TEMPLATE", makeFile())
 
     expect(result.problem).toBeNull()
@@ -114,7 +112,7 @@ describe("名单导入上传（POST /api/roster-imports）", () => {
     server.use(
       http.post("/api/roster-imports", async () => {
         await delay(2000)
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const controller = new AbortController()
@@ -165,7 +163,7 @@ describe("新增名单学生（POST /api/roster-students）", () => {
     server.use(
       http.post("/api/roster-students", async ({ request }) => {
         captured = { csrf: request.headers.get("x-csrf-token"), body: await request.json() }
-        return HttpResponse.json(CREATED, { status: 201 })
+        return json(CREATED, { status: 201 })
       }),
     )
     const body = {
@@ -225,7 +223,7 @@ describe("导入日志列表（GET /api/roster-imports）", () => {
     server.use(
       http.get("/api/roster-imports", ({ request }) => {
         captured = request.url
-        return HttpResponse.json(page)
+        return json(page)
       }),
     )
     const result = await listRosterImports({

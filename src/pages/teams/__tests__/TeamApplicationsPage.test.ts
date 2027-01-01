@@ -2,7 +2,8 @@
  * 入队申请页：我的申请自动清红点 / 撤回 / 组长审批 / 拒绝必填理由 / 教师无审批 Tab。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json, noContent } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import {
@@ -49,16 +50,14 @@ describe("入队申请页（W4-11）", () => {
     const viewed: string[] = []
     let deletes = 0
     server.use(
-      http.get("/api/team-applications", () =>
-        HttpResponse.json(teamApplicationsPage(MINE_APPLICATIONS)),
-      ),
+      http.get("/api/team-applications", () => json(teamApplicationsPage(MINE_APPLICATIONS))),
       http.post("/api/team-applications/:id/viewed", ({ params }) => {
         viewed.push(String(params.id))
-        return HttpResponse.json({ ...APPLICATION_MINE_APPROVED, viewed_by_applicant: true })
+        return json({ ...APPLICATION_MINE_APPROVED, viewed_by_applicant: true })
       }),
       http.delete("/api/team-applications/:id", () => {
         deletes += 1
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     signIn("STUDENT")
@@ -85,13 +84,13 @@ describe("入队申请页（W4-11）", () => {
     server.use(
       http.get("/api/team-applications", ({ request }) => {
         const scope = new URL(request.url).searchParams.get("scope") ?? "MINE"
-        return HttpResponse.json(
+        return json(
           teamApplicationsPage(scope === "REVIEW" ? REVIEW_APPLICATIONS : MINE_APPLICATIONS),
         )
       }),
       http.patch("/api/team-applications/:id", async ({ request }) => {
         bodies.push((await request.json()) as { decision?: string; reason?: string })
-        return HttpResponse.json({ ...APPLICATION_PENDING, status: "APPROVED" })
+        return json({ ...APPLICATION_PENDING, status: "APPROVED" })
       }),
     )
     mocks.route.query = { scope: "REVIEW" }
@@ -114,13 +113,13 @@ describe("入队申请页（W4-11）", () => {
     server.use(
       http.get("/api/team-applications", ({ request }) => {
         const scope = new URL(request.url).searchParams.get("scope") ?? "MINE"
-        return HttpResponse.json(
+        return json(
           teamApplicationsPage(scope === "REVIEW" ? REVIEW_APPLICATIONS : MINE_APPLICATIONS),
         )
       }),
       http.patch("/api/team-applications/:id", async ({ request }) => {
         bodies.push((await request.json()) as { decision?: string; reason?: string })
-        return HttpResponse.json({ ...APPLICATION_PENDING, status: "REJECTED" })
+        return json({ ...APPLICATION_PENDING, status: "REJECTED" })
       }),
     )
     mocks.route.query = { scope: "REVIEW" }
@@ -151,7 +150,7 @@ describe("入队申请页（W4-11）", () => {
       http.get("/api/team-applications", ({ request }) => {
         const scope = new URL(request.url).searchParams.get("scope") ?? "MINE"
         scopes.push(scope)
-        return HttpResponse.json(teamApplicationsPage([]))
+        return json(teamApplicationsPage([]))
       }),
     )
     mocks.route.query = { scope: "REVIEW" }

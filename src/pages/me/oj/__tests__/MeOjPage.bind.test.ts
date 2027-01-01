@@ -4,10 +4,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
-import { ojOverview, problemResponse } from "@/test/msw/handlers"
+import { ojOverview, problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { configureClient } from "@/shared/api/client"
 
@@ -92,13 +92,13 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     let csrf = ""
     server.use(
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(created ? boundOverview("new_handle") : ojOverview()),
+        json(created ? boundOverview("new_handle") : ojOverview()),
       ),
       http.post("/api/oj-accounts", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
         csrf = request.headers.get("x-csrf-token") ?? ""
         created = true
-        return HttpResponse.json({}, { status: 201 })
+        return json({}, { status: 201 })
       }),
     )
     const wrapper = mountPage()
@@ -124,7 +124,7 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     seed()
     server.use(
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json({
+        json({
           items: [],
           bound_count: 0,
           total_count: 0,
@@ -142,7 +142,7 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     seed()
     let posts = 0
     server.use(
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(ojOverview())),
+      http.get("/api/oj/sync-overview", () => json(ojOverview())),
       http.post("/api/oj-accounts", () => {
         posts += 1
         return problemResponse(409, "ALREADY_EXISTS", "该用户名已被其他账号绑定。")
@@ -174,12 +174,12 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     const patched: string[] = []
     let username = "tourist"
     server.use(
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(boundOverview(username))),
+      http.get("/api/oj/sync-overview", () => json(boundOverview(username))),
       http.patch("/api/oj-accounts/:id", async ({ request, params }) => {
         const body = (await request.json()) as { username?: string }
         patched.push(String(params.id) + "|" + String(body.username))
         username = String(body.username)
-        return HttpResponse.json({})
+        return json({})
       }),
     )
     const wrapper = mountPage()
@@ -215,10 +215,10 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     seed()
     let patches = 0
     server.use(
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(boundOverview("tourist"))),
+      http.get("/api/oj/sync-overview", () => json(boundOverview("tourist"))),
       http.patch("/api/oj-accounts/:id", () => {
         patches += 1
-        return HttpResponse.json({})
+        return json({})
       }),
     )
     const wrapper = mountPage()
@@ -237,7 +237,7 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         calls += 1
-        return HttpResponse.json(
+        return json(
           ojOverview({
             CODEFORCES: {
               bound: true,

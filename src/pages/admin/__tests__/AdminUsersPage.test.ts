@@ -2,11 +2,18 @@
  * 用户管理页（成功 / 失败 403 → 无权限五态 / 重置密码一次性展示 / 权限隐藏）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import AdminUsersPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
-import { ADMIN_USER_ROW, SESSION_PAYLOAD, problemResponse, usersPage } from "@/test/msw/handlers"
+import {
+  ADMIN_USER_ROW,
+  SESSION_PAYLOAD,
+  problemResponse,
+  usersPage,
+  json,
+  noContent,
+} from "@/test/msw/handlers"
 
 const replace = vi.hoisted(() => vi.fn())
 vi.mock("vue-router", async (importOriginal) => {
@@ -45,7 +52,7 @@ describe("后台用户管理页（W2-18）", () => {
 
   it("成功：渲染用户行，且不展示学号/邮箱列（《权限与可见性》）", async () => {
     seed()
-    server.use(http.get("/api/users", () => HttpResponse.json(usersPage(false))))
+    server.use(http.get("/api/users", () => json(usersPage(false))))
     const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
     expect(wrapper.text()).toContain("张三")
@@ -72,12 +79,12 @@ describe("后台用户管理页（W2-18）", () => {
   it("重置密码：临时密码只在弹窗展示，关闭后清除", async () => {
     seed()
     server.use(
-      http.get("/api/users", () => HttpResponse.json(usersPage(false))),
+      http.get("/api/users", () => json(usersPage(false))),
       http.post(
         "/api/users/:id/password-resets",
         () =>
           // 测试替身，不是真实密码
-          HttpResponse.json({ temporary_password: "changeme" }), // gitleaks:allow
+          json({ temporary_password: "changeme" }), // gitleaks:allow
       ),
     )
     const wrapper = renderPage()
@@ -108,7 +115,7 @@ describe("后台用户管理页（W2-18）", () => {
     server.use(
       http.get("/api/users", ({ request }) => {
         seen.push(new URL(request.url).search)
-        return HttpResponse.json(usersPage(false))
+        return json(usersPage(false))
       }),
     )
     const wrapper = renderPage()
@@ -138,7 +145,7 @@ describe("后台用户管理页（W2-18）", () => {
 
   it("删除入口只对 ADMIN 显示：教师看到同一列表但没有删除按钮", async () => {
     seed("TEACHER")
-    server.use(http.get("/api/users", () => HttpResponse.json(usersPage(false))))
+    server.use(http.get("/api/users", () => json(usersPage(false))))
     const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("s20230001"))
     expect(wrapper.find("[data-testid='delete-user']").exists()).toBe(false)
@@ -153,11 +160,11 @@ describe("后台用户管理页（W2-18）", () => {
     server.use(
       http.get("/api/users", () => {
         listCalls += 1
-        return HttpResponse.json(usersPage(false))
+        return json(usersPage(false))
       }),
       http.delete("/api/users/:id", ({ request }) => {
         deleted.push(new URL(request.url).pathname)
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = renderPage()
@@ -187,7 +194,7 @@ describe("后台用户管理页（W2-18）", () => {
     seed()
     const dispatched = vi.spyOn(window, "dispatchEvent")
     server.use(
-      http.get("/api/users", () => HttpResponse.json(usersPage(false))),
+      http.get("/api/users", () => json(usersPage(false))),
       http.delete("/api/users/:id", () =>
         problemResponse(403, "FORBIDDEN", "不能删除自己或其他管理员账号。"),
       ),
@@ -219,7 +226,7 @@ describe("后台用户管理页（W2-18）", () => {
     server.use(
       http.get("/api/users", () => {
         listCalls += 1
-        return HttpResponse.json(usersPage(false))
+        return json(usersPage(false))
       }),
       http.delete("/api/users/:id", () =>
         problemResponse(404, "NOT_FOUND", "用户不存在或已被删除。"),

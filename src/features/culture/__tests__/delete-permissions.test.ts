@@ -9,9 +9,9 @@
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json, noContent } from "@/test/msw/handlers"
 import { installAuthClientHooks, useAuthStore, type UserRole } from "@/shared/stores/auth"
 import { useCultureArticle } from "../useCultureArticle"
 import type { CultureArticleDetail, CultureArticleStatus } from "../api"
@@ -66,9 +66,7 @@ const prepare = (id: string, role: UserRole) => {
 
 /** 用给定状态/作者装载详情，返回 composable。 */
 const loadArticle = async (status: CultureArticleStatus, authorID = AUTHOR_ID) => {
-  server.use(
-    http.get("/api/culture/articles/:id", () => HttpResponse.json(article(status, authorID))),
-  )
+  server.use(http.get("/api/culture/articles/:id", () => json(article(status, authorID))))
   const detail = useCultureArticle(ARTICLE_ID)
   await detail.load()
   expect(detail.article.value?.status).toBe(status)
@@ -143,7 +141,7 @@ describe("删除请求与结果状态", () => {
         path = url.pathname
         confirmTitle = url.searchParams.get("confirm_title")
         csrf = request.headers.get("X-CSRF-Token")
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
 

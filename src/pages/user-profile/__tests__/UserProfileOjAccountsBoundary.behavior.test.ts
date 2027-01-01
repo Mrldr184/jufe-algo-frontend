@@ -5,10 +5,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import UserProfilePage from "@/pages/user-profile/UserProfilePage.vue"
-import { USER_DETAIL } from "@/test/msw/handlers"
+import { USER_DETAIL, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({
@@ -42,7 +42,7 @@ const signIn = (role: "STUDENT" | "TEACHER" | "ADMIN", id: string): void => {
 }
 
 const serveDetail = (detail: unknown): void => {
-  server.use(http.get("/api/users/:id", () => HttpResponse.json(detail)))
+  server.use(http.get("/api/users/:id", () => json(detail)))
 }
 
 const waitForProfile = async (wrapper: ReturnType<typeof mountPage>): Promise<void> => {

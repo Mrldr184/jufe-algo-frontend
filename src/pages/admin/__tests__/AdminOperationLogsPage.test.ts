@@ -3,10 +3,10 @@
  */
 import { describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import AdminOperationLogsPage from "@/pages/admin/operation-logs/AdminOperationLogsPage.vue"
-import { problemResponse } from "@/test/msw/handlers"
+import { json, pageOf, problemResponse } from "@/test/msw/handlers"
 
 const ADMIN_LOG = {
   id: "01930000-0000-7000-8000-000000000a01",
@@ -34,14 +34,8 @@ const SYSTEM_LOG = {
   created_at: "2026-12-08T09:30:00Z",
 }
 
-const logsPage = (items: unknown[] = [ADMIN_LOG, SYSTEM_LOG], next: string | null = null) => ({
-  items,
-  self: "/api/operation-logs?limit=20",
-  first: "/api/operation-logs?limit=20",
-  prev: null,
-  next,
-  last: "",
-})
+const logsPage = (items: unknown[] = [ADMIN_LOG, SYSTEM_LOG], next: string | null = null) =>
+  pageOf(items, "/api/operation-logs?limit=20", { next })
 
 const mountPage = () =>
   mount(AdminOperationLogsPage, {
@@ -61,7 +55,7 @@ const flush = async (): Promise<void> => {
 
 describe("后台操作日志页（W5 ADM/OPS）", () => {
   it("成功：渲染时间/操作者/动作/目标/请求 ID，行点击打开详情抽屉", async () => {
-    server.use(http.get("/api/operation-logs", () => HttpResponse.json(logsPage())))
+    server.use(http.get("/api/operation-logs", () => json(logsPage())))
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("班级 · 新建班级"))
 
@@ -101,7 +95,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
   })
 
   it("空 detail：详情抽屉里显示「—」而不是空块", async () => {
-    server.use(http.get("/api/operation-logs", () => HttpResponse.json(logsPage())))
+    server.use(http.get("/api/operation-logs", () => json(logsPage())))
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("导出 · 清理导出文件"))
 
@@ -121,7 +115,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     server.use(
       http.get("/api/operation-logs", ({ request }) => {
         seen.push(new URL(request.url))
-        return HttpResponse.json(logsPage())
+        return json(logsPage())
       }),
     )
     const wrapper = mountPage()
@@ -168,11 +162,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
       target_id: "01930000-0000-7000-8000-000000000003",
       target_name: null,
     }
-    server.use(
-      http.get("/api/operation-logs", () =>
-        HttpResponse.json(logsPage([USER_LOG, UNKNOWN_USER_LOG])),
-      ),
-    )
+    server.use(http.get("/api/operation-logs", () => json(logsPage([USER_LOG, UNKNOWN_USER_LOG]))))
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
     const rows = wrapper.findAll('[data-testid="operation-log-row"]')
@@ -199,7 +189,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     server.use(
       http.get("/api/operation-logs", () => {
         gets += 1
-        return HttpResponse.json(logsPage())
+        return json(logsPage())
       }),
     )
     const wrapper = mountPage()
@@ -223,7 +213,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
       http.get("/api/operation-logs", ({ request }) => {
         const url = new URL(request.url)
         seen.push(url)
-        return HttpResponse.json(
+        return json(
           logsPage(
             [ADMIN_LOG],
             url.searchParams.get("cursor") ? null : "/api/operation-logs?limit=20&cursor=page2",
@@ -244,7 +234,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
   })
 
   it("空态：没有匹配的操作日志", async () => {
-    server.use(http.get("/api/operation-logs", () => HttpResponse.json(logsPage([], null))))
+    server.use(http.get("/api/operation-logs", () => json(logsPage([], null))))
     const wrapper = mountPage()
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="operation-logs-empty"]').exists()).toBe(true),
@@ -282,9 +272,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
       target_id: "biz-key-42",
       detail: { future_key: "保留原样" },
     }
-    server.use(
-      http.get("/api/operation-logs", () => HttpResponse.json(logsPage([PLUGIN_LOG, UNKNOWN_LOG]))),
-    )
+    server.use(http.get("/api/operation-logs", () => json(logsPage([PLUGIN_LOG, UNKNOWN_LOG]))))
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("插件授权 · 发起授权"))
 
@@ -323,7 +311,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
   })
 
   it("筛选：目标类型下拉含插件授权/OJ绑定/名单等新类型；动作输入提示可填代码", async () => {
-    server.use(http.get("/api/operation-logs", () => HttpResponse.json(logsPage())))
+    server.use(http.get("/api/operation-logs", () => json(logsPage())))
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("班级 · 新建班级"))
     const select = wrapper.get('[data-testid="filter-target-type"]')

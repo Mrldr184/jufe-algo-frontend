@@ -5,25 +5,16 @@
  * 独立用例：只锁请求体与数据语义（status/code/detail），不连真实后端、不锁 UI。
  */
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { ADMIN_CLASS, json, problemResponse, rosterStudent } from "@/test/msw/handlers"
 import { createRosterStudent } from "../api"
 
-const ADMIN_CLASS_ID = "01930000-0000-7000-8000-000000000301"
+const ADMIN_CLASS_ID = ADMIN_CLASS.id
 
-const ROW = {
-  student_id: "2205910001",
-  name: "甲一",
-  college: "信息管理学院",
-  major: "计算机科学与技术",
-  admin_class: { id: ADMIN_CLASS_ID, name: "2202 班" },
-  elective_class: null,
-  claimed: false,
-  account: null,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-}
+const ROW = rosterStudent({
+  admin_class: { id: ADMIN_CLASS.id, name: ADMIN_CLASS.name },
+})
 
 const input = {
   student_id: ROW.student_id,
@@ -40,7 +31,7 @@ describe("新增名单学生（POST /api/roster-students）", () => {
     server.use(
       http.post("/api/roster-students", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(ROW, { status: 201 })
+        return json(ROW, { status: 201 })
       }),
     )
 

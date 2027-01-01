@@ -4,10 +4,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
-import { delay, http, HttpResponse } from "msw"
+import { delay, http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, createTestRouter, mountPage, signIn } from "@/test/helpers"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 import {
   APPLICATION_PENDING,
   TEAM_A,
@@ -74,28 +74,28 @@ const serveTeams = (options: ServeOptions = {}): { seen: string[]; reviewRequest
         }
         if (options.aForbidden) return problemResponse(403, "FORBIDDEN", "没有访问权限。")
         if (options.aDelay) await delay(options.aDelay)
-        return HttpResponse.json(options.aRole ? teamWithRole(TEAM_A, options.aRole) : TEAM_A)
+        return json(options.aRole ? teamWithRole(TEAM_A, options.aRole) : TEAM_A)
       }
       if (id === TEAM_B.id) {
         if (options.bDelay) await delay(options.bDelay)
-        return HttpResponse.json(TEAM_B)
+        return json(TEAM_B)
       }
       return problemResponse(404, "NOT_FOUND", "团队不存在。")
     }),
-    http.get("/api/teams/:id/members", () => HttpResponse.json(teamMemberList())),
+    http.get("/api/teams/:id/members", () => json(teamMemberList())),
     http.get("/api/teams/:id/statistics", ({ params }) => {
       const id = String(params.id)
       const team = teamById(id)
-      return HttpResponse.json({ ...TEAM_STATISTICS, team_id: team.id, team_name: team.name })
+      return json({ ...TEAM_STATISTICS, team_id: team.id, team_name: team.name })
     }),
     http.get("/api/team-applications", async ({ request }) => {
       const scope = new URL(request.url).searchParams.get("scope") ?? "MINE"
-      if (scope !== "REVIEW") return HttpResponse.json(teamApplicationsPage([]))
+      if (scope !== "REVIEW") return json(teamApplicationsPage([]))
       const index = reviewRequests.length
       reviewRequests.push(new URL(request.url).search)
       const waitMs = options.reviewDelays?.[index] ?? 0
       if (waitMs > 0) await delay(waitMs)
-      return HttpResponse.json(teamApplicationsPage([APPLICATION_A, APPLICATION_B]))
+      return json(teamApplicationsPage([APPLICATION_A, APPLICATION_B]))
     }),
   )
   return { seen, reviewRequests }

@@ -3,10 +3,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountWithPinia, signIn } from "@/test/helpers"
-import { ojOverview, pluginAuthorization, problemResponse } from "@/test/msw/handlers"
+import { ojOverview, pluginAuthorization, problemResponse, json } from "@/test/msw/handlers"
 import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import OnboardingBar from "../OnboardingBar.vue"
 import { ONBOARDING_DISMISSED_KEY } from "../useOnboarding"
@@ -62,7 +62,7 @@ describe("首页新手引导", () => {
 
   it("无绑定 OJ 时显示三步引导，「去绑定」跳 /me/oj", async () => {
     seed()
-    server.use(http.get("/api/oj/sync-overview", () => HttpResponse.json(ojOverview())))
+    server.use(http.get("/api/oj/sync-overview", () => json(ojOverview())))
     const wrapper = mountWithPinia(OnboardingBar)
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='home-onboarding']").exists()).toBe(true),
@@ -78,7 +78,7 @@ describe("首页新手引导", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         calls += 1
-        return HttpResponse.json(boundOverview())
+        return json(boundOverview())
       }),
     )
     const wrapper = mountWithPinia(OnboardingBar)
@@ -94,7 +94,7 @@ describe("首页新手引导", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         calls += 1
-        return HttpResponse.json(
+        return json(
           ojOverview({
             LUOGU: {
               bound: true,
@@ -135,7 +135,7 @@ describe("首页新手引导", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         calls += 1
-        return HttpResponse.json(ojOverview())
+        return json(ojOverview())
       }),
     )
     const wrapper = mountWithPinia(OnboardingBar)
@@ -161,7 +161,7 @@ describe("首页新手引导", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         calls += 1
-        return HttpResponse.json(ojOverview())
+        return json(ojOverview())
       }),
     )
     const dismissed = mountWithPinia(OnboardingBar)
@@ -186,7 +186,7 @@ describe("首页新手引导", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         calls += 1
-        return HttpResponse.json(bound ? boundOverview() : ojOverview())
+        return json(bound ? boundOverview() : ojOverview())
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(OnboardingBar)

@@ -2,10 +2,16 @@
  * 文化详情页：404 空态 / 乐观点赞与失败回滚 / staff 字段级权限入口。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { delay, http, HttpResponse } from "msw"
+import { delay, http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
-import { problemResponse } from "@/test/msw/handlers"
+import {
+  cultureArticleDetail,
+  json,
+  noContent,
+  problemResponse,
+  STUDENT_USER as STUDENT,
+} from "@/test/msw/handlers"
 import CultureDetailPage from "@/pages/culture/CultureDetailPage.vue"
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
@@ -20,37 +26,17 @@ vi.mock("vue-router", async (importOriginal) => {
   })
 })
 
-const STUDENT = {
-  id: "01930000-0000-7000-8000-000000000001",
-  username: "s20230001",
-  name: "张三",
-  role: "STUDENT",
-  student_id: "2202506853",
-  avatar_url: "",
-}
-
-const ARTICLE = {
+const ARTICLE = cultureArticleDetail({
   id: ARTICLE_ID,
-  category: "NOTE",
-  status: "PUBLISHED",
   title: "图论建模心得",
   summary: "从建模到实现。",
   cover_asset_id: "01930000-0000-7000-8000-000000000931",
-  author_id: STUDENT.id,
-  author_name: "张三",
-  pinned: false,
-  published_at: "2026-12-08T10:00:00Z",
-  reject_reason: null,
   view_count: 58,
   like_count: 2,
   favorite_count: 1,
   tags: ["图论", "建模"],
-  created_at: "2026-12-08T09:00:00Z",
-  updated_at: "2026-12-08T10:00:00Z",
   content_md: "# 建模\n\n先把问题抽象成图，再选择算法。",
-  liked: false,
-  favorited: false,
-}
+})
 
 const bodyEl = <T extends Element>(testid: string): T | null =>
   document.body.querySelector<T>('[data-testid="' + testid + '"]')
@@ -78,7 +64,7 @@ describe("文化详情页（W5-09）", () => {
   })
 
   it("不渲染阅读数：服务端还没有写入路径，字段恒 0 不给用户看", async () => {
-    server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
+    server.use(http.get("/api/culture/articles/:id", () => json(ARTICLE)))
     const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.text()).not.toContain("阅读")
@@ -87,7 +73,7 @@ describe("文化详情页（W5-09）", () => {
   })
 
   it("正常：封面/标签/作者/时间/Markdown 正文渲染", async () => {
-    server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
+    server.use(http.get("/api/culture/articles/:id", () => json(ARTICLE)))
     const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="detail-cover"]').attributes("src")).toBe(
@@ -110,7 +96,7 @@ describe("文化详情页（W5-09）", () => {
 
   it("点赞：乐观更新先 +1，失败回滚到原值并提示", async () => {
     server.use(
-      http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)),
+      http.get("/api/culture/articles/:id", () => json(ARTICLE)),
       http.put("/api/culture/articles/:id/likes", async () => {
         await delay(80)
         return problemResponse(500, "INTERNAL", "点赞失败，请稍后重试。")
@@ -136,10 +122,10 @@ describe("文化详情页（W5-09）", () => {
   it("收藏：成功以服务端计数为准", async () => {
     let calls = 0
     server.use(
-      http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)),
+      http.get("/api/culture/articles/:id", () => json(ARTICLE)),
       http.put("/api/culture/articles/:id/favorites", () => {
         calls += 1
-        return HttpResponse.json({ favorited: true, favorite_count: 2 })
+        return json({ favorited: true, favorite_count: 2 })
       }),
     )
     const wrapper = mountPage(CultureDetailPage)
@@ -159,7 +145,7 @@ describe("文化详情页（W5-09）", () => {
       user: { ...STUDENT, id: "01930000-0000-7000-8000-000000000002" },
       csrfToken: "csrf-token",
     })
-    server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
+    server.use(http.get("/api/culture/articles/:id", () => json(ARTICLE)))
     const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="detail-pin"]').exists()).toBe(true)
@@ -172,7 +158,7 @@ describe("文化详情页（W5-09）", () => {
   it("驳回且本人：显示驳回理由与「修改后重新提交」", async () => {
     server.use(
       http.get("/api/culture/articles/:id", () =>
-        HttpResponse.json({
+        json({
           ...ARTICLE,
           status: "REJECTED",
           published_at: null,
@@ -191,7 +177,7 @@ describe("文化详情页（W5-09）", () => {
       user: { ...STUDENT, id: "01930000-0000-7000-8000-000000000003" },
       csrfToken: "csrf-token",
     })
-    server.use(http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)))
+    server.use(http.get("/api/culture/articles/:id", () => json(ARTICLE)))
     const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(wrapper.find('[data-testid="detail-delete"]').exists()).toBe(false)
@@ -202,11 +188,11 @@ describe("文化详情页（W5-09）", () => {
     let deletes = 0
     let confirmedTitle: string | null = null
     server.use(
-      http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)),
+      http.get("/api/culture/articles/:id", () => json(ARTICLE)),
       http.delete("/api/culture/articles/:id", ({ request }) => {
         deletes += 1
         confirmedTitle = new URL(request.url).searchParams.get("confirm_title")
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = mountPage(CultureDetailPage)
@@ -236,7 +222,7 @@ describe("文化详情页（W5-09）", () => {
 
   it("删除失败（422 标题不符）：留在原页并给出 problem 文案，不假装成功", async () => {
     server.use(
-      http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)),
+      http.get("/api/culture/articles/:id", () => json(ARTICLE)),
       http.delete("/api/culture/articles/:id", () =>
         problemResponse(422, "UNPROCESSABLE", "confirm_title 与文章标题不一致。"),
       ),
@@ -261,7 +247,7 @@ describe("文化详情页（W5-09）", () => {
 
   it("删除：重复删 404 视作已删除（不报失败，仍回列表）", async () => {
     server.use(
-      http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)),
+      http.get("/api/culture/articles/:id", () => json(ARTICLE)),
       http.delete("/api/culture/articles/:id", () =>
         problemResponse(404, "NOT_FOUND", "文章不存在。"),
       ),
@@ -284,7 +270,7 @@ describe("文化详情页（W5-09）", () => {
   it("历史 ARCHIVED：展示为「已删除」且没有编辑入口", async () => {
     server.use(
       http.get("/api/culture/articles/:id", () =>
-        HttpResponse.json({ ...ARTICLE, status: "ARCHIVED", published_at: null }),
+        json({ ...ARTICLE, status: "ARCHIVED", published_at: null }),
       ),
     )
     const wrapper = mountPage(CultureDetailPage)

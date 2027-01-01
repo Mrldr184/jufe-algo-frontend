@@ -5,10 +5,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive } from "vue"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import AdminUsersRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
-import { SESSION_PAYLOAD, rosterImportsPage, usersPage } from "@/test/msw/handlers"
+import {
+  SESSION_PAYLOAD,
+  classOptionsPage,
+  classRow,
+  json,
+  rosterImportsPage,
+  rosterStudentsPage,
+  usersPage,
+} from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
 interface MockRoute {
@@ -54,25 +62,7 @@ const seedAdmin = (): void => {
   })
 }
 
-const links = (path: string) => ({
-  self: path,
-  first: path,
-  prev: null,
-  next: null,
-  last: "",
-})
-
-const ADMIN_CLASS = {
-  id: "c-admin-2202",
-  type: "ADMIN",
-  name: "2202 班",
-  college: "",
-  major: "",
-  status: "ACTIVE",
-  member_count: 0,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-}
+const ADMIN_CLASS = classRow({ id: "c-admin-2202" })
 
 let hits: { users: number; imports: number; classes: number; students: number }
 let importSearches: URLSearchParams[]
@@ -83,20 +73,20 @@ const serveApis = (): void => {
     http.get("/api/users", ({ request }) => {
       hits.users += 1
       userSearches.push(new URL(request.url).searchParams)
-      return HttpResponse.json(usersPage(false))
+      return json(usersPage(false))
     }),
     http.get("/api/roster-imports", ({ request }) => {
       hits.imports += 1
       importSearches.push(new URL(request.url).searchParams)
-      return HttpResponse.json(rosterImportsPage([]))
+      return json(rosterImportsPage([]))
     }),
     http.get("/api/classes", () => {
       hits.classes += 1
-      return HttpResponse.json({ items: [ADMIN_CLASS], ...links("/api/classes?limit=100") })
+      return json(classOptionsPage([ADMIN_CLASS]))
     }),
     http.get("/api/roster-students", () => {
       hits.students += 1
-      return HttpResponse.json({ items: [], ...links("/api/roster-students?limit=20") })
+      return json(rosterStudentsPage([]))
     }),
   )
 }

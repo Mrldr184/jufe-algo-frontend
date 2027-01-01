@@ -3,10 +3,10 @@
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import ClassMembersDialog from "../ClassMembersDialog.vue"
-import { ADMIN_CLASS, classMembersPage, problemResponse } from "@/test/msw/handlers"
+import { ADMIN_CLASS, classMembersPage, problemResponse, json } from "@/test/msw/handlers"
 
 const mountClosed = () =>
   mount(ClassMembersDialog, {
@@ -20,7 +20,7 @@ describe("班级成员弹窗（W6-06）", () => {
   })
 
   it("打开后加载成员：只显示用户名/姓名/角色/状态，不出现学号与邮箱列", async () => {
-    server.use(http.get("/api/classes/:id/members", () => HttpResponse.json(classMembersPage())))
+    server.use(http.get("/api/classes/:id/members", () => json(classMembersPage())))
     const wrapper = mountClosed()
     await wrapper.setProps({ open: true })
     await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("s20230002"))
@@ -44,7 +44,7 @@ describe("班级成员弹窗（W6-06）", () => {
         const cursor = new URL(request.url).searchParams.get("cursor")
         cursors.push(cursor)
         const page = classMembersPage()
-        return HttpResponse.json(
+        return json(
           cursor === "m2"
             ? { ...page, next: null, prev: null }
             : { ...page, next: "/api/classes/x/members?cursor=m2&limit=50" },

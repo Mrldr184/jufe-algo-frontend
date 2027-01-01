@@ -4,11 +4,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import RankPage from "@/pages/rank/RankPage.vue"
 import ContestsPage from "@/pages/contests/ContestsPage.vue"
-import { contestCalendarPage, rankingsPage } from "@/test/msw/handlers"
+import { contestCalendarPage, rankingsPage, json } from "@/test/msw/handlers"
 import { TEAM_A, teamWithRole, teamsPage } from "@/test/msw/teamHandlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
@@ -71,7 +71,7 @@ describe("排行榜流程（页面级 MSW）", () => {
     server.use(
       http.get("/api/rankings", () => {
         calls += 1
-        return HttpResponse.json({ ...rankingsPage(false), items: [] })
+        return json({ ...rankingsPage(false), items: [] })
       }),
     )
     const wrapper = mountPage(RankPage)
@@ -94,9 +94,9 @@ describe("排行榜流程（页面级 MSW）", () => {
     server.use(
       http.get("/api/rankings", ({ request }) => {
         queries.push(new URL(request.url).search)
-        return HttpResponse.json(rankingsPage(false))
+        return json(rankingsPage(false))
       }),
-      http.get("/api/teams", () => HttpResponse.json(teamsPage([teamWithRole(TEAM_A, "LEADER")]))),
+      http.get("/api/teams", () => json(teamsPage([teamWithRole(TEAM_A, "LEADER")]))),
     )
     const wrapper = mountPage(RankPage)
     await vi.waitFor(() => expect(queries.length).toBeGreaterThan(0))
@@ -128,7 +128,7 @@ describe("比赛页赛历 tab（页面级 MSW）", () => {
     server.use(
       http.get("/api/contest-calendar", ({ request }) => {
         queries.push(new URL(request.url).search)
-        return HttpResponse.json(contestCalendarPage())
+        return json(contestCalendarPage())
       }),
     )
     const wrapper = mountPage(ContestsPage)

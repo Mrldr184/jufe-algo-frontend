@@ -4,11 +4,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import AdminSyncJobsPage from "@/pages/admin/sync-jobs/AdminSyncJobsPage.vue"
 import ProfilePage from "@/pages/me/ProfilePage.vue"
-import { SYNC_JOB, SYNC_JOB_SUCCEEDED, USER_DETAIL, syncJobsPage } from "@/test/msw/handlers"
+import {
+  SYNC_JOB,
+  SYNC_JOB_SUCCEEDED,
+  USER_DETAIL,
+  syncJobsPage,
+  json,
+  userDetail,
+} from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -49,14 +56,14 @@ describe("同步作业重试（页面级 MSW，W6-06）", () => {
     let body: Record<string, unknown> | null = null
     let detailPolls = 0
     server.use(
-      http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage())),
+      http.get("/api/sync-jobs", () => json(syncJobsPage())),
       http.post("/api/sync-jobs", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(SYNC_JOB, { status: 202, headers: { "Retry-After": "1" } })
+        return json(SYNC_JOB, { status: 202, headers: { "Retry-After": "1" } })
       }),
       http.get("/api/sync-jobs/:id", () => {
         detailPolls += 1
-        return HttpResponse.json(SYNC_JOB_SUCCEEDED)
+        return json(SYNC_JOB_SUCCEEDED)
       }),
     )
     const wrapper = mountPage(AdminSyncJobsPage)
@@ -99,10 +106,10 @@ describe("资料保存（页面级 MSW，W6-06）", () => {
     }
     window.addEventListener("show-toast", onToast)
     server.use(
-      http.get("/api/users/:id", () => HttpResponse.json(USER_DETAIL)),
+      http.get("/api/users/:id", () => json(USER_DETAIL)),
       http.patch("/api/users/:id", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...USER_DETAIL, username: "new_name" })
+        return json(userDetail({ username: "new_name" }))
       }),
     )
     const wrapper = mountPage(ProfilePage)

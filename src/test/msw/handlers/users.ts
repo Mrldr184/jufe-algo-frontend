@@ -1,4 +1,5 @@
 // 用户与认证响应 fixture。
+import type { UserDetail } from "@/features/users"
 
 /** 认领成功返回的用户摘要（201，不带 Location —— 《用户与登录》 #3） */
 export const CLAIMED_USER = {
@@ -20,8 +21,18 @@ export const TEACHER_USER = {
   avatar_url: "",
 }
 
+/** 带学号的学生会话用户摘要 */
+export const STUDENT_USER = {
+  id: "01930000-0000-7000-8000-000000000001",
+  username: "s20230001",
+  name: "张三",
+  role: "STUDENT",
+  student_id: "2202506853",
+  avatar_url: "",
+}
+
 /** GET /api/users/{id} 的详情（含 ORG 学籍投影） */
-export const USER_DETAIL = {
+export const USER_DETAIL: UserDetail = {
   id: "01930000-0000-7000-8000-000000000101",
   username: "s20230001",
   name: "张三",
@@ -37,6 +48,11 @@ export const USER_DETAIL = {
     { platform: "ATCODER", username: "chokudai" },
   ],
 }
+
+export const userDetail = (overrides: Partial<UserDetail> = {}): UserDetail => ({
+  ...USER_DETAIL,
+  ...overrides,
+})
 
 /** GET /api/users/{id}/team 的所属团队 fixture */
 export const USER_TEAM = {

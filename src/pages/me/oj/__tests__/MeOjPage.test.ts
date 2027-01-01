@@ -5,10 +5,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
-import { ojOverview, pluginAuthorization, problemResponse } from "@/test/msw/handlers"
+import { ojOverview, pluginAuthorization, problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("vue-router", async (importOriginal) => {
@@ -88,18 +88,18 @@ describe("/me/oj 统一总览状态", () => {
     server.use(
       http.get("/api/oj-accounts", () => {
         legacy.accounts += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
       http.get("/api/plugin-authorizations", () => {
         legacy.plugin += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
       http.get("/api/users/:id/statistics/platforms", () => {
         legacy.stats += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(
+        json(
           ojOverview({
             CODEFORCES: {
               bound: true,
@@ -147,7 +147,7 @@ describe("/me/oj 统一总览状态", () => {
     })
     server.use(
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(
+        json(
           ojOverview({
             ATCODER: {
               bound: true,
@@ -203,7 +203,7 @@ describe("/me/oj 统一总览状态", () => {
     seed()
     server.use(
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(
+        json(
           ojOverview({
             ATCODER: {
               binding_state: "AUTH_EXPIRED",
@@ -269,7 +269,7 @@ describe("/me/oj 统一总览状态", () => {
           await new Promise<void>((resolve) => {
             release = resolve
           })
-          return HttpResponse.json(
+          return json(
             ojOverview({
               CODEFORCES: {
                 bound: true,

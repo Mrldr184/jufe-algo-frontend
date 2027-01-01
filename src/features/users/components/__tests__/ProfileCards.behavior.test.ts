@@ -8,11 +8,11 @@
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import ProfileAccountCard from "../ProfileAccountCard.vue"
 import ProfileEnrollmentCard from "../ProfileEnrollmentCard.vue"
-import { USER_DETAIL, problemResponse } from "@/test/msw/handlers"
+import { USER_DETAIL, problemResponse, json, userDetail } from "@/test/msw/handlers"
 
 const mountAccountCard = (user: Record<string, unknown> = USER_DETAIL) =>
   mount(ProfileAccountCard, {
@@ -34,7 +34,7 @@ describe("账号信息卡", () => {
     server.use(
       http.patch("/api/users/:id", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...USER_DETAIL, username: "new_name" })
+        return json(userDetail({ username: "new_name" }))
       }),
     )
     const wrapper = mountAccountCard()
@@ -84,7 +84,7 @@ describe("账号信息卡", () => {
     server.use(
       http.patch("/api/users/:id", () => {
         calls += 1
-        return HttpResponse.json(USER_DETAIL)
+        return json(USER_DETAIL)
       }),
     )
     const wrapper = mountAccountCard()

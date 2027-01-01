@@ -4,10 +4,10 @@
  */
 import { describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import AdminSystemConfigsPage from "@/pages/admin/system-configs/AdminSystemConfigsPage.vue"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 
 const TEACHER_KEY = "register.invite_code.teacher"
 const SALT = "a1b2c3d4"
@@ -83,10 +83,10 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
   it("列表：展示 key/更新时间/修改者，且不回显任何 value（含 hash）", async () => {
     let singleGets = 0
     server.use(
-      http.get("/api/system-configs", () => HttpResponse.json(CONFIG_KEYS)),
+      http.get("/api/system-configs", () => json(CONFIG_KEYS)),
       http.get("/api/system-configs/:key", () => {
         singleGets += 1
-        return HttpResponse.json(CONFIG_DETAIL)
+        return json(CONFIG_DETAIL)
       }),
     )
     const wrapper = mountPage()
@@ -112,10 +112,10 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
   it("点 key：GET 单键并在 JSON 编辑器回填 value", async () => {
     let singleGets = 0
     server.use(
-      http.get("/api/system-configs", () => HttpResponse.json(CONFIG_KEYS)),
+      http.get("/api/system-configs", () => json(CONFIG_KEYS)),
       http.get("/api/system-configs/:key", () => {
         singleGets += 1
-        return HttpResponse.json(CONFIG_DETAIL)
+        return json(CONFIG_DETAIL)
       }),
     )
     const wrapper = mountPage()
@@ -137,11 +137,11 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
   it("JSON 语法错误：就地拦下，不弹确认、不发 PATCH", async () => {
     let patches = 0
     server.use(
-      http.get("/api/system-configs", () => HttpResponse.json(CONFIG_KEYS)),
-      http.get("/api/system-configs/:key", () => HttpResponse.json(CONFIG_DETAIL)),
+      http.get("/api/system-configs", () => json(CONFIG_KEYS)),
+      http.get("/api/system-configs/:key", () => json(CONFIG_DETAIL)),
       http.patch("/api/system-configs/:key", () => {
         patches += 1
-        return HttpResponse.json({
+        return json({
           key: TEACHER_KEY,
           value: {},
           updated_at: "2026-12-08T11:00:00Z",
@@ -164,11 +164,11 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
   it("教师邀请码形状校验：salt 非偶数长度时拦下，不发 PATCH", async () => {
     let patches = 0
     server.use(
-      http.get("/api/system-configs", () => HttpResponse.json(CONFIG_KEYS)),
-      http.get("/api/system-configs/:key", () => HttpResponse.json(CONFIG_DETAIL)),
+      http.get("/api/system-configs", () => json(CONFIG_KEYS)),
+      http.get("/api/system-configs/:key", () => json(CONFIG_DETAIL)),
       http.patch("/api/system-configs/:key", () => {
         patches += 1
-        return HttpResponse.json({
+        return json({
           key: TEACHER_KEY,
           value: {},
           updated_at: "2026-12-08T11:00:00Z",
@@ -195,13 +195,13 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
     server.use(
       http.get("/api/system-configs", () => {
         gets += 1
-        return HttpResponse.json(CONFIG_KEYS)
+        return json(CONFIG_KEYS)
       }),
-      http.get("/api/system-configs/:key", () => HttpResponse.json(CONFIG_DETAIL)),
+      http.get("/api/system-configs/:key", () => json(CONFIG_DETAIL)),
       http.patch("/api/system-configs/:key", async ({ request }) => {
         patches += 1
         const body = (await request.json()) as { value: Record<string, unknown> }
-        return HttpResponse.json({
+        return json({
           key: TEACHER_KEY,
           value: body.value,
           updated_at: "2026-12-08T11:00:00Z",
@@ -244,8 +244,8 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
   it("422：映射到配置值字段错误（抽屉保持打开，不报成功）", async () => {
     let patches = 0
     server.use(
-      http.get("/api/system-configs", () => HttpResponse.json(CONFIG_KEYS)),
-      http.get("/api/system-configs/:key", () => HttpResponse.json(CONFIG_DETAIL)),
+      http.get("/api/system-configs", () => json(CONFIG_KEYS)),
+      http.get("/api/system-configs/:key", () => json(CONFIG_DETAIL)),
       http.patch("/api/system-configs/:key", () => {
         patches += 1
         return problemResponse(

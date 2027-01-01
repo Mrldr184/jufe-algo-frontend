@@ -9,9 +9,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse, rosterImportsPage } from "@/test/msw/handlers"
+import {
+  classOptionsPage,
+  classRow,
+  json,
+  pageOf,
+  problemResponse,
+  rosterImportsPage,
+  rosterStudentsPage,
+} from "@/test/msw/handlers"
 import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 
 const saveBlobMock = vi.hoisted(() => vi.fn(() => true))
@@ -40,35 +48,8 @@ vi.mock("vue-router", async (importOriginal) => {
   }
 })
 
-const ADMIN_CLASS = {
-  id: "c-admin-2202",
-  type: "ADMIN",
-  name: "2202 班",
-  college: "",
-  major: "",
-  status: "ACTIVE",
-  member_count: 0,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-}
-
-const classesPage = {
-  items: [ADMIN_CLASS],
-  self: "/api/classes?limit=100",
-  first: "/api/classes?limit=100",
-  prev: null,
-  next: null,
-  last: "",
-}
-
-const studentsPage = (items: unknown[] = []) => ({
-  items,
-  self: "/api/roster-students?limit=20",
-  first: "/api/roster-students?limit=20",
-  prev: null,
-  next: null,
-  last: "",
-})
+const ADMIN_CLASS = classRow({ id: "c-admin-2202" })
+const classesPage = classOptionsPage([ADMIN_CLASS])
 
 const mountPage = () =>
   mount(AdminRosterPage, {
@@ -98,14 +79,8 @@ const pickFile = async (wrapper: ReturnType<typeof mountPage>): Promise<void> =>
   await input.trigger("change")
 }
 
-const logsPage = (path = "/api/roster-imports?limit=20") => ({
-  items: [],
-  self: path,
-  first: "/api/roster-imports?limit=20",
-  prev: null,
-  next: null,
-  last: "",
-})
+const logsPage = (path = "/api/roster-imports?limit=20") =>
+  pageOf([], "/api/roster-imports?limit=20", { self: path })
 
 describe("名单页 · 单条新增的 422 分支", () => {
   beforeEach(() => {
@@ -117,11 +92,11 @@ describe("名单页 · 单条新增的 422 分支", () => {
     const searches: string[] = []
     const detail = "班级「算法选班A」的类型是 ELECTIVE，不能作为 ADMIN 归属"
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
-      http.get("/api/classes", () => HttpResponse.json(classesPage)),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
+      http.get("/api/classes", () => json(classesPage)),
       http.get("/api/roster-students", ({ request }) => {
         searches.push(new URL(request.url).search)
-        return HttpResponse.json(studentsPage())
+        return json(rosterStudentsPage())
       }),
       http.post("/api/roster-students", () => problemResponse(422, "UNPROCESSABLE", detail)),
     )
@@ -163,7 +138,7 @@ describe("名单页 · 导入 422 的逐行错误与失败后刷新", () => {
     server.use(
       http.get("/api/roster-imports", ({ request }) => {
         logQueries.push(new URL(request.url).searchParams)
-        return HttpResponse.json(logsPage())
+        return json(logsPage())
       }),
       http.post("/api/roster-imports", () => problemResponse(422, "UNPROCESSABLE", detail)),
     )

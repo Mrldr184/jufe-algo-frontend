@@ -2,11 +2,11 @@
  * 教师邀请码注册（成功/失败/校验 三类）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountWithPinia } from "@/test/helpers"
 import TeacherRegisterForm from "../TeacherRegisterForm.vue"
-import { TEACHER_USER, problemResponse } from "@/test/msw/handlers"
+import { TEACHER_USER, problemResponse, json } from "@/test/msw/handlers"
 
 const replace = vi.hoisted(() => vi.fn())
 vi.mock("vue-router", async (importOriginal) => {
@@ -44,9 +44,7 @@ describe("教师注册表单（W2-16）", () => {
   it("成功：提交邀请码后跳登录页", async () => {
     replace.mockClear()
     server.use(
-      http.post("/api/auth/teacher-registrations", () =>
-        HttpResponse.json(TEACHER_USER, { status: 201 }),
-      ),
+      http.post("/api/auth/teacher-registrations", () => json(TEACHER_USER, { status: 201 })),
     )
     const wrapper = mountForm()
     await fill(wrapper, VALID)

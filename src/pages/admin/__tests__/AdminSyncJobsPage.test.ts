@@ -2,7 +2,7 @@
  * 后台同步作业页（成功 / 失败 / 校验 / 权限 + 202→轮询终态）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage } from "@/test/helpers"
 import AdminSyncJobsPage from "@/pages/admin/sync-jobs/AdminSyncJobsPage.vue"
@@ -12,6 +12,7 @@ import {
   SYNC_JOB_SUCCEEDED,
   problemResponse,
   syncJobsPage,
+  json,
 } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -42,7 +43,7 @@ describe("后台同步作业页（W3e-06）", () => {
   })
 
   it("成功：列表展示姓名+用户名、kind/状态/耗时；失败原因可读", async () => {
-    server.use(http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage())))
+    server.use(http.get("/api/sync-jobs", () => json(syncJobsPage())))
     const wrapper = mountPage(AdminSyncJobsPage)
     // 等表格真正渲染出行（"加载中"占位消失）
     await vi.waitFor(() => expect(wrapper.text()).toContain("平台返回人机验证"))
@@ -78,7 +79,7 @@ describe("后台同步作业页（W3e-06）", () => {
 
   it("校验/失败：触发返回 409（已有活跃作业）→ 展示 problem.detail", async () => {
     server.use(
-      http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage())),
+      http.get("/api/sync-jobs", () => json(syncJobsPage())),
       http.post("/api/sync-jobs", () =>
         problemResponse(409, "ALREADY_EXISTS", "该账号已有排队中或执行中的同步作业。"),
       ),
@@ -97,14 +98,14 @@ describe("后台同步作业页（W3e-06）", () => {
     vi.useFakeTimers()
     let polls = 0
     server.use(
-      http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage())),
+      http.get("/api/sync-jobs", () => json(syncJobsPage())),
       http.post("/api/sync-jobs", () =>
-        HttpResponse.json(SYNC_JOB, { status: 202, headers: { "Retry-After": "1" } }),
+        json(SYNC_JOB, { status: 202, headers: { "Retry-After": "1" } }),
       ),
       http.get("/api/sync-jobs/:id", () => {
         polls += 1
         // 第一次 RUNNING，第二次终态 SUCCEEDED
-        return HttpResponse.json(polls === 1 ? SYNC_JOB : SYNC_JOB_SUCCEEDED)
+        return json(polls === 1 ? SYNC_JOB : SYNC_JOB_SUCCEEDED)
       }),
     )
     const wrapper = mountPage(AdminSyncJobsPage)
@@ -128,8 +129,8 @@ describe("后台同步作业页（W3e-06）", () => {
 
   it("失败详情：打开 FAILED 作业显示 error_message，并给重试入口", async () => {
     server.use(
-      http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage())),
-      http.get("/api/sync-jobs/:id", () => HttpResponse.json(SYNC_JOB_FAILED)),
+      http.get("/api/sync-jobs", () => json(syncJobsPage())),
+      http.get("/api/sync-jobs/:id", () => json(SYNC_JOB_FAILED)),
     )
     const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() =>
@@ -179,9 +180,7 @@ describe("后台同步作业页（W3e-06）", () => {
       name: "",
       username: "",
     }
-    server.use(
-      http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage([usernameOnly, unknown]))),
-    )
+    server.use(http.get("/api/sync-jobs", () => json(syncJobsPage([usernameOnly, unknown]))))
     const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("only_handle"))
     expect(wrapper.text()).toContain("未知用户")
@@ -195,7 +194,7 @@ describe("后台同步作业页（W3e-06）", () => {
     server.use(
       http.get("/api/sync-jobs", ({ request }) => {
         seen.push(new URL(request.url))
-        return HttpResponse.json(syncJobsPage())
+        return json(syncJobsPage())
       }),
     )
     const wrapper = mountPage(AdminSyncJobsPage)
@@ -289,7 +288,7 @@ describe("后台同步作业页（W3e-06）", () => {
         const url = new URL(request.url)
         seen.push(url)
         const cursor = url.searchParams.get("cursor")
-        if (cursor === PAGE2_CURSOR) return HttpResponse.json(syncJobsPage([page2Job], null))
+        if (cursor === PAGE2_CURSOR) return json(syncJobsPage([page2Job], null))
         if (
           url.searchParams.get("user") === "张三" &&
           url.searchParams.get("status") === "FAILED"
@@ -299,9 +298,9 @@ describe("后台同步作业页（W3e-06）", () => {
             PAGE2_CURSOR +
             "&limit=20&status=FAILED&user=" +
             encodeURIComponent("张三")
-          return HttpResponse.json(syncJobsPage([page1Job], next))
+          return json(syncJobsPage([page1Job], next))
         }
-        return HttpResponse.json(syncJobsPage([page1Job], null))
+        return json(syncJobsPage([page1Job], null))
       }),
     )
     const wrapper = mountPage(AdminSyncJobsPage)
@@ -352,8 +351,8 @@ describe("后台同步作业页（W3e-06）", () => {
       error_message: "上游数据源已停更。",
     }
     server.use(
-      http.get("/api/sync-jobs", () => HttpResponse.json(syncJobsPage([staleJob]))),
-      http.get("/api/sync-jobs/:id", () => HttpResponse.json(staleJob)),
+      http.get("/api/sync-jobs", () => json(syncJobsPage([staleJob]))),
+      http.get("/api/sync-jobs/:id", () => json(staleJob)),
     )
     const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("上游数据源已停更"))

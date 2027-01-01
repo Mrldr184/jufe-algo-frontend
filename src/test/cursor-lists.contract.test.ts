@@ -11,7 +11,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { delay, http, HttpResponse } from "msw"
+import { delay, http } from "msw"
 import { server } from "@/test/msw/server"
 import { useContestCalendar, useContests } from "@/features/contest"
 import { useRankings } from "@/features/rank"
@@ -31,6 +31,7 @@ import {
   syncJobsPage,
   tasksPage,
   usersPage,
+  json,
 } from "@/test/msw/handlers"
 
 /** base64url 形状的游标：不含 &、=、% */
@@ -256,9 +257,9 @@ const handlerOf = (path: string, requests: SeenRequest[]) =>
     requests.push({ url, cursor })
     if (cursor === CURSOR_PAGE2) {
       await delay(25)
-      return HttpResponse.json(pageBody(url, null, "p2"))
+      return json(pageBody(url, null, "p2"))
     }
-    return HttpResponse.json(pageBody(url, CURSOR_PAGE2, "p1"))
+    return json(pageBody(url, CURSOR_PAGE2, "p1"))
   })
 
 const assertNextLink = (next: string | null | undefined, current: URL, path: string): void => {
@@ -335,7 +336,7 @@ describe("提交列表走手动加载更多（第 14 项）", () => {
         const cursor = url.searchParams.get("cursor")
         requests.push({ url, cursor })
         if (cursor === SUBMISSION_CURSOR) {
-          return HttpResponse.json(
+          return json(
             pageBodyWithNext(
               url,
               [
@@ -349,7 +350,7 @@ describe("提交列表走手动加载更多（第 14 项）", () => {
             ),
           )
         }
-        return HttpResponse.json(
+        return json(
           pageBodyWithNext(
             url,
             [SUBMISSION_ROW],

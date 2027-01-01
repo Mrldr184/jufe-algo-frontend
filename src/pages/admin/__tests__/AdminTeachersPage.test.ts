@@ -2,11 +2,11 @@
  * 教师账号页（固定 role=TEACHER / 禁用启用走 PATCH / 403 无权限态）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage } from "@/test/helpers"
 import AdminTeachersPage from "@/pages/admin/teachers/AdminTeachersPage.vue"
-import { ADMIN_USER_ROW, problemResponse, usersPage } from "@/test/msw/handlers"
+import { ADMIN_USER_ROW, problemResponse, usersPage, json } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
   const { mockRouterModule } = await import("@/test/helpers")
@@ -27,7 +27,7 @@ describe("教师账号页（W2-18）", () => {
     server.use(
       http.get("/api/users", ({ request }) => {
         queries.push(new URL(request.url).search)
-        return HttpResponse.json(usersPage(false))
+        return json(usersPage(false))
       }),
     )
     const wrapper = mountPage(AdminTeachersPage)
@@ -39,10 +39,10 @@ describe("教师账号页（W2-18）", () => {
   it("成功：设置弹窗保存时 PATCH 只带 role/status，不带 student_id", async () => {
     let patchBody: Record<string, unknown> | null = null
     server.use(
-      http.get("/api/users", () => HttpResponse.json(usersPage(false))),
+      http.get("/api/users", () => json(usersPage(false))),
       http.patch("/api/users/:id", async ({ request }) => {
         patchBody = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(TEACHER_ROW)
+        return json(TEACHER_ROW)
       }),
     )
     const wrapper = mountPage(AdminTeachersPage)

@@ -5,11 +5,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import LoginPage from "@/pages/login/LoginPage.vue"
 import RegisterPage from "@/pages/register/RegisterPage.vue"
-import { problemResponse, SESSION_PAYLOAD } from "@/test/msw/handlers"
+import { problemResponse, SESSION_PAYLOAD, json } from "@/test/msw/handlers"
 
 const replace = vi.fn()
 const push = vi.fn()
@@ -91,7 +91,7 @@ describe("登录流程（页面级 MSW，W6-06）", () => {
   })
 
   it("登录成功：会话写入 store 后按角色落地首页（学生 → /）", async () => {
-    server.use(http.post("/api/auth/session", () => HttpResponse.json(SESSION_PAYLOAD)))
+    server.use(http.post("/api/auth/session", () => json(SESSION_PAYLOAD)))
     const wrapper = mountPage(LoginPage)
     await fill(wrapper, LOGIN)
     await submit(wrapper)

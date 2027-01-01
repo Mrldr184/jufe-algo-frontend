@@ -4,9 +4,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { SESSION_PAYLOAD, problemResponse } from "@/test/msw/handlers"
+import { SESSION_PAYLOAD, problemResponse, json } from "@/test/msw/handlers"
 import BulletinEditorPage from "@/pages/content/bulletins/BulletinEditorPage.vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import { BULLETIN_DETAIL_XSS, BULLETIN_ROW } from "./fixtures"
@@ -71,7 +71,7 @@ describe("公告编辑器（W5-10）", () => {
     server.use(
       http.post("/api/bulletins", () => {
         posts += 1
-        return HttpResponse.json(BULLETIN_ROW, { status: 201 })
+        return json(BULLETIN_ROW, { status: 201 })
       }),
     )
     seed("ASSISTANT")
@@ -113,7 +113,7 @@ describe("公告编辑器（W5-10）", () => {
     server.use(
       http.post("/api/bulletins", async ({ request }) => {
         posted = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...BULLETIN_ROW, content_md: "# 正文" }, { status: 201 })
+        return json({ ...BULLETIN_ROW, content_md: "# 正文" }, { status: 201 })
       }),
     )
     seed("ASSISTANT")
@@ -133,7 +133,7 @@ describe("公告编辑器（W5-10）", () => {
 
   it("编辑模式：GET 回填标题与 Markdown 正文", async () => {
     routeParams = { id: BULLETIN_ROW.id }
-    server.use(http.get("/api/bulletins/:id", () => HttpResponse.json(BULLETIN_DETAIL_XSS)))
+    server.use(http.get("/api/bulletins/:id", () => json(BULLETIN_DETAIL_XSS)))
     seed("ASSISTANT")
     const wrapper = mountPage()
     await vi.waitFor(() => {

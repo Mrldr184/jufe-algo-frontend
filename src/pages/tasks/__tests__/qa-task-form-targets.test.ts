@@ -6,11 +6,11 @@
  * 断言只写用户可观察的结果：分组里有哪些班、选中后提交到后端的 body 形状。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import TaskFormPage from "@/pages/tasks/TaskFormPage.vue"
-import { TEAMS_PAGE } from "@/test/msw/handlers"
+import { TEAMS_PAGE, classOptionsPage, classRow, json } from "@/test/msw/handlers"
 import { installAuthClientHooks } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({ push: vi.fn() }))
@@ -41,38 +41,17 @@ const seed = (role: "ADMIN" | "TEACHER"): void => {
 
 const renderPage = () => mountPage(TaskFormPage, { stubs: { AppButton: false, RouterLink: false } })
 
-const classRow = (id: string, type: "ADMIN" | "ELECTIVE", name: string) => ({
-  id,
-  type,
-  name,
-  college: "",
-  major: "",
-  status: "ACTIVE",
-  member_count: 0,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-})
-
-const ADMIN_CLASS = classRow("c-admin-2202", "ADMIN", "2202 班")
-const ADMIN_CLASS_2 = classRow("c-admin-2203", "ADMIN", "2203 班")
-const ELECTIVE_CLASS = classRow("c-elective-ds", "ELECTIVE", "数据结构选课班")
-
-const classesResponse = (items: unknown[]) => ({
-  items,
-  self: "/api/classes?limit=100",
-  first: "/api/classes?limit=100",
-  prev: null,
-  next: null,
-  last: "",
-})
+const ADMIN_CLASS = classRow({ id: "c-admin-2202" })
+const ADMIN_CLASS_2 = classRow({ id: "c-admin-2203", name: "2203 班" })
+const ELECTIVE_CLASS = classRow({ id: "c-elective-ds", type: "ELECTIVE", name: "数据结构选课班" })
 
 /** 后端两个班都有：行政班在前、选课班在后（段内沿用后端顺序）。 */
 const serveTargets = () => {
   server.use(
     http.get("/api/classes", () =>
-      HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS, ADMIN_CLASS_2])),
+      json(classOptionsPage([ADMIN_CLASS, ELECTIVE_CLASS, ADMIN_CLASS_2])),
     ),
-    http.get("/api/teams", () => HttpResponse.json(TEAMS_PAGE)),
+    http.get("/api/teams", () => json(TEAMS_PAGE)),
   )
 }
 
@@ -129,7 +108,7 @@ describe("任务表单（qa：班级分组 + payload 契约）", () => {
         method = request.method
         csrf = request.headers.get("x-csrf-token")
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(
+        return json(
           {
             id: "01930000-0000-7000-8000-000000001299",
             title: "第 13 周训练任务",
@@ -209,7 +188,7 @@ describe("任务表单（qa：班级分组 + payload 契约）", () => {
     server.use(
       http.post("/api/tasks", () => {
         posts += 1
-        return HttpResponse.json({ id: "x" }, { status: 201 })
+        return json({ id: "x" }, { status: 201 })
       }),
     )
     const wrapper = renderPage()

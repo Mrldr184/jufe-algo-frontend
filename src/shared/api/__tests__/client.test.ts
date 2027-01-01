@@ -3,7 +3,8 @@
  * 覆盖：problem 解析、401 触发跳转、CSRF 头、trace_id 透传、非 problem 响应的兜底。
  */
 import { describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { client, configureClient, problemOf } from "@/shared/api/client"
 import { problemMessage, isUnauthenticated, type Problem } from "@/shared/api/problem"
@@ -22,7 +23,7 @@ describe("shared/api/client（problem / 401 / CSRF）", () => {
   it("私有路径 401 会解析 problem 并触发未登录回调", async () => {
     server.use(
       http.get("/api/users/me", () =>
-        HttpResponse.json(
+        json(
           {
             type: "about:blank",
             title: "Unauthenticated",
@@ -69,9 +70,7 @@ describe("shared/api/client（problem / 401 / CSRF）", () => {
   })
 
   it("非 problem 的 JSON 错误体走兜底，不抛异常、不丢 status", async () => {
-    server.use(
-      http.get("/api/probe-bad-body", () => HttpResponse.json({ oops: true }, { status: 500 })),
-    )
+    server.use(http.get("/api/probe-bad-body", () => json({ oops: true }, { status: 500 })))
     setupHooks()
     const { data, response } = await client.GET("/api/probe-bad-body" as never)
     const problem = problemOf(response, data) as Problem
@@ -85,11 +84,11 @@ describe("shared/api/client（problem / 401 / CSRF）", () => {
     server.use(
       http.get("/api/probe-csrf", ({ request }) => {
         seen.push({ method: "GET", csrf: request.headers.get("x-csrf-token") })
-        return HttpResponse.json({ ok: true })
+        return json({ ok: true })
       }),
       http.post("/api/probe-csrf", ({ request }) => {
         seen.push({ method: "POST", csrf: request.headers.get("x-csrf-token") })
-        return HttpResponse.json({ ok: true })
+        return json({ ok: true })
       }),
     )
     setupHooks({ getCsrfToken: () => "csrf-token-123" })
@@ -111,7 +110,7 @@ describe("shared/api/client（problem / 401 / CSRF）", () => {
   it("登录成功返回 user 与 csrf_token（契约形状）", async () => {
     server.use(
       http.post("/api/auth/session", () =>
-        HttpResponse.json({
+        json({
           user: {
             id: "01930000-0000-7000-8000-000000000001",
             username: "dev_user",

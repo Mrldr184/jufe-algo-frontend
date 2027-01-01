@@ -2,11 +2,11 @@
  * 学生认领表单（成功/失败/校验 三类 + 7→10 位归一）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountWithPinia } from "@/test/helpers"
 import ClaimForm from "../ClaimForm.vue"
-import { CLAIMED_USER, problemResponse } from "@/test/msw/handlers"
+import { CLAIMED_USER, problemResponse, json } from "@/test/msw/handlers"
 
 const replace = vi.hoisted(() => vi.fn())
 vi.mock("vue-router", async (importOriginal) => {
@@ -45,7 +45,7 @@ describe("学生认领表单（W2-16）", () => {
     server.use(
       http.post("/api/auth/claim-registrations", async ({ request }) => {
         submitted = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(CLAIMED_USER, { status: 201 })
+        return json(CLAIMED_USER, { status: 201 })
       }),
     )
     const wrapper = mountForm()

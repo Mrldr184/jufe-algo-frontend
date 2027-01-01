@@ -8,9 +8,9 @@
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 import CoverUploader from "../components/CoverUploader.vue"
 import { CULTURE_UPLOAD_MAX_BYTES } from "../constants"
 
@@ -60,7 +60,7 @@ describe("文化图片上传（CoverUploader）", () => {
     server.use(
       http.post("/api/culture/assets", () => {
         requests += 1
-        return HttpResponse.json(ASSET, { status: 201 })
+        return json(ASSET, { status: 201 })
       }),
     )
     const wrapper = mountUploader()
@@ -83,7 +83,7 @@ describe("文化图片上传（CoverUploader）", () => {
     server.use(
       http.post("/api/culture/assets", async ({ request }) => {
         rawBody = await request.text()
-        return HttpResponse.json(ASSET, { status: 201 })
+        return json(ASSET, { status: 201 })
       }),
     )
     const wrapper = mountUploader()

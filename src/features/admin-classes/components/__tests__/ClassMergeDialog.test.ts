@@ -4,10 +4,10 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import ClassMergeDialog from "../ClassMergeDialog.vue"
-import { ADMIN_CLASS, problemResponse } from "@/test/msw/handlers"
+import { ADMIN_CLASS, problemResponse, json } from "@/test/msw/handlers"
 
 const ELECTIVE_CLASS = {
   ...ADMIN_CLASS,
@@ -74,7 +74,7 @@ describe("班级合并弹窗（W6-06）", () => {
     server.use(
       http.post("/api/class-merges", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({
+        return json({
           source_class: ADMIN_CLASS,
           target_class: TARGET_CLASS,
           moved_members: 2,

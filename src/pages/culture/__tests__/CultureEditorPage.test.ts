@@ -2,10 +2,15 @@
  * 投稿/编辑页：前端校验 / 422 映射 / 学生投稿成功提示 / 编辑回填与会用 PATCH。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
-import { problemResponse } from "@/test/msw/handlers"
+import {
+  cultureArticleDetail,
+  json,
+  problemResponse,
+  STUDENT_USER as STUDENT,
+} from "@/test/msw/handlers"
 import CultureEditorPage from "@/pages/culture/CultureEditorPage.vue"
 
 const { routeParams, routerPush } = vi.hoisted(() => ({
@@ -22,37 +27,18 @@ vi.mock("vue-router", async (importOriginal) => {
 })
 
 const ARTICLE_ID = "01930000-0000-7000-8000-000000000941"
-const STUDENT = {
-  id: "01930000-0000-7000-8000-000000000001",
-  username: "s20230001",
-  name: "张三",
-  role: "STUDENT",
-  student_id: "2202506853",
-  avatar_url: "",
-}
-
-const ARTICLE = {
+const ARTICLE = cultureArticleDetail({
   id: ARTICLE_ID,
-  category: "NOTE",
   status: "PENDING",
   title: "线段树入门",
   summary: "一份入门笔记",
-  cover_asset_id: null,
-  author_id: STUDENT.id,
-  author_name: "张三",
-  pinned: false,
   published_at: null,
-  reject_reason: null,
   view_count: 0,
   like_count: 0,
   favorite_count: 0,
   tags: ["线段树"],
-  created_at: "2026-12-08T09:00:00Z",
-  updated_at: "2026-12-08T10:00:00Z",
   content_md: "## 区间合并\n\n从递归写起。",
-  liked: false,
-  favorited: false,
-}
+})
 
 /** 等 MSW/连接清理完成再 unmount，避免环境 teardown 时把在途请求记成 unhandled abort */
 const settle = async (): Promise<void> => {
@@ -77,7 +63,7 @@ describe("文化投稿/编辑页（W5-09）", () => {
     server.use(
       http.post("/api/culture/articles", () => {
         posts += 1
-        return HttpResponse.json(ARTICLE, { status: 201 })
+        return json(ARTICLE, { status: 201 })
       }),
     )
     const wrapper = mountPage(CultureEditorPage)
@@ -114,7 +100,7 @@ describe("文化投稿/编辑页（W5-09）", () => {
     server.use(
       http.post("/api/culture/articles", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...ARTICLE, id: ARTICLE_ID }, { status: 201 })
+        return json({ ...ARTICLE, id: ARTICLE_ID }, { status: 201 })
       }),
     )
     const wrapper = mountPage(CultureEditorPage)
@@ -138,10 +124,10 @@ describe("文化投稿/编辑页（W5-09）", () => {
     routeParams.id = ARTICLE_ID
     let patchBody: Record<string, unknown> | null = null
     server.use(
-      http.get("/api/culture/articles/:id", () => HttpResponse.json(ARTICLE)),
+      http.get("/api/culture/articles/:id", () => json(ARTICLE)),
       http.patch("/api/culture/articles/:id", async ({ request }) => {
         patchBody = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...ARTICLE, title: "线段树入门（修订）" })
+        return json({ ...ARTICLE, title: "线段树入门（修订）" })
       }),
     )
     const wrapper = mountPage(CultureEditorPage)
@@ -166,7 +152,7 @@ describe("文化投稿/编辑页（W5-09）", () => {
     routeParams.id = ARTICLE_ID
     server.use(
       http.get("/api/culture/articles/:id", () =>
-        HttpResponse.json({ ...ARTICLE, author_id: "01930000-0000-7000-8000-000000000099" }),
+        json({ ...ARTICLE, author_id: "01930000-0000-7000-8000-000000000099" }),
       ),
     )
     const wrapper = mountPage(CultureEditorPage)

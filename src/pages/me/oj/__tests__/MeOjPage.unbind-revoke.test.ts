@@ -5,10 +5,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
-import { ojOverview, pluginAuthorization, problemResponse } from "@/test/msw/handlers"
+import {
+  ojOverview,
+  pluginAuthorization,
+  problemResponse,
+  json,
+  noContent,
+} from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { configureClient } from "@/shared/api/client"
 import { REVOKE_AUTH_CONFIRM } from "@/features/oj"
@@ -115,14 +121,12 @@ describe("/me/oj 解绑与撤销", () => {
     const deletes: string[] = []
     let csrf = ""
     server.use(
-      http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(bound ? serverBoundOverview() : ojOverview()),
-      ),
+      http.get("/api/oj/sync-overview", () => json(bound ? serverBoundOverview() : ojOverview())),
       http.delete("/api/oj/bindings/:platform", ({ request, params }) => {
         deletes.push(String(params.platform))
         csrf = request.headers.get("x-csrf-token") ?? ""
         bound = false
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = mountPage()
@@ -152,13 +156,11 @@ describe("/me/oj 解绑与撤销", () => {
     let bound = true
     const deletes: string[] = []
     server.use(
-      http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(bound ? pluginOverview(false) : ojOverview()),
-      ),
+      http.get("/api/oj/sync-overview", () => json(bound ? pluginOverview(false) : ojOverview())),
       http.delete("/api/oj/bindings/:platform", ({ params }) => {
         deletes.push(String(params.platform))
         bound = false
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = mountPage()
@@ -189,11 +191,11 @@ describe("/me/oj 解绑与撤销", () => {
     let revoked = false
     const deletes: string[] = []
     server.use(
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(pluginOverview(revoked))),
+      http.get("/api/oj/sync-overview", () => json(pluginOverview(revoked))),
       http.delete("/api/plugin-authorizations/:id", ({ params }) => {
         deletes.push(String(params.id))
         revoked = true
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = mountPage()
@@ -247,7 +249,7 @@ describe("/me/oj 解绑与撤销", () => {
     }
     window.addEventListener("show-toast", onToast)
     server.use(
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(pluginOverview(false))),
+      http.get("/api/oj/sync-overview", () => json(pluginOverview(false))),
       http.delete("/api/plugin-authorizations/:id", () =>
         problemResponse(403, "FORBIDDEN", "不能撤销其他用户的授权。"),
       ),

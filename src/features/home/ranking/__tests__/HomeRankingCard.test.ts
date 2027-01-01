@@ -1,10 +1,10 @@
 /** 首页全站排行榜窗口：请求参数 / 五态 / 公开字段 / 我 / 去完整榜单入口。 */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { ROUTER_LINK_STUB, createTestPinia, mountWithPinia, signIn } from "@/test/helpers"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 import MeBadge from "@/shared/ui/MeBadge.vue"
 import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import HomeRankingCard from "../HomeRankingCard.vue"
@@ -65,7 +65,7 @@ describe("首页全站排行榜窗口", () => {
     server.use(
       http.get("/api/rankings", ({ request }) => {
         params.push(new URL(request.url).searchParams)
-        return HttpResponse.json(rankings())
+        return json(rankings())
       }),
     )
     const wrapper = mountCard()
@@ -104,7 +104,7 @@ describe("首页全站排行榜窗口", () => {
 
   it("没有排行数据时给空态与说明", async () => {
     seed()
-    server.use(http.get("/api/rankings", () => HttpResponse.json({ ...rankings(), items: [] })))
+    server.use(http.get("/api/rankings", () => json({ ...rankings(), items: [] })))
     const wrapper = mountCard()
     await vi.waitFor(() => expect(wrapper.find("[data-testid='empty-state']").exists()).toBe(true))
     expect(wrapper.text()).toContain("暂无排行数据")
@@ -119,7 +119,7 @@ describe("首页全站排行榜窗口", () => {
       http.get("/api/rankings", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "榜单暂时不可用")
-        return HttpResponse.json(rankings())
+        return json(rankings())
       }),
     )
     const wrapper = mountCard()
@@ -143,7 +143,7 @@ describe("首页全站排行榜窗口", () => {
       http.get("/api/rankings", async () => {
         calls += 1
         if (calls > 1) await refreshGate
-        return HttpResponse.json(calls > 1 ? rankings() : { ...rankings(), items: [] })
+        return json(calls > 1 ? rankings() : { ...rankings(), items: [] })
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(HomeRankingCard, {

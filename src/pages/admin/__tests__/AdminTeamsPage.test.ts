@@ -2,7 +2,8 @@
  * 后台团队治理页：仅管理员 / 列表 / 状态过滤 / 强制解散 / 成员移出。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json, noContent } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import { teamHandlers } from "@/test/msw/teamHandlers"
@@ -43,7 +44,7 @@ describe("后台团队治理页（W4-11）", () => {
     server.use(
       http.get("/api/teams", () => {
         requests += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
     )
     signIn("STUDENT")
@@ -98,7 +99,7 @@ describe("后台团队治理页（W4-11）", () => {
     server.use(
       http.delete("/api/teams/:id/members/:userId", () => {
         deletes += 1
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     signIn("ADMIN")

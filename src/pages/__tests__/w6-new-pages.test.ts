@@ -9,15 +9,30 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount, flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import {
-  problemResponse,
-  USER_DETAIL,
-  USER_TEAM,
-  USER_STATISTICS,
+  ADMIN_CLASS,
+  ADMIN_HEALTH,
   HEATMAP,
   PLATFORM_STATS,
+  ROSTER_IMPORT_FAILED,
+  USER_DETAIL,
+  USER_STATISTICS,
+  USER_TEAM,
+  adminHealth,
+  classStatistics,
+  cultureArticle,
+  emptyPage,
+  healthSource,
+  json,
+  networkError,
+  pageLinks,
+  pageOf,
+  problemResponse,
+  submissionRow,
+  submissionsPage,
+  userDetail,
 } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { teamsPage } from "@/test/msw/teamHandlers"
@@ -58,7 +73,6 @@ import AdminHomePage from "@/pages/admin/home/AdminHomePage.vue"
 import AdminSystemPage from "@/pages/admin/system/AdminSystemPage.vue"
 import AdminCulturePage from "@/pages/admin/culture/AdminCulturePage.vue"
 import AdminBulletinsPage from "@/pages/admin/bulletins/AdminBulletinsPage.vue"
-import { ROSTER_IMPORT_FAILED } from "@/test/msw/handlers"
 
 const stubs = {
   "font-awesome-icon": true,
@@ -87,29 +101,7 @@ const seed = (role = "STUDENT") => {
   })
 }
 
-const PAGE_LINKS = (path: string) => ({
-  self: path,
-  first: path,
-  prev: null,
-  next: null,
-  last: path.startsWith("/api/rankings") ? path : "",
-})
-
-const CLASS = {
-  id: "01930000-0000-7000-8000-000000000301",
-  type: "ADMIN",
-  name: "2202 班",
-  college: "信息管理学院",
-  major: "计算机科学与技术",
-  status: "ACTIVE",
-  member_count: 2,
-  created_at: "2026-12-08T08:00:00Z",
-  updated_at: "2026-12-08T08:00:00Z",
-}
-
-const CLASS_STATS = {
-  class_id: CLASS.id,
-  class_name: CLASS.name,
+const CLASS_STATS = classStatistics({
   member_count: 12,
   total_ac: 5230,
   avg_ac: 435.83,
@@ -118,37 +110,26 @@ const CLASS_STATS = {
   members: [],
   daily_series: [],
   teams: [],
-  availability: {
-    submit_history_available: true,
-    ac_detail_available: false,
-    excluded_platforms: ["LEETCODE"],
-  },
-}
+})
 
-const CULTURE_ITEM = {
+const CULTURE_ITEM = cultureArticle({
   id: "01930000-0000-7900-8000-000000000001",
-  category: "NOTE",
   status: "PENDING",
   title: "校队冬季招新题解（待审）",
   summary: "摘要",
-  cover_asset_id: null,
   author_id: "01930000-0000-7000-8000-000000000101",
-  author_name: "张三",
-  pinned: false,
   published_at: null,
-  reject_reason: null,
   view_count: 0,
   like_count: 0,
   favorite_count: 0,
   tags: [],
   created_at: "2026-12-08T08:00:00Z",
   updated_at: "2026-12-08T08:00:00Z",
-}
+})
 
-const SUBMISSION = {
+const SUBMISSION = submissionRow({
   id: "01930000-0000-7a00-8000-000000000001",
   user_id: "01930000-0000-7000-8000-000000000101",
-  platform: "CODEFORCES",
   problem_key: "CF2000A",
   problem_name: "一道名字非常非常长的题目：树上的动态规划与虚树优化（加强版）",
   external_submit_id: "sub-1",
@@ -156,7 +137,7 @@ const SUBMISSION = {
   language: "C++20",
   submitted_at: "2026-12-08T12:30:00Z",
   created_at: "2026-12-08T12:30:00Z",
-}
+})
 
 describe("P05 训练页 /training", () => {
   beforeEach(() => setActivePinia(createPinia()))
@@ -164,9 +145,9 @@ describe("P05 训练页 /training", () => {
   it("成功：战报 + 热力图 + 月度趋势 + 平台维度，竖排四块", async () => {
     seed()
     server.use(
-      http.get("/api/users/:id/statistics", () => HttpResponse.json(USER_STATISTICS)),
+      http.get("/api/users/:id/statistics", () => json(USER_STATISTICS)),
       http.get("/api/users/:id/statistics/heatmap", () =>
-        HttpResponse.json({
+        json({
           ...HEATMAP,
           days: [
             { date: "2026-11-01", submits: 3, ac: 1 },
@@ -175,7 +156,7 @@ describe("P05 训练页 /training", () => {
           ],
         }),
       ),
-      http.get("/api/users/:id/statistics/platforms", () => HttpResponse.json(PLATFORM_STATS)),
+      http.get("/api/users/:id/statistics/platforms", () => json(PLATFORM_STATS)),
     )
     const wrapper = mountPage(TrainingPage)
     await vi.waitFor(() =>
@@ -213,9 +194,9 @@ describe("P05 训练页 /training", () => {
   it("0 提交的月份不画柱子：整列高度 0，不做假的最小高度", async () => {
     seed()
     server.use(
-      http.get("/api/users/:id/statistics", () => HttpResponse.json(USER_STATISTICS)),
+      http.get("/api/users/:id/statistics", () => json(USER_STATISTICS)),
       http.get("/api/users/:id/statistics/heatmap", () =>
-        HttpResponse.json({
+        json({
           ...HEATMAP,
           days: [
             { date: "2026-11-05", submits: 0, ac: null },
@@ -223,7 +204,7 @@ describe("P05 训练页 /training", () => {
           ],
         }),
       ),
-      http.get("/api/users/:id/statistics/platforms", () => HttpResponse.json(PLATFORM_STATS)),
+      http.get("/api/users/:id/statistics/platforms", () => json(PLATFORM_STATS)),
     )
     const wrapper = mountPage(TrainingPage)
     await vi.waitFor(() =>
@@ -240,9 +221,9 @@ describe("P05 训练页 /training", () => {
   it("有提交的月份仍有可见高度（最小高度只兜 >0 的月份）", async () => {
     seed()
     server.use(
-      http.get("/api/users/:id/statistics", () => HttpResponse.json(USER_STATISTICS)),
+      http.get("/api/users/:id/statistics", () => json(USER_STATISTICS)),
       http.get("/api/users/:id/statistics/heatmap", () =>
-        HttpResponse.json({
+        json({
           ...HEATMAP,
           days: [
             { date: "2026-11-05", submits: 0, ac: null },
@@ -250,7 +231,7 @@ describe("P05 训练页 /training", () => {
           ],
         }),
       ),
-      http.get("/api/users/:id/statistics/platforms", () => HttpResponse.json(PLATFORM_STATS)),
+      http.get("/api/users/:id/statistics/platforms", () => json(PLATFORM_STATS)),
     )
     const wrapper = mountPage(TrainingPage)
     await vi.waitFor(() =>
@@ -271,8 +252,8 @@ describe("P05 训练页 /training", () => {
       http.get("/api/users/:id/statistics", () =>
         problemResponse(500, "INTERNAL", "统计服务暂时不可用"),
       ),
-      http.get("/api/users/:id/statistics/heatmap", () => HttpResponse.json(HEATMAP)),
-      http.get("/api/users/:id/statistics/platforms", () => HttpResponse.json(PLATFORM_STATS)),
+      http.get("/api/users/:id/statistics/heatmap", () => json(HEATMAP)),
+      http.get("/api/users/:id/statistics/platforms", () => json(PLATFORM_STATS)),
     )
     const wrapper = mountPage(TrainingPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("统计服务暂时不可用"))
@@ -289,11 +270,11 @@ describe("P05 训练页 /training", () => {
     seed()
     let platformRequests = 0
     server.use(
-      http.get("/api/users/:id/statistics", () => HttpResponse.json(USER_STATISTICS)),
-      http.get("/api/users/:id/statistics/heatmap", () => HttpResponse.json(HEATMAP)),
+      http.get("/api/users/:id/statistics", () => json(USER_STATISTICS)),
+      http.get("/api/users/:id/statistics/heatmap", () => json(HEATMAP)),
       http.get("/api/users/:id/statistics/platforms", () => {
         platformRequests += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
     )
     const wrapper = mountPage(TrainingPage)
@@ -315,10 +296,10 @@ describe("P06 他人主页 /users/:id", () => {
     seed()
     routerState.params = { id: "01930000-0000-7000-8000-000000000101" }
     server.use(
-      http.get("/api/users/:id", () => HttpResponse.json(USER_DETAIL)),
-      http.get("/api/users/:id/statistics", () => HttpResponse.json(USER_STATISTICS)),
-      http.get("/api/users/:id/statistics/heatmap", () => HttpResponse.json(HEATMAP)),
-      http.get("/api/classes/:id/statistics", () => HttpResponse.json(CLASS_STATS)),
+      http.get("/api/users/:id", () => json(USER_DETAIL)),
+      http.get("/api/users/:id/statistics", () => json(USER_STATISTICS)),
+      http.get("/api/users/:id/statistics/heatmap", () => json(HEATMAP)),
+      http.get("/api/classes/:id/statistics", () => json(CLASS_STATS)),
     )
     const wrapper = mountPage(UserProfilePage)
     await vi.waitFor(() =>
@@ -327,7 +308,7 @@ describe("P06 他人主页 /users/:id", () => {
     expect(wrapper.text()).toContain("@" + USER_DETAIL.username)
     expect(wrapper.find('[data-testid="user-profile-card"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="user-class-card"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain(CLASS.name)
+    expect(wrapper.text()).toContain(ADMIN_CLASS.name)
     await vi.waitFor(() => expect(wrapper.text()).toContain(USER_TEAM.name))
     await vi.waitFor(() => expect(wrapper.text()).toContain("435.8"))
     wrapper.unmount()
@@ -354,15 +335,15 @@ describe("P10 我的提交 /me/submissions", () => {
     seed()
     server.use(
       http.get("/api/submissions", () =>
-        HttpResponse.json({
-          items: [SUBMISSION],
-          availability: {
-            history_available: true,
-            excluded_platforms: ["LEETCODE"],
-            reason: null,
-          },
-          ...PAGE_LINKS("/api/submissions"),
-        }),
+        json(
+          submissionsPage([SUBMISSION], {
+            availability: {
+              history_available: true,
+              excluded_platforms: ["LEETCODE"],
+              reason: null,
+            },
+          }),
+        ),
       ),
     )
     const wrapper = mountPage(MySubmissionsPage)
@@ -375,15 +356,7 @@ describe("P10 我的提交 /me/submissions", () => {
 
   it("空态（无任何提交）→ 清空筛选出口；403 → NoPermission", async () => {
     seed()
-    server.use(
-      http.get("/api/submissions", () =>
-        HttpResponse.json({
-          items: [],
-          availability: { history_available: true, excluded_platforms: [], reason: null },
-          ...PAGE_LINKS("/api/submissions"),
-        }),
-      ),
-    )
+    server.use(http.get("/api/submissions", () => json(submissionsPage([]))))
     const wrapper = mountPage(MySubmissionsPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="submissions-empty-action"]').exists()).toBe(true),
@@ -406,11 +379,7 @@ describe("P10 我的提交 /me/submissions", () => {
     server.use(
       http.get("/api/submissions", () => {
         calls += 1
-        return HttpResponse.json({
-          items: [],
-          availability: { history_available: true, excluded_platforms: [], reason: null },
-          ...PAGE_LINKS("/api/submissions"),
-        })
+        return json(submissionsPage([]))
       }),
     )
     const wrapper = mountPage(MySubmissionsPage)
@@ -441,11 +410,7 @@ describe("P10 我的提交 /me/submissions", () => {
     server.use(
       http.get("/api/submissions", () => {
         calls += 1
-        return HttpResponse.json({
-          items: [],
-          availability: { history_available: true, excluded_platforms: [], reason: null },
-          ...PAGE_LINKS("/api/submissions"),
-        })
+        return json(submissionsPage([]))
       }),
     )
     const wrapper = mountPage(MySubmissionsPage)
@@ -468,21 +433,19 @@ describe("P30 班级总览（并入公开排行榜 /rank?tab=classes）", () => 
     seed("STUDENT")
     server.use(
       http.get("/api/users/:id", () =>
-        HttpResponse.json({ ...USER_DETAIL, admin_class: null, elective_class: null }),
+        json(userDetail({ admin_class: null, elective_class: null })),
       ),
-      http.get("/api/teams", () => HttpResponse.json(teamsPage([]))),
-      http.get("/api/classes", () =>
-        HttpResponse.json({ items: [CLASS], ...PAGE_LINKS("/api/classes") }),
-      ),
-      http.get("/api/classes/:id/statistics", () => HttpResponse.json(CLASS_STATS)),
+      http.get("/api/teams", () => json(teamsPage([]))),
+      http.get("/api/classes", () => json(pageOf([ADMIN_CLASS], "/api/classes"))),
+      http.get("/api/classes/:id/statistics", () => json(CLASS_STATS)),
       http.get("/api/rankings", () =>
-        HttpResponse.json({
+        json({
           items: [],
           scope: "CLASS",
           period: "CAREER",
           generated_at: "2026-12-09T01:30:00Z",
           expires_at: "2026-12-09T02:30:00Z",
-          ...PAGE_LINKS("/api/rankings"),
+          ...pageLinks("/api/rankings", { last: "/api/rankings" }),
         }),
       ),
     )
@@ -501,17 +464,17 @@ describe("P30 班级总览（并入公开排行榜 /rank?tab=classes）", () => 
     seed()
     server.use(
       http.get("/api/users/:id", () =>
-        HttpResponse.json({ ...USER_DETAIL, admin_class: null, elective_class: null }),
+        json(userDetail({ admin_class: null, elective_class: null })),
       ),
-      http.get("/api/teams", () => HttpResponse.json(teamsPage([]))),
+      http.get("/api/teams", () => json(teamsPage([]))),
       http.get("/api/rankings", () =>
-        HttpResponse.json({
+        json({
           items: [],
           scope: "GLOBAL",
           period: "CAREER",
           generated_at: "2026-12-09T01:30:00Z",
           expires_at: "2026-12-09T02:30:00Z",
-          ...PAGE_LINKS("/api/rankings"),
+          ...pageLinks("/api/rankings", { last: "/api/rankings" }),
         }),
       ),
       http.get("/api/classes", () => problemResponse(403, "PERMISSION_DENIED", "非 staff")),
@@ -532,16 +495,10 @@ describe("A01 后台首页 /dashboard", () => {
     seed("ADMIN")
     server.use(
       http.get("/api/culture/articles", () =>
-        HttpResponse.json({
-          items: [CULTURE_ITEM, CULTURE_ITEM],
-          ...PAGE_LINKS("/api/culture/articles"),
-        }),
+        json(pageOf([CULTURE_ITEM, CULTURE_ITEM], "/api/culture/articles")),
       ),
       http.get("/api/roster-imports", () =>
-        HttpResponse.json({
-          items: [ROSTER_IMPORT_FAILED],
-          ...PAGE_LINKS("/api/roster-imports"),
-        }),
+        json(pageOf([ROSTER_IMPORT_FAILED], "/api/roster-imports")),
       ),
     )
     const wrapper = mountPage(AdminHomePage)
@@ -556,12 +513,8 @@ describe("A01 后台首页 /dashboard", () => {
     seed("ADMIN")
     routerState.push.mockClear()
     server.use(
-      http.get("/api/culture/articles", () =>
-        HttpResponse.json({ items: [], ...PAGE_LINKS("/api/culture/articles") }),
-      ),
-      http.get("/api/roster-imports", () =>
-        HttpResponse.json({ items: [], ...PAGE_LINKS("/api/roster-imports") }),
-      ),
+      http.get("/api/culture/articles", () => json(pageOf([], "/api/culture/articles"))),
+      http.get("/api/roster-imports", () => json(pageOf([], "/api/roster-imports"))),
     )
     const wrapper = mountPage(AdminHomePage)
     await vi.waitFor(() =>
@@ -599,9 +552,7 @@ describe("A01 后台首页 /dashboard", () => {
       http.get("/api/culture/articles", () =>
         problemResponse(403, "PERMISSION_DENIED", "非管理员"),
       ),
-      http.get("/api/roster-imports", () =>
-        HttpResponse.json({ items: [], ...PAGE_LINKS("/api/roster-imports") }),
-      ),
+      http.get("/api/roster-imports", () => json(pageOf([], "/api/roster-imports"))),
     )
     const wrapper = mountPage(AdminHomePage)
     await vi.waitFor(() =>
@@ -614,20 +565,13 @@ describe("A01 后台首页 /dashboard", () => {
 describe("A11 运维与系统 /dashboard/system", () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  const HEALTH_LOG_PAGE = { items: [], ...PAGE_LINKS("/api/operation-logs") }
-  const HEALTH_OK = {
-    status: "ok",
-    db: "ok",
-    migration: { version: 20261201000000, ok: true },
-    river: { queued: 3 },
-    version: "v0.4.0",
-  }
+  const HEALTH_LOG_PAGE = emptyPage("/api/operation-logs")
 
   it("健康接口 200 正常态：显示版本与数据库 / 迁移 / 队列三类状态", async () => {
     seed("ADMIN")
     server.use(
-      http.get("/api/admin/system/health", () => HttpResponse.json(HEALTH_OK)),
-      http.get("/api/operation-logs", () => HttpResponse.json(HEALTH_LOG_PAGE)),
+      http.get("/api/admin/system/health", () => json(ADMIN_HEALTH)),
+      http.get("/api/operation-logs", () => json(HEALTH_LOG_PAGE)),
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
@@ -651,41 +595,25 @@ describe("A11 运维与系统 /dashboard/system", () => {
     seed("ADMIN")
     server.use(
       http.get("/api/admin/system/health", () =>
-        HttpResponse.json({
-          status: "degraded",
-          db: "ok",
-          migration: { version: 20261201000000, ok: true },
-          river: { queued: 3 },
-          version: "v0.4.0",
-          sources: [
-            {
-              platform: "CODEFORCES",
-              status: "ok",
-              last_upstream_at: "2026-12-08T02:15:00Z",
-              checked_at: "2026-12-08T02:20:00Z",
-              consecutive_empty: 0,
-              last_error: null,
-            },
-            {
-              platform: "ATCODER",
-              status: "stale",
-              last_upstream_at: null,
-              checked_at: "2026-12-08T02:20:00Z",
-              consecutive_empty: 3,
-              last_error: "上游数据源已停更。",
-            },
-            {
-              platform: "LUOGU",
-              status: "unknown",
-              last_upstream_at: null,
-              checked_at: null,
-              consecutive_empty: 0,
-              last_error: null,
-            },
-          ],
-        }),
+        json(
+          adminHealth({
+            status: "degraded",
+            sources: [
+              healthSource("CODEFORCES", {
+                last_upstream_at: "2026-12-08T02:15:00Z",
+                checked_at: "2026-12-08T02:20:00Z",
+              }),
+              healthSource("ATCODER", {
+                checked_at: "2026-12-08T02:20:00Z",
+                consecutive_empty: 3,
+                last_error: "上游数据源已停更。",
+              }),
+              healthSource("LUOGU"),
+            ],
+          }),
+        ),
       ),
-      http.get("/api/operation-logs", () => HttpResponse.json(HEALTH_LOG_PAGE)),
+      http.get("/api/operation-logs", () => json(HEALTH_LOG_PAGE)),
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
@@ -712,15 +640,16 @@ describe("A11 运维与系统 /dashboard/system", () => {
     seed("ADMIN")
     server.use(
       http.get("/api/admin/system/health", () =>
-        HttpResponse.json({
-          status: "degraded",
-          db: "down",
-          migration: { version: 20261201000000, ok: false },
-          river: { queued: 12 },
-          version: "v0.4.0",
-        }),
+        json(
+          adminHealth({
+            status: "degraded",
+            db: "down",
+            migration: { version: 20261201000000, ok: false },
+            river: { queued: 12 },
+          }),
+        ),
       ),
-      http.get("/api/operation-logs", () => HttpResponse.json(HEALTH_LOG_PAGE)),
+      http.get("/api/operation-logs", () => json(HEALTH_LOG_PAGE)),
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
@@ -742,7 +671,7 @@ describe("A11 运维与系统 /dashboard/system", () => {
       http.get("/api/admin/system/health", () =>
         problemResponse(403, "PERMISSION_DENIED", "无权执行该操作。"),
       ),
-      http.get("/api/operation-logs", () => HttpResponse.json(HEALTH_LOG_PAGE)),
+      http.get("/api/operation-logs", () => json(HEALTH_LOG_PAGE)),
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
@@ -757,8 +686,8 @@ describe("A11 运维与系统 /dashboard/system", () => {
   it("健康接口不可达（网络失败）：显示不可达，不冒充正常也不冒充异常", async () => {
     seed("ADMIN")
     server.use(
-      http.get("/api/admin/system/health", () => HttpResponse.error()),
-      http.get("/api/operation-logs", () => HttpResponse.json(HEALTH_LOG_PAGE)),
+      http.get("/api/admin/system/health", () => networkError()),
+      http.get("/api/operation-logs", () => json(HEALTH_LOG_PAGE)),
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
@@ -776,7 +705,7 @@ describe("A08 后台文化审核 / A10 后台公告", () => {
     seed("ADMIN")
     server.use(
       http.get("/api/culture/articles", () =>
-        HttpResponse.json({ items: [CULTURE_ITEM], ...PAGE_LINKS("/api/culture/articles") }),
+        json(pageOf([CULTURE_ITEM], "/api/culture/articles")),
       ),
     )
     const wrapper = mountPage(AdminCulturePage)
@@ -797,11 +726,7 @@ describe("A08 后台文化审核 / A10 后台公告", () => {
       created_at: "2026-12-08T08:00:00Z",
       updated_at: "2026-12-08T08:00:00Z",
     }
-    server.use(
-      http.get("/api/bulletins", () =>
-        HttpResponse.json({ items: [bulletin], ...PAGE_LINKS("/api/bulletins") }),
-      ),
-    )
+    server.use(http.get("/api/bulletins", () => json(pageOf([bulletin], "/api/bulletins"))))
     const wrapper = mountPage(AdminBulletinsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(bulletin.title))
     expect(wrapper.find('[data-testid="bulletin-new"]').exists()).toBe(true)

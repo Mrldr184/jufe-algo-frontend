@@ -2,14 +2,15 @@
  * 任务表单（新建校验 / 力扣禁选 / 粘贴 ≤20 行 / 成功创建）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import TaskFormPage from "@/pages/tasks/TaskFormPage.vue"
 import {
   ADMIN_CLASS,
   TASK_SESSION_USER_ID,
-  USER_DETAIL,
+  classOptionsPage,
+  json,
   problemResponse,
   tasksPage,
 } from "@/test/msw/handlers"
@@ -44,23 +45,6 @@ const ELECTIVE_CLASS = {
   member_count: 1,
 }
 
-const classesResponse = (items: unknown[]) => ({
-  items,
-  self: "/api/classes?limit=100",
-  first: "/api/classes?limit=100",
-  prev: null,
-  next: null,
-  last: "",
-})
-
-const assistantDetail = (elective: { id: string; name: string } | null) => ({
-  ...USER_DETAIL,
-  id: TASK_SESSION_USER_ID,
-  role: "ASSISTANT",
-  admin_class: null,
-  elective_class: elective,
-})
-
 describe("任务表单（W4-10）", () => {
   beforeEach(() => {
     createTestPinia()
@@ -73,7 +57,7 @@ describe("任务表单（W4-10）", () => {
     server.use(
       http.post("/api/tasks", () => {
         posts += 1
-        return HttpResponse.json({ ...tasksPage().items?.[0], id: "new" }, { status: 201 })
+        return json({ ...tasksPage().items?.[0], id: "new" }, { status: 201 })
       }),
     )
     const wrapper = mountPage(TaskFormPage)
@@ -109,7 +93,7 @@ describe("任务表单（W4-10）", () => {
     server.use(
       http.post("/api/problems/resolve", () => {
         resolves += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
     )
     const wrapper = mountPage(TaskFormPage)
@@ -132,7 +116,7 @@ describe("任务表单（W4-10）", () => {
     server.use(
       http.post("/api/tasks", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(
+        return json(
           { ...tasksPage().items?.[0], id: "01930000-0000-7000-8000-000000001299" },
           { status: 201, headers: { Location: "/api/tasks/01930000-0000-7000-8000-000000001299" } },
         )
@@ -166,9 +150,7 @@ describe("任务表单（W4-10）", () => {
   it("助教：班级候选与管理员一致，任意班级都能选", async () => {
     seed("ASSISTANT")
     server.use(
-      http.get("/api/classes", () =>
-        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
-      ),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS, ELECTIVE_CLASS]))),
     )
     const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() =>
@@ -184,9 +166,7 @@ describe("任务表单（W4-10）", () => {
   it("保存仍以后端为准：后端 403 原样提示（前端候选不是权限判据）", async () => {
     seed("ASSISTANT")
     server.use(
-      http.get("/api/classes", () =>
-        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
-      ),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS, ELECTIVE_CLASS]))),
       http.post("/api/tasks", () =>
         problemResponse(403, "PERMISSION_DENIED", "无权给该班级布置任务。"),
       ),
@@ -209,9 +189,7 @@ describe("任务表单（W4-10）", () => {
   it("管理员回归：班级候选仍是全量，分组与搜索照旧可用", async () => {
     seed("ADMIN")
     server.use(
-      http.get("/api/classes", () =>
-        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
-      ),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS, ELECTIVE_CLASS]))),
     )
     const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() =>

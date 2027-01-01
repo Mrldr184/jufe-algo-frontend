@@ -2,18 +2,16 @@
  * 汇总条的数据编排：请求失败、未绑定或没有快照都只是「不出现」，不阻断提交列表。
  */
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { PLATFORM_STATS, problemResponse } from "@/test/msw/handlers"
+import { PLATFORM_STATS, problemResponse, json } from "@/test/msw/handlers"
 import { useLeetCodeSummary } from "../useLeetCodeSummary"
 
 const USER_ID = "01930000-0000-7000-8000-000000000101"
 
 describe("useLeetCodeSummary", () => {
   it("有基线的力扣行：生涯 AC 与近 24h 增量都拿到", async () => {
-    server.use(
-      http.get("/api/users/:id/statistics/platforms", () => HttpResponse.json(PLATFORM_STATS)),
-    )
+    server.use(http.get("/api/users/:id/statistics/platforms", () => json(PLATFORM_STATS)))
     const { summary, load } = useLeetCodeSummary(() => USER_ID)
     await load()
     expect(summary.value?.solved).toBe(120)
@@ -24,7 +22,7 @@ describe("useLeetCodeSummary", () => {
   it("未绑定：整条不出现", async () => {
     server.use(
       http.get("/api/users/:id/statistics/platforms", () =>
-        HttpResponse.json({
+        json({
           items: [
             {
               platform: "LEETCODE",
@@ -64,7 +62,7 @@ describe("useLeetCodeSummary", () => {
     server.use(
       http.get("/api/users/:id/statistics/platforms", () => {
         calls += 1
-        return HttpResponse.json(PLATFORM_STATS)
+        return json(PLATFORM_STATS)
       }),
     )
     const { summary, load } = useLeetCodeSummary(() => null)

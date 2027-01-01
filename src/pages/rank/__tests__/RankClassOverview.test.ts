@@ -5,10 +5,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive } from "vue"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import RankPage from "@/pages/rank/RankPage.vue"
-import { CLASS_STATS, USER_DETAIL, problemResponse, rankingsPage } from "@/test/msw/handlers"
+import {
+  activeClassesPage,
+  classRow,
+  classStatistics,
+  json,
+  problemResponse,
+  rankingsPage,
+  userDetail,
+} from "@/test/msw/handlers"
 import { teamsPage } from "@/test/msw/teamHandlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
@@ -49,45 +57,21 @@ const mountPage = () =>
     },
   })
 
-const CLASS_A = {
-  id: "cls-a",
-  type: "ADMIN",
-  name: "计算机 2401 班",
-  college: "",
-  major: "",
-  status: "ACTIVE",
-  member_count: 2,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-}
-const CLASS_B = {
+const CLASS_A = classRow({ id: "cls-a", name: "计算机 2401 班", member_count: 2 })
+const CLASS_B = classRow({
   id: "cls-b",
   type: "ELECTIVE",
   name: "算法选班 2402 班",
-  college: "",
-  major: "",
-  status: "ACTIVE",
   member_count: 5,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-}
-
-const classesPageOf = (items: unknown[]) => ({
-  items,
-  self: "/api/classes?limit=100&status=ACTIVE",
-  first: "/api/classes?limit=100&status=ACTIVE",
-  prev: null,
-  next: null,
-  last: "",
 })
 
-const statsOf = (id: string, avg: number, memberCount: number) => ({
-  ...CLASS_STATS,
-  class_id: id,
-  class_name: id === CLASS_A.id ? CLASS_A.name : CLASS_B.name,
-  member_count: memberCount,
-  avg_ac: avg,
-})
+const statsOf = (id: string, avg: number, memberCount: number) =>
+  classStatistics({
+    class_id: id,
+    class_name: id === CLASS_A.id ? CLASS_A.name : CLASS_B.name,
+    member_count: memberCount,
+    avg_ac: avg,
+  })
 
 const seed = (role: "STUDENT" | "TEACHER" = "STUDENT"): void => {
   useAuthStore().setSession({
@@ -121,29 +105,23 @@ interface Options {
 
 const installBase = (log: RequestLog, options: Options = {}): void => {
   server.use(
-    http.get("/api/users/:id", () =>
-      HttpResponse.json({ ...USER_DETAIL, admin_class: null, elective_class: null }),
-    ),
-    http.get("/api/teams", () => HttpResponse.json(teamsPage([]))),
+    http.get("/api/users/:id", () => json(userDetail({ admin_class: null, elective_class: null }))),
+    http.get("/api/teams", () => json(teamsPage([]))),
     http.get("/api/classes", () => {
       log.classes += 1
-      return options.classes
-        ? options.classes()
-        : HttpResponse.json(classesPageOf([CLASS_A, CLASS_B]))
+      return options.classes ? options.classes() : json(activeClassesPage([CLASS_A, CLASS_B]))
     }),
     http.get("/api/classes/:id/statistics", ({ params }) => {
       const id = String(params.id)
       log.stats.push(id)
       if (options.stats) return options.stats(id)
-      return HttpResponse.json(
-        statsOf(id, id === CLASS_A.id ? 11.1 : 22.2, id === CLASS_A.id ? 2 : 5),
-      )
+      return json(statsOf(id, id === CLASS_A.id ? 11.1 : 22.2, id === CLASS_A.id ? 2 : 5))
     }),
     http.get("/api/rankings", ({ request }) => {
       const params = new URL(request.url).searchParams
       if (params.get("scope") === "CLASS") log.classRanks.push(params)
       else log.globalRanks.push(params)
-      return HttpResponse.json(rankingsPage(false))
+      return json(rankingsPage(false))
     }),
   )
 }
@@ -296,9 +274,7 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     installBase(log, {
       stats: async (id) => {
         if (id === CLASS_B.id) await gateB
-        return HttpResponse.json(
-          statsOf(id, id === CLASS_A.id ? 11.1 : 22.2, id === CLASS_A.id ? 2 : 5),
-        )
+        return json(statsOf(id, id === CLASS_A.id ? 11.1 : 22.2, id === CLASS_A.id ? 2 : 5))
       },
     })
     routerMock.route!.query = { tab: "classes", class: CLASS_A.id }
@@ -328,9 +304,9 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
         if (id === CLASS_A.id) {
           aCalls += 1
           await gateA
-          return HttpResponse.json(statsOf(id, 11.1, 2))
+          return json(statsOf(id, 11.1, 2))
         }
-        return HttpResponse.json(statsOf(id, 22.2, 5))
+        return json(statsOf(id, 22.2, 5))
       },
     })
     routerMock.route!.query = { tab: "classes", class: CLASS_A.id }
@@ -374,7 +350,7 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
   })
 
   it("班级列表为空：显示空态且不请求统计/班内榜", async () => {
-    installBase(log, { classes: () => HttpResponse.json(classesPageOf([])) })
+    installBase(log, { classes: () => json(activeClassesPage([])) })
     routerMock.route!.query = { tab: "classes" }
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="coach-empty"]').exists()).toBe(true))
@@ -390,7 +366,7 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
       classes: () =>
         fail
           ? problemResponse(500, "INTERNAL", "班级服务暂时不可用")
-          : HttpResponse.json(classesPageOf([CLASS_A])),
+          : json(activeClassesPage([CLASS_A])),
     })
     routerMock.route!.query = { tab: "classes" }
     const wrapper = mountPage()
@@ -408,9 +384,7 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     let fail = true
     installBase(log, {
       stats: (id) =>
-        fail
-          ? problemResponse(500, "INTERNAL", "统计服务暂时不可用")
-          : HttpResponse.json(statsOf(id, 33.3, 2)),
+        fail ? problemResponse(500, "INTERNAL", "统计服务暂时不可用") : json(statsOf(id, 33.3, 2)),
     })
     routerMock.route!.query = { tab: "classes", class: CLASS_A.id }
     const wrapper = mountPage()
@@ -505,8 +479,8 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
   it("班级总览只取首屏 100 个，有 next 时明确提示当前显示数量，不假装全量", async () => {
     installBase(log, {
       classes: () =>
-        HttpResponse.json({
-          ...classesPageOf([CLASS_A]),
+        json({
+          ...activeClassesPage([CLASS_A]),
           next: "/api/classes?limit=100&status=ACTIVE&cursor=more",
         }),
     })
@@ -542,26 +516,26 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     const globalSelf = classRow(selfId, "全站甲", { rank: 1, score: 999 })
 
     installBase(log, {
-      classes: () => HttpResponse.json(classesPageOf([CLASS_A, CLASS_B, CLASS_C])),
+      classes: () => json(activeClassesPage([CLASS_A, CLASS_B, CLASS_C])),
     })
     server.use(
       http.get("/api/rankings", ({ request }) => {
         const params = new URL(request.url).searchParams
         if (params.get("scope") !== "CLASS") {
-          return HttpResponse.json({ ...rankingsPage(false), my_rank: globalSelf })
+          return json({ ...rankingsPage(false), my_rank: globalSelf })
         }
         const scopeId = params.get("scope_id")
         if (scopeId === CLASS_A.id) {
-          return HttpResponse.json({
+          return json({
             ...rankingsPage(false),
             items: [otherA, selfA],
             my_rank: selfA,
           })
         }
         if (scopeId === CLASS_B.id) {
-          return HttpResponse.json({ ...rankingsPage(false), items: [otherB], my_rank: null })
+          return json({ ...rankingsPage(false), items: [otherB], my_rank: null })
         }
-        return HttpResponse.json({ ...rankingsPage(false), items: [otherC, selfC], my_rank: selfC })
+        return json({ ...rankingsPage(false), items: [otherC, selfC], my_rank: selfC })
       }),
     )
     routerMock.route!.query = { tab: "classes", class: CLASS_A.id }

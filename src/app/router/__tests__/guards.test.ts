@@ -8,7 +8,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { createMemoryHistory, type Router } from "vue-router"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { createAppRouter } from "@/app/router"
 
@@ -29,9 +30,7 @@ const SESSION = (role: string, mustChangePassword = false) => ({
 })
 
 const mockSession = (role: string, mustChangePassword = false): void => {
-  server.use(
-    http.get("/api/auth/session", () => HttpResponse.json(SESSION(role, mustChangePassword))),
-  )
+  server.use(http.get("/api/auth/session", () => json(SESSION(role, mustChangePassword))))
 }
 
 describe("后台 requiresRole=admin（W6：统一 /dashboard/*）", () => {

@@ -2,10 +2,16 @@
  * 文化审核台：驳回理由必填 / 通过即发布并从队列移除 / 403 无权限。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
-import { problemResponse } from "@/test/msw/handlers"
+import {
+  cultureArticle,
+  json,
+  noContent,
+  pageOf as pageWith,
+  problemResponse,
+} from "@/test/msw/handlers"
 import CultureReviewPage from "@/pages/culture/CultureReviewPage.vue"
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
@@ -24,34 +30,20 @@ const TEACHER = {
   student_id: null,
   avatar_url: "",
 }
-const PENDING = {
+const PENDING = cultureArticle({
   id: ARTICLE_ID,
-  category: "NOTE",
   status: "PENDING",
   title: "待审的题解",
   summary: "先提交再审核。",
-  cover_asset_id: null,
-  author_id: "01930000-0000-7000-8000-000000000001",
-  author_name: "张三",
-  pinned: false,
   published_at: null,
-  reject_reason: null,
   view_count: 0,
   like_count: 0,
   favorite_count: 0,
   tags: ["题解"],
-  created_at: "2026-12-08T09:00:00Z",
-  updated_at: "2026-12-08T10:00:00Z",
-}
-
-const pageOf = (items: unknown[]) => ({
-  items,
-  self: "/api/culture/articles?limit=20&status=PENDING",
-  first: "/api/culture/articles?limit=20&status=PENDING",
-  prev: null,
-  next: null,
-  last: "",
 })
+
+const pageOf = (items: unknown[]) =>
+  pageWith(items, "/api/culture/articles?limit=20&status=PENDING")
 
 const renderPage = (props: Record<string, unknown> = {}) => mountPage(CultureReviewPage, { props })
 
@@ -78,7 +70,7 @@ describe("文化审核台（W5-09）", () => {
     server.use(
       http.get("/api/culture/articles", ({ request }) => {
         queries.push(new URL(request.url).searchParams.get("status"))
-        return HttpResponse.json(pageOf([PENDING]))
+        return json(pageOf([PENDING]))
       }),
     )
     const wrapper = renderPage()
@@ -91,11 +83,11 @@ describe("文化审核台（W5-09）", () => {
     let patches = 0
     let patchBody: Record<string, unknown> | null = null
     server.use(
-      http.get("/api/culture/articles", () => HttpResponse.json(pageOf([PENDING]))),
+      http.get("/api/culture/articles", () => json(pageOf([PENDING]))),
       http.patch("/api/culture/articles/:id", async ({ request }) => {
         patches += 1
         patchBody = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...PENDING, status: "REJECTED", reject_reason: "请补充来源。" })
+        return json({ ...PENDING, status: "REJECTED", reject_reason: "请补充来源。" })
       }),
     )
     const wrapper = renderPage()
@@ -128,10 +120,10 @@ describe("文化审核台（W5-09）", () => {
   it("通过：PATCH status=PUBLISHED，提示并移除队列项", async () => {
     let patchBody: Record<string, unknown> | null = null
     server.use(
-      http.get("/api/culture/articles", () => HttpResponse.json(pageOf([PENDING]))),
+      http.get("/api/culture/articles", () => json(pageOf([PENDING]))),
       http.patch("/api/culture/articles/:id", async ({ request }) => {
         patchBody = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...PENDING, status: "PUBLISHED" })
+        return json({ ...PENDING, status: "PUBLISHED" })
       }),
     )
     const wrapper = renderPage()
@@ -166,7 +158,7 @@ describe("文化审核台（W5-09）", () => {
       http.get("/api/culture/articles", ({ request }) => {
         const status = new URL(request.url).searchParams.get("status")
         statuses.push(status)
-        return HttpResponse.json(
+        return json(
           status === "PUBLISHED"
             ? pageOf([{ ...PENDING, status: "PUBLISHED" }])
             : pageOf([PENDING]),
@@ -187,10 +179,10 @@ describe("文化审核台（W5-09）", () => {
     const published = { ...PENDING, status: "PUBLISHED", published_at: "2026-12-08T10:00:00Z" }
     let confirmedTitle: string | null = null
     server.use(
-      http.get("/api/culture/articles", () => HttpResponse.json(pageOf([published]))),
+      http.get("/api/culture/articles", () => json(pageOf([published]))),
       http.delete("/api/culture/articles/:id", ({ request }) => {
         confirmedTitle = new URL(request.url).searchParams.get("confirm_title")
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = renderPage({ adminMode: true })

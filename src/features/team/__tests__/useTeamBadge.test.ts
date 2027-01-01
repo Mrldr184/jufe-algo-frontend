@@ -3,7 +3,8 @@
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { useTeamBadge } from "@/features/team"
 import { useAuthStore } from "@/shared/stores/auth"
@@ -29,7 +30,7 @@ describe("团队红点（W4-11）", () => {
   it("组长口径：pending_applications 计入总数", async () => {
     server.use(
       http.get("/api/team-badge-counts", () =>
-        HttpResponse.json({ pending_applications: 2, application_updates: 0 }),
+        json({ pending_applications: 2, application_updates: 0 }),
       ),
     )
     useAuthStore().setSession(session("STUDENT"))
@@ -42,7 +43,7 @@ describe("团队红点（W4-11）", () => {
   it("申请人口径：application_updates 计入总数", async () => {
     server.use(
       http.get("/api/team-badge-counts", () =>
-        HttpResponse.json({ pending_applications: 0, application_updates: 3 }),
+        json({ pending_applications: 0, application_updates: 3 }),
       ),
     )
     useAuthStore().setSession(session("STUDENT"))
@@ -56,7 +57,7 @@ describe("团队红点（W4-11）", () => {
     server.use(
       http.get("/api/team-badge-counts", () => {
         calls += 1
-        return HttpResponse.json({ pending_applications: 9, application_updates: 9 })
+        return json({ pending_applications: 9, application_updates: 9 })
       }),
     )
     useAuthStore().setSession(session("TEACHER"))

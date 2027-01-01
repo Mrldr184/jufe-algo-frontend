@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { nextTick } from "vue"
 import { createMemoryHistory, createRouter } from "vue-router"
-import { delay, http, HttpResponse } from "msw"
+import { delay, http } from "msw"
 import { server } from "@/test/msw/server"
-import { CONTEST_MATRIX, problemResponse } from "@/test/msw/handlers"
+import { CONTEST_MATRIX, problemResponse, json } from "@/test/msw/handlers"
 import ContestDetailPage from "@/pages/contests/ContestDetailPage.vue"
 
 const CONTEST_A_ID = "01930000-0000-7000-8000-000000000902"
@@ -55,11 +55,11 @@ const serveMatrix = (options: { aDelay?: number; bDelay?: number } = {}): string
       seen.push(id)
       if (id === CONTEST_A_ID) {
         if (options.aDelay) await delay(options.aDelay)
-        return HttpResponse.json(MATRIX_A)
+        return json(MATRIX_A)
       }
       if (id === CONTEST_B_ID) {
         if (options.bDelay) await delay(options.bDelay)
-        return HttpResponse.json(MATRIX_B)
+        return json(MATRIX_B)
       }
       return problemResponse(404, "NOT_FOUND", "比赛不存在。")
     }),

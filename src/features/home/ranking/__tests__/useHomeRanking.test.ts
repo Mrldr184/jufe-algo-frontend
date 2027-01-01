@@ -3,9 +3,9 @@
  * 空态回访时 loading 只表示刷新在途，不能再被当成首载去显示 LoadingState。
  */
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 import { useHomeRanking } from "../useHomeRanking"
 
 const row = (rank: number, name: string) => ({
@@ -47,9 +47,9 @@ describe("useHomeRanking", () => {
     server.use(
       http.get("/api/rankings", async () => {
         calls += 1
-        if (calls === 1) return HttpResponse.json(rankings([]))
+        if (calls === 1) return json(rankings([]))
         await gate.promise
-        return HttpResponse.json(rankings([row(1, "刷新后的榜首")]))
+        return json(rankings([row(1, "刷新后的榜首")]))
       }),
     )
     const state = useHomeRanking()
@@ -87,7 +87,7 @@ describe("useHomeRanking", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "榜单暂时不可用")
         await gate.promise
-        return HttpResponse.json(rankings([row(1, "恢复后的榜首")]))
+        return json(rankings([row(1, "恢复后的榜首")]))
       }),
     )
     const state = useHomeRanking()
@@ -116,9 +116,9 @@ describe("useHomeRanking", () => {
     server.use(
       http.get("/api/rankings", async () => {
         calls += 1
-        if (calls === 1) return HttpResponse.json(rankings([row(1, "旧榜首")]))
+        if (calls === 1) return json(rankings([row(1, "旧榜首")]))
         await gate.promise
-        return HttpResponse.json(rankings([row(1, "新榜首")]))
+        return json(rankings([row(1, "新榜首")]))
       }),
     )
     const state = useHomeRanking()

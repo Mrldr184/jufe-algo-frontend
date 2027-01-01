@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, onMounted, onUnmounted } from "vue"
 import { mount, type VueWrapper } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { onTeamBadgeUpdated, useTeamBadge } from "@/features/team"
 import { server } from "@/test/msw/server"
 import {
@@ -283,14 +284,14 @@ describe("团队列表页跨页状态", () => {
     })
     server.use(
       http.get("/api/team-applications", () =>
-        HttpResponse.json(applicationsPageOf([{ ...approved, viewed_by_applicant: viewed }])),
+        json(applicationsPageOf([{ ...approved, viewed_by_applicant: viewed }])),
       ),
       http.post("/api/team-applications/:id/viewed", () => {
         viewed = true
-        return HttpResponse.json({ ...approved, viewed_by_applicant: true })
+        return json({ ...approved, viewed_by_applicant: true })
       }),
       http.get("/api/team-badge-counts", () =>
-        HttpResponse.json({
+        json({
           pending_applications: 0,
           application_updates: viewed ? 0 : 1,
         }),

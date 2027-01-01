@@ -3,31 +3,12 @@
  * 空态回访时 loading 只表示刷新在途，不能再被当成首载去显示 LoadingState。
  */
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { homeContestEntry as entry, json, pageOf, problemResponse } from "@/test/msw/handlers"
 import { useRecentContests } from "../useRecentContests"
 
-const entry = (index: number, title: string) => ({
-  id: "01930000-0000-7000-8000-000000002" + String(100 + index),
-  platform: "CODEFORCES",
-  external_contest_id: String(1900 + index),
-  title,
-  url: "https://codeforces.com/contest/" + String(1900 + index),
-  start_at: "2026-12-1" + String(index) + "T12:00:00Z",
-  end_at: "2026-12-11T14:15:00Z",
-  duration_seconds: 7200,
-  phase: "UPCOMING",
-})
-
-const page = (items: Record<string, unknown>[]) => ({
-  items,
-  self: "/api/contest-calendar?limit=3",
-  first: "/api/contest-calendar?limit=3",
-  prev: null,
-  next: null,
-  last: "",
-})
+const page = (items: Record<string, unknown>[]) => pageOf(items, "/api/contest-calendar?limit=3")
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void
@@ -44,9 +25,9 @@ describe("useRecentContests", () => {
     server.use(
       http.get("/api/contest-calendar", async () => {
         calls += 1
-        if (calls === 1) return HttpResponse.json(page([]))
+        if (calls === 1) return json(page([]))
         await gate.promise
-        return HttpResponse.json(page([entry(1, "刷新后的赛程")]))
+        return json(page([entry(1, "刷新后的赛程")]))
       }),
     )
     const state = useRecentContests()
@@ -83,7 +64,7 @@ describe("useRecentContests", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "赛程服务暂时不可用")
         await gate.promise
-        return HttpResponse.json(page([entry(1, "恢复后的赛程")]))
+        return json(page([entry(1, "恢复后的赛程")]))
       }),
     )
     const state = useRecentContests()
@@ -112,9 +93,9 @@ describe("useRecentContests", () => {
     server.use(
       http.get("/api/contest-calendar", async () => {
         calls += 1
-        if (calls === 1) return HttpResponse.json(page([entry(1, "旧赛程")]))
+        if (calls === 1) return json(page([entry(1, "旧赛程")]))
         await gate.promise
-        return HttpResponse.json(page([entry(1, "新赛程")]))
+        return json(page([entry(1, "新赛程")]))
       }),
     )
     const state = useRecentContests()

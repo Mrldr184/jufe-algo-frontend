@@ -14,7 +14,14 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
-import { ROSTER_IMPORT, ROSTER_IMPORT_FAILED, problemResponse } from "@/test/msw/handlers"
+import {
+  ROSTER_IMPORT,
+  ROSTER_IMPORT_FAILED,
+  json,
+  pageLinks,
+  problemResponse,
+  rosterImportsPage,
+} from "@/test/msw/handlers"
 
 const routeState = vi.hoisted(() => ({ query: {} as Record<string, string> }))
 
@@ -33,14 +40,6 @@ vi.mock("vue-router", async (importOriginal) => {
     useRoute: () => ({ params: {}, query: routeState.query }),
     RouterLink: { template: "<a><slot /></a>" },
   }
-})
-
-const pageLinks = (next: string | null = null, prev: string | null = null) => ({
-  self: "/api/roster-imports?limit=20",
-  first: "/api/roster-imports?limit=20",
-  prev,
-  next,
-  last: "",
 })
 
 const mountPage = () =>
@@ -91,22 +90,22 @@ describe("名单导入页 · 上传即导入", () => {
     server.use(
       http.get("/api/roster-imports", () => {
         listCalls += 1
-        return HttpResponse.json(pageLinks(null, null))
+        return json(pageLinks("/api/roster-imports?limit=20"))
       }),
       http.post("/api/roster-imports", async ({ request }) => {
         postCalls += 1
         const form = await request.formData()
         expect(form.get("kind")).toBe("ADMIN")
         expect(form.get("source")).toBe("TEMPLATE")
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
       http.get("/api/roster-imports/:id", ({ request }) => {
         legacyCalls.push("GET " + new URL(request.url).pathname)
-        return HttpResponse.json(ROSTER_IMPORT)
+        return json(ROSTER_IMPORT)
       }),
       http.patch("/api/roster-imports/:id", ({ request }) => {
         legacyCalls.push("PATCH " + new URL(request.url).pathname)
-        return HttpResponse.json(ROSTER_IMPORT)
+        return json(ROSTER_IMPORT)
       }),
     )
     const wrapper = mountPage()
@@ -133,7 +132,7 @@ describe("名单导入页 · 上传即导入", () => {
     server.use(
       http.get("/api/roster-imports", () => {
         listCalls += 1
-        return HttpResponse.json(pageLinks())
+        return json(pageLinks("/api/roster-imports?limit=20"))
       }),
       http.post("/api/roster-imports", () =>
         problemResponse(413, "PAYLOAD_TOO_LARGE", "名单文件不得超过 5MB。"),
@@ -156,7 +155,7 @@ describe("名单导入页 · 上传即导入", () => {
 
   it("415：错误码可见（UNSUPPORTED_MEDIA_TYPE），不显示本次导入结果", async () => {
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(pageLinks())),
+      http.get("/api/roster-imports", () => json(pageLinks("/api/roster-imports?limit=20"))),
       http.post("/api/roster-imports", () =>
         problemResponse(415, "UNSUPPORTED_MEDIA_TYPE", "名单文件必须是 xlsx 或 csv。"),
       ),
@@ -183,12 +182,7 @@ describe("名单导入页 · 上传即导入", () => {
     }
     let failed = false
     server.use(
-      http.get("/api/roster-imports", () =>
-        HttpResponse.json({
-          ...pageLinks(null, null),
-          items: failed ? [failedRow] : [],
-        }),
-      ),
+      http.get("/api/roster-imports", () => json(rosterImportsPage(failed ? [failedRow] : []))),
       http.post("/api/roster-imports", () => {
         failed = true
         return problemResponse(422, "UNPROCESSABLE", detail)
@@ -217,7 +211,7 @@ describe("名单导入页 · 上传即导入", () => {
 
   it("上传 403：整页无权限，导入卡与日志都不渲染", async () => {
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(pageLinks())),
+      http.get("/api/roster-imports", () => json(pageLinks("/api/roster-imports?limit=20"))),
       http.post("/api/roster-imports", () =>
         problemResponse(403, "PERMISSION_DENIED", "无权执行该操作。"),
       ),
@@ -249,15 +243,15 @@ describe("名单导入页 · 日志分页与筛选", () => {
         const url = new URL(request.url)
         searches.push(url.search)
         if (url.searchParams.get("cursor") === "abc") {
-          return HttpResponse.json({
-            ...pageLinks(null, "/api/roster-imports?limit=20"),
-            items: [ROSTER_IMPORT_FAILED],
-          })
+          return json(
+            rosterImportsPage([ROSTER_IMPORT_FAILED], { prev: "/api/roster-imports?limit=20" }),
+          )
         }
-        return HttpResponse.json({
-          ...pageLinks("/api/roster-imports?limit=20&cursor=abc", null),
-          items: [ROSTER_IMPORT],
-        })
+        return json(
+          rosterImportsPage([ROSTER_IMPORT], {
+            next: "/api/roster-imports?limit=20&cursor=abc",
+          }),
+        )
       }),
     )
     const wrapper = mountPage()
@@ -295,15 +289,15 @@ describe("名单导入页 · 日志分页与筛选", () => {
         const url = new URL(request.url)
         searches.push(url.search)
         if (url.searchParams.get("cursor") === "abc") {
-          return HttpResponse.json({
-            ...pageLinks(null, "/api/roster-imports?limit=20"),
-            items: [ROSTER_IMPORT_FAILED],
-          })
+          return json(
+            rosterImportsPage([ROSTER_IMPORT_FAILED], { prev: "/api/roster-imports?limit=20" }),
+          )
         }
-        return HttpResponse.json({
-          ...pageLinks("/api/roster-imports?limit=20&cursor=abc", null),
-          items: [ROSTER_IMPORT],
-        })
+        return json(
+          rosterImportsPage([ROSTER_IMPORT], {
+            next: "/api/roster-imports?limit=20&cursor=abc",
+          }),
+        )
       }),
     )
     const wrapper = mountPage()
@@ -335,7 +329,7 @@ describe("名单导入页 · 日志分页与筛选", () => {
     server.use(
       http.get("/api/roster-imports", ({ request }) => {
         captured = request.url
-        return HttpResponse.json({ ...pageLinks(), items: [ROSTER_IMPORT_FAILED] })
+        return json(rosterImportsPage([ROSTER_IMPORT_FAILED]))
       }),
     )
     const wrapper = mountPage()
@@ -347,10 +341,7 @@ describe("名单导入页 · 日志分页与筛选", () => {
   it("失败原因展示：失败行有后端给的失败原因，成功行不混入失败原因", async () => {
     server.use(
       http.get("/api/roster-imports", () =>
-        HttpResponse.json({
-          ...pageLinks(),
-          items: [ROSTER_IMPORT, ROSTER_IMPORT_FAILED],
-        }),
+        json(rosterImportsPage([ROSTER_IMPORT, ROSTER_IMPORT_FAILED])),
       ),
     )
     const wrapper = mountPage()
@@ -363,7 +354,9 @@ describe("名单导入页 · 日志分页与筛选", () => {
   })
 
   it("空日志：空态钩子出现，没有数据行", async () => {
-    server.use(http.get("/api/roster-imports", () => HttpResponse.json(pageLinks())))
+    server.use(
+      http.get("/api/roster-imports", () => json(pageLinks("/api/roster-imports?limit=20"))),
+    )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find("[data-testid='table-empty']").exists()).toBe(true))
     expect(wrapper.findAll("[data-testid='data-row']")).toHaveLength(0)
@@ -380,7 +373,7 @@ describe("名单导入页 · 模板下载", () => {
   it("模板下载跟随类型选择：切到选课班后带 kind=ELECTIVE", async () => {
     const templateQueries: string[] = []
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(pageLinks())),
+      http.get("/api/roster-imports", () => json(pageLinks("/api/roster-imports?limit=20"))),
       http.get("/api/roster-templates", ({ request }) => {
         templateQueries.push(new URL(request.url).search)
         return new HttpResponse(new Uint8Array([0x50, 0x4b]), {

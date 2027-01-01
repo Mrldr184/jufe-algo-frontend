@@ -4,10 +4,10 @@
 import { describe, expect, it } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
-import { delay, http, HttpResponse } from "msw"
+import { delay, http } from "msw"
 import { server } from "@/test/msw/server"
 import RosterUploadCard from "../RosterUploadCard.vue"
-import { ROSTER_IMPORT, problemResponse } from "@/test/msw/handlers"
+import { ROSTER_IMPORT, problemResponse, json } from "@/test/msw/handlers"
 
 const makeFile = (name = "roster.xlsx", size = 4096): File => {
   const file = new File(["x"], name, {
@@ -30,7 +30,7 @@ describe("名单导入卡（即时导入）", () => {
     server.use(
       http.post("/api/roster-imports", async ({ request }) => {
         form = await request.formData()
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mount(RosterUploadCard)
@@ -138,7 +138,7 @@ describe("名单导入卡（即时导入）", () => {
     server.use(
       http.post("/api/roster-imports", async () => {
         await delay(2000)
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mount(RosterUploadCard)
@@ -168,7 +168,7 @@ describe("名单导入卡（即时导入）", () => {
     server.use(
       http.post("/api/roster-imports", () => {
         posts += 1
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mount(RosterUploadCard)
@@ -183,7 +183,7 @@ describe("名单导入卡（即时导入）", () => {
     server.use(
       http.post("/api/roster-imports", () => {
         posts += 1
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mount(RosterUploadCard)

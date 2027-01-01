@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import HomeRankingCard from "../HomeRankingCard.vue"
 
@@ -32,7 +33,7 @@ describe("首页全站排行榜窗口 · 主页入口", () => {
   it("行内有 user_id 时整行进入该用户主页；user_id 缺失或空白时回落 /rank；底部仍去完整榜单", async () => {
     server.use(
       http.get("/api/rankings", () =>
-        HttpResponse.json(
+        json(
           rankingPage([
             {
               rank: 1,

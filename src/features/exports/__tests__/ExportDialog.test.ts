@@ -2,12 +2,11 @@
  * 导出弹窗（422 字段级提示 / Idempotency-Key 失败重试复用 / 班级目标 / 429）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountWithPinia, signIn } from "@/test/helpers"
-import { ADMIN_CLASS, classesPage, problemResponse } from "@/test/msw/handlers"
+import { ADMIN_CLASS, classesPage, exportJob, json, problemResponse } from "@/test/msw/handlers"
 import ExportDialog from "../ExportDialog.vue"
-import type { ExportJob } from "../api"
 
 vi.mock("vue-router", async (importOriginal) => {
   const { mockRouterModule } = await import("@/test/helpers")
@@ -16,22 +15,7 @@ vi.mock("vue-router", async (importOriginal) => {
   })
 })
 
-const createdJob: ExportJob = {
-  id: "01930000-0000-7000-8000-0000000e0009",
-  target_type: "USER",
-  target_id: null,
-  format: "CSV",
-  package_format: "SINGLE_FILE",
-  status: "QUEUED",
-  rows: 0,
-  students: 0,
-  bytes: 0,
-  error_code: null,
-  created_at: "2026-12-08T03:00:00Z",
-  finished_at: null,
-  expires_at: null,
-  downloadable: false,
-}
+const createdJob = exportJob()
 
 const seed = (role: "STUDENT" | "ADMIN") =>
   signIn(role, { user: { username: "dev_user", name: "开发用户" } })
@@ -84,7 +68,7 @@ describe("导出弹窗（W5-11）", () => {
         if (calls === 1) {
           return problemResponse(409, "FAILED_PRECONDITION", "已有进行中的导出任务，请等待其完成。")
         }
-        return HttpResponse.json(createdJob, {
+        return json(createdJob, {
           status: 202,
           headers: { Location: "/api/export-jobs/" + createdJob.id, "Retry-After": "5" },
         })
@@ -112,7 +96,7 @@ describe("导出弹窗（W5-11）", () => {
     seed("STUDENT")
     server.use(
       http.post("/api/export-jobs", () =>
-        HttpResponse.json(
+        json(
           {
             type: "about:blank",
             title: "Rate limited",
@@ -146,7 +130,7 @@ describe("导出弹窗（W5-11）", () => {
     server.use(
       http.post("/api/export-jobs", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(createdJob, {
+        return json(createdJob, {
           status: 202,
           headers: { Location: "/api/export-jobs/" + createdJob.id, "Retry-After": "5" },
         })
@@ -182,10 +166,10 @@ describe("导出弹窗（W5-11）", () => {
     seed("ADMIN")
     let body: Record<string, unknown> | null = null
     server.use(
-      http.get("/api/classes", () => HttpResponse.json(classesPage())),
+      http.get("/api/classes", () => json(classesPage())),
       http.post("/api/export-jobs", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(
+        return json(
           { ...createdJob, target_type: "CLASS", target_id: ADMIN_CLASS.id },
           { status: 202, headers: { "Retry-After": "5" } },
         )
@@ -237,16 +221,16 @@ describe("导出弹窗（W5-11）", () => {
         const url = new URL(request.url)
         seen.push(url)
         if (url.searchParams.get("cursor") === "export-class-p2") {
-          return HttpResponse.json({ ...classesPage(), items: [second], next: null })
+          return json(classesPage([second]))
         }
-        return HttpResponse.json({
+        return json({
           ...classesPage(),
           next: "/api/classes?limit=100&cursor=export-class-p2",
         })
       }),
       http.post("/api/export-jobs", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(
+        return json(
           { ...createdJob, target_type: "CLASS", target_id: second.id },
           { status: 202, headers: { "Retry-After": "5" } },
         )
@@ -284,7 +268,7 @@ describe("导出弹窗（W5-11）", () => {
     let body: Record<string, unknown> | null = null
     server.use(
       http.get("/api/teams", () =>
-        HttpResponse.json({
+        json({
           items: [
             {
               id: "01930000-0000-7000-8000-000000000801",
@@ -305,7 +289,7 @@ describe("导出弹窗（W5-11）", () => {
       ),
       http.post("/api/export-jobs", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(
+        return json(
           { ...createdJob, target_type: "TEAM", target_id: "01930000-0000-7000-8000-000000000801" },
           { status: 202, headers: { "Retry-After": "5" } },
         )
@@ -345,7 +329,7 @@ describe("导出弹窗（W5-11）", () => {
     server.use(
       http.get("/api/tasks", () => {
         if (forbidden) return problemResponse(403, "PERMISSION_DENIED", "无权限读取任务")
-        return HttpResponse.json({
+        return json({
           items: [
             {
               id: "01930000-0000-7000-8000-000000000901",
@@ -375,7 +359,7 @@ describe("导出弹窗（W5-11）", () => {
       }),
       http.post("/api/export-jobs", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(
+        return json(
           { ...createdJob, target_type: "TASK", target_id: "01930000-0000-7000-8000-000000000901" },
           { status: 202, headers: { "Retry-After": "5" } },
         )

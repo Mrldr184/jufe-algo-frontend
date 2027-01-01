@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import UserProfilePage from "@/pages/user-profile/UserProfilePage.vue"
 import {
@@ -16,6 +16,8 @@ import {
   USER_STATISTICS,
   problemResponse,
   userTeamResponse,
+  json,
+  userDetail,
 } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
@@ -57,19 +59,19 @@ const trackDerived = () => {
   server.use(
     http.get("/api/users/:id/statistics", () => {
       calls.statistics += 1
-      return HttpResponse.json(USER_STATISTICS)
+      return json(USER_STATISTICS)
     }),
     http.get("/api/users/:id/statistics/heatmap", () => {
       calls.heatmap += 1
-      return HttpResponse.json(HEATMAP)
+      return json(HEATMAP)
     }),
     http.get("/api/classes/:id/statistics", () => {
       calls.classStatistics += 1
-      return HttpResponse.json(CLASS_STATS)
+      return json(CLASS_STATS)
     }),
     http.get("/api/users/:id/team", () => {
       calls.team += 1
-      return HttpResponse.json(userTeamResponse())
+      return json(userTeamResponse())
     }),
   )
   return calls
@@ -94,7 +96,7 @@ describe("个人主页 · 加载 / 权限 / 错误 / 刷新", () => {
     server.use(
       http.get("/api/users/:id", async () => {
         await gate
-        return HttpResponse.json(USER_DETAIL)
+        return json(USER_DETAIL)
       }),
     )
     trackDerived()
@@ -133,7 +135,7 @@ describe("个人主页 · 加载 / 权限 / 错误 / 刷新", () => {
       http.get("/api/users/:id", () => {
         detailCalls += 1
         if (detailCalls === 1) return problemResponse(404, "NOT_FOUND", "用户不存在或已被删除。")
-        return HttpResponse.json(USER_DETAIL)
+        return json(USER_DETAIL)
       }),
     )
     const wrapper = mountPage()
@@ -157,7 +159,7 @@ describe("个人主页 · 加载 / 权限 / 错误 / 刷新", () => {
       http.get("/api/users/:id", () => {
         detailCalls += 1
         if (detailCalls === 1) return problemResponse(500, "INTERNAL", "资料服务暂时不可用")
-        return HttpResponse.json(USER_DETAIL)
+        return json(USER_DETAIL)
       }),
     )
     trackDerived()
@@ -182,9 +184,9 @@ describe("个人主页 · 加载 / 权限 / 错误 / 刷新", () => {
     server.use(
       http.get("/api/users/:id", async () => {
         detailCalls += 1
-        if (detailCalls === 1) return HttpResponse.json(USER_DETAIL)
+        if (detailCalls === 1) return json(USER_DETAIL)
         await secondGate
-        return HttpResponse.json({ ...USER_DETAIL, name: "刷新后的名字" })
+        return json(userDetail({ name: "刷新后的名字" }))
       }),
     )
     const wrapper = mountPage()
@@ -212,7 +214,7 @@ describe("个人主页 · 加载 / 权限 / 错误 / 刷新", () => {
     server.use(
       http.get("/api/users/:id", () => {
         detailCalls += 1
-        if (detailCalls === 1) return HttpResponse.json(USER_DETAIL)
+        if (detailCalls === 1) return json(USER_DETAIL)
         return problemResponse(500, "INTERNAL", "资料服务暂时不可用")
       }),
     )
@@ -243,7 +245,7 @@ describe("个人主页 · 加载 / 权限 / 错误 / 刷新", () => {
     server.use(
       http.get("/api/users/:id", () => {
         detailCalls += 1
-        return HttpResponse.json(USER_DETAIL)
+        return json(USER_DETAIL)
       }),
     )
     trackDerived()

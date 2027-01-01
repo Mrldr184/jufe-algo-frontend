@@ -3,10 +3,10 @@
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import UserTeamCard from "../UserTeamCard.vue"
-import { USER_TEAM, userTeamResponse } from "@/test/msw/handlers"
+import { USER_TEAM, userTeamResponse, json } from "@/test/msw/handlers"
 
 const mountCard = (userId = "01930000-0000-7000-8000-000000000101") =>
   mount(UserTeamCard, {
@@ -35,7 +35,7 @@ describe("团队归属卡", () => {
     server.use(
       http.get("/api/users/:id/team", ({ request }) => {
         urls.push(request.url)
-        return HttpResponse.json(userTeamResponse())
+        return json(userTeamResponse())
       }),
     )
     const wrapper = mountCard("u1")

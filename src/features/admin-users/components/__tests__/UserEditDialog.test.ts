@@ -4,10 +4,10 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import UserEditDialog from "../UserEditDialog.vue"
-import { ADMIN_USER_ROW, problemResponse } from "@/test/msw/handlers"
+import { ADMIN_USER_ROW, problemResponse, json } from "@/test/msw/handlers"
 
 const mountDialog = (user = ADMIN_USER_ROW) =>
   mount(UserEditDialog, {
@@ -33,7 +33,7 @@ describe("用户设置弹窗（W6-06）", () => {
     server.use(
       http.patch("/api/users/:id", async ({ request }) => {
         patchBody = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...ADMIN_USER_ROW, role: "ASSISTANT", status: "DISABLED" })
+        return json({ ...ADMIN_USER_ROW, role: "ASSISTANT", status: "DISABLED" })
       }),
     )
     const wrapper = mountDialog()

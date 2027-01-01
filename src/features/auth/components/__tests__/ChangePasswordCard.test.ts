@@ -4,10 +4,10 @@
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import ChangePasswordCard from "../ChangePasswordCard.vue"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, noContent } from "@/test/msw/handlers"
 
 const mountCard = () => mount(ChangePasswordCard)
 
@@ -19,7 +19,7 @@ const fill = async (wrapper: ReturnType<typeof mountCard>, values: Record<string
 
 describe("改密卡（W2-17）", () => {
   it("成功：204 后派发 changed 并清空输入", async () => {
-    server.use(http.patch("/api/auth/password", () => new HttpResponse(null, { status: 204 })))
+    server.use(http.patch("/api/auth/password", () => noContent()))
     const wrapper = mountCard()
     await fill(wrapper, {
       current_password: "old-password-123",

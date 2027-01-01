@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
-import { delay, http, HttpResponse } from "msw"
+import { delay, http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, createTestRouter, mountPage, signIn } from "@/test/helpers"
 import TaskDetailPage from "@/pages/tasks/TaskDetailPage.vue"
@@ -13,6 +13,7 @@ import {
   TASK_PROGRESS_ACTIVE,
   TASK_SESSION_USER_ID,
   problemResponse,
+  json,
 } from "@/test/msw/handlers"
 
 const TASK_A = {
@@ -43,16 +44,16 @@ const serveTasks = (options: { aDelay?: number; bDelay?: number } = {}): string[
       seen.push(id)
       if (id === TASK_A.id) {
         if (options.aDelay) await delay(options.aDelay)
-        return HttpResponse.json(TASK_A)
+        return json(TASK_A)
       }
       if (id === TASK_B.id) {
         if (options.bDelay) await delay(options.bDelay)
-        return HttpResponse.json(TASK_B)
+        return json(TASK_B)
       }
       return problemResponse(404, "NOT_FOUND", "任务不存在。")
     }),
     http.get("/api/tasks/:id/progress", ({ params }) =>
-      HttpResponse.json({ ...TASK_PROGRESS_ACTIVE, task_id: String(params.id) }),
+      json({ ...TASK_PROGRESS_ACTIVE, task_id: String(params.id) }),
     ),
   )
   return seen

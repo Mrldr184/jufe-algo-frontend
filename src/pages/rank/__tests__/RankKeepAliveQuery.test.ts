@@ -7,7 +7,7 @@ import { KeepAlive, defineComponent, h, nextTick, type VNode } from "vue"
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { createMemoryHistory, createRouter, RouterView, type Router } from "vue-router"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import RankPage from "@/pages/rank/RankPage.vue"
 import {
@@ -16,32 +16,22 @@ import {
   cachedPageKey,
   isCachedPageRoute,
 } from "@/app/routePageCache"
-import { CLASS_STATS, USER_DETAIL, rankingsPage } from "@/test/msw/handlers"
+import {
+  activeClassesPage,
+  classRow,
+  classStatistics,
+  json,
+  rankingsPage,
+  userDetail,
+} from "@/test/msw/handlers"
 import { teamsPage } from "@/test/msw/teamHandlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
-const CLASS_A = {
-  id: "cls-a",
-  type: "ADMIN",
-  name: "计算机 2401 班",
-  college: "",
-  major: "",
-  status: "ACTIVE",
-  member_count: 2,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-}
+const CLASS_A = classRow({ id: "cls-a", name: "计算机 2401 班", member_count: 2 })
 
-const classesPage = () => ({
-  items: [CLASS_A],
-  self: "/api/classes?limit=100&status=ACTIVE",
-  first: "/api/classes?limit=100&status=ACTIVE",
-  prev: null,
-  next: null,
-  last: "",
-})
+const classesPage = () => activeClassesPage([CLASS_A])
 
-const statsA = () => ({ ...CLASS_STATS, class_id: CLASS_A.id, class_name: CLASS_A.name })
+const statsA = () => classStatistics({ class_id: CLASS_A.id, class_name: CLASS_A.name })
 
 const Dest = (name: string, text: string) =>
   defineComponent({
@@ -147,13 +137,11 @@ const mountAt = async (path: string): Promise<Mounted> => {
 
 const installApis = (): void => {
   server.use(
-    http.get("/api/users/:id", () =>
-      HttpResponse.json({ ...USER_DETAIL, admin_class: null, elective_class: null }),
-    ),
-    http.get("/api/teams", () => HttpResponse.json(teamsPage([]))),
-    http.get("/api/rankings", () => HttpResponse.json(rankingsPage(false))),
-    http.get("/api/classes", () => HttpResponse.json(classesPage())),
-    http.get("/api/classes/:id/statistics", () => HttpResponse.json(statsA())),
+    http.get("/api/users/:id", () => json(userDetail({ admin_class: null, elective_class: null }))),
+    http.get("/api/teams", () => json(teamsPage([]))),
+    http.get("/api/rankings", () => json(rankingsPage(false))),
+    http.get("/api/classes", () => json(classesPage())),
+    http.get("/api/classes/:id/statistics", () => json(statsA())),
   )
 }
 
@@ -223,15 +211,15 @@ describe("排行榜 KeepAlive 跨页 query 隔离（真实 Router + KeepAlive）
       http.get("/api/classes", async () => {
         classesCalls += 1
         await gate
-        return HttpResponse.json(classesPage())
+        return json(classesPage())
       }),
       http.get("/api/classes/:id/statistics", () => {
         statsCalls += 1
-        return HttpResponse.json(statsA())
+        return json(statsA())
       }),
       http.get("/api/rankings", ({ request }) => {
         if (new URL(request.url).searchParams.get("scope") === "CLASS") classRankCalls += 1
-        return HttpResponse.json(rankingsPage(false))
+        return json(rankingsPage(false))
       }),
     )
     const { router, wrapper } = await mountAt("/rank?tab=classes")

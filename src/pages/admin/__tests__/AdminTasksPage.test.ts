@@ -11,10 +11,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { flushPromises } from "@vue/test-utils"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { json, problemResponse, tasksPage } from "@/test/msw/handlers"
 import AdminTasksPage from "@/pages/admin/tasks/AdminTasksPage.vue"
 import type { Task } from "@/features/task"
 
@@ -65,15 +65,7 @@ const TASK_ARCHIVED: Task = {
   archived_at: "2026-12-08T00:00:00Z",
 }
 
-const pageOf = (items: Task[]) => ({
-  items,
-  self: "/api/tasks?limit=20",
-  first: "/api/tasks?limit=20",
-  prev: null,
-  next: null,
-  last: "",
-  data_synced_at: "2026-12-09T01:20:00Z",
-})
+const pageOf = (items: Task[]) => tasksPage(items, "2026-12-09T01:20:00Z")
 
 const mountPage = () =>
   mount(AdminTasksPage, {
@@ -105,7 +97,7 @@ describe("后台任务管理页 /dashboard/tasks（W5-12 / A09）", () => {
       http.get("/api/tasks", ({ request }) => {
         const url = new URL(request.url)
         statuses.push(url.searchParams.get("status") ?? "")
-        return HttpResponse.json(pageOf([TASK_ACTIVE, TASK_ARCHIVED]))
+        return json(pageOf([TASK_ACTIVE, TASK_ARCHIVED]))
       }),
     )
     const wrapper = mountPage()
@@ -125,7 +117,7 @@ describe("后台任务管理页 /dashboard/tasks（W5-12 / A09）", () => {
       http.get("/api/tasks", ({ request }) => {
         const url = new URL(request.url)
         statuses.push(url.searchParams.get("status") ?? "")
-        return HttpResponse.json(pageOf([TASK_ACTIVE]))
+        return json(pageOf([TASK_ACTIVE]))
       }),
     )
     const wrapper = mountPage()
@@ -154,7 +146,7 @@ describe("后台任务管理页 /dashboard/tasks（W5-12 / A09）", () => {
     server.use(
       http.get("/api/tasks", () => {
         requests += 1
-        return HttpResponse.json(pageOf([]))
+        return json(pageOf([]))
       }),
     )
     const wrapper = mountPage()
@@ -170,7 +162,7 @@ describe("后台任务管理页 /dashboard/tasks（W5-12 / A09）", () => {
   it("归档：二次确认后 POST archive；失败（422）保留列表且不假装成功", async () => {
     let archived = 0
     server.use(
-      http.get("/api/tasks", () => HttpResponse.json(pageOf([TASK_ACTIVE]))),
+      http.get("/api/tasks", () => json(pageOf([TASK_ACTIVE]))),
       http.post("/api/tasks/:id/archive", () => {
         archived += 1
         return problemResponse(422, "FAILED_PRECONDITION", "任务已归档或状态不允许归档")

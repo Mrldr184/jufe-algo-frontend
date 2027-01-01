@@ -1,4 +1,5 @@
 // 班级、成员与班级统计 fixture。
+import { pageOf, type PageOptions } from "../builders"
 
 export const ADMIN_CLASS = {
   id: "01930000-0000-7000-8000-000000000301",
@@ -12,14 +13,27 @@ export const ADMIN_CLASS = {
   updated_at: "2026-12-08T08:00:00Z",
 }
 
-export const classesPage = () => ({
-  items: [ADMIN_CLASS],
-  self: "/api/classes?limit=20",
-  first: "/api/classes?limit=20",
-  prev: null,
-  next: null,
-  last: "",
+/** 列表/下拉用的班级行基准：无学院/专业/成员；按场景覆盖 */
+export const classRow = (overrides: Partial<typeof ADMIN_CLASS> = {}) => ({
+  ...ADMIN_CLASS,
+  college: "",
+  major: "",
+  member_count: 0,
+  created_at: "2026-12-01T00:00:00Z",
+  updated_at: "2026-12-01T00:00:00Z",
+  ...overrides,
 })
+
+export const classesPage = (items: unknown[] = [ADMIN_CLASS], options: PageOptions = {}) =>
+  pageOf(items, "/api/classes?limit=20", options)
+
+/** 班级下拉（limit=100）分页响应 */
+export const classOptionsPage = (items: unknown[] = [ADMIN_CLASS], options: PageOptions = {}) =>
+  pageOf(items, "/api/classes?limit=100", options)
+
+/** 在用班级下拉（limit=100&status=ACTIVE）分页响应 */
+export const activeClassesPage = (items: unknown[] = [ADMIN_CLASS], options: PageOptions = {}) =>
+  pageOf(items, "/api/classes?limit=100&status=ACTIVE", options)
 
 /** 班级成员 fixture：契约里 student_id/email 为 null（《权限与可见性》） */
 export const CLASS_MEMBER = {
@@ -91,3 +105,8 @@ export const CLASS_STATS = {
     excluded_platforms: ["LEETCODE"],
   },
 }
+
+export const classStatistics = (overrides: Partial<typeof CLASS_STATS> = {}) => ({
+  ...CLASS_STATS,
+  ...overrides,
+})

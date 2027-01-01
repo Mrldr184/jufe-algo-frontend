@@ -11,7 +11,8 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { createMemoryHistory, createRouter } from "vue-router"
 import { nextTick } from "vue"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { noContent } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import App from "@/App.vue"
 import { useAuthStore } from "@/shared/stores/auth"
@@ -231,7 +232,7 @@ describe("壳：底部账号区（PR1）", () => {
   })
 
   it("「退出登录」走 auth.logout 并回登录页", async () => {
-    server.use(http.delete("/api/auth/session", () => new HttpResponse(null, { status: 204 })))
+    server.use(http.delete("/api/auth/session", () => noContent()))
     signIn()
     const router = buildRouter()
     const wrapper = mountShell(router)

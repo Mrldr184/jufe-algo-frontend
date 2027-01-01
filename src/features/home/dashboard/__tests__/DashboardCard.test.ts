@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import DashboardCard from "../DashboardCard.vue"
@@ -91,7 +91,7 @@ const overview = (overrides: Record<string, unknown> = {}) => ({
 })
 
 const useOverview = (body: () => unknown) =>
-  http.get("/api/users/:id/statistics/overview", () => HttpResponse.json(body()))
+  http.get("/api/users/:id/statistics/overview", () => json(body()))
 
 describe("首页我的数据统计", () => {
   beforeEach(() => {
@@ -115,7 +115,7 @@ describe("首页我的数据统计", () => {
     server.use(
       http.get("/api/users/:id/statistics/overview", ({ request }) => {
         calls.push(new URL(request.url).pathname)
-        return HttpResponse.json(overview())
+        return json(overview())
       }),
     )
     const wrapper = mount(DashboardCard)
@@ -435,7 +435,7 @@ describe("首页我的数据统计", () => {
       http.get("/api/users/:id/statistics/overview", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "统计服务暂时不可用")
-        return HttpResponse.json(overview())
+        return json(overview())
       }),
     )
     const wrapper = mount(DashboardCard)
@@ -462,7 +462,7 @@ describe("首页我的数据统计", () => {
         calls += 1
         const refreshing = calls > 1
         if (refreshing) await refreshGate
-        return HttpResponse.json(
+        return json(
           refreshing
             ? overview({
                 career_ac_submits: 2222,

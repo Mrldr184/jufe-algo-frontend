@@ -7,9 +7,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { SESSION_PAYLOAD, problemResponse } from "@/test/msw/handlers"
+import { SESSION_PAYLOAD, problemResponse, json, noContent } from "@/test/msw/handlers"
 import BulletinDetailPage from "@/pages/content/bulletins/BulletinDetailPage.vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import { BULLETIN_DETAIL_XSS, BULLETIN_ROW } from "./fixtures"
@@ -66,7 +66,7 @@ describe("公告详情（W5-10）", () => {
 
   it("XSS：script / onerror / javascript: 被清洗，正常 Markdown 仍然渲染", async () => {
     seed("STUDENT")
-    server.use(http.get("/api/bulletins/:id", () => HttpResponse.json(BULLETIN_DETAIL_XSS)))
+    server.use(http.get("/api/bulletins/:id", () => json(BULLETIN_DETAIL_XSS)))
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("安全公告"))
 
@@ -105,10 +105,10 @@ describe("公告详情（W5-10）", () => {
     const deleted: string[] = []
     seed("ASSISTANT")
     server.use(
-      http.get("/api/bulletins/:id", () => HttpResponse.json(BULLETIN_DETAIL_XSS)),
+      http.get("/api/bulletins/:id", () => json(BULLETIN_DETAIL_XSS)),
       http.delete("/api/bulletins/:id", ({ params }) => {
         deleted.push(String(params.id))
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = mountPage()

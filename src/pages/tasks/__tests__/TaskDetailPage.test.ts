@@ -2,7 +2,7 @@
  * 任务详情（成员状态来源 / 归档快照只读 / staff 人工确认）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import TaskDetailPage from "@/pages/tasks/TaskDetailPage.vue"
@@ -15,6 +15,7 @@ import {
   TASK_PROGRESS_ARCHIVED,
   TASK_SESSION_USER_ID,
   problemResponse,
+  json,
 } from "@/test/msw/handlers"
 
 const routeState = vi.hoisted(() => ({ id: "" }))
@@ -41,9 +42,9 @@ describe("任务详情（W4-10）", () => {
     seed("STUDENT")
     routeState.id = TASK_ACTIVE.id
     server.use(
-      http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ACTIVE)),
-      http.get("/api/tasks/:id/statistics", () => HttpResponse.json({ from_snapshot: false })),
-      http.get("/api/tasks/:id/progress", () => HttpResponse.json(TASK_PROGRESS_ACTIVE)),
+      http.get("/api/tasks/:id", () => json(TASK_ACTIVE)),
+      http.get("/api/tasks/:id/statistics", () => json({ from_snapshot: false })),
+      http.get("/api/tasks/:id/progress", () => json(TASK_PROGRESS_ACTIVE)),
     )
     const wrapper = mountPage(TaskDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(TASK_ACTIVE.title))
@@ -66,8 +67,8 @@ describe("任务详情（W4-10）", () => {
     seed("STUDENT")
     routeState.id = TASK_ARCHIVED.id
     server.use(
-      http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ARCHIVED)),
-      http.get("/api/tasks/:id/progress", () => HttpResponse.json(TASK_PROGRESS_ARCHIVED)),
+      http.get("/api/tasks/:id", () => json(TASK_ARCHIVED)),
+      http.get("/api/tasks/:id/progress", () => json(TASK_PROGRESS_ARCHIVED)),
     )
     const wrapper = mountPage(TaskDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(TASK_ARCHIVED.title))
@@ -84,11 +85,11 @@ describe("任务详情（W4-10）", () => {
     routeState.id = TASK_ACTIVE.id
     let checksBody: Record<string, unknown> | null = null
     server.use(
-      http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ACTIVE)),
-      http.get("/api/tasks/:id/progress", () => HttpResponse.json(TASK_PROGRESS_ACTIVE)),
+      http.get("/api/tasks/:id", () => json(TASK_ACTIVE)),
+      http.get("/api/tasks/:id/progress", () => json(TASK_PROGRESS_ACTIVE)),
       http.post("/api/tasks/:id/checks", async ({ request }) => {
         checksBody = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({
+        return json({
           task_id: TASK_ACTIVE.id,
           item_id: TASK_ITEM_MANUAL_ID,
           user_id: TASK_OTHER_MEMBER_ID,
@@ -125,8 +126,8 @@ describe("任务详情（W4-10）", () => {
       })),
     }
     server.use(
-      http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ACTIVE)),
-      http.get("/api/tasks/:id/progress", () => HttpResponse.json(staffProgress)),
+      http.get("/api/tasks/:id", () => json(TASK_ACTIVE)),
+      http.get("/api/tasks/:id/progress", () => json(staffProgress)),
     )
     const wrapper = mountPage(TaskDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202506853"))

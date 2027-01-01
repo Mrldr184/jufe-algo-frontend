@@ -3,10 +3,16 @@
  * staff 新增荣誉的 422 映射到表单错误。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
-import { problemResponse } from "@/test/msw/handlers"
+import {
+  STUDENT_USER as STUDENT,
+  cultureHonor,
+  json,
+  pageOf as pageWith,
+  problemResponse,
+} from "@/test/msw/handlers"
 import HonorWallPage from "@/pages/culture/HonorWallPage.vue"
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
@@ -16,14 +22,6 @@ vi.mock("vue-router", async (importOriginal) => {
   return mockRouterModule(importOriginal, { push: routerPush })
 })
 
-const STUDENT = {
-  id: "01930000-0000-7000-8000-000000000001",
-  username: "s20230001",
-  name: "张三",
-  role: "STUDENT",
-  student_id: "2202506853",
-  avatar_url: "",
-}
 const TEACHER = {
   ...STUDENT,
   id: "01930000-0000-7000-8000-000000000002",
@@ -33,33 +31,9 @@ const TEACHER = {
   student_id: null,
 }
 
-const HONOR = {
-  id: "01930000-0000-7000-8000-000000000961",
-  contest_name: "2026 年 ICPC 江西省赛",
-  award_level: "国家级一等奖",
-  member_user_ids: ["01930000-0000-7000-8000-000000000971", "01930000-0000-7000-8000-000000000972"],
-  members: [
-    { user_id: "01930000-0000-7000-8000-000000000971", name: "张三" },
-    // 已删号成员：name 为 null → 页面显示「未知用户」
-    { user_id: "01930000-0000-7000-8000-000000000972", name: null },
-  ],
-  awarded_on: "2026-11-20",
-  certificate_asset_id: "01930000-0000-7000-8000-000000000981",
-  article_id: "01930000-0000-7000-8000-000000000991",
-  link: "https://example.com/icpc",
-  created_by: TEACHER.id,
-  created_at: "2026-11-21T10:00:00Z",
-  updated_at: "2026-11-21T10:00:00Z",
-}
+const HONOR = cultureHonor({ link: "https://example.com/icpc" })
 
-const pageOf = (items: unknown[]) => ({
-  items,
-  self: "/api/culture/honors?limit=20",
-  first: "/api/culture/honors?limit=20",
-  prev: null,
-  next: null,
-  last: "",
-})
+const pageOf = (items: unknown[]) => pageWith(items, "/api/culture/honors?limit=20")
 
 const bodyEl = <T extends Element>(testid: string): T | null =>
   document.body.querySelector<T>('[data-testid="' + testid + '"]')
@@ -80,7 +54,7 @@ describe("荣誉墙（W5-09）", () => {
   })
 
   it("正常：赛事/奖项/日期/成员（name=null → 未知用户）/证书图/相关长文", async () => {
-    server.use(http.get("/api/culture/honors", () => HttpResponse.json(pageOf([HONOR]))))
+    server.use(http.get("/api/culture/honors", () => json(pageOf([HONOR]))))
     const wrapper = mountPage(HonorWallPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(HONOR.contest_name))
 
@@ -101,7 +75,7 @@ describe("荣誉墙（W5-09）", () => {
   })
 
   it("空态：没有荣誉记录时给出来因与维护入口判断", async () => {
-    server.use(http.get("/api/culture/honors", () => HttpResponse.json(pageOf([]))))
+    server.use(http.get("/api/culture/honors", () => json(pageOf([]))))
     const wrapper = mountPage(HonorWallPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="honor-empty"]').exists()).toBe(true))
     expect(wrapper.find('[data-testid="honor-empty"]').exists()).toBe(true)
@@ -124,10 +98,10 @@ describe("荣誉墙（W5-09）", () => {
     let keywordSeen: string | null = null
     let postBody: Record<string, unknown> | null = null
     server.use(
-      http.get("/api/culture/honors", () => HttpResponse.json(pageOf([]))),
+      http.get("/api/culture/honors", () => json(pageOf([]))),
       http.get("/api/users", ({ request }) => {
         keywordSeen = new URL(request.url).searchParams.get("keyword")
-        return HttpResponse.json({
+        return json({
           items: [MEMBER],
           self: "/api/users?keyword=" + (keywordSeen ?? ""),
           first: "/api/users",
@@ -138,7 +112,7 @@ describe("荣誉墙（W5-09）", () => {
       }),
       http.post("/api/culture/honors", async ({ request }) => {
         postBody = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(HONOR, { status: 201 })
+        return json(HONOR, { status: 201 })
       }),
     )
     const wrapper = mountPage(HonorWallPage)
@@ -172,7 +146,7 @@ describe("荣誉墙（W5-09）", () => {
     signIn("TEACHER", { user: TEACHER, csrfToken: "csrf-token" })
     let postBody: Record<string, unknown> | null = null
     server.use(
-      http.get("/api/culture/honors", () => HttpResponse.json(pageOf([]))),
+      http.get("/api/culture/honors", () => json(pageOf([]))),
       http.post("/api/culture/honors", async ({ request }) => {
         postBody = (await request.json()) as Record<string, unknown>
         return problemResponse(422, "UNPROCESSABLE", "关联的荣誉长文不存在。")

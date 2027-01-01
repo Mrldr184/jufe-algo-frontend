@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { shanghaiDateParts } from "@/shared/utils/date"
 import HomeHeatmapCard from "../HomeHeatmapCard.vue"
@@ -62,7 +62,7 @@ describe("首页年度热力图", () => {
       http.get("/api/users/:id/statistics/heatmap", ({ request }) => {
         const url = new URL(request.url)
         queries.push(url.searchParams)
-        return HttpResponse.json(heatmapOf(CURRENT_YEAR, url.searchParams.get("mode") ?? "SUBMIT"))
+        return json(heatmapOf(CURRENT_YEAR, url.searchParams.get("mode") ?? "SUBMIT"))
       }),
     )
     const wrapper = mountCard()
@@ -117,7 +117,7 @@ describe("首页年度热力图", () => {
         const mode = url.searchParams.get("mode") ?? "SUBMIT"
         modes.push(mode)
         if (mode === "AC") await acGate
-        return HttpResponse.json(heatmapOf(CURRENT_YEAR, mode, mode === "AC"))
+        return json(heatmapOf(CURRENT_YEAR, mode, mode === "AC"))
       }),
     )
     const wrapper = mountCard()
@@ -156,7 +156,7 @@ describe("首页年度热力图", () => {
         ranges.push(from)
         if (from.startsWith(String(PREVIOUS_YEAR))) await previousGate
         const year = Number(from.slice(0, 4))
-        return HttpResponse.json(heatmapOf(year, url.searchParams.get("mode") ?? "SUBMIT"))
+        return json(heatmapOf(year, url.searchParams.get("mode") ?? "SUBMIT"))
       }),
     )
     const wrapper = mountCard()
@@ -186,7 +186,7 @@ describe("首页年度热力图", () => {
       http.get("/api/users/:id/statistics/heatmap", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "热力图服务暂时不可用")
-        return HttpResponse.json(heatmapOf(CURRENT_YEAR, "SUBMIT"))
+        return json(heatmapOf(CURRENT_YEAR, "SUBMIT"))
       }),
     )
     const wrapper = mountCard()

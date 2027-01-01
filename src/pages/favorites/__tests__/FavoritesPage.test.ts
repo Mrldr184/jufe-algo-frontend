@@ -6,9 +6,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import {
+  STUDENT_USER as STUDENT,
+  cultureArticle,
+  json,
+  pageOf as pageWith,
+  problemResponse,
+} from "@/test/msw/handlers"
 import FavoritesPage from "@/pages/favorites/FavoritesPage.vue"
 import { useAuthStore } from "@/shared/stores/auth"
 
@@ -23,51 +29,17 @@ vi.mock("vue-router", async (importOriginal) => {
   }
 })
 
-const STUDENT = {
-  id: "01930000-0000-7000-8000-000000000001",
-  username: "s20230001",
-  name: "张三",
-  role: "STUDENT",
-  student_id: "2202506853",
-  avatar_url: "",
-}
+const ARTICLE = cultureArticle()
 
-const ARTICLE = {
-  id: "01930000-0000-7000-8000-000000000911",
-  category: "NOTE",
-  status: "PUBLISHED",
-  title: "线段树入门：从递归到迭代",
-  summary: "把区间操作拆成可合并的标记，配合两道例题。",
-  cover_asset_id: null,
-  author_id: STUDENT.id,
-  author_name: "张三",
-  pinned: false,
-  published_at: "2026-12-08T10:00:00Z",
-  reject_reason: null,
-  view_count: 128,
-  like_count: 42,
-  favorite_count: 3,
-  tags: ["线段树", "题解"],
-  created_at: "2026-12-08T09:00:00Z",
-  updated_at: "2026-12-08T10:00:00Z",
-}
-
-const ARTICLE_2 = {
-  ...ARTICLE,
+const ARTICLE_2 = cultureArticle({
   id: "01930000-0000-7000-8000-000000000912",
   title: "社团秋季招新回顾",
   category: "NEWS",
   tags: ["招新"],
-}
-
-const pageOf = (items: unknown[], next: string | null = null) => ({
-  items,
-  self: "/api/culture/articles?limit=20&favorited=me",
-  first: "/api/culture/articles?limit=20&favorited=me",
-  prev: null,
-  next,
-  last: "",
 })
+
+const pageOf = (items: unknown[], next: string | null = null) =>
+  pageWith(items, "/api/culture/articles?limit=20&favorited=me", { next })
 
 const mountPage = () =>
   mount(FavoritesPage, {
@@ -100,7 +72,7 @@ describe("我的收藏 /me/favorites（W7-R35 服务端列表）", () => {
     server.use(
       http.get("/api/culture/articles", ({ request }) => {
         searches.push(new URL(request.url).search)
-        return HttpResponse.json(pageOf([ARTICLE]))
+        return json(pageOf([ARTICLE]))
       }),
     )
     const wrapper = mountPage()
@@ -114,7 +86,7 @@ describe("我的收藏 /me/favorites（W7-R35 服务端列表）", () => {
 
   it("空态：没有收藏时给出 EmptyState 与去文化天地入口", async () => {
     seed()
-    server.use(http.get("/api/culture/articles", () => HttpResponse.json(pageOf([]))))
+    server.use(http.get("/api/culture/articles", () => json(pageOf([]))))
     const wrapper = mountPage()
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="favorites-empty"]').exists()).toBe(true),
@@ -133,7 +105,7 @@ describe("我的收藏 /me/favorites（W7-R35 服务端列表）", () => {
         const cursor = url.searchParams.get("cursor")
         cursors.push(cursor)
         expect(url.searchParams.get("favorited")).toBe("me")
-        return HttpResponse.json(
+        return json(
           cursor
             ? pageOf([ARTICLE_2])
             : pageOf([ARTICLE], "/api/culture/articles?limit=20&favorited=me&cursor=page2"),
@@ -161,7 +133,7 @@ describe("我的收藏 /me/favorites（W7-R35 服务端列表）", () => {
         count += 1
         return count === 1
           ? problemResponse(500, "INTERNAL", "收藏服务暂时不可用。")
-          : HttpResponse.json(pageOf([ARTICLE]))
+          : json(pageOf([ARTICLE]))
       }),
     )
     const wrapper = mountPage()
@@ -177,7 +149,7 @@ describe("我的收藏 /me/favorites（W7-R35 服务端列表）", () => {
     server.use(
       http.get("/api/culture/articles", ({ request }) => {
         seen.push(request.url)
-        return HttpResponse.json(pageOf([]))
+        return json(pageOf([]))
       }),
     )
     const wrapper = mountPage()

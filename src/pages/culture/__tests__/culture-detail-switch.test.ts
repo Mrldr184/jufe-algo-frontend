@@ -4,36 +4,25 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
-import { delay, http, HttpResponse } from "msw"
+import { delay, http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, createTestRouter, mountPage, signIn } from "@/test/helpers"
-import { problemResponse } from "@/test/msw/handlers"
+import { cultureArticleDetail, json, problemResponse } from "@/test/msw/handlers"
 import CultureDetailPage from "@/pages/culture/CultureDetailPage.vue"
 
 const STUDENT_ID = "01930000-0000-7000-8000-000000000001"
 
-const articleOf = (id: string, title: string, body: string) => ({
-  id,
-  category: "NOTE",
-  status: "PUBLISHED",
-  title,
-  summary: "从建模到实现。",
-  cover_asset_id: null,
-  author_id: STUDENT_ID,
-  author_name: "张三",
-  pinned: false,
-  published_at: "2026-12-08T10:00:00Z",
-  reject_reason: null,
-  view_count: 58,
-  like_count: 2,
-  favorite_count: 1,
-  tags: ["图论"],
-  created_at: "2026-12-08T09:00:00Z",
-  updated_at: "2026-12-08T10:00:00Z",
-  content_md: body,
-  liked: false,
-  favorited: false,
-})
+const articleOf = (id: string, title: string, body: string) =>
+  cultureArticleDetail({
+    id,
+    title,
+    summary: "从建模到实现。",
+    view_count: 58,
+    like_count: 2,
+    favorite_count: 1,
+    tags: ["图论"],
+    content_md: body,
+  })
 
 const ARTICLE_A = articleOf(
   "01930000-0000-7000-8000-000000000921",
@@ -64,11 +53,11 @@ const serveArticles = (options: { aDelay?: number; bDelay?: number } = {}): stri
       seen.push(id)
       if (id === ARTICLE_A.id) {
         if (options.aDelay) await delay(options.aDelay)
-        return HttpResponse.json(ARTICLE_A)
+        return json(ARTICLE_A)
       }
       if (id === ARTICLE_B.id) {
         if (options.bDelay) await delay(options.bDelay)
-        return HttpResponse.json(ARTICLE_B)
+        return json(ARTICLE_B)
       }
       return problemResponse(404, "NOT_FOUND", "文章不存在。")
     }),

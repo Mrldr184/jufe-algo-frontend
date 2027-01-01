@@ -11,7 +11,8 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { createMemoryHistory, createRouter, type Router } from "vue-router"
 import { type Component, defineComponent, nextTick, onActivated, onMounted, onUnmounted } from "vue"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import App from "@/App.vue"
 import { routes } from "@/app/router"
@@ -418,9 +419,9 @@ describe("useCultureArticles：刷新保留旧内容与竞态", () => {
     server.use(
       http.get("/api/culture/articles", async () => {
         calls += 1
-        if (calls === 1) return HttpResponse.json(pageOf([article("a1", "旧文章")]))
+        if (calls === 1) return json(pageOf([article("a1", "旧文章")]))
         await gate.promise
-        return HttpResponse.json(pageOf([article("a2", "新文章")]))
+        return json(pageOf([article("a2", "新文章")]))
       }),
     )
     const state = useCultureArticles()
@@ -447,9 +448,9 @@ describe("useCultureArticles：刷新保留旧内容与竞态", () => {
         const category = new URL(request.url).searchParams.get("category")
         if (!category) {
           await firstGate.promise
-          return HttpResponse.json(pageOf([article("old", "旧栏目文章")]))
+          return json(pageOf([article("old", "旧栏目文章")]))
         }
-        return HttpResponse.json(pageOf([article("new", "新栏目文章")]))
+        return json(pageOf([article("new", "新栏目文章")]))
       }),
     )
     const state = useCultureArticles()
@@ -477,9 +478,9 @@ describe("useCultureArticles：刷新保留旧内容与竞态", () => {
         calls += 1
         if (cursor) {
           await moreGate.promise
-          return HttpResponse.json(pageOf([article("more", "旧追加文章")]))
+          return json(pageOf([article("more", "旧追加文章")]))
         }
-        return HttpResponse.json({
+        return json({
           ...pageOf([article("first", "第一页文章")]),
           next: "/api/culture/articles?limit=20&cursor=page2",
         })

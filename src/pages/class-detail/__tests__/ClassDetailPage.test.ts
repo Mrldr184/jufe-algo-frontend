@@ -4,10 +4,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import ClassDetailPage from "@/pages/class-detail/ClassDetailPage.vue"
-import { ADMIN_CLASS, CLASS_STATS, problemResponse } from "@/test/msw/handlers"
+import { ADMIN_CLASS, CLASS_STATS, problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
@@ -52,8 +52,8 @@ const signIn = (role: "STUDENT" | "ASSISTANT" | "TEACHER" | "ADMIN", id: string)
 }
 
 const classHandlers = () => [
-  http.get("/api/classes/:id/statistics", () => HttpResponse.json(CLASS_STATS)),
-  http.get("/api/classes/:id", () => HttpResponse.json(ADMIN_CLASS)),
+  http.get("/api/classes/:id/statistics", () => json(CLASS_STATS)),
+  http.get("/api/classes/:id", () => json(ADMIN_CLASS)),
 ]
 
 describe("班级详情（W3e-04）", () => {
@@ -65,8 +65,8 @@ describe("班级详情（W3e-04）", () => {
 
   it("成功：渲染汇总/成员榜/365 天日序列/本班团队 四段", async () => {
     server.use(
-      http.get("/api/classes/:id/statistics", () => HttpResponse.json(CLASS_STATS)),
-      http.get("/api/classes/:id", () => HttpResponse.json(ADMIN_CLASS)),
+      http.get("/api/classes/:id/statistics", () => json(CLASS_STATS)),
+      http.get("/api/classes/:id", () => json(ADMIN_CLASS)),
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
@@ -106,8 +106,8 @@ describe("班级详情（W3e-04）", () => {
 
   it("null 语义：力扣被排除时给出「今日/本周不含」说明", async () => {
     server.use(
-      http.get("/api/classes/:id/statistics", () => HttpResponse.json(CLASS_STATS)),
-      http.get("/api/classes/:id", () => HttpResponse.json(ADMIN_CLASS)),
+      http.get("/api/classes/:id/statistics", () => json(CLASS_STATS)),
+      http.get("/api/classes/:id", () => json(ADMIN_CLASS)),
     )
     const wrapper = mountPage()
     // 等统计真正落地（卡头标题是静态的，不能用它判断加载完成）
@@ -124,7 +124,7 @@ describe("班级详情（W3e-04）", () => {
       http.get("/api/classes/:id/statistics", () =>
         problemResponse(403, "FORBIDDEN", "无权查看该班级。"),
       ),
-      http.get("/api/classes/:id", () => HttpResponse.json(ADMIN_CLASS)),
+      http.get("/api/classes/:id", () => json(ADMIN_CLASS)),
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("无权查看该班级"))
@@ -138,7 +138,7 @@ describe("班级详情（W3e-04）", () => {
       http.get("/api/classes/:id/statistics", () =>
         problemResponse(500, "INTERNAL", "班级统计服务不可用"),
       ),
-      http.get("/api/classes/:id", () => HttpResponse.json(ADMIN_CLASS)),
+      http.get("/api/classes/:id", () => json(ADMIN_CLASS)),
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("班级统计服务不可用"))

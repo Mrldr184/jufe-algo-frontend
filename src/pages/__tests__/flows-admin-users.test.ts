@@ -4,11 +4,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import AdminUsersPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import AdminTeachersPage from "@/pages/admin/teachers/AdminTeachersPage.vue"
-import { ADMIN_USER_ROW, SESSION_PAYLOAD, usersPage } from "@/test/msw/handlers"
+import { ADMIN_USER_ROW, SESSION_PAYLOAD, usersPage, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -72,12 +72,12 @@ describe("后台用户改状态（页面级 MSW，W6-06）", () => {
       items: [{ ...ADMIN_USER_ROW, role, status }],
     })
     server.use(
-      http.get("/api/users", () => HttpResponse.json(page())),
+      http.get("/api/users", () => json(page())),
       http.patch("/api/users/:id", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
         role = String(body.role ?? role)
         status = String(body.status ?? status)
-        return HttpResponse.json({ ...ADMIN_USER_ROW, role, status })
+        return json({ ...ADMIN_USER_ROW, role, status })
       }),
     )
     const wrapper = mountPage(AdminUsersPage)
@@ -117,13 +117,13 @@ describe("教师禁用/启用（页面级 MSW，W6-06）", () => {
     server.use(
       http.get("/api/users", ({ request }) => {
         queries.push(new URL(request.url).search)
-        return HttpResponse.json({ ...usersPage(false), items: [row()] })
+        return json({ ...usersPage(false), items: [row()] })
       }),
       http.patch("/api/users/:id", async ({ request }) => {
         const body = (await request.json()) as Record<string, unknown>
         bodies.push(body)
         status = String(body.status ?? status)
-        return HttpResponse.json(row())
+        return json(row())
       }),
     )
     const wrapper = mountPage(AdminTeachersPage)

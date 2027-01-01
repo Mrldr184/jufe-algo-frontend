@@ -3,10 +3,10 @@
  * 统计错误态重试 / 成员表不含学号邮箱。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 import {
   APPLICATION_PENDING,
   teamHandlers,
@@ -40,7 +40,7 @@ window.addEventListener("show-toast", (event) => {
   if (detail?.message) toastMessages.push(detail.message)
 })
 
-const teamHandler = (team = TEAM_A) => http.get("/api/teams/:id", () => HttpResponse.json(team))
+const teamHandler = (team = TEAM_A) => http.get("/api/teams/:id", () => json(team))
 
 describe("团队详情页（W4-11）", () => {
   beforeEach(() => {
@@ -124,7 +124,7 @@ describe("团队详情页（W4-11）", () => {
         if (body.confirm_name !== TEAM_A.name) {
           return problemResponse(422, "UNPROCESSABLE", "队名不一致。")
         }
-        return HttpResponse.json({ ...TEAM_A, status: "DISBANDED", member_count: 0 })
+        return json({ ...TEAM_A, status: "DISBANDED", member_count: 0 })
       }),
     )
     signIn("STUDENT")
@@ -159,7 +159,7 @@ describe("团队详情页（W4-11）", () => {
       http.get("/api/teams/:id/statistics", () => {
         statsCalls += 1
         if (statsCalls === 1) return problemResponse(500, "INTERNAL", "统计快照生成中")
-        return HttpResponse.json(TEAM_STATISTICS)
+        return json(TEAM_STATISTICS)
       }),
     )
     signIn("STUDENT")
@@ -177,9 +177,7 @@ describe("团队详情页（W4-11）", () => {
       teamHandler(TEAM_A),
       http.get("/api/team-applications", ({ request }) => {
         const scope = new URL(request.url).searchParams.get("scope") ?? "MINE"
-        return HttpResponse.json(
-          teamApplicationsPage(scope === "REVIEW" ? [APPLICATION_PENDING] : []),
-        )
+        return json(teamApplicationsPage(scope === "REVIEW" ? [APPLICATION_PENDING] : []))
       }),
     )
     signIn("STUDENT")

@@ -4,7 +4,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { defineComponent } from "vue"
 import { server } from "@/test/msw/server"
 import { useAuthStore } from "@/shared/stores/auth"
@@ -45,7 +46,7 @@ describe("任务红点（W4-10）", () => {
     server.use(
       http.get("/api/task-badge-counts", () => {
         calls += 1
-        return HttpResponse.json({ unfinished_count: calls === 1 ? 2 : 5 })
+        return json({ unfinished_count: calls === 1 ? 2 : 5 })
       }),
     )
     const wrapper = mount(Probe)
@@ -63,7 +64,7 @@ describe("任务红点（W4-10）", () => {
     server.use(
       http.get("/api/task-badge-counts", () => {
         calls += 1
-        return HttpResponse.json({ unfinished_count: 9 })
+        return json({ unfinished_count: 9 })
       }),
     )
     const wrapper = mount(Probe)

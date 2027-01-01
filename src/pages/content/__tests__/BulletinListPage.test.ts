@@ -4,9 +4,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { SESSION_PAYLOAD, problemResponse } from "@/test/msw/handlers"
+import { SESSION_PAYLOAD, problemResponse, json, noContent } from "@/test/msw/handlers"
 import BulletinListPage from "@/pages/content/bulletins/BulletinListPage.vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import { BULLETIN_ROW, BULLETIN_ROW_OLD, bulletinsPage } from "./fixtures"
@@ -60,7 +60,7 @@ describe("公告列表（W5-10）", () => {
 
   it("空态：没有任何公告时给 EmptyState 与原因，学生看不到新建入口", async () => {
     seed("STUDENT")
-    server.use(http.get("/api/bulletins", () => HttpResponse.json(bulletinsPage([], null))))
+    server.use(http.get("/api/bulletins", () => json(bulletinsPage([], null))))
     const wrapper = mountPage()
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="bulletin-empty"]').exists()).toBe(true),
@@ -78,10 +78,8 @@ describe("公告列表（W5-10）", () => {
         const url = new URL(request.url)
         queries.push(url.search)
         const cursor = url.searchParams.get("cursor")
-        if (cursor) return HttpResponse.json(bulletinsPage([BULLETIN_ROW_OLD], null))
-        return HttpResponse.json(
-          bulletinsPage([BULLETIN_ROW], "/api/bulletins?limit=20&cursor=page2"),
-        )
+        if (cursor) return json(bulletinsPage([BULLETIN_ROW_OLD], null))
+        return json(bulletinsPage([BULLETIN_ROW], "/api/bulletins?limit=20&cursor=page2"))
       }),
     )
     seed("ASSISTANT")
@@ -118,10 +116,10 @@ describe("公告列表（W5-10）", () => {
   it("staff 删除：二次确认后 DELETE，成功回列表刷新", async () => {
     const deleted: string[] = []
     server.use(
-      http.get("/api/bulletins", () => HttpResponse.json(bulletinsPage([BULLETIN_ROW], null))),
+      http.get("/api/bulletins", () => json(bulletinsPage([BULLETIN_ROW], null))),
       http.delete("/api/bulletins/:id", ({ params }) => {
         deleted.push(String(params.id))
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     seed("ASSISTANT")

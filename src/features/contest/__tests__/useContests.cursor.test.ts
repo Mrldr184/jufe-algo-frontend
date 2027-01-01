@@ -7,9 +7,9 @@
  * 这里只锁请求参数与数据，不碰 DOM。
  */
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { contestsPage } from "@/test/msw/handlers"
+import { contestsPage, json } from "@/test/msw/handlers"
 import { useContests } from "../useContests"
 
 /** base64url 形状的游标：不含 &、=、% */
@@ -24,7 +24,7 @@ describe("useContests 游标翻页", () => {
         const cursor = new URL(request.url).searchParams.get("cursor")
         seen.push(cursor)
         const page = contestsPage()
-        return HttpResponse.json(
+        return json(
           cursor === CURSOR_PAGE2
             ? { ...page, prev: null, next: null }
             : { ...page, next: linkOf(CURSOR_PAGE2) },

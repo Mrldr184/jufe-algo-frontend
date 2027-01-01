@@ -6,6 +6,7 @@ import { ojHandlers } from "./http-oj"
 import { rankContestsHandlers } from "./http-rank-contests"
 import { tasksHandlers } from "./http-tasks"
 
+export * from "../builders"
 export * from "./common"
 export * from "./users"
 export * from "./classes"
@@ -16,6 +17,11 @@ export * from "./rankings"
 export * from "./contests"
 export * from "./tasks"
 export * from "./teams"
+export * from "./culture"
+export * from "./content"
+export * from "./exports"
+export * from "./system"
+export * from "./submissions"
 
 export const handlers = [
   ...authUsersHandlers,

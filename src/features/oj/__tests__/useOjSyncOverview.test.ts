@@ -4,10 +4,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { configureClient } from "@/shared/api/client"
-import { ojOverview, problemResponse } from "@/test/msw/handlers"
+import { ojOverview, problemResponse, json, noContent } from "@/test/msw/handlers"
 import { POLL_LIMIT_NOTICE, useOjSyncOverview } from "../useOjSyncOverview"
 const CSRF = "c".repeat(64)
 const account = {
@@ -50,17 +50,17 @@ describe("useOjSyncOverview：读取与错误态", () => {
     server.use(
       http.get("/api/oj-accounts", () => {
         legacyCalls.push("accounts")
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
       http.get("/api/plugin-authorizations", () => {
         legacyCalls.push("plugin-authorizations")
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
       http.get("/api/users/:id/statistics/platforms", () => {
         legacyCalls.push("platform-stats")
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(activeOverview("SUCCEEDED"))),
+      http.get("/api/oj/sync-overview", () => json(activeOverview("SUCCEEDED"))),
     )
     const flow = useOjSyncOverview({ intervalMs: 999_999 })
     await flow.refresh()
@@ -102,9 +102,7 @@ describe("useOjSyncOverview：读取与错误态", () => {
     expect(errorFlow.overview.value).toBeNull()
   })
   it("已有数据刷新失败时保留旧行与计数，重新成功后再清错误", async () => {
-    server.use(
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(activeOverview("SUCCEEDED"))),
-    )
+    server.use(http.get("/api/oj/sync-overview", () => json(activeOverview("SUCCEEDED"))))
     const flow = useOjSyncOverview()
     await flow.refresh()
     expect(flow.boundCount.value).toBe(1)
@@ -117,7 +115,7 @@ describe("useOjSyncOverview：读取与错误态", () => {
     expect(flow.errorText.value).toBe("暂时不可用，请稍后重试")
     expect(flow.boundCount.value).toBe(1)
     expect(flow.rows.value).toHaveLength(6)
-    server.use(http.get("/api/oj/sync-overview", () => HttpResponse.json(ojOverview())))
+    server.use(http.get("/api/oj/sync-overview", () => json(ojOverview())))
     await flow.refresh()
     expect(flow.errorText.value).toBe("")
     expect(flow.boundCount.value).toBe(0)
@@ -128,7 +126,7 @@ describe("useOjSyncOverview：读取与错误态", () => {
     server.use(
       http.get("/api/oj/sync-overview", async () => {
         const body = await new Promise<unknown>((resolve) => resolvers.push(resolve))
-        return HttpResponse.json(body)
+        return json(body)
       }),
     )
     const flow = useOjSyncOverview({ intervalMs: 999_999 })
@@ -160,7 +158,7 @@ describe("useOjSyncOverview：轮询生命周期", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         calls += 1
-        return HttpResponse.json(activeOverview(calls === 1 ? "RUNNING" : "SUCCEEDED"))
+        return json(activeOverview(calls === 1 ? "RUNNING" : "SUCCEEDED"))
       }),
     )
     const flow = useOjSyncOverview({ intervalMs: 10 })
@@ -180,7 +178,7 @@ describe("useOjSyncOverview：轮询生命周期", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         calls += 1
-        return HttpResponse.json(activeOverview("RUNNING"))
+        return json(activeOverview("RUNNING"))
       }),
     )
     const flow = useOjSyncOverview({ intervalMs: 10 })
@@ -206,7 +204,7 @@ describe("useOjSyncOverview：轮询生命周期", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         calls += 1
-        return HttpResponse.json(activeOverview("RUNNING"))
+        return json(activeOverview("RUNNING"))
       }),
     )
     const flow = useOjSyncOverview({ intervalMs: 5, maxAttempts: 3 })
@@ -233,19 +231,19 @@ describe("useOjSyncOverview：动作命令", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         overviewCalls += 1
-        return HttpResponse.json(ojOverview())
+        return json(ojOverview())
       }),
       http.post("/api/oj-accounts", async ({ request }) => {
         seen.push("POST /api/oj-accounts " + request.headers.get("x-csrf-token"))
         expect(await request.json()).toEqual({ platform: "CODEFORCES", username: "new_handle" })
-        return HttpResponse.json({}, { status: 201 })
+        return json({}, { status: 201 })
       }),
       http.patch("/api/oj-accounts/:id", async ({ request, params }) => {
         seen.push(
           "PATCH /api/oj-accounts/" + String(params.id) + " " + request.headers.get("x-csrf-token"),
         )
         expect(await request.json()).toEqual({ username: "renamed" })
-        return HttpResponse.json({})
+        return json({})
       }),
       http.delete("/api/oj/bindings/:platform", async ({ request, params }) => {
         seen.push(
@@ -254,7 +252,7 @@ describe("useOjSyncOverview：动作命令", () => {
             " " +
             request.headers.get("x-csrf-token"),
         )
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
       http.delete("/api/plugin-authorizations/:id", async ({ request, params }) => {
         seen.push(
@@ -263,7 +261,7 @@ describe("useOjSyncOverview：动作命令", () => {
             " " +
             request.headers.get("x-csrf-token"),
         )
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const flow = useOjSyncOverview({ intervalMs: 999_999 })
@@ -285,7 +283,7 @@ describe("useOjSyncOverview：动作命令", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         overviewCalls += 1
-        return HttpResponse.json(ojOverview())
+        return json(ojOverview())
       }),
       http.post("/api/oj-accounts", () =>
         problemResponse(409, "ALREADY_EXISTS", "该用户名已被其他账号绑定。"),

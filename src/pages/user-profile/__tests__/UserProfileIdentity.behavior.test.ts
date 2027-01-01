@@ -4,10 +4,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import UserProfilePage from "@/pages/user-profile/UserProfilePage.vue"
-import { USER_DETAIL } from "@/test/msw/handlers"
+import { USER_DETAIL, json, userDetail } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 
@@ -42,7 +42,7 @@ const signIn = (role: "STUDENT" | "TEACHER" | "ADMIN", id: string): void => {
 }
 
 const serveDetail = (detail: unknown): void => {
-  server.use(http.get("/api/users/:id", () => HttpResponse.json(detail)))
+  server.use(http.get("/api/users/:id", () => json(detail)))
 }
 
 const waitForProfileText = async (wrapper: ReturnType<typeof mountPage>, text: string) => {
@@ -79,7 +79,7 @@ describe("用户主页身份头", () => {
 
   it("班级为空时显示暂无信息；普通学生看他人不显示学号", async () => {
     signIn("STUDENT", "01930000-0000-7000-8000-000000000102")
-    serveDetail({ ...USER_DETAIL, admin_class: null, elective_class: null })
+    serveDetail(userDetail({ admin_class: null, elective_class: null }))
     const wrapper = mountPage()
     await waitForProfileText(wrapper, USER_DETAIL.name)
     const card = wrapper.get('[data-testid="user-profile-card"]')

@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import ContestsPage from "@/pages/contests/ContestsPage.vue"
 import ContestDetailPage from "@/pages/contests/ContestDetailPage.vue"
@@ -14,6 +14,7 @@ import {
   contestCalendarPage,
   contestsPage,
   problemResponse,
+  json,
 } from "@/test/msw/handlers"
 
 const mocks = vi.hoisted(() => ({
@@ -61,7 +62,7 @@ const captureContestQueries = (): URLSearchParams[] => {
   server.use(
     http.get("/api/contests", ({ request }) => {
       queries.push(new URL(request.url).searchParams)
-      return HttpResponse.json(contestsPage())
+      return json(contestsPage())
     }),
   )
   return queries
@@ -112,10 +113,7 @@ describe("比赛记录（默认全部比赛）", () => {
   it("参加过的比赛 rank 为 null 时显示「—」，AC 仍显示真实值，不冒充 0", async () => {
     server.use(
       http.get("/api/contests", () =>
-        HttpResponse.json({
-          ...contestsPage(),
-          items: [{ ...contestsPage().items[1], rank: null, ac_count: 2 }],
-        }),
+        json(contestsPage([{ ...contestsPage().items[1], rank: null, ac_count: 2 }])),
       ),
     )
     const wrapper = mountWith(ContestsPage)
@@ -155,7 +153,7 @@ describe("比赛记录（默认全部比赛）", () => {
         const params = new URL(request.url).searchParams
         queries.push(params)
         const page = contestsPage()
-        return HttpResponse.json(
+        return json(
           params.get("joined") === "true"
             ? {
                 ...page,
@@ -262,7 +260,7 @@ describe("比赛记录（默认全部比赛）", () => {
       http.get("/api/contests", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "比赛服务暂时不可用")
-        return HttpResponse.json(contestsPage())
+        return json(contestsPage())
       }),
     )
     const wrapper = mountWith(ContestsPage)
@@ -385,7 +383,7 @@ describe("比赛记录空态", () => {
   })
 
   it("无比赛：提示还没有比赛记录，可去比赛日历", async () => {
-    server.use(http.get("/api/contests", () => HttpResponse.json({ ...contestsPage(), items: [] })))
+    server.use(http.get("/api/contests", () => json(contestsPage([]))))
     const wrapper = mountWith(ContestsPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="contest-empty"]').exists()).toBe(true),
@@ -403,7 +401,7 @@ describe("比赛记录空态", () => {
     server.use(
       http.get("/api/contests", ({ request }) => {
         const joined = new URL(request.url).searchParams.get("joined") === "true"
-        return HttpResponse.json(joined ? { ...contestsPage(), items: [] } : contestsPage())
+        return json(joined ? contestsPage([]) : contestsPage())
       }),
     )
     const wrapper = mountWith(ContestsPage)
@@ -422,7 +420,7 @@ describe("比赛记录空态", () => {
     server.use(
       http.get("/api/contests", ({ request }) => {
         const q = new URL(request.url).searchParams.get("q")
-        return HttpResponse.json(q ? { ...contestsPage(), items: [] } : contestsPage())
+        return json(q ? contestsPage([]) : contestsPage())
       }),
     )
     const wrapper = mountWith(ContestsPage)
@@ -459,9 +457,8 @@ describe("游标翻页：点过「下一页」后「上一页」可用（后端�
       const cursor = new URL(request.url).searchParams.get("cursor")
       requested.push(cursor)
       const next = nextOf[cursor ?? ""] ?? null
-      return HttpResponse.json({
+      return json({
         ...contestsPage(),
-        prev: null,
         next: next ? linkOf(next) : null,
       })
     })
@@ -513,7 +510,7 @@ describe("比赛日历 tab", () => {
     server.use(
       http.get("/api/contest-calendar", ({ request }) => {
         queries.push(new URL(request.url).searchParams)
-        return HttpResponse.json(contestCalendarPage())
+        return json(contestCalendarPage())
       }),
     )
     const wrapper = mountWith(ContestsPage)
@@ -559,9 +556,8 @@ describe("比赛日历 tab", () => {
       http.get("/api/contest-calendar", ({ request }) => {
         const cursor = new URL(request.url).searchParams.get("cursor")
         requested.push(cursor)
-        return HttpResponse.json({
+        return json({
           ...contestCalendarPage(),
-          prev: null,
           next: cursor ? null : "/api/contest-calendar?limit=20&cursor=cal2",
         })
       }),
@@ -585,11 +581,7 @@ describe("比赛日历 tab", () => {
   })
 
   it("空页：区间内没数据时给空态（不是错误），可重置筛选或回比赛记录", async () => {
-    server.use(
-      http.get("/api/contest-calendar", () =>
-        HttpResponse.json({ ...contestCalendarPage(), items: [] }),
-      ),
-    )
+    server.use(http.get("/api/contest-calendar", () => json(contestCalendarPage([]))))
     const wrapper = mountWith(ContestsPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="calendar-empty"]').exists()).toBe(true),
@@ -621,7 +613,7 @@ describe("比赛排行榜（官方名次 null）", () => {
   })
 
   it("官方名次不可得：每行显示「—」，页面明确说明，且绝不出现 0", async () => {
-    server.use(http.get("/api/contests/:id/matrix", () => HttpResponse.json(CONTEST_MATRIX)))
+    server.use(http.get("/api/contests/:id/matrix", () => json(CONTEST_MATRIX)))
     const wrapper = mountWith(ContestDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
 
@@ -637,9 +629,7 @@ describe("比赛排行榜（官方名次 null）", () => {
   })
 
   it("有官方名次时显示真实名次（对照组）", async () => {
-    server.use(
-      http.get("/api/contests/:id/matrix", () => HttpResponse.json(CONTEST_MATRIX_WITH_OFFICIAL)),
-    )
+    server.use(http.get("/api/contests/:id/matrix", () => json(CONTEST_MATRIX_WITH_OFFICIAL)))
     const wrapper = mountWith(ContestDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
     const ranks = wrapper.findAll('[data-testid="official-rank"]').map((cell) => cell.text().trim())

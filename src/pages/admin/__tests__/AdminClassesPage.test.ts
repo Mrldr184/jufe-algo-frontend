@@ -2,11 +2,17 @@
  * 班级管理页（成功 / 失败 409 归档 / 校验新建 / 成员列表不含学号邮箱）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage } from "@/test/helpers"
 import AdminClassesPage from "@/pages/admin/classes/AdminClassesPage.vue"
-import { ADMIN_CLASS, classMembersPage, classesPage, problemResponse } from "@/test/msw/handlers"
+import {
+  ADMIN_CLASS,
+  classMembersPage,
+  classesPage,
+  problemResponse,
+  json,
+} from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
   const { mockRouterModule } = await import("@/test/helpers")
@@ -21,7 +27,7 @@ describe("班级管理页（W2-18）", () => {
   })
 
   it("成功：列出班级（名称/类型/状态/成员数）", async () => {
-    server.use(http.get("/api/classes", () => HttpResponse.json(classesPage())))
+    server.use(http.get("/api/classes", () => json(classesPage())))
     const wrapper = mountPage(AdminClassesPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
     expect(wrapper.text()).toContain("行政班")
@@ -32,8 +38,8 @@ describe("班级管理页（W2-18）", () => {
 
   it("成功：成员列表只显示用户名/姓名/角色/状态，不含学号与邮箱", async () => {
     server.use(
-      http.get("/api/classes", () => HttpResponse.json(classesPage())),
-      http.get("/api/classes/:id/members", () => HttpResponse.json(classMembersPage())),
+      http.get("/api/classes", () => json(classesPage())),
+      http.get("/api/classes/:id/members", () => json(classMembersPage())),
     )
     const wrapper = mountPage(AdminClassesPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
@@ -59,7 +65,7 @@ describe("班级管理页（W2-18）", () => {
 
   it("失败：归档有成员的班 409 → 展示 problem.detail（提示先转班/合并）", async () => {
     server.use(
-      http.get("/api/classes", () => HttpResponse.json(classesPage())),
+      http.get("/api/classes", () => json(classesPage())),
       http.delete("/api/classes/:id", () =>
         problemResponse(409, "FAILED_PRECONDITION", "班级仍有成员，请先转班或合并。"),
       ),
@@ -79,10 +85,10 @@ describe("班级管理页（W2-18）", () => {
   it("校验：新建班级名称为空时就地拦截，不发请求", async () => {
     let posts = 0
     server.use(
-      http.get("/api/classes", () => HttpResponse.json(classesPage())),
+      http.get("/api/classes", () => json(classesPage())),
       http.post("/api/classes", () => {
         posts += 1
-        return HttpResponse.json(ADMIN_CLASS, { status: 201 })
+        return json(ADMIN_CLASS, { status: 201 })
       }),
     )
     const wrapper = mountPage(AdminClassesPage)
@@ -104,11 +110,11 @@ describe("班级管理页（W2-18）", () => {
     server.use(
       http.get("/api/classes", () => {
         gets += 1
-        return HttpResponse.json(classesPage())
+        return json(classesPage())
       }),
       http.post("/api/classes", () => {
         posts += 1
-        return HttpResponse.json(ADMIN_CLASS, { status: 201 })
+        return json(ADMIN_CLASS, { status: 201 })
       }),
     )
     const wrapper = mountPage(AdminClassesPage)

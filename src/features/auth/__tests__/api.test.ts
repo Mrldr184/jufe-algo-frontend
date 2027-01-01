@@ -4,9 +4,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse, SESSION_PAYLOAD } from "@/test/msw/handlers"
+import { problemResponse, SESSION_PAYLOAD, json } from "@/test/msw/handlers"
 import { installAuthClientHooks } from "@/shared/stores/auth"
 import { createSession, deleteSession, sessionApi } from "../api"
 
@@ -21,7 +21,7 @@ describe("features/auth/api 会话传输", () => {
     server.use(
       http.post("/api/auth/session", async ({ request }) => {
         bodies.push((await request.json()) as Record<string, unknown>)
-        return HttpResponse.json(SESSION_PAYLOAD)
+        return json(SESSION_PAYLOAD)
       }),
     )
 

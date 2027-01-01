@@ -3,29 +3,15 @@
  * 空态回访时 loading 只表示刷新在途，不能再被当成首载去显示 LoadingState。
  */
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { bulletinRow, json, pageOf, problemResponse } from "@/test/msw/handlers"
 import { useAnnouncements } from "../useAnnouncements"
 
-const bulletin = (id: string, title: string, isPinned: boolean) => ({
-  id,
-  title,
-  is_pinned: isPinned,
-  author_id: "01930000-0000-7000-8000-000000000102",
-  author_name: "李老师",
-  created_at: "2026-12-08T02:00:00Z",
-  updated_at: "2026-12-08T02:00:00Z",
-})
+const bulletin = (id: string, title: string, isPinned: boolean) =>
+  bulletinRow({ id, title, is_pinned: isPinned })
 
-const page = (items: Record<string, unknown>[]) => ({
-  items,
-  self: "/api/bulletins?limit=3",
-  first: "/api/bulletins?limit=3",
-  prev: null,
-  next: null,
-  last: "",
-})
+const page = (items: Record<string, unknown>[]) => pageOf(items, "/api/bulletins?limit=3")
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void
@@ -42,9 +28,9 @@ describe("useAnnouncements", () => {
     server.use(
       http.get("/api/bulletins", async () => {
         calls += 1
-        if (calls === 1) return HttpResponse.json(page([]))
+        if (calls === 1) return json(page([]))
         await gate.promise
-        return HttpResponse.json(page([bulletin("bulletin-1", "刷新后的公告", false)]))
+        return json(page([bulletin("bulletin-1", "刷新后的公告", false)]))
       }),
     )
     const state = useAnnouncements()
@@ -81,7 +67,7 @@ describe("useAnnouncements", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "公告服务暂时不可用")
         await gate.promise
-        return HttpResponse.json(page([bulletin("bulletin-1", "恢复后的公告", false)]))
+        return json(page([bulletin("bulletin-1", "恢复后的公告", false)]))
       }),
     )
     const state = useAnnouncements()
@@ -110,9 +96,9 @@ describe("useAnnouncements", () => {
     server.use(
       http.get("/api/bulletins", async () => {
         calls += 1
-        if (calls === 1) return HttpResponse.json(page([bulletin("old", "旧公告", false)]))
+        if (calls === 1) return json(page([bulletin("old", "旧公告", false)]))
         await gate.promise
-        return HttpResponse.json(page([bulletin("new", "新公告", false)]))
+        return json(page([bulletin("new", "新公告", false)]))
       }),
     )
     const state = useAnnouncements()

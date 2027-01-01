@@ -5,9 +5,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createMemoryHistory, createRouter, type Router } from "vue-router"
-import { delay, http, HttpResponse } from "msw"
+import { delay, http, type HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { json, problemResponse } from "@/test/msw/handlers"
 import ContentReportsPage from "@/pages/content/reports/ContentReportsPage.vue"
 import {
   ALL_SECTION_DEFS,
@@ -61,7 +61,7 @@ const serveReports = (options: ServeOptions = {}): ReportCall[] => {
       calls.push(call)
       if (options.make) return options.make(call, index)
       const kind = call.period === "MONTH" ? "MONTH" : "WEEK"
-      return HttpResponse.json(buildPeriodReport(kind, call.anchor ?? undefined))
+      return json(buildPeriodReport(kind, call.anchor ?? undefined))
     }),
   )
   return calls
@@ -301,7 +301,7 @@ describe("管理员周报/月报页", () => {
       http.get("/api/admin/period-reports", async () => {
         count += 1
         const report: PeriodReport = buildPeriodReport("WEEK", undefined)
-        if (count === 1) return HttpResponse.json(report)
+        if (count === 1) return json(report)
         report.sections[0] = {
           ...report.sections[0]!,
           comment: "刷新后的新点评。",
@@ -318,7 +318,7 @@ describe("管理员周报/月报页", () => {
           ],
         }
         await delay(80)
-        return HttpResponse.json(report)
+        return json(report)
       }),
     )
     const router = await buildRouter("/content/reports?period=WEEK")
@@ -355,7 +355,7 @@ describe("管理员周报/月报页", () => {
         if (count === 2) return problemResponse(500, "INTERNAL", "汇总服务暂时不可用")
         const report: PeriodReport = buildPeriodReport("WEEK", undefined)
         if (count >= 3) report.sections[0]!.comment = "重试成功的点评。"
-        return HttpResponse.json(report)
+        return json(report)
       }),
     )
     const router = await buildRouter()
@@ -384,9 +384,9 @@ describe("管理员周报/月报页", () => {
         calls.push(String(period) + ":" + String(anchor))
         if (anchor === null) {
           await delay(120)
-          return HttpResponse.json(buildPeriodReport("WEEK", undefined))
+          return json(buildPeriodReport("WEEK", undefined))
         }
-        return HttpResponse.json(buildPeriodReport("WEEK", anchor))
+        return json(buildPeriodReport("WEEK", anchor))
       }),
     )
     const router = await buildRouter("/content/reports?period=WEEK")
@@ -533,7 +533,7 @@ describe("管理员周报/月报页", () => {
           ],
           rows: longRows,
         })
-        return HttpResponse.json(report)
+        return json(report)
       },
     })
     const router = await buildRouter()
@@ -593,7 +593,7 @@ describe("管理员周报/月报页", () => {
             },
           ],
         })
-        return HttpResponse.json(report)
+        return json(report)
       },
     })
     const router = await buildRouter()
@@ -612,8 +612,7 @@ describe("管理员周报/月报页", () => {
       ["WEEK", WEEK_SECTION_COUNT],
     ] as const) {
       serveReports({
-        make: (call) =>
-          HttpResponse.json(buildAllEmptyPeriodReport(period, call.anchor ?? undefined)),
+        make: (call) => json(buildAllEmptyPeriodReport(period, call.anchor ?? undefined)),
       })
       const router = await buildRouter(`/content/reports?period=${period}`)
       const wrapper = mountPage(router)
@@ -759,7 +758,7 @@ describe("管理员周报/月报页", () => {
         expect(emptySection, "夹具应含一个 EMPTY 段用于哨兵").toBeTruthy()
         if (emptySection) emptySection.note = "旧口径哨兵"
         expectedComments = report.sections.map((section) => section.comment)
-        return HttpResponse.json(report)
+        return json(report)
       },
     })
     const router = await buildRouter("/content/reports?period=WEEK")

@@ -5,33 +5,19 @@
 import { describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { bulletinRow, json, pageOf, problemResponse } from "@/test/msw/handlers"
 import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import AnnouncementsCard from "../AnnouncementsCard.vue"
 
 const PINNED_ID = "01930000-0000-7000-8000-000000000901"
 const NORMAL_ID = "01930000-0000-7000-8000-000000000902"
 
-const page = (items: Record<string, unknown>[]) => ({
-  items,
-  self: "/api/bulletins?limit=3",
-  first: "/api/bulletins?limit=3",
-  prev: null,
-  next: null,
-  last: "",
-})
+const page = (items: Record<string, unknown>[]) => pageOf(items, "/api/bulletins?limit=3")
 
-const bulletin = (id: string, title: string, isPinned: boolean) => ({
-  id,
-  title,
-  is_pinned: isPinned,
-  author_id: "01930000-0000-7000-8000-000000000102",
-  author_name: "李老师",
-  created_at: "2026-12-08T02:00:00Z",
-  updated_at: "2026-12-08T02:00:00Z",
-})
+const bulletin = (id: string, title: string, isPinned: boolean) =>
+  bulletinRow({ id, title, is_pinned: isPinned })
 
 const stubs = {
   RouterLink: { props: ["to"], template: '<a :href="String(to)" v-bind="$attrs"><slot /></a>' },
@@ -39,7 +25,7 @@ const stubs = {
 
 describe("首页公告卡", () => {
   it("加载中显示加载态", async () => {
-    server.use(http.get("/api/bulletins", () => HttpResponse.json(page([]))))
+    server.use(http.get("/api/bulletins", () => json(page([]))))
     const wrapper = mount(AnnouncementsCard, { global: { stubs } })
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(true)
     // 等请求落地再卸载，避免未完成的请求串到下一个用例的 handler
@@ -52,7 +38,7 @@ describe("首页公告卡", () => {
     server.use(
       http.get("/api/bulletins", ({ request }) => {
         requests.push(request.url)
-        return HttpResponse.json(
+        return json(
           page([bulletin(PINNED_ID, "置顶公告", true), bulletin(NORMAL_ID, "普通公告", false)]),
         )
       }),
@@ -72,7 +58,7 @@ describe("首页公告卡", () => {
   })
 
   it("空态：还没有公告", async () => {
-    server.use(http.get("/api/bulletins", () => HttpResponse.json(page([]))))
+    server.use(http.get("/api/bulletins", () => json(page([]))))
     const wrapper = mount(AnnouncementsCard, { global: { stubs } })
     await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true))
     expect(wrapper.find("[data-testid='home-announcements-list']").exists()).toBe(false)
@@ -85,7 +71,7 @@ describe("首页公告卡", () => {
       http.get("/api/bulletins", () => {
         calls += 1
         if (calls === 1) return problemResponse(500, "INTERNAL", "公告服务暂时不可用")
-        return HttpResponse.json(page([bulletin(NORMAL_ID, "恢复后的公告", false)]))
+        return json(page([bulletin(NORMAL_ID, "恢复后的公告", false)]))
       }),
     )
     const wrapper = mount(AnnouncementsCard, { global: { stubs } })
@@ -108,9 +94,7 @@ describe("首页公告卡", () => {
         calls += 1
         const refreshing = calls > 1
         if (refreshing) await refreshGate
-        return HttpResponse.json(
-          page([bulletin(NORMAL_ID, refreshing ? "刷新后的公告" : "旧公告", false)]),
-        )
+        return json(page([bulletin(NORMAL_ID, refreshing ? "刷新后的公告" : "旧公告", false)]))
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(AnnouncementsCard, { stubs })
@@ -145,9 +129,7 @@ describe("首页公告卡", () => {
       http.get("/api/bulletins", async () => {
         calls += 1
         if (calls > 1) await refreshGate
-        return HttpResponse.json(
-          page(calls > 1 ? [bulletin(NORMAL_ID, "回访后的公告", false)] : []),
-        )
+        return json(page(calls > 1 ? [bulletin(NORMAL_ID, "回访后的公告", false)] : []))
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(AnnouncementsCard, { stubs })

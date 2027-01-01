@@ -4,11 +4,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import AdminClassesPage from "@/pages/admin/classes/AdminClassesPage.vue"
-import { ADMIN_CLASS, ROSTER_IMPORT } from "@/test/msw/handlers"
+import { ADMIN_CLASS, ROSTER_IMPORT, json, pageLinks } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()
@@ -34,14 +34,6 @@ const mountPage = (component: unknown) =>
     },
   })
 
-const pageLinks = (path: string) => ({
-  self: path,
-  first: path,
-  prev: null,
-  next: null,
-  last: "",
-})
-
 const TARGET_CLASS = {
   ...ADMIN_CLASS,
   id: "01930000-0000-7000-8000-000000000304",
@@ -60,7 +52,7 @@ describe("名单上传→立即导入（页面级 MSW，W6-06）", () => {
     let form: FormData | null = null
     server.use(
       http.get("/api/roster-imports", () =>
-        HttpResponse.json({
+        json({
           items: imported ? [ROSTER_IMPORT] : [],
           ...pageLinks("/api/roster-imports?limit=20"),
         }),
@@ -68,7 +60,7 @@ describe("名单上传→立即导入（页面级 MSW，W6-06）", () => {
       http.post("/api/roster-imports", async ({ request }) => {
         form = await request.formData()
         imported = true
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mountPage(AdminRosterPage)
@@ -106,14 +98,14 @@ describe("班级合并（页面级 MSW，W6-06）", () => {
     server.use(
       http.get("/api/classes", () => {
         gets += 1
-        return HttpResponse.json({
+        return json({
           items: [ADMIN_CLASS, TARGET_CLASS],
           ...pageLinks("/api/classes?limit=20"),
         })
       }),
       http.post("/api/class-merges", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({
+        return json({
           source_class: ADMIN_CLASS,
           target_class: TARGET_CLASS,
           moved_members: 2,

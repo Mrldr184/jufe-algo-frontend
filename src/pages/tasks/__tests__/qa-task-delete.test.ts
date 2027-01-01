@@ -8,11 +8,17 @@
  * 成功后去哪里（404 视为已删，不报失败）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import TaskDetailPage from "@/pages/tasks/TaskDetailPage.vue"
-import { TASK_ACTIVE, TASK_SESSION_USER_ID, problemResponse } from "@/test/msw/handlers"
+import {
+  TASK_ACTIVE,
+  TASK_SESSION_USER_ID,
+  problemResponse,
+  json,
+  noContent,
+} from "@/test/msw/handlers"
 import { installAuthClientHooks } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({ push: vi.fn() }))
@@ -66,14 +72,14 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
   it("创建者看得到删除入口；同任务的非创建者学生看不到", async () => {
     // 创建者视角
     seed("STUDENT")
-    server.use(http.get("/api/tasks/:id", () => HttpResponse.json(taskOwnedBySessionUser())))
+    server.use(http.get("/api/tasks/:id", () => json(taskOwnedBySessionUser())))
     let wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-delete"]').exists()).toBe(true))
     wrapper.unmount()
 
     // 同任务的普通成员（TASK_ACTIVE.my_completed=false → 参与但不是创建者）
     seed("STUDENT")
-    server.use(http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ACTIVE)))
+    server.use(http.get("/api/tasks/:id", () => json(TASK_ACTIVE)))
     wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain(TASK_ACTIVE.title))
     expect(wrapper.find('[data-testid="task-delete"]').exists()).toBe(false)
@@ -82,7 +88,7 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
 
   it("ADMIN 可删任意任务（复用 task.update_archive 的 Any）", async () => {
     seed("ADMIN")
-    server.use(http.get("/api/tasks/:id", () => HttpResponse.json(TASK_ACTIVE)))
+    server.use(http.get("/api/tasks/:id", () => json(TASK_ACTIVE)))
     const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-delete"]').exists()).toBe(true))
     wrapper.unmount()
@@ -97,7 +103,7 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
       csrf: string | null
     }> = []
     server.use(
-      http.get("/api/tasks/:id", () => HttpResponse.json(taskOwnedBySessionUser())),
+      http.get("/api/tasks/:id", () => json(taskOwnedBySessionUser())),
       http.delete("/api/tasks/:id", ({ request }) => {
         const url = new URL(request.url)
         deletes.push({
@@ -106,7 +112,7 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
           confirmTitle: url.searchParams.get("confirm_title"),
           csrf: request.headers.get("x-csrf-token"),
         })
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
 
@@ -153,7 +159,7 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
   it("404（已被别处删掉）：按「已删」处理并回列表，不报删除失败", async () => {
     seed("STUDENT")
     server.use(
-      http.get("/api/tasks/:id", () => HttpResponse.json(taskOwnedBySessionUser())),
+      http.get("/api/tasks/:id", () => json(taskOwnedBySessionUser())),
       http.delete("/api/tasks/:id", () => problemResponse(404, "NOT_FOUND", "任务不存在。")),
     )
     const wrapper = renderPage()
@@ -169,10 +175,10 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
     seed("STUDENT")
     let deletes = 0
     server.use(
-      http.get("/api/tasks/:id", () => HttpResponse.json(taskOwnedBySessionUser())),
+      http.get("/api/tasks/:id", () => json(taskOwnedBySessionUser())),
       http.delete("/api/tasks/:id", () => {
         deletes += 1
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = renderPage()
