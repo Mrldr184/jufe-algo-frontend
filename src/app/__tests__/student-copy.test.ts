@@ -17,7 +17,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import ts from "typescript"
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, "../../..")
@@ -25,6 +25,16 @@ const SOURCE_ROOTS = ["src/pages", "src/features", "src/shared"].map((path) =>
   resolve(repoRoot, path),
 )
 const routerFile = resolve(repoRoot, "src/app/router/index.ts")
+
+/** 文件读取缓存：多个断言扫描同一批源码，只在 beforeAll 读一次盘。 */
+const sourceCache = new Map<string, string>()
+const readSource = (path: string): string => {
+  const cached = sourceCache.get(path)
+  if (cached !== undefined) return cached
+  const text = readFileSync(path, "utf8")
+  sourceCache.set(path, text)
+  return text
+}
 
 interface Ban {
   word: string
@@ -215,12 +225,18 @@ const scanVueScriptStrings = (file: string, source: string): Hit[] => {
   return hits
 }
 
+const allVueFiles = (): string[] => SOURCE_ROOTS.flatMap((root) => listFiles(root, ".vue")).sort()
+const allNonTestTsFiles = (): string[] =>
+  SOURCE_ROOTS.flatMap((root) => listFiles(root, ".ts"))
+    .sort()
+    .filter((path) => !isTestPath(toPosix(path)))
+
 const scanTemplates = (): Hit[] =>
   SOURCE_ROOTS.flatMap((root) =>
     listFiles(root, ".vue")
       .sort()
       .flatMap((path) => {
-        const source = readFileSync(path, "utf8")
+        const source = readSource(path)
         return scanText(toPosix(path), visibleTemplateText(source), source.split("\n"))
       }),
   )
@@ -230,14 +246,14 @@ const scanDefaultCopy = (): Hit[] => {
     listFiles(root, ".vue")
       .sort()
       .filter((path) => !isTestPath(toPosix(path)))
-      .flatMap((path) => scanVueScriptStrings(toPosix(path), readFileSync(path, "utf8"))),
+      .flatMap((path) => scanVueScriptStrings(toPosix(path), readSource(path))),
   )
   const tsHit = SOURCE_ROOTS.flatMap((root) =>
     listFiles(root, ".ts")
       .sort()
       .filter((path) => !isTestPath(toPosix(path)))
       .flatMap((path) => {
-        const source = readFileSync(path, "utf8")
+        const source = readSource(path)
         return scanDefaultCopyStrings(toPosix(path), source, source.split("\n"))
       }),
   )
@@ -255,20 +271,20 @@ const countDefaultCopyLiterals = (): number => {
   for (const root of SOURCE_ROOTS) {
     for (const path of listFiles(root, ".vue")) {
       if (isTestPath(toPosix(path))) continue
-      for (const match of readFileSync(path, "utf8").matchAll(SCRIPT_BLOCK)) {
+      for (const match of readSource(path).matchAll(SCRIPT_BLOCK)) {
         countSource(match[1] ?? "")
       }
     }
     for (const path of listFiles(root, ".ts")) {
       if (isTestPath(toPosix(path))) continue
-      countSource(readFileSync(path, "utf8"))
+      countSource(readSource(path))
     }
   }
   return count
 }
 
 const scanRouterStrings = (): { hits: Hit[]; literalCount: number } => {
-  const source = readFileSync(routerFile, "utf8")
+  const source = readSource(routerFile)
   const sourceLines = source.split("\n")
   const sourceFile = ts.createSourceFile(routerFile, source, ts.ScriptTarget.Latest, true)
   const file = toPosix(routerFile)
@@ -333,22 +349,41 @@ const formatResult = ({ violations, stale }: CheckResult): string => {
   return lines.join("\n")
 }
 
+interface ScanSummary {
+  vueFiles: string[]
+  emptyTemplates: string[]
+  defaultCopyFiles: string[]
+  defaultCopyLiterals: number
+  templateHits: Hit[]
+  defaultCopyHits: Hit[]
+  router: { hits: Hit[]; literalCount: number }
+}
+
+let summary: ScanSummary
+
 describe("学生可见文案门禁（实现说明不得回流）", () => {
-  it("扫描范围有效：模板与默认文案非空，路由字面量可提取", () => {
-    const vueFiles = SOURCE_ROOTS.flatMap((root) => listFiles(root, ".vue"))
-    expect(vueFiles.length).toBeGreaterThan(100)
-    for (const path of vueFiles) {
-      expect(
-        visibleTemplateText(readFileSync(path, "utf8")).trim().length,
-        toPosix(path),
-      ).toBeGreaterThan(0)
+  beforeAll(() => {
+    const vueFiles = allVueFiles()
+    const emptyTemplates = vueFiles
+      .filter((path) => visibleTemplateText(readSource(path)).trim().length === 0)
+      .map(toPosix)
+    summary = {
+      vueFiles,
+      emptyTemplates,
+      defaultCopyFiles: allNonTestTsFiles(),
+      defaultCopyLiterals: countDefaultCopyLiterals(),
+      templateHits: scanTemplates(),
+      defaultCopyHits: scanDefaultCopy(),
+      router: scanRouterStrings(),
     }
-    const defaultCopyFiles = SOURCE_ROOTS.flatMap((root) =>
-      listFiles(root, ".ts").filter((path) => !isTestPath(toPosix(path))),
-    )
-    expect(defaultCopyFiles.length).toBeGreaterThan(20)
-    expect(countDefaultCopyLiterals()).toBeGreaterThan(50)
-    expect(scanRouterStrings().literalCount).toBeGreaterThan(50)
+  })
+
+  it("扫描范围有效：模板与默认文案非空，路由字面量可提取", () => {
+    expect(summary.vueFiles.length).toBeGreaterThan(100)
+    expect(summary.emptyTemplates).toEqual([])
+    expect(summary.defaultCopyFiles.length).toBeGreaterThan(20)
+    expect(summary.defaultCopyLiterals).toBeGreaterThan(50)
+    expect(summary.router.literalCount).toBeGreaterThan(50)
   })
 
   it("禁用词判定自检：可见 scope 命中，结构属性 scope=col 不误报", () => {
@@ -366,7 +401,7 @@ describe("学生可见文案门禁（实现说明不得回流）", () => {
   })
 
   it("模板与默认文案不含实现说明禁用词", () => {
-    const hits = [...scanTemplates(), ...scanDefaultCopy(), ...scanRouterStrings().hits]
+    const hits = [...summary.templateHits, ...summary.defaultCopyHits, ...summary.router.hits]
     expect(formatResult(check(hits))).toBe("")
   })
 })

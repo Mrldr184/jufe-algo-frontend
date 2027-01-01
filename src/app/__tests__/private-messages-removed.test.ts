@@ -7,39 +7,9 @@
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { createMemoryHistory, type Router } from "vue-router"
-import { http } from "msw"
-import { json } from "@/test/msw/handlers"
-import { server } from "@/test/msw/server"
-import { createAppRouter } from "@/app/router"
-import { NAV_SECTIONS, navRouteTargets, type NavContext } from "@/app/nav"
-
-const buildRouter = (): Router => createAppRouter(createMemoryHistory())
-
-const SESSION = (role: string) => ({
-  user: {
-    id: "01930000-0000-7000-8000-0000000000" + (role === "ADMIN" ? "31" : "41"),
-    username: "u",
-    name: "用户",
-    role,
-    student_id: null,
-    avatar_url: "",
-  },
-  csrf_token: "d".repeat(64),
-  must_change_password: false,
-})
-
-const mockSession = (role: string): void => {
-  server.use(http.get("/api/auth/session", () => json(SESSION(role))))
-}
-
-const NAV_CONTEXTS: NavContext[] = [
-  { isLogin: false, isTeacher: false, isStaff: false, isAdmin: false },
-  { isLogin: true, isTeacher: false, isStaff: false, isAdmin: false },
-  { isLogin: true, isTeacher: false, isStaff: true, isAdmin: false },
-  { isLogin: true, isTeacher: true, isStaff: true, isAdmin: false },
-  { isLogin: true, isTeacher: false, isStaff: true, isAdmin: true },
-]
+import "@/test/routerPageMocks"
+import { NAV_CONTEXTS, buildRouter, mockSession } from "@/test/routerFixtures"
+import { NAV_SECTIONS, navRouteTargets } from "@/app/nav"
 
 describe("私信入口与未读徽标", () => {
   it("任何角色的菜单目标都不含 /messages", () => {

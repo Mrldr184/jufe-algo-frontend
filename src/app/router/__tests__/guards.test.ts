@@ -7,31 +7,8 @@
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { createMemoryHistory, type Router } from "vue-router"
-import { http } from "msw"
-import { json } from "@/test/msw/handlers"
-import { server } from "@/test/msw/server"
-import { createAppRouter } from "@/app/router"
-
-/** 真实路由表 + 真实 beforeEach/afterEach（换内存 history，不启动整个 app） */
-const buildRouter = (): Router => createAppRouter(createMemoryHistory())
-
-const SESSION = (role: string, mustChangePassword = false) => ({
-  user: {
-    id: "01930000-0000-7000-8000-00000000000" + (role === "ADMIN" ? "3" : "4"),
-    username: "u",
-    name: "用户",
-    role,
-    student_id: null,
-    avatar_url: "",
-  },
-  csrf_token: "d".repeat(64),
-  must_change_password: mustChangePassword,
-})
-
-const mockSession = (role: string, mustChangePassword = false): void => {
-  server.use(http.get("/api/auth/session", () => json(SESSION(role, mustChangePassword))))
-}
+import "@/test/routerPageMocks"
+import { buildRouter, mockSession } from "@/test/routerFixtures"
 
 describe("后台 requiresRole=admin（W6：统一 /dashboard/*）", () => {
   beforeEach(() => {

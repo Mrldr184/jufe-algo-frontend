@@ -453,6 +453,104 @@ for (const theme of VISUAL_THEMES as readonly VisualTheme[]) {
   })
 }
 
+test("排行榜切周期与范围：my_rank 始终对应登录者，同页自己行高亮并标 [我]", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openVisualRoute(page, RANK, "light")
+  const bar = page.getByTestId("my-rank-bar")
+  const period = page.getByTestId("rank-period")
+  const scope = page.getByTestId("rank-scope")
+  const selfRow = page.getByTestId("data-row").filter({ hasText: "林晓" })
+  const selfLink = bar.getByRole("link", { name: /林晓/ })
+
+  // 第 65 名不在当前页：置顶条显示排名、[我] 与本人链接，表里没有自己；置顶条在表格上方
+  await expect(bar).toBeVisible()
+  await expect(bar).toContainText("我的排名")
+  await expect(bar).toContainText("第 65 名")
+  await expect(bar).toContainText("林晓")
+  await expect(bar.getByText("我", { exact: true })).toBeVisible()
+  await expect(selfLink).toHaveAttribute("href", "/users/" + MOCK_IDS.student)
+  await expect(bar).toContainText("已解决题数")
+  expect(await bar.locator("dd").allTextContents()).toEqual(["182", "12"])
+  await expect(page.getByTestId("data-row")).toHaveCount(12)
+  await expect(selfRow).toHaveCount(0)
+  const barBox = await bar.boundingBox()
+  const firstRowBox = await page.getByTestId("data-row").first().boundingBox()
+  expect(barBox).not.toBeNull()
+  expect(firstRowBox).not.toBeNull()
+  expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(firstRowBox!.y + 1)
+
+  // 切到本周：登录者进入当前页（第 4 名），置顶条与行内是同一用户、同一名次
+  await period.selectOption("WEEK")
+  await expect(period).toHaveValue("WEEK")
+  await expect(bar).toContainText("第 4 名")
+  await expect(bar).toContainText("林晓")
+  await expect(selfLink).toHaveAttribute("href", "/users/" + MOCK_IDS.student)
+  expect(await bar.locator("dd").allTextContents()).toEqual(["101", "101"])
+  await expect(selfRow).toHaveCount(1)
+  await expect(selfRow.getByRole("cell").first()).toHaveText("4")
+  await expect(selfRow.getByRole("link", { name: /林晓/ })).toHaveAttribute(
+    "href",
+    "/users/" + MOCK_IDS.student,
+  )
+  await expect(selfRow.getByText("我", { exact: true })).toBeVisible()
+  const otherRow = page.getByTestId("data-row").filter({ hasNotText: "林晓" }).first()
+  expect(await selfRow.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
+    await otherRow.evaluate((el) => getComputedStyle(el).backgroundColor),
+  )
+
+  // 切到我的班级（本周）：置顶条随同一用户更新，表内仍高亮自己
+  await expect(scope.locator('option[value="CLASS"]')).toHaveCount(1)
+  await scope.selectOption("CLASS")
+  await expect(scope).toHaveValue("CLASS")
+  await expect(bar).toContainText("第 7 名")
+  await expect(bar).toContainText("林晓")
+  expect(await bar.locator("dd").allTextContents()).toEqual(["50", "50"])
+  await expect(selfRow).toHaveCount(1)
+  await expect(selfRow.getByRole("cell").first()).toHaveText("7")
+  await expect(selfRow.getByText("我", { exact: true })).toBeVisible()
+  await expect(selfLink).toHaveAttribute("href", "/users/" + MOCK_IDS.student)
+
+  // 同范围内切回生涯：名次仍是第 7，分值随快照更新
+  await period.selectOption("CAREER")
+  await expect(period).toHaveValue("CAREER")
+  await expect(bar).toContainText("第 7 名")
+  expect(await bar.locator("dd").allTextContents()).toEqual(["700", "55"])
+  await expect(selfRow).toHaveCount(1)
+  await expect(selfRow.getByText("我", { exact: true })).toBeVisible()
+
+  // 切回全站生涯：自己不在当前页，置顶条回到第 65 名且表内不再有 [我]
+  await scope.selectOption("GLOBAL")
+  await expect(scope).toHaveValue("GLOBAL")
+  await expect(bar).toContainText("第 65 名")
+  await expect(selfLink).toHaveAttribute("href", "/users/" + MOCK_IDS.student)
+  await expect(selfRow).toHaveCount(0)
+  await expect(page.getByTestId("data-row").getByText("我", { exact: true })).toHaveCount(0)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(bar).toBeVisible()
+  await expect(bar).toContainText("第 65 名")
+  await expectNoPageOverflow(page, "排行榜置顶条 390")
+})
+
+test("my_rank 为 null：排行榜不渲染置顶条，也不为空条占位", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.clock.setFixedTime(new Date(FIXED_NOW_ISO))
+  // 教师不在榜单资格集合中：接口返回 my_rank: null（见 mocks.ts rankingSnapshot）
+  await installApiMocks(page, "teacher")
+  await page.goto("/rank")
+  await expect(page.getByTestId("rank-refresh")).toBeVisible()
+  await expect(page.getByTestId("data-row").first()).toBeVisible()
+  await expect(page.getByTestId("my-rank-bar")).toHaveCount(0)
+  await expect(page.getByText("我的排名", { exact: true })).toHaveCount(0)
+  const gap = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="layout-card"]') as HTMLElement
+    const table = document.querySelector('[data-testid="table-scroll"]') as HTMLElement
+    return table.getBoundingClientRect().top - card.getBoundingClientRect().top
+  })
+  expect(gap, "置顶条为 null 时表格应直接从卡片顶部开始，不留空位").toBeLessThanOrEqual(2)
+  await expectNoPageOverflow(page, "无置顶条排行榜 1440")
+})
+
 test("排行榜 · 390 空 / 错 / 加载态可用且不横向滚动", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.clock.setFixedTime(new Date(FIXED_NOW_ISO))

@@ -4,11 +4,16 @@ import {
   readStoredThemeChoice,
   resolveTheme,
   systemPrefersDark,
+  THEME_CHOICES,
   THEME_STORAGE_KEY,
   writeStoredThemeChoice,
 } from "@/shared/utils/theme"
 
 describe("theme choice 归一（三套主题 + 旧值兼容）", () => {
+  it("四档选择齐全且顺序稳定", () => {
+    expect(THEME_CHOICES.map((item) => item.key)).toEqual(["system", "light", "dark", "jufe"])
+  })
+
   it("四档合法值原样返回", () => {
     expect(normalizeThemeChoice("system")).toBe("system")
     expect(normalizeThemeChoice("light")).toBe("light")
