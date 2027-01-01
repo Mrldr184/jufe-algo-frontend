@@ -4,7 +4,12 @@
       <span v-if="showPlatform" class="auth-platform" data-testid="auth-detail-platform">
         {{ pluginPlatformLabel(authorization.platform) }}
       </span>
-      <span class="st" :class="authStatusTone(statusKey)" data-testid="auth-detail-status">
+      <span
+        class="st"
+        :class="authStatusTone(statusKey)"
+        data-testid="auth-detail-status"
+        :data-status="statusKey"
+      >
         {{ authStatusText(statusKey) }}
       </span>
       <span v-if="authorization.client_version" class="muted" data-testid="auth-detail-client">

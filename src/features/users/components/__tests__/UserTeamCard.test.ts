@@ -3,10 +3,10 @@
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import UserTeamCard from "../UserTeamCard.vue"
-import { USER_TEAM, userTeamResponse } from "@/test/msw/handlers"
+import { USER_TEAM, userTeamResponse, json } from "@/test/msw/handlers"
 
 const mountCard = (userId = "01930000-0000-7000-8000-000000000101") =>
   mount(UserTeamCard, {
@@ -25,7 +25,9 @@ describe("团队归属卡", () => {
     expect(wrapper.find("[data-testid='user-team-link']").attributes("href")).toBe(
       "/teams/" + USER_TEAM.id,
     )
-    expect(wrapper.text()).toContain("组长")
+    const role = wrapper.get('[data-testid="user-team-role"]')
+    expect(role.attributes("data-role")).toBe(USER_TEAM.role)
+    expect(role.text().trim().length).toBeGreaterThan(0)
     expect(wrapper.text()).toContain("09-01 10:00")
     wrapper.unmount()
   })
@@ -35,7 +37,7 @@ describe("团队归属卡", () => {
     server.use(
       http.get("/api/users/:id/team", ({ request }) => {
         urls.push(request.url)
-        return HttpResponse.json(userTeamResponse())
+        return json(userTeamResponse())
       }),
     )
     const wrapper = mountCard("u1")

@@ -16,7 +16,12 @@
     </template>
     <template #cell-platform="{ row }">{{ platformLabelOf(String(row.platform ?? "")) }}</template>
     <template #cell-phase="{ row }">
-      <span class="st" :class="contestPhaseTone(String(row.phase ?? ''))">
+      <span
+        class="st"
+        :class="contestPhaseTone(String(row.phase ?? ''))"
+        data-testid="contest-phase"
+        :data-phase="String(row.phase ?? '')"
+      >
         {{ contestPhaseText(String(row.phase ?? "")) }}
       </span>
     </template>
@@ -33,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-/** 比赛列表（W3e-05）：阶段色点；rank/ac 为 nullable → 「—」，不渲染成 0 */
+/** 比赛列表：阶段色点；rank/ac 为 nullable → 「—」，不渲染成 0 */
 import { RouterLink } from "vue-router"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"

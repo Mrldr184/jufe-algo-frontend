@@ -44,6 +44,7 @@ const item = (over: Partial<OjSyncPlatform> = {}): OjSyncPlatform => ({
   bound: false,
   binding_state: "UNBOUND",
   account: null,
+  public_account: null,
   authorization: null,
   sync: baseSync(),
   failure_code: null,
@@ -117,21 +118,91 @@ describe("动作模型：完全按后端 actions 顺序映射", () => {
   })
 })
 describe("账号 / 授权 / 同步摘要", () => {
-  it("服务端账号展示用户名；插件历史账号注明不可同步", () => {
-    const server = toOjSyncRowView(item({ bound: true, binding_state: "BOUND", account }))
-    expect(server.accountLabel).toBe("tourist")
-    expect(server.accountNote).toBe("")
+  it("服务端渠道公开账号进入标题行数据；无公开账号不提示更新插件", () => {
+    const server = toOjSyncRowView(
+      item({ bound: true, binding_state: "BOUND", account, public_account: "tourist" }),
+    )
+    expect(server.publicAccount).toBe("tourist")
+    expect(server.publicAccountHint).toBe("")
+    expect(server.legacyAccountLabel).toBe("")
+    const noPublic = toOjSyncRowView(
+      item({ bound: true, binding_state: "BOUND", account, public_account: null }),
+    )
+    expect(noPublic.publicAccount).toBe("")
+    expect(noPublic.publicAccountHint).toBe("")
+    expect(noPublic.legacyAccountLabel).toBe("")
+  })
+  it("插件已绑定且记录公开账号：显示公开账号，不显示提示与历史账号", () => {
+    const plugin = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        bound: true,
+        binding_state: "BOUND",
+        account,
+        public_account: "2325422",
+        authorization: auth({ platform: "LUOGU" }),
+      }),
+    )
+    expect(plugin.publicAccount).toBe("2325422")
+    expect(plugin.publicAccountHint).toBe("")
+    expect(plugin.legacyAccountLabel).toBe("")
+  })
+  it("插件已绑定但未记录公开账号：提示更新插件并同步一次，历史账号不冒充公开账号", () => {
+    const plugin = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        bound: true,
+        binding_state: "BOUND",
+        account,
+        public_account: null,
+        authorization: auth({ platform: "LUOGU" }),
+      }),
+    )
+    expect(plugin.publicAccount).toBe("")
+    expect(plugin.publicAccountHint).toBe("主页未显示 · 更新插件并同步一次")
+    expect(plugin.legacyAccountLabel).toBe("")
+  })
+  it("插件未绑定的历史账号保留为历史账号；无账号的未绑定行不显示历史账号", () => {
     const legacy = toOjSyncRowView(
       item({
         platform: "LUOGU",
         channel: "PLUGIN",
         binding_state: "LEGACY_ACCOUNT",
         account,
+        public_account: null,
         actions: ["PLUGIN_GUIDE", "UNBIND"],
       }),
     )
-    expect(legacy.accountLabel).toBe("tourist")
-    expect(legacy.accountNote).toBe("历史账号，不可用于同步")
+    expect(legacy.publicAccount).toBe("")
+    expect(legacy.publicAccountHint).toBe("")
+    expect(legacy.legacyAccountLabel).toBe("tourist")
+    const expired = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        binding_state: "AUTH_EXPIRED",
+        account,
+        public_account: null,
+        authorization: auth({
+          platform: "LUOGU",
+          status: "ACTIVE",
+          effective_status: "EXPIRED",
+        }),
+      }),
+    )
+    expect(expired.publicAccountHint).toBe("")
+    expect(expired.legacyAccountLabel).toBe("tourist")
+    const unbound = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        binding_state: "UNBOUND",
+        public_account: null,
+      }),
+    )
+    expect(unbound.legacyAccountLabel).toBe("")
   })
   it("授权行只读 effective_status：原 status=ACTIVE 但已过期时显示已过期", () => {
     const expired = toOjSyncRowView(
@@ -147,9 +218,7 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
       }),
     )
-    expect(expired.authorizationLine).toContain("已过期")
-    expect(expired.authorizationLine).toContain("有效期至 12-01 08:00")
-    expect(expired.authorizationLine).not.toContain("已生效")
+    expect(expired.authorizationLine).toBe("已过期 · 有效期至 12-01 08:00")
     const active = authorizationSummaryLine(auth({ last_used_at: "2026-12-08T01:00:00Z" }))
     expect(active).toBe("已生效 · 有效期至 12-05 10:00 · 上次使用 12-08 09:00")
     const revoked = authorizationSummaryLine(
@@ -186,7 +255,7 @@ describe("账号 / 授权 / 同步摘要", () => {
         failure_message: "平台限流",
       }),
     )
-    expect(known.failureText).toContain("限流")
+    expect(known.failureText).toBe("平台限流，请稍后重试。")
     expect(known.failureCode).toBe("FETCH_RATE_LIMITED")
     const unknown = toOjSyncRowView(
       item({
@@ -203,8 +272,7 @@ describe("账号 / 授权 / 同步摘要", () => {
         failure_message: "平台返回人机验证，已停止自动重试。",
       }),
     )
-    expect(messageOnly.failureText).toContain("人机验证")
-    expect(messageOnly.failureText).not.toContain("自动重试")
+    expect(messageOnly.failureText).toBe("平台返回人机验证。")
     expect(messageOnly.failureCode).toBe("")
     const noReason = toOjSyncRowView(item({ sync: baseSync({ status: "FAILED" }) }))
     expect(noReason.failureText).toBe("同步失败，请稍后重试。")
@@ -224,8 +292,8 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
       }),
     )
-    expect(view.needsRebindHint).toContain("换绑")
-    expect(view.failureText).toContain("不存在或已改名")
+    expect(view.needsRebindHint).toBe("账号可能已改名或失效，建议换绑后再同步。")
+    expect(view.failureText).toBe("平台账号不存在或已改名，请检查绑定的用户名。")
     expect(view.pendingFullSync).toBe(true)
     expect(
       toOjSyncRowView(
@@ -247,9 +315,9 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
       }),
     )
-    expect(server.unbindMessage).toContain("12 条提交记录")
-    expect(server.unbindMessage).toContain("确定解绑 tourist 吗？")
-    expect(server.unbindMessage).not.toContain("插件授权")
+    expect(server.unbindMessage).toBe(
+      "解绑会删除CodeForces在站内的 12 条提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。\n确定解绑 tourist 吗？",
+    )
     const plugin = toOjSyncRowView(
       item({
         platform: "ATCODER",
@@ -261,9 +329,9 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
       }),
     )
-    expect(plugin.unbindMessage).toContain("全部提交记录")
-    expect(plugin.unbindMessage).toContain("插件授权也会立即失效")
-    expect(plugin.unbindMessage).toContain("确定解绑 AtCoder 吗？")
+    expect(plugin.unbindMessage).toBe(
+      "解绑会删除AtCoder在站内的全部提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。\n该平台的插件授权也会立即失效，需要重新授权才能继续同步。\n确定解绑 AtCoder 吗？",
+    )
     const legacy = toOjSyncRowView(
       item({
         platform: "LUOGU",
@@ -274,9 +342,9 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["PLUGIN_GUIDE", "UNBIND"],
       }),
     )
-    expect(legacy.unbindMessage).toContain("7 条提交记录")
-    expect(legacy.unbindMessage).toContain("插件授权也会立即失效")
-    expect(legacy.unbindMessage).toContain("确定解绑 tourist 吗？")
+    expect(legacy.unbindMessage).toBe(
+      "解绑会删除洛谷在站内的 7 条提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。\n该平台的插件授权也会立即失效，需要重新授权才能继续同步。\n确定解绑 tourist 吗？",
+    )
   })
   it("行视图保留平台展示目录与原始事实", () => {
     const raw = item({ platform: "LEETCODE", channel: "SERVER", actions: ["BIND_ACCOUNT"] })

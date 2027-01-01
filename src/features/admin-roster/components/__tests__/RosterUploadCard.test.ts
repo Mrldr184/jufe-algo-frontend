@@ -4,10 +4,10 @@
 import { describe, expect, it } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
-import { delay, http, HttpResponse } from "msw"
+import { delay, http } from "msw"
 import { server } from "@/test/msw/server"
 import RosterUploadCard from "../RosterUploadCard.vue"
-import { ROSTER_IMPORT, problemResponse } from "@/test/msw/handlers"
+import { ROSTER_IMPORT, problemResponse, json } from "@/test/msw/handlers"
 
 const makeFile = (name = "roster.xlsx", size = 4096): File => {
   const file = new File(["x"], name, {
@@ -30,7 +30,7 @@ describe("名单导入卡（即时导入）", () => {
     server.use(
       http.post("/api/roster-imports", async ({ request }) => {
         form = await request.formData()
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mount(RosterUploadCard)
@@ -55,11 +55,12 @@ describe("名单导入卡（即时导入）", () => {
 
   it("JWC：source 原样提交；422 原样展示问题详情，不派发 imported", async () => {
     let source = ""
+    const parseDetail = "教务处名单解析暂未支持"
     server.use(
       http.post("/api/roster-imports", async ({ request }) => {
         const form = await request.formData()
         source = String(form.get("source"))
-        return problemResponse(422, "UNPROCESSABLE", "教务处名单解析暂未支持")
+        return problemResponse(422, "UNPROCESSABLE", parseDetail)
       }),
     )
     const wrapper = mount(RosterUploadCard)
@@ -67,7 +68,9 @@ describe("名单导入卡（即时导入）", () => {
     await pickFile(wrapper)
     await wrapper.find("[data-testid='upload-roster']").trigger("click")
 
-    await vi.waitFor(() => expect(wrapper.text()).toContain("教务处名单解析暂未支持"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="error-state"]').text()).toContain(parseDetail),
+    )
     expect(source).toBe("JWC")
     expect(wrapper.emitted("imported")).toBeUndefined()
     expect(wrapper.emitted("failed")).toHaveLength(1)
@@ -82,17 +85,16 @@ describe("名单导入卡（即时导入）", () => {
   })
 
   it("模板下载失败：错误码可见，不派发 templateDownloaded", async () => {
+    const templateDetail = "模板服务暂时不可用。"
     server.use(
-      http.get("/api/roster-templates", () =>
-        problemResponse(500, "INTERNAL", "模板服务暂时不可用。"),
-      ),
+      http.get("/api/roster-templates", () => problemResponse(500, "INTERNAL", templateDetail)),
     )
     const wrapper = mount(RosterUploadCard)
     await wrapper.find("[data-testid='download-template']").trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("模板服务暂时不可用"))
-    expect(wrapper.find('[data-testid="error-state"]').attributes("data-error-code")).toBe(
-      "INTERNAL",
-    )
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.text()).toContain(templateDetail)
+    expect(errorState.attributes("data-error-code")).toBe("INTERNAL")
     expect(wrapper.emitted("templateDownloaded")).toBeUndefined()
     wrapper.unmount()
   })
@@ -112,10 +114,9 @@ describe("名单导入卡（即时导入）", () => {
   })
 
   it("422 行级错误：按行渲染（行号 + 原因），不再塞进一句话，也不丢原文", async () => {
+    const rawDetail = "文件 roster.xlsx：第 3 行：学号应为 10 位数字"
     server.use(
-      http.post("/api/roster-imports", () =>
-        problemResponse(422, "UNPROCESSABLE", "文件 roster.xlsx：第 3 行：学号应为 10 位数字"),
-      ),
+      http.post("/api/roster-imports", () => problemResponse(422, "UNPROCESSABLE", rawDetail)),
     )
     const wrapper = mount(RosterUploadCard)
     await pickFile(wrapper)
@@ -125,8 +126,9 @@ describe("名单导入卡（即时导入）", () => {
       expect(wrapper.find("[data-testid='roster-import-errors']").exists()).toBe(true),
     )
     const issues = wrapper.find("[data-testid='roster-import-errors']")
-    expect(issues.text()).toContain("第 3 行")
-    expect(issues.text()).toContain("学号应为 10 位数字")
+    expect(issues.findAll("li")).toHaveLength(1)
+    expect(issues.text()).toContain(String(3))
+    expect(issues.text()).toContain(rawDetail.split("：").at(-1)!)
     expect(issues.attributes("data-error-code")).toBe("UNPROCESSABLE")
     // 有行号就不再用整段 ErrorState 顶在卡片顶部（避免同一段文字出现两次）
     expect(wrapper.find("[data-testid='error-state']").exists()).toBe(false)
@@ -138,7 +140,7 @@ describe("名单导入卡（即时导入）", () => {
     server.use(
       http.post("/api/roster-imports", async () => {
         await delay(2000)
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mount(RosterUploadCard)
@@ -168,7 +170,7 @@ describe("名单导入卡（即时导入）", () => {
     server.use(
       http.post("/api/roster-imports", () => {
         posts += 1
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mount(RosterUploadCard)
@@ -183,7 +185,7 @@ describe("名单导入卡（即时导入）", () => {
     server.use(
       http.post("/api/roster-imports", () => {
         posts += 1
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mount(RosterUploadCard)

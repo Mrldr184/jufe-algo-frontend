@@ -25,12 +25,8 @@ describe("parseRosterFailure", () => {
     const parsed = parseRosterFailure(detail)
     expect(parsed.hasRows).toBe(true)
     expect(parsed.issues).toHaveLength(2)
-    expect(parsed.issues[0]?.row).toBe(3)
-    expect(parsed.issues[0]?.message).toContain("2205910001")
-    // 两处行号都在原因里，没有被拆丢
-    expect(parsed.issues[0]?.message).toContain("第 7 行")
-    expect(parsed.issues[1]?.row).toBe(4)
-    expect(parsed.issues[1]?.message).toContain("2205910002")
+    expect(parsed.issues[0]).toEqual({ row: 3, message: "学号 2205910001（第 3 行与第 7 行重复）" })
+    expect(parsed.issues[1]).toEqual({ row: 4, message: "学号 2205910002（第 4 行与第 9 行重复）" })
   })
 
   it("整份级问题（没有行号）：退化成一条，不当成行错误渲染", () => {
@@ -61,7 +57,6 @@ describe("parseRosterFailure", () => {
   it("单条原因里带分号不拆：仍是一条，行号与原因都不丢", () => {
     const parsed = parseRosterFailure("文件 名单.xlsx：第 8 行：班级名不能为空；请补全后重传")
     expect(parsed.count).toBe(1)
-    expect(parsed.issues[0]?.row).toBe(8)
-    expect(parsed.issues[0]?.message).toContain("班级名不能为空")
+    expect(parsed.issues[0]).toEqual({ row: 8, message: "班级名不能为空；请补全后重传" })
   })
 })

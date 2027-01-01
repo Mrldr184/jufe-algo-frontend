@@ -18,9 +18,9 @@ describe("入队申请审批表：主页入口", () => {
   it("申请人姓名与头像链接到其个人主页，并有可读名称", () => {
     const wrapper = mountTable()
     const link = wrapper.get('a[href="/users/' + APPLICATION_PENDING.user.id + '"]')
-    expect(link.attributes("aria-label")).toBe("查看 孙七 的主页")
-    expect(link.text()).toContain("孙七")
-    expect(wrapper.text()).toContain("@s20230006")
+    expect(link.attributes("aria-label")).toContain(APPLICATION_PENDING.user.name)
+    expect(link.text()).toContain(APPLICATION_PENDING.user.name)
+    expect(wrapper.text()).toContain("@" + APPLICATION_PENDING.user.username)
     wrapper.unmount()
   })
 
@@ -31,7 +31,7 @@ describe("入队申请审批表：主页入口", () => {
     }
     const wrapper = mountTable([row])
     expect(wrapper.findAll("a[href^='/users/']")).toHaveLength(0)
-    expect(wrapper.text()).toContain("孙七")
+    expect(wrapper.text()).toContain(row.user.name)
     wrapper.unmount()
   })
 })

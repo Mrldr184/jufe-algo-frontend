@@ -40,7 +40,7 @@ declare global {
   }
 }
 
-const TABLE_REGION = "数据表格，可横向滚动"
+const TABLE_REGION = "数据表格"
 
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => {

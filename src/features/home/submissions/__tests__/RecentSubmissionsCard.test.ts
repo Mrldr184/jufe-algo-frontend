@@ -5,34 +5,22 @@
 import { describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
-import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
+import {
+  json,
+  problemResponse,
+  recentSubmission as submission,
+  submissionsPage,
+} from "@/test/msw/handlers"
+import { mountWithKeepAlive } from "@/test/keepAliveHost"
 import RecentSubmissionsCard from "../RecentSubmissionsCard.vue"
 
-const USER_ID = "01930000-0000-7000-8000-000000000101"
-
-const submission = (index: number, verdict: string) => ({
-  id: "01930000-0000-7000-8000-000000001" + String(100 + index),
-  user_id: USER_ID,
-  platform: "CODEFORCES",
-  problem_key: "190" + String(index) + "A",
-  problem_name: "测试题 " + String(index),
-  verdict,
-  language: "GNU C++17",
-  submitted_at: "2026-12-08T0" + String(index) + ":00:00Z",
-})
-
-const page = (items: Record<string, unknown>[], excluded: string[] = []) => ({
-  items,
-  availability: { history_available: excluded.length === 0, excluded_platforms: excluded },
-  self: "/api/submissions?limit=5",
-  first: "/api/submissions?limit=5",
-  prev: null,
-  next: null,
-  last: "",
-})
+const page = (items: Parameters<typeof submissionsPage>[0], excluded: string[] = []) =>
+  submissionsPage(items, {
+    path: "/api/submissions?limit=5",
+    availability: { history_available: excluded.length === 0, excluded_platforms: excluded },
+  })
 
 const stubs = {
   RouterLink: { props: ["to"], template: '<a :href="String(to)" v-bind="$attrs"><slot /></a>' },
@@ -48,7 +36,7 @@ const items = [
 
 describe("首页我的提交卡", () => {
   it("加载中显示加载态", async () => {
-    server.use(http.get("/api/submissions", () => HttpResponse.json(page([]))))
+    server.use(http.get("/api/submissions", () => json(page([]))))
     const wrapper = mount(RecentSubmissionsCard, { global: { stubs } })
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(true)
     // 等请求落地再卸载，避免未完成的请求串到下一个用例的 handler
@@ -61,7 +49,7 @@ describe("首页我的提交卡", () => {
     server.use(
       http.get("/api/submissions", ({ request }) => {
         requests.push(request.url)
-        return HttpResponse.json(page(items))
+        return json(page(items))
       }),
     )
     const wrapper = mount(RecentSubmissionsCard, { global: { stubs } })
@@ -79,7 +67,7 @@ describe("首页我的提交卡", () => {
   })
 
   it("空态：还没有提交记录，底部仍可查看全部", async () => {
-    server.use(http.get("/api/submissions", () => HttpResponse.json(page([]))))
+    server.use(http.get("/api/submissions", () => json(page([]))))
     const wrapper = mount(RecentSubmissionsCard, { global: { stubs } })
     await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true))
     expect(wrapper.find('a[href="/me/submissions"]').exists()).toBe(true)
@@ -88,15 +76,17 @@ describe("首页我的提交卡", () => {
 
   it("失败：错误条可重试", async () => {
     let calls = 0
+    const failureDetail = "提交服务暂时不可用"
     server.use(
       http.get("/api/submissions", () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "提交服务暂时不可用")
-        return HttpResponse.json(page(items.slice(0, 1)))
+        if (calls === 1) return problemResponse(500, "INTERNAL", failureDetail)
+        return json(page(items.slice(0, 1)))
       }),
     )
     const wrapper = mount(RecentSubmissionsCard, { global: { stubs } })
-    await vi.waitFor(() => expect(wrapper.text()).toContain("提交服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(failureDetail)
     const retry = wrapper.find('[data-testid="error-retry"]')
     await retry.trigger("click")
     await vi.waitFor(() =>
@@ -117,7 +107,7 @@ describe("首页我的提交卡", () => {
         calls += 1
         const refreshing = calls > 1
         if (refreshing) await refreshGate
-        return HttpResponse.json(page([submission(refreshing ? 9 : 1, "AC")]))
+        return json(page([submission(refreshing ? 9 : 1, "AC")]))
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(RecentSubmissionsCard, { stubs })
@@ -154,7 +144,7 @@ describe("首页我的提交卡", () => {
       http.get("/api/submissions", async () => {
         calls += 1
         if (calls > 1) await refreshGate
-        return HttpResponse.json(page(calls > 1 ? [submission(9, "AC")] : []))
+        return json(page(calls > 1 ? [submission(9, "AC")] : []))
       }),
     )
     const { show, wrapper } = mountWithKeepAlive(RecentSubmissionsCard, { stubs })

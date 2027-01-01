@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-/** 转让队长弹窗（W4-11）：目标必须是本队普通成员（后端 422 二次校验）。 */
+/** 转让队长弹窗：目标必须是本队普通成员（后端 422 二次校验）。 */
 import { computed, ref, watch } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppModal from "@/shared/ui/AppModal.vue"

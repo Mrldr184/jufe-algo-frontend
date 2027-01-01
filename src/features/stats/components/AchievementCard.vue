@@ -151,6 +151,7 @@ const ariaLabel = computed(() =>
 .ach-meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: 12px;
   color: var(--ink-3);
@@ -205,5 +206,10 @@ const ariaLabel = computed(() =>
 }
 .rarity-legendary .ach-rarity {
   color: var(--warn);
+}
+@media (max-width: 640px) {
+  .ach-card {
+    padding: 12px;
+  }
 }
 </style>

@@ -1,5 +1,5 @@
 /**
- * W6-06：CursorPager（游标分页，不显示总页数）的可用性与事件。
+ * CursorPager（游标分页，不显示总页数）的可用性与事件。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -8,7 +8,7 @@ import CursorPager from "@/shared/ui/CursorPager.vue"
 describe("CursorPager（W6-06）", () => {
   it("没有上一页也没有下一页时整个控件不渲染", () => {
     const wrapper = mount(CursorPager, { props: { hasPrev: false, hasNext: false, depth: 1 } })
-    expect(wrapper.find("nav[aria-label='分页']").exists()).toBe(false)
+    expect(wrapper.find("nav").exists()).toBe(false)
     expect(wrapper.text()).toBe("")
   })
 
@@ -18,7 +18,7 @@ describe("CursorPager（W6-06）", () => {
     const next = wrapper.get('[data-testid="cursor-next"]')
     expect(prev.attributes("disabled")).toBeDefined()
     expect(next.attributes("disabled")).toBeUndefined()
-    expect(wrapper.text()).toContain("第 1 页")
+    expect(wrapper.get('[data-testid="cursor-depth"]').attributes("data-depth")).toBe("1")
     await next.trigger("click")
     expect(wrapper.emitted("next")).toHaveLength(1)
     expect(wrapper.emitted("prev")).toBeUndefined()

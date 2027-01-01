@@ -1,5 +1,5 @@
 /**
- * 二期后台（F6）展示口径与跨组件刷新事件。
+ * 后台展示口径与跨组件刷新事件。
  *
  * - 角色复用 @/shared/utils/role；这里只放后台独有的「班级类型 / 用户状态」文案与校验；
  * - 后台写操作（导入 / 班级 / 用户 / 教师账号 / 团队治理 / 任务归档 / 文化审核）成功后广播
@@ -94,7 +94,7 @@ export const formatAdminDateTime = (seconds: unknown): string => {
 export const formatAdminDate = (seconds: unknown): string =>
   formatAdminDateTime(seconds).slice(0, 10)
 
-/* ---------------- 学号（v1 单列 student_id：10 位原值 + 7 位派生只读） ---------------- */
+/* ---------------- 学号（单列 student_id：10 位原值 + 7 位派生只读） ---------------- */
 
 const STUDENT_ID_7_PATTERN = /^[0-9]{7}$/
 const STUDENT_ID_10_PATTERN = /^[0-9]{10}$/
@@ -121,7 +121,7 @@ export const studentId7From10 = (ten: unknown): string => {
 }
 
 /**
- * 后台学号输入归一化（v1 单列 student_id）：
+ * 后台学号输入归一化（单列 student_id）：
  * - 接受 7 位或 10 位数字（后端 NormalizeStudentNo 同样口径，保存时以 10 位写入单列）；
  * - 7 位按规则补成 10 位，10 位反推只读的 7 位派生值；
  * - 空输入表示清空学号。
@@ -144,7 +144,7 @@ export const normalizeStudentIdInput = (
   return { studentId10: "", studentId7: "", error: "学号应为 7 位或 10 位数字" }
 }
 
-/** 后台待办汇总：文化待审 + 失败导入（R15 / B6 口径） */
+/** 后台待办汇总：文化待审 + 失败导入 */
 export const sumAdminTodo = (culturePending: unknown, failedRosterBatches: unknown): number => {
   const culture = Math.max(0, Math.floor(Number(culturePending) || 0))
   const roster = Math.max(0, Math.floor(Number(failedRosterBatches) || 0))

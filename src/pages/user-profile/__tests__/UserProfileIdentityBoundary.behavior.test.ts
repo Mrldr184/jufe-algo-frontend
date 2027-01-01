@@ -1,11 +1,11 @@
-/** 个人主页身份头（独立验证）：姓名空回退、头像首字与坏图回落、staff 角色学号可见性。 */
+/** 个人主页身份头：姓名空回退、头像首字与坏图回落、staff 角色学号可见性。 */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import UserProfilePage from "@/pages/user-profile/UserProfilePage.vue"
-import { USER_DETAIL } from "@/test/msw/handlers"
+import { USER_DETAIL, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({
@@ -39,7 +39,7 @@ const signIn = (role: "STUDENT" | "ASSISTANT" | "TEACHER" | "ADMIN", id: string)
 }
 
 const serveDetail = (detail: unknown): void => {
-  server.use(http.get("/api/users/:id", () => HttpResponse.json(detail)))
+  server.use(http.get("/api/users/:id", () => json(detail)))
 }
 
 const waitForCard = async (wrapper: ReturnType<typeof mountPage>): Promise<void> => {
@@ -78,7 +78,7 @@ describe("个人主页身份头 · 边界与可访问性", () => {
     await img.trigger("error")
     await flushPromises()
     expect(card.find("img").exists()).toBe(false)
-    expect(card.get('[aria-hidden="true"]').text()).toBe("张")
+    expect(card.get('[aria-hidden="true"]').text()).toBe(Array.from(USER_DETAIL.name)[0])
     wrapper.unmount()
   })
 

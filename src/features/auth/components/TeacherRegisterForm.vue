@@ -10,7 +10,13 @@
         autocomplete="off"
         :disabled="submitting"
       />
-      <em v-if="fieldError.inviteCode" class="note-bad">{{ fieldError.inviteCode }}</em>
+      <em
+        v-if="fieldError.inviteCode"
+        class="note-bad"
+        data-testid="field-error"
+        data-field="invite_code"
+        >{{ fieldError.inviteCode }}</em
+      >
     </label>
 
     <label class="fld">
@@ -21,13 +27,21 @@
         autocomplete="username"
         :disabled="submitting"
       />
-      <em v-if="fieldError.username" class="note-bad">{{ fieldError.username }}</em>
+      <em
+        v-if="fieldError.username"
+        class="note-bad"
+        data-testid="field-error"
+        data-field="username"
+        >{{ fieldError.username }}</em
+      >
     </label>
 
     <label class="fld">
       <span>姓名</span>
       <input v-model.trim="name" name="name" autocomplete="name" :disabled="submitting" />
-      <em v-if="fieldError.name" class="note-bad">{{ fieldError.name }}</em>
+      <em v-if="fieldError.name" class="note-bad" data-testid="field-error" data-field="name">{{
+        fieldError.name
+      }}</em>
     </label>
 
     <label class="fld">
@@ -39,7 +53,13 @@
         autocomplete="new-password"
         :disabled="submitting"
       />
-      <em v-if="fieldError.password" class="note-bad">{{ fieldError.password }}</em>
+      <em
+        v-if="fieldError.password"
+        class="note-bad"
+        data-testid="field-error"
+        data-field="password"
+        >{{ fieldError.password }}</em
+      >
     </label>
 
     <label class="fld">
@@ -51,7 +71,13 @@
         autocomplete="new-password"
         :disabled="submitting"
       />
-      <em v-if="fieldError.confirm" class="note-bad">{{ fieldError.confirm }}</em>
+      <em
+        v-if="fieldError.confirm"
+        class="note-bad"
+        data-testid="field-error"
+        data-field="confirm"
+        >{{ fieldError.confirm }}</em
+      >
     </label>
 
     <AppButton variant="primary" type="submit" block :disabled="submitting">
@@ -68,8 +94,8 @@
 
 <script setup lang="ts">
 /**
- * 教师邀请码注册（W2-16 / 《用户与登录》）。
- * 邀请码由管理员/负责人下发，服务端只存哈希；失败常见 400（格式）/409（用户名占用）/422（邀请码无效）。
+ * 教师邀请码注册（《用户与登录》）。
+ * 邀请码由管理员下发，服务端只存哈希；失败常见 400（格式）/409（用户名占用）/422（邀请码无效）。
  */
 import { reactive, ref } from "vue"
 import { RouterLink, useRouter } from "vue-router"

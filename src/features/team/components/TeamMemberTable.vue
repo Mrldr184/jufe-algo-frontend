@@ -18,6 +18,7 @@
         />
         <span class="muted">@{{ row.username }}</span>
       </div>
+      <span class="cell-sub only-640">{{ teamRoleLabel(row.role) }}</span>
     </template>
     <template #cell-role="{ row }">
       <span class="st" :class="row.role === 'LEADER' ? 'ok' : 'none'">
@@ -59,7 +60,7 @@
 
 <script setup lang="ts">
 /**
- * 团队成员表（W4-11）：只展示契约字段 username/name/role/joined_at，
+ * 团队成员表：只展示契约字段 username/name/role/joined_at，
  * **不展示学号与邮箱**（《权限与可见性》；契约本身也不返回）。
  * 组长的行不提供「移出」（后端同样 409，需先转让或解散）。
  * 操作列只在有治理能力时出现（普通成员的只读视图没有操作列）。
@@ -96,7 +97,7 @@ defineEmits<{
 const columns = computed<TableColumn[]>(() => {
   const base: TableColumn[] = [
     { key: "member", title: "成员", primary: true },
-    { key: "role", title: "队内角色", width: "96px" },
+    { key: "role", title: "队内角色", width: "96px", hide: "640" },
     { key: "joined", title: "加入时间", width: "120px", hide: "640" },
   ]
   if (props.canGovern) {
@@ -121,5 +122,13 @@ const asMember = (row: Record<string, unknown>): TeamMember => row as unknown as
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
+}
+@media (max-width: 640px) {
+  :deep(.table) {
+    table-layout: fixed;
+  }
+  .member-cell {
+    flex-wrap: wrap;
+  }
 }
 </style>

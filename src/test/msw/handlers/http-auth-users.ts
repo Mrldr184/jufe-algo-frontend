@@ -32,7 +32,7 @@ export const authUsersHandlers = [
   }),
   http.delete("/api/auth/session", () => new HttpResponse(null, { status: 204 })),
 
-  // ---- W2-16 / W2-17 端点（默认 happy path；单测用 server.use 覆盖失败路径）----
+  // ---- 认证与用户端点（默认 happy path；单测用 server.use 覆盖失败路径）----
   http.post("/api/auth/claim-registrations", async ({ request }) => {
     const body = (await request.json()) as Record<string, unknown>
     if (!body?.student_id || String(body.student_id).length !== 10) {

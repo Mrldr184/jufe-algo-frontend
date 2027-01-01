@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 import { RosterImportResult, RosterLogList, RosterUploadCard } from "@/features/admin-roster"
-import type { UsersRosterImportsContext } from "../useUsersRosterImports"
+import type { UsersRosterImportsContext } from "@/features/admin-roster"
 
 defineProps<{ ctx: UsersRosterImportsContext }>()
 const emit = defineEmits<{ create: [] }>()

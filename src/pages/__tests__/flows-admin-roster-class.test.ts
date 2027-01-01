@@ -1,14 +1,14 @@
 /**
- * W6-06 页面级 MSW 流程：名单上传→立即导入→日志可见；班级合并成功。
+ * 页面级 MSW 流程：名单上传→立即导入→日志可见；班级合并成功。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import AdminClassesPage from "@/pages/admin/classes/AdminClassesPage.vue"
-import { ADMIN_CLASS, ROSTER_IMPORT } from "@/test/msw/handlers"
+import { ADMIN_CLASS, ROSTER_IMPORT, json, pageLinks } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()
@@ -34,14 +34,6 @@ const mountPage = (component: unknown) =>
     },
   })
 
-const pageLinks = (path: string) => ({
-  self: path,
-  first: path,
-  prev: null,
-  next: null,
-  last: "",
-})
-
 const TARGET_CLASS = {
   ...ADMIN_CLASS,
   id: "01930000-0000-7000-8000-000000000304",
@@ -60,7 +52,7 @@ describe("名单上传→立即导入（页面级 MSW，W6-06）", () => {
     let form: FormData | null = null
     server.use(
       http.get("/api/roster-imports", () =>
-        HttpResponse.json({
+        json({
           items: imported ? [ROSTER_IMPORT] : [],
           ...pageLinks("/api/roster-imports?limit=20"),
         }),
@@ -68,7 +60,7 @@ describe("名单上传→立即导入（页面级 MSW，W6-06）", () => {
       http.post("/api/roster-imports", async ({ request }) => {
         form = await request.formData()
         imported = true
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mountPage(AdminRosterPage)
@@ -103,25 +95,26 @@ describe("班级合并（页面级 MSW，W6-06）", () => {
   it("选源班/目标班后提交：POST 带两个 ID，成功提示迁移人数并刷新列表", async () => {
     let gets = 0
     let body: Record<string, unknown> | null = null
+    const movedMembers = 2
     server.use(
       http.get("/api/classes", () => {
         gets += 1
-        return HttpResponse.json({
+        return json({
           items: [ADMIN_CLASS, TARGET_CLASS],
           ...pageLinks("/api/classes?limit=20"),
         })
       }),
       http.post("/api/class-merges", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({
+        return json({
           source_class: ADMIN_CLASS,
           target_class: TARGET_CLASS,
-          moved_members: 2,
+          moved_members: movedMembers,
         })
       }),
     )
     const wrapper = mountPage(AdminClassesPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(ADMIN_CLASS.name))
     const before = gets
 
     await wrapper.find("[data-testid='merge-class']").trigger("click")
@@ -147,7 +140,10 @@ describe("班级合并（页面级 MSW，W6-06）", () => {
       }),
     )
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("已合并，迁移 2 名成员"),
+      expect(document.querySelector('[data-testid="merge-done"]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-testid="merge-done"]')?.textContent).toContain(
+      String(movedMembers),
     )
     await vi.waitFor(() => expect(gets).toBeGreaterThan(before))
     wrapper.unmount()

@@ -26,9 +26,10 @@ describe("isLeapYear / daysInYear", () => {
 
 describe("firstWeekdayMondayIndex / dateKeyOfYearDay", () => {
   it("周一起始的 1 月 1 日索引", () => {
-    expect(firstWeekdayMondayIndex(2026)).toBe(3) // 2026-01-01 周四
-    expect(firstWeekdayMondayIndex(2024)).toBe(0) // 2024-01-01 周一
-    expect(firstWeekdayMondayIndex(2023)).toBe(6) // 2023-01-01 周日
+    // 2026-01-01 周四 / 2024-01-01 周一 / 2023-01-01 周日
+    expect(firstWeekdayMondayIndex(2026)).toBe(3)
+    expect(firstWeekdayMondayIndex(2024)).toBe(0)
+    expect(firstWeekdayMondayIndex(2023)).toBe(6)
   })
 
   it("按年内第几天生成上海日期键（含闰日）", () => {

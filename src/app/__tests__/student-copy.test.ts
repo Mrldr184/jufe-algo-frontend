@@ -10,7 +10,7 @@
  * - src/app/router/index.ts 的字符串字面量：meta.title 会进页头与面包屑，同样不许带实现说明。
  *
  * 命中即失败，报 文件:行号 + 命中词 + 原行。
- * 白名单按「文件 + 精确行文本 + 词」登记，只用于存量且本次不清理的文案：
+ * 白名单按「文件 + 精确行文本 + 词」登记，只用于存量文案：
  * 行文本一改就必须重新判断；存量清理后条目会因「未命中」报错，提醒删除，避免白名单长期漂移。
  */
 import { readdirSync, readFileSync } from "node:fs"
@@ -358,8 +358,10 @@ describe("学生可见文案门禁（实现说明不得回流）", () => {
     expect(
       scanText("self-check.vue", visibleScope, [visibleScope]).map((hit) => hit.word),
     ).toContain("scope")
-    expect(scanText("self-check.vue", "刷题战报", ["刷题战报"]).map((hit) => hit.word)).toContain(
-      "战报",
+    const sample = "刷题战报"
+    const forbiddenWord = "战报"
+    expect(scanText("self-check.vue", sample, [sample]).map((hit) => hit.word)).toContain(
+      forbiddenWord,
     )
   })
 

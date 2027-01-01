@@ -8,7 +8,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { createMemoryHistory, type Router } from "vue-router"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { createAppRouter } from "@/app/router"
 import { NAV_SECTIONS, navRouteTargets, visibleNavSections, type NavContext } from "@/app/nav"
@@ -29,7 +30,7 @@ const SESSION = (role: string) => ({
 })
 
 const mockSession = (role: string): void => {
-  server.use(http.get("/api/auth/session", () => HttpResponse.json(SESSION(role))))
+  server.use(http.get("/api/auth/session", () => json(SESSION(role))))
 }
 
 const NAV_CONTEXTS: NavContext[] = [

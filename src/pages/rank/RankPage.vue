@@ -47,6 +47,7 @@
       :classes-error="classesError"
       :classes-loading="classesLoading"
       :classes="classes"
+      :classes-has-more="classesHasMore"
       :selected-id="selectedId"
       :class-list-summary="classListSummary"
       :stats="stats"
@@ -80,7 +81,7 @@
 
 <script setup lang="ts">
 /**
- * 排行榜页（P13 /rank）：排行榜（默认）+ 班级总览（公开只读）两个页签。
+ * 排行榜页（/rank）：排行榜（默认）+ 班级总览（公开只读）两个页签。
  *
  * 排行榜：范围 全站 / 我的班级 / 我的团队，周期 生涯 / 本周，只用 cursor 翻页；
  * 坏游标 400 → 人话 +「回到第一页重试」；导出仍仅 staff 可见。
@@ -94,7 +95,16 @@
  */
 import { computed, onMounted, ref, watch } from "vue"
 import { ExportDialog } from "@/features/exports"
-import { useRankings, type RankingPeriod, type RankingScope } from "@/features/rank"
+import {
+  firstQueryValue,
+  tabFromQuery,
+  useRankClasses,
+  useRankings,
+  useRankQuery,
+  type RankTab,
+  type RankingPeriod,
+  type RankingScope,
+} from "@/features/rank"
 import { useAuthStore } from "@/shared/stores/auth"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { useActivationRefresh } from "@/shared/utils/activationRefresh"
@@ -103,8 +113,6 @@ import PageHeader from "@/shared/ui/PageHeader.vue"
 import RankClassOverview from "./components/RankClassOverview.vue"
 import RankingBoard from "./components/RankingBoard.vue"
 import RankToolbar from "./components/RankToolbar.vue"
-import { firstQueryValue, tabFromQuery, useRankQuery, type RankTab } from "./useRankQuery"
-import { useRankClasses } from "./useRankClasses"
 
 const crumbs = [{ label: "排行榜" }]
 
@@ -174,6 +182,7 @@ const {
   statsClass,
   statsLoading,
   statsError,
+  classesHasMore,
   classListSummary,
   statsNote,
   classRankRows,

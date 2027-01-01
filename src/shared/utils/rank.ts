@@ -1,10 +1,10 @@
 /**
- * F5 排行榜 / 班级详情纯函数（spec §10；URL 可分享、分页、活跃曲线与热力图数据整形）。
+ * 排行榜 / 班级详情纯函数（URL 可分享、分页、活跃曲线与热力图数据整形）。
  *
  * 约束：
  * - 分享链接统一 /rank?scope=<user|class|team>&id=<id>&window=<career|week>&page=<n>；
  *   scope=class 且 id>0 即班级详情（6 块），scope=team 且 id>0 即队内榜；学生可看所有班级。
- * - 时间窗：career=生涯 / week=本周；后端按 sort=life|week 排序并分页，前端只渲染当前页（C2）。
+ * - 时间窗：career=生涯 / week=本周；后端按 sort=life|week 排序并分页，前端只渲染当前页。
  * - 活跃人数曲线用内联 SVG（不引第三方图表库），坐标计算收敛在这里并配单测。
  */
 import type { DailyPoint, RankWindow } from "@/shared/utils/domain"

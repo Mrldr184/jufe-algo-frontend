@@ -93,7 +93,7 @@
 
 <script setup lang="ts">
 /**
- * 排行榜表格（W3e-04）：数值列 tabular-nums；null/undefined 一律「—」，不 fallback 成 0。
+ * 排行榜表格：数值列 tabular-nums；null/undefined 一律「—」，不 fallback 成 0。
  * 判空必须发生在转数字之前——Number(null) === 0，先转再判就分辨不出「没有数据」。
  * 空态默认只给标题；页面可传 #empty 插槽放「刷新」等动作（由调用方决定动作与权限）。
  */

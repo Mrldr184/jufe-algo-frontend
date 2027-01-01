@@ -1,7 +1,7 @@
 /**
- * F04/F09：三主题与 v11 基线校验。
+ * 三主题与基线校验。
  * - 主题纯函数：四档归一、旧值兼容、解析到 light/dark/jufe
- * - 设计系统 token：主题 CSS 必须定义三套与关键变量（v11 基线回归守卫）
+ * - 设计系统 token：主题 CSS 必须定义三套与关键变量（基线回归守卫）
  */
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
@@ -51,7 +51,8 @@ describe("三主题（F04/F09）", () => {
 
   it("theme.css 定义三套主题入口（引号/空白不敏感）", () => {
     for (const theme of ["light", "dark", "jufe"]) {
-      expect(themeCss, theme + " 缺少主题入口").toMatch(
+      const missingReason = theme + " 缺少主题入口"
+      expect(themeCss, missingReason).toMatch(
         new RegExp("html\\[[^\\]]*data-theme=[\"']?" + theme + "[\"']?[^\\]]*\\]"),
       )
     }

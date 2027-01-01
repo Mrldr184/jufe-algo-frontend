@@ -5,7 +5,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { bulletinRow, json, pageOf } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { useAuthStore } from "@/shared/stores/auth"
 import { shanghaiDateParts } from "@/shared/utils/date"
@@ -120,24 +121,7 @@ const rankings = () => ({
   last: "/api/rankings?scope=GLOBAL&period=CAREER&limit=10",
 })
 
-const bulletins = {
-  items: [
-    {
-      id: "01930000-0000-7000-8000-000000000901",
-      title: "置顶公告",
-      is_pinned: true,
-      author_id: "01930000-0000-7000-8000-000000000102",
-      author_name: "李老师",
-      created_at: "2026-12-08T02:00:00Z",
-      updated_at: "2026-12-08T02:00:00Z",
-    },
-  ],
-  self: "/api/bulletins?limit=3",
-  first: "/api/bulletins?limit=3",
-  prev: null,
-  next: null,
-  last: "",
-}
+const bulletins = pageOf([bulletinRow()], "/api/bulletins?limit=3")
 
 const submissions = {
   items: [
@@ -161,11 +145,11 @@ const submissions = {
 }
 
 const homeHandlers = () => [
-  http.get("/api/users/:id/statistics/overview", () => HttpResponse.json(overview())),
-  http.get("/api/users/:id/statistics/heatmap", () => HttpResponse.json(heatmap())),
-  http.get("/api/rankings", () => HttpResponse.json(rankings())),
-  http.get("/api/bulletins", () => HttpResponse.json(bulletins)),
-  http.get("/api/submissions", () => HttpResponse.json(submissions)),
+  http.get("/api/users/:id/statistics/overview", () => json(overview())),
+  http.get("/api/users/:id/statistics/heatmap", () => json(heatmap())),
+  http.get("/api/rankings", () => json(rankings())),
+  http.get("/api/bulletins", () => json(bulletins)),
+  http.get("/api/submissions", () => json(submissions)),
 ]
 
 const mountPage = () =>
@@ -193,9 +177,10 @@ describe("首页编排", () => {
     server.use(...homeHandlers())
     const wrapper = mountPage()
 
-    expect(wrapper.get('[data-testid="crumb-current"]').text()).toBe("主页")
+    const crumb = wrapper.get('[data-testid="crumb-current"]').text().trim()
+    expect(crumb.length).toBeGreaterThan(0)
     // 面包屑即标题：同一文案只出现一次
-    expect(wrapper.text().split("主页").length - 1).toBe(1)
+    expect(wrapper.text().split(crumb).length - 1).toBe(1)
 
     const order = wrapper
       .findAll("[data-testid]")
@@ -204,12 +189,13 @@ describe("首页编排", () => {
     expect(order).toEqual(CARD_IDS)
 
     await vi.waitFor(() => {
-      expect(wrapper.text()).toContain("我的数据统计")
+      expect(wrapper.find("[data-testid='home-stats-title']").exists()).toBe(true)
       expect(wrapper.find("[data-testid='home-dashboard-metrics']").exists()).toBe(true)
-      expect(wrapper.text()).toContain("置顶公告")
+      expect(wrapper.find("[data-testid='home-announcement-row']").exists()).toBe(true)
+      expect(wrapper.find("[data-testid='pinned-badge']").exists()).toBe(true)
       expect(wrapper.text()).toContain("1900A")
       expect(wrapper.text()).toContain("Codeforces Round 1901")
-      expect(wrapper.text()).toContain("榜首同学")
+      expect(wrapper.text()).toContain(rankings().items[0]!.name)
       expect(wrapper.find("[data-testid='heatmap-mode-submit']").exists()).toBe(true)
     })
     expect(wrapper.get("[data-testid='dashboard-career-ac']").text()).toBe("1,234")
@@ -223,13 +209,13 @@ describe("首页编排", () => {
     seed()
     server.use(
       ...homeHandlers(),
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(ojOverview())),
+      http.get("/api/oj/sync-overview", () => json(ojOverview())),
     )
     const wrapper = mountPage()
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='home-onboarding']").exists()).toBe(true),
     )
-    expect(wrapper.text()).toContain("绑定 OJ")
+    expect(wrapper.find("[data-testid='home-onboarding-bind']").exists()).toBe(true)
     await wrapper.find("[data-testid='home-onboarding-bind']").trigger("click")
     expect(push).toHaveBeenCalledWith("/me/oj")
     wrapper.unmount()

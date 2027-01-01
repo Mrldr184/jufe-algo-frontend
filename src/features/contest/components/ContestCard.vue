@@ -3,7 +3,12 @@
     <div class="ct-card-main">
       <div class="ct-card-top">
         <ContestPlatformTag :platform="contest.platform" />
-        <span class="st" :class="contestPhaseTone(contest.phase)">
+        <span
+          class="st"
+          :class="contestPhaseTone(contest.phase)"
+          data-testid="contest-phase"
+          :data-phase="contest.phase"
+        >
           {{ contestPhaseText(contest.phase) }}
         </span>
         <span v-if="totalText" class="ct-meta-chip" data-testid="contest-total">

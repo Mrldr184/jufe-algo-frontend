@@ -1,14 +1,20 @@
 /**
- * W3e-02：插件授权页（弹窗精简态 / 手动粘贴领取码 / 领取成功 / 失败 / 权限）。
+ * 插件授权页（弹窗精简态 / 手动粘贴领取码 / 领取成功 / 失败 / 权限）。
  * 只锁行为：是否存在手动粘贴入口、领取码是否展示/隐藏，不锁 DOM 结构与文案措辞。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import PluginAuthorizePage from "@/pages/plugin-authorize/PluginAuthorizePage.vue"
-import { PLUGIN_AUTHORIZATIONS, PLUGIN_GRANT, problemResponse } from "@/test/msw/handlers"
+import {
+  PLUGIN_AUTHORIZATIONS,
+  PLUGIN_GRANT,
+  problemResponse,
+  json,
+  noContent,
+} from "@/test/msw/handlers"
 
 const routeState = vi.hoisted(() => ({ query: {} as Record<string, unknown> }))
 
@@ -77,9 +83,7 @@ describe("插件授权页（W3e-02）", () => {
 
   it("插件带 platform=QOJ 打开：打开即选中 QOJ，并把预选标出来", async () => {
     routeState.query = { platform: "QOJ" }
-    server.use(
-      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
-    )
+    server.use(http.get("/api/plugin-authorizations", () => json(PLUGIN_AUTHORIZATIONS)))
     const wrapper = mountPage()
     const select = (await waitForSelector('[data-testid="auth-platform"]')) as HTMLSelectElement
     expect(select.value).toBe("QOJ")
@@ -93,11 +97,11 @@ describe("插件授权页（W3e-02）", () => {
     routeState.query = { platform: "ATCODER" }
     let platformSent = ""
     server.use(
-      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
+      http.get("/api/plugin-authorizations", () => json(PLUGIN_AUTHORIZATIONS)),
       http.post("/api/plugin-authorizations", async ({ request }) => {
         const body = (await request.json()) as { platform?: string }
         platformSent = body.platform ?? ""
-        return HttpResponse.json(PLUGIN_GRANT, { status: 201 })
+        return json(PLUGIN_GRANT, { status: 201 })
       }),
     )
     const wrapper = mountPage()
@@ -116,9 +120,7 @@ describe("插件授权页（W3e-02）", () => {
   it("没有 platform 参数或参数非法：维持默认洛谷，不出现预选提示", async () => {
     for (const query of [{}, { platform: "CODEFORCES" }, { platform: "" }]) {
       routeState.query = query
-      server.use(
-        http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
-      )
+      server.use(http.get("/api/plugin-authorizations", () => json(PLUGIN_AUTHORIZATIONS)))
       const wrapper = mountPage()
       const select = (await waitForSelector('[data-testid="auth-platform"]')) as HTMLSelectElement
       expect(select.value).toBe("LUOGU")
@@ -132,11 +134,11 @@ describe("插件授权页（W3e-02）", () => {
     routeState.query = { platform: "QOJ" }
     let platformSent = ""
     server.use(
-      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
+      http.get("/api/plugin-authorizations", () => json(PLUGIN_AUTHORIZATIONS)),
       http.post("/api/plugin-authorizations", async ({ request }) => {
         const body = (await request.json()) as { platform?: string }
         platformSent = body.platform ?? ""
-        return HttpResponse.json(PLUGIN_GRANT, { status: 201 })
+        return json(PLUGIN_GRANT, { status: 201 })
       }),
     )
     const wrapper = mountPage()
@@ -154,10 +156,8 @@ describe("插件授权页（W3e-02）", () => {
 
   it("插件弹窗：发起后进入等待态，默认不展示领取码；手动粘贴入口可展开", async () => {
     server.use(
-      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
-      http.post("/api/plugin-authorizations", () =>
-        HttpResponse.json(PLUGIN_GRANT, { status: 201 }),
-      ),
+      http.get("/api/plugin-authorizations", () => json(PLUGIN_AUTHORIZATIONS)),
+      http.post("/api/plugin-authorizations", () => json(PLUGIN_GRANT, { status: 201 })),
     )
     const wrapper = mountPage()
     await clickAuthCreate()
@@ -177,10 +177,8 @@ describe("插件授权页（W3e-02）", () => {
   it("非弹窗：不阻断，发起后直接展示手动粘贴卡", async () => {
     setOpener(null)
     server.use(
-      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
-      http.post("/api/plugin-authorizations", () =>
-        HttpResponse.json(PLUGIN_GRANT, { status: 201 }),
-      ),
+      http.get("/api/plugin-authorizations", () => json(PLUGIN_AUTHORIZATIONS)),
+      http.post("/api/plugin-authorizations", () => json(PLUGIN_GRANT, { status: 201 })),
     )
     const wrapper = mountPage()
     await clickAuthCreate()
@@ -200,10 +198,8 @@ describe("插件授权页（W3e-02）", () => {
 
   it("成功：插件领取后显示已生效，领取码与手动粘贴卡都消失", async () => {
     server.use(
-      http.get("/api/plugin-authorizations", () => HttpResponse.json(activeGrantList())),
-      http.post("/api/plugin-authorizations", () =>
-        HttpResponse.json(PLUGIN_GRANT, { status: 201 }),
-      ),
+      http.get("/api/plugin-authorizations", () => json(activeGrantList())),
+      http.post("/api/plugin-authorizations", () => json(PLUGIN_GRANT, { status: 201 })),
     )
     const wrapper = mountPage()
     await clickAuthCreate()
@@ -214,30 +210,28 @@ describe("插件授权页（W3e-02）", () => {
   })
 
   it("失败：发起授权 409（同平台已有 ACTIVE）→ 展示 problem.detail", async () => {
+    const conflictDetail = "该平台已有生效中的授权，请先撤销。"
     server.use(
-      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
+      http.get("/api/plugin-authorizations", () => json(PLUGIN_AUTHORIZATIONS)),
       http.post("/api/plugin-authorizations", () =>
-        problemResponse(409, "ALREADY_EXISTS", "该平台已有生效中的授权，请先撤销。"),
+        problemResponse(409, "ALREADY_EXISTS", conflictDetail),
       ),
     )
     const wrapper = mountPage()
     await clickAuthCreate()
-    await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("该平台已有生效中的授权"),
-    )
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain(conflictDetail))
     wrapper.unmount()
   })
 
   it("权限：403 时按「无权限」五态呈现（教师无 OJ 段）", async () => {
+    const forbiddenDetail = "教师不能发起插件授权。"
     server.use(
       http.get("/api/plugin-authorizations", () =>
-        problemResponse(403, "FORBIDDEN", "教师不能发起插件授权。"),
+        problemResponse(403, "FORBIDDEN", forbiddenDetail),
       ),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("教师不能发起插件授权"),
-    )
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain(forbiddenDetail))
     expect(document.querySelector('[data-testid="no-permission"]')).toBeTruthy()
     wrapper.unmount()
   })
@@ -245,10 +239,10 @@ describe("插件授权页（W3e-02）", () => {
   it("撤销要先确认，确认后调 DELETE 并刷新列表", async () => {
     let deletes = 0
     server.use(
-      http.get("/api/plugin-authorizations", () => HttpResponse.json(PLUGIN_AUTHORIZATIONS)),
+      http.get("/api/plugin-authorizations", () => json(PLUGIN_AUTHORIZATIONS)),
       http.delete("/api/plugin-authorizations/:id", () => {
         deletes += 1
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = mountPage()

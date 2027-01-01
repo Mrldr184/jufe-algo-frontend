@@ -1,11 +1,11 @@
 /**
- * 入队申请页（W4-11）：我的申请自动清红点 / 撤回 / 组长审批 / 拒绝必填理由 / 教师无审批 Tab。
+ * 入队申请页：我的申请自动清红点 / 撤回 / 组长审批 / 拒绝必填理由 / 教师无审批 Tab。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json, noContent } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import {
   APPLICATION_MINE_APPROVED,
   APPLICATION_PENDING,
@@ -14,7 +14,6 @@ import {
   teamApplicationsPage,
 } from "@/test/msw/teamHandlers"
 import TeamApplicationsPage from "@/pages/teams/TeamApplicationsPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -22,11 +21,14 @@ const mocks = vi.hoisted(() => ({
   route: { params: {} as Record<string, string>, query: {} as Record<string, string> },
 }))
 
-vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
-  useRoute: () => mocks.route,
-  RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
-}))
+vi.mock("vue-router", async (importOriginal) => {
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: mocks.push,
+    replace: mocks.replace,
+    route: mocks.route,
+  })
+})
 
 const toastMessages: string[] = []
 window.addEventListener("show-toast", (event) => {
@@ -34,31 +36,9 @@ window.addEventListener("show-toast", (event) => {
   if (detail?.message) toastMessages.push(detail.message)
 })
 
-const stubs = {
-  "font-awesome-icon": true,
-  AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-}
-
-const mountPage = () => mount(TeamApplicationsPage, { attachTo: document.body, global: { stubs } })
-
-const signIn = (role: "STUDENT" | "TEACHER" | "ADMIN" | "ASSISTANT") => {
-  useAuthStore().setSession({
-    user: {
-      id: "01930000-0000-7000-8000-000000000001",
-      username: "s20230001",
-      name: "张三",
-      role,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
-}
-
 describe("入队申请页（W4-11）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     toastMessages.length = 0
     mocks.push.mockClear()
     mocks.replace.mockClear()
@@ -70,24 +50,26 @@ describe("入队申请页（W4-11）", () => {
     const viewed: string[] = []
     let deletes = 0
     server.use(
-      http.get("/api/team-applications", () =>
-        HttpResponse.json(teamApplicationsPage(MINE_APPLICATIONS)),
-      ),
+      http.get("/api/team-applications", () => json(teamApplicationsPage(MINE_APPLICATIONS))),
       http.post("/api/team-applications/:id/viewed", ({ params }) => {
         viewed.push(String(params.id))
-        return HttpResponse.json({ ...APPLICATION_MINE_APPROVED, viewed_by_applicant: true })
+        return json({ ...APPLICATION_MINE_APPROVED, viewed_by_applicant: true })
       }),
       http.delete("/api/team-applications/:id", () => {
         deletes += 1
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("想加入二队"))
-    expect(wrapper.text()).toContain("待审批")
-    expect(wrapper.text()).toContain("已通过")
-    expect(wrapper.text()).toContain("已拒绝")
+    const wrapper = mountPage(TeamApplicationsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(APPLICATION_MINE_APPROVED.reason))
+    const statuses = wrapper.findAll('[data-testid="application-status"]')
+    expect(statuses.map((node) => node.attributes("data-status"))).toEqual([
+      "PENDING",
+      "APPROVED",
+      "REJECTED",
+    ])
+    expect(statuses.every((node) => node.text().trim().length > 0)).toBe(true)
 
     await vi.waitFor(() => expect(viewed).toContain(APPLICATION_MINE_APPROVED.id))
 
@@ -97,7 +79,8 @@ describe("入队申请页（W4-11）", () => {
     )
     ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
     await vi.waitFor(() => expect(deletes).toBe(1))
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("已撤回申请"))
+    await vi.waitFor(() => expect(toastMessages).toHaveLength(1))
+    expect(toastMessages[0]!.trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 
@@ -106,19 +89,19 @@ describe("入队申请页（W4-11）", () => {
     server.use(
       http.get("/api/team-applications", ({ request }) => {
         const scope = new URL(request.url).searchParams.get("scope") ?? "MINE"
-        return HttpResponse.json(
+        return json(
           teamApplicationsPage(scope === "REVIEW" ? REVIEW_APPLICATIONS : MINE_APPLICATIONS),
         )
       }),
       http.patch("/api/team-applications/:id", async ({ request }) => {
         bodies.push((await request.json()) as { decision?: string; reason?: string })
-        return HttpResponse.json({ ...APPLICATION_PENDING, status: "APPROVED" })
+        return json({ ...APPLICATION_PENDING, status: "APPROVED" })
       }),
     )
     mocks.route.query = { scope: "REVIEW" }
     signIn("STUDENT")
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("孙七"))
+    const wrapper = mountPage(TeamApplicationsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(REVIEW_APPLICATIONS[0]!.user.name))
     await wrapper.find('[data-testid="approve-application"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
@@ -126,7 +109,8 @@ describe("入队申请页（W4-11）", () => {
     ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
     await vi.waitFor(() => expect(bodies.length).toBe(1))
     expect(bodies[0].decision).toBe("APPROVE")
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("已通过申请"))
+    await vi.waitFor(() => expect(toastMessages).toHaveLength(1))
+    expect(toastMessages[0]!.trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 
@@ -135,19 +119,19 @@ describe("入队申请页（W4-11）", () => {
     server.use(
       http.get("/api/team-applications", ({ request }) => {
         const scope = new URL(request.url).searchParams.get("scope") ?? "MINE"
-        return HttpResponse.json(
+        return json(
           teamApplicationsPage(scope === "REVIEW" ? REVIEW_APPLICATIONS : MINE_APPLICATIONS),
         )
       }),
       http.patch("/api/team-applications/:id", async ({ request }) => {
         bodies.push((await request.json()) as { decision?: string; reason?: string })
-        return HttpResponse.json({ ...APPLICATION_PENDING, status: "REJECTED" })
+        return json({ ...APPLICATION_PENDING, status: "REJECTED" })
       }),
     )
     mocks.route.query = { scope: "REVIEW" }
     signIn("STUDENT")
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("孙七"))
+    const wrapper = mountPage(TeamApplicationsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(REVIEW_APPLICATIONS[0]!.user.name))
     await wrapper.find('[data-testid="reject-application"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="reject-reason"]')).toBeTruthy(),
@@ -155,14 +139,15 @@ describe("入队申请页（W4-11）", () => {
     const button = document.querySelector('[data-testid="reject-confirm"]') as HTMLButtonElement
     expect(button.disabled).toBe(true)
 
+    const reasonText = "暂时不缺人"
     const reason = document.querySelector('[data-testid="reject-reason"]') as HTMLTextAreaElement
-    reason.value = "暂时不缺人"
+    reason.value = reasonText
     reason.dispatchEvent(new Event("input"))
     await vi.waitFor(() => expect(button.disabled).toBe(false))
     button.click()
     await vi.waitFor(() => expect(bodies.length).toBe(1))
     expect(bodies[0].decision).toBe("REJECT")
-    expect(bodies[0].reason).toBe("暂时不缺人")
+    expect(bodies[0].reason).toBe(reasonText)
     wrapper.unmount()
   })
 
@@ -172,12 +157,12 @@ describe("入队申请页（W4-11）", () => {
       http.get("/api/team-applications", ({ request }) => {
         const scope = new URL(request.url).searchParams.get("scope") ?? "MINE"
         scopes.push(scope)
-        return HttpResponse.json(teamApplicationsPage([]))
+        return json(teamApplicationsPage([]))
       }),
     )
     mocks.route.query = { scope: "REVIEW" }
     signIn("TEACHER")
-    const wrapper = mountPage()
+    const wrapper = mountPage(TeamApplicationsPage)
     await vi.waitFor(() => expect(scopes.length).toBe(1))
     expect(scopes.every((scope) => scope === "MINE")).toBe(true)
     expect(wrapper.find('[data-testid="tab-review"]').exists()).toBe(false)

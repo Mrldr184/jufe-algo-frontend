@@ -4,7 +4,12 @@
       <div class="ct-card-main">
         <div class="ct-card-top">
           <ContestPlatformTag :platform="entry.platform" />
-          <span class="st" :class="contestPhaseTone(entry.phase)">
+          <span
+            class="st"
+            :class="contestPhaseTone(entry.phase)"
+            data-testid="calendar-card-phase"
+            :data-phase="entry.phase"
+          >
             {{ contestPhaseText(entry.phase) }}
           </span>
           <span class="ct-meta-chip" data-testid="calendar-duration">

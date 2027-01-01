@@ -31,9 +31,9 @@ describe("Markdown 渲染（文化板块 R18/R20）", () => {
   })
 
   it("纯文本摘要去掉 Markdown 标记并截断", () => {
-    expect(
-      markdownToPlainText("## 题解\n\n- **思路**：动态规划 [链接](https://x)\n- 代码"),
-    ).toContain("题解")
+    expect(markdownToPlainText("## 题解\n\n- **思路**：动态规划 [链接](https://x)\n- 代码")).toBe(
+      "题解 思路 ：动态规划 链接 代码",
+    )
     expect(markdownToPlainText("a".repeat(50), 10)).toBe("aaaaaaaaaa…")
   })
 })

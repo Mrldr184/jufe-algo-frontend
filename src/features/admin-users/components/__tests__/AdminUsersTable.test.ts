@@ -1,5 +1,5 @@
 /**
- * W6-06：后台用户表格（不含学号/邮箱列、角色状态中文、操作事件、空态/错误重试）。
+ * 后台用户表格（不含学号/邮箱列、角色状态中文、操作事件、空态/错误重试）。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -19,15 +19,23 @@ const mountTable = (props: Record<string, unknown> = {}) =>
 describe("后台用户表格（W6-06）", () => {
   it("渲染用户名/姓名/角色/状态，且没有学号、邮箱与行政班列", () => {
     const wrapper = mountTable()
-    expect(wrapper.text()).toContain("s20230001")
-    expect(wrapper.text()).toContain("张三")
-    expect(wrapper.text()).toContain("学生")
-    expect(wrapper.text()).toContain("正常")
+    expect(wrapper.text()).toContain(ADMIN_USER_ROW.username)
+    expect(wrapper.text()).toContain(ADMIN_USER_ROW.name)
+    const role = wrapper.get('[data-testid="user-role"]')
+    expect(role.attributes("data-role")).toBe(ADMIN_USER_ROW.role)
+    expect(role.text().trim().length).toBeGreaterThan(0)
+    const status = wrapper.get('[data-testid="user-status"]')
+    expect(status.attributes("data-status")).toBe(ADMIN_USER_ROW.status)
+    expect(status.text().trim().length).toBeGreaterThan(0)
 
-    const headers = wrapper.findAll('[data-testid="data-header"]').map((th) => th.text())
-    expect(headers.join("|")).not.toContain("学号")
-    expect(headers.join("|")).not.toContain("邮箱")
-    expect(headers.join("|")).not.toContain("行政班")
+    const headers = wrapper.findAll('[data-testid="data-header"]')
+    expect(headers.map((th) => th.attributes("data-column-key"))).toEqual([
+      "username",
+      "name",
+      "role",
+      "status",
+      "actions",
+    ])
     // fixture 里 student_id 有值，但 UI 不应把它渲染出来
     expect(wrapper.text()).not.toContain(ADMIN_USER_ROW.student_id)
   })
@@ -35,7 +43,8 @@ describe("后台用户表格（W6-06）", () => {
   it("用户名旁的头像入口进入该用户主页；有 avatar_url 时显示图片", () => {
     const wrapper = mountTable()
     const link = wrapper.get('a[href="/users/' + ADMIN_USER_ROW.id + '"]')
-    expect(link.attributes("aria-label")).toBe("查看 张三 的主页")
+    expect(link.attributes("aria-label")).toContain(ADMIN_USER_ROW.name)
+    expect(link.attributes("aria-label")?.length).toBeGreaterThan(ADMIN_USER_ROW.name.length)
     expect(wrapper.text()).toContain("s20230001")
     expect(wrapper.find('a[href="' + "/users/" + ADMIN_USER_ROW.id + '"] img').exists()).toBe(false)
     wrapper.unmount()
@@ -80,8 +89,9 @@ describe("后台用户表格（W6-06）", () => {
     const empty = mountTable({ rows: [] })
     expect(empty.find('[data-testid="table-empty"]').exists()).toBe(true)
 
-    const failed = mountTable({ rows: [], error: "只有管理员可以查看用户列表。" })
-    expect(failed.text()).toContain("只有管理员可以查看用户列表")
+    const failureDetail = "只有管理员可以查看用户列表。"
+    const failed = mountTable({ rows: [], error: failureDetail })
+    expect(failed.get('[data-testid="table-error"]').text()).toContain(failureDetail)
     const retry = failed.find('[data-testid="error-retry"]')
     await retry!.trigger("click")
     expect(failed.emitted("refresh")).toHaveLength(1)

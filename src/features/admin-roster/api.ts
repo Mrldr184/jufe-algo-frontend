@@ -6,8 +6,9 @@
  * - 日志：GET /api/roster-imports（游标分页 + kind/status 过滤）。
  * - 模板：GET /api/roster-templates?kind=（xlsx，RFC 6266 附件名）。
  */
-import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
-import { toProblem, type Problem } from "@/shared/api/problem"
+import { client, csrfHeaders } from "@/shared/api/client"
+import { call, callNoContent, fail, ok, type ApiResult } from "@/shared/api/call"
+import { toProblem } from "@/shared/api/problem"
 import type { components, operations } from "@/api/gen/types"
 import { nextCursorOf } from "@/shared/utils/cursor"
 import { filenameFromContentDisposition, saveBlob } from "@/shared/utils/download"
@@ -18,31 +19,20 @@ export type RosterKind = components["schemas"]["RosterKind"]
 export type RosterSource = components["schemas"]["RosterSource"]
 export type RosterQuery = NonNullable<operations["getRosterImports"]["parameters"]["query"]>
 
-export interface ApiResult<T> {
-  data: T | null
-  problem: Problem | null
-  /** 请求被调用方取消（AbortController）：既不是成功也不是业务错误，调用方不提示错误 */
+export type { ApiResult }
+
+/** 上传被调用方取消时多带 aborted 标记：既不是成功也不是业务错误，调用方不提示错误 */
+export interface UploadRosterResult extends ApiResult<RosterImport> {
   aborted?: boolean
 }
 
-const ok = <T>(data: T): ApiResult<T> => ({ data, problem: null })
-const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
-const aborted = <T>(): ApiResult<T> => ({ data: null, problem: null, aborted: true })
-
-/** CSRF 双提交令牌头（写请求必填；上传走 multipart，单独内联） */
-const csrf = (): { header: { "X-CSRF-Token": string } } => ({
-  header: { "X-CSRF-Token": currentCsrfToken() },
-})
+const aborted = (): UploadRosterResult => ({ data: null, problem: null, aborted: true })
 
 /** 导入日志列表（kind/status 过滤 + 游标分页） */
 export const listRosterImports = async (
   query: RosterQuery,
-): Promise<ApiResult<RosterImportsPage>> => {
-  const { data, response } = await client.GET("/api/roster-imports", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<RosterImportsPage>> =>
+  call(await client.GET("/api/roster-imports", { params: { query } }))
 
 /**
  * 导入名单（上传即写入）。
@@ -56,22 +46,21 @@ export const uploadRoster = async (
   source: RosterSource,
   file: File,
   signal?: AbortSignal,
-): Promise<ApiResult<RosterImport>> => {
+): Promise<UploadRosterResult> => {
   const form = new FormData()
   form.append("kind", kind)
   form.append("source", source)
   form.append("file", file)
   try {
-    const { data, response } = await client.POST("/api/roster-imports", {
-      // openapi-fetch 对 FormData 原样透传（不设 Content-Type，浏览器自动带 boundary）
-      body: form as unknown as components["schemas"]["RosterImportCreateRequest"],
-      bodySerializer: () => form,
-      params: { header: { "X-CSRF-Token": currentCsrfToken() } },
-      ...(signal ? { signal } : {}),
-    })
-    const problem = problemOf(response, data)
-    if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-    return ok(data)
+    return call(
+      await client.POST("/api/roster-imports", {
+        // openapi-fetch 对 FormData 原样透传（不设 Content-Type，浏览器自动带 boundary）
+        body: form as unknown as components["schemas"]["RosterImportCreateRequest"],
+        bodySerializer: () => form,
+        params: csrfHeaders(),
+        ...(signal ? { signal } : {}),
+      }),
+    )
   } catch (error) {
     if (signal?.aborted || isAbortError(error)) return aborted()
     // 断网 / 连接被重置：没有响应可解析，给一条可读的网络错误
@@ -86,29 +75,22 @@ const isAbortError = (error: unknown): boolean =>
 /** 新增一个名单学生（POST /api/roster-students）。重复学号 409，班级缺失/类型不符 422，学号格式 400。 */
 export const createRosterStudent = async (
   body: RosterStudentCreateRequest,
-): Promise<ApiResult<RosterStudent>> => {
-  const { data, response } = await client.POST("/api/roster-students", {
-    params: csrf(),
-    body,
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<RosterStudent>> =>
+  call(await client.POST("/api/roster-students", { params: csrfHeaders(), body }))
 
 /**
  * 下载名单模板（xlsx）。
  * 返回 true 表示已触发下载；false 表示当前环境不支持（测试/happy-dom）。
  */
 export const downloadRosterTemplate = async (kind: RosterKind): Promise<ApiResult<true>> => {
-  const { data, response } = await client.GET("/api/roster-templates", {
+  const result = await client.GET("/api/roster-templates", {
     params: { query: { kind } },
     parseAs: "blob",
   })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+  const { data, problem } = call(result)
+  if (!data) return { data: null, problem }
   const filename = filenameFromContentDisposition(
-    response.headers.get("content-disposition"),
+    result.response.headers.get("content-disposition"),
     "roster-" + kind.toLowerCase() + ".xlsx",
   )
   saveBlob(data as unknown as Blob, filename)
@@ -136,47 +118,34 @@ export type RosterClassOption = components["schemas"]["Class"]
 /** 名单学生列表（kind / class_id / keyword 过滤 + 学号 keyset 游标；ADMIN-only） */
 export const listRosterStudents = async (
   query: RosterStudentsQuery,
-): Promise<ApiResult<RosterStudentsPage>> => {
-  const { data, response } = await client.GET("/api/roster-students", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<RosterStudentsPage>> =>
+  call(await client.GET("/api/roster-students", { params: { query } }))
 
 /** 整行替换一个名单学生（学号不可改；两列班级不能同时为 null，后端 422） */
 export const updateRosterStudent = async (
   studentId: string,
   body: RosterStudentUpdateRequest,
-): Promise<ApiResult<RosterStudent>> => {
-  const { data, response } = await client.PUT("/api/roster-students/{studentId}", {
-    params: { path: { studentId }, ...csrf() },
-    body,
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<RosterStudent>> =>
+  call(
+    await client.PUT("/api/roster-students/{studentId}", {
+      params: { path: { studentId }, ...csrfHeaders() },
+      body,
+    }),
+  )
 
 /** 物理删除一个名单学生（账号保留、只清班级归属）；不存在/重复删除 404 */
-export const deleteRosterStudent = async (studentId: string): Promise<ApiResult<true>> => {
-  const { response, error } = await client.DELETE("/api/roster-students/{studentId}", {
-    params: { path: { studentId }, ...csrf() },
-  })
-  const problem = problemOf(response, error)
-  if (problem) return fail(problem)
-  if (response.status !== 204) return fail(toProblem(error, response.status))
-  return ok(true)
-}
+export const deleteRosterStudent = async (studentId: string): Promise<ApiResult<true>> =>
+  callNoContent(
+    await client.DELETE("/api/roster-students/{studentId}", {
+      params: { path: { studentId }, ...csrfHeaders() },
+    }),
+  )
 
 /** 批量清空 / 删除名单行；dry_run=true 只统计不写库（响应结构一致） */
 export const clearRoster = async (
   body: RosterClearRequest,
-): Promise<ApiResult<RosterClearResult>> => {
-  const { data, response } = await client.POST("/api/roster-clear", { params: csrf(), body })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<RosterClearResult>> =>
+  call(await client.POST("/api/roster-clear", { params: csrfHeaders(), body }))
 
 /** 班级下拉全量选项：只取 ACTIVE 班，沿 next 翻页（100/页、5 页）；未取完时报错，不静默漏班。 */
 export const listRosterClasses = async (): Promise<ApiResult<RosterClassOption[]>> => {
@@ -185,9 +154,8 @@ export const listRosterClasses = async (): Promise<ApiResult<RosterClassOption[]
   let complete = false
   for (let page = 0; page < 5; page++) {
     const query: ClassesQuery = { limit: 100, status: "ACTIVE", ...(cursor ? { cursor } : {}) }
-    const { data, response } = await client.GET("/api/classes", { params: { query } })
-    const problem = problemOf(response, data)
-    if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+    const { data, problem } = call(await client.GET("/api/classes", { params: { query } }))
+    if (!data) return { data: null, problem }
     classes.push(...(data.items ?? []))
     const next = nextCursorOf(data)
     if (!next) {

@@ -1,5 +1,5 @@
 /**
- * W4-11 团队域 MSW handlers（契约：components/team.yaml + private.yaml）。
+ * 团队域 MSW handlers（契约：components/team.yaml + private.yaml）。
  *
  * 单测按域取用：server.use(...teamHandlers)；失败路径再用 server.use 覆盖。
  * 默认 happy path：列表（按 status/keyword 过滤）、详情、成员、统计、申请、审批、红点。

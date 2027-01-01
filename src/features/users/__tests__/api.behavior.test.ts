@@ -1,5 +1,5 @@
 /**
- * 资料页传输层（独立验证）：用户详情、修改用户名、用户所属团队。
+ * 资料页传输层：用户详情、修改用户名、用户所属团队。
  *
  * 期望来源：private.yaml 的 getUser / patchUser / getUserTeam 与 《权限与可见性》：
  * - UserDetail 无邮箱，班级为 ClassRef | null；
@@ -8,9 +8,16 @@
  * 只锁请求与数据语义，不锁 DOM / 文案。
  */
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { USER_DETAIL, USER_TEAM, problemResponse, userTeamResponse } from "@/test/msw/handlers"
+import {
+  USER_DETAIL,
+  USER_TEAM,
+  problemResponse,
+  userTeamResponse,
+  json,
+  userDetail,
+} from "@/test/msw/handlers"
 import { fetchUser, getUserTeam, updateUsername } from "../api"
 
 describe("用户详情（GET /api/users/{id}）", () => {
@@ -19,7 +26,7 @@ describe("用户详情（GET /api/users/{id}）", () => {
     server.use(
       http.get("/api/users/:id", ({ request }) => {
         requestedPath = new URL(request.url).pathname
-        return HttpResponse.json({ ...USER_DETAIL, admin_class: null, elective_class: null })
+        return json(userDetail({ admin_class: null, elective_class: null }))
       }),
     )
     const result = await fetchUser(USER_DETAIL.id)
@@ -57,7 +64,7 @@ describe("修改用户名（PATCH /api/users/{id}）", () => {
       http.patch("/api/users/:id", async ({ request }) => {
         method = request.method
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...USER_DETAIL, username: "new_name" })
+        return json(userDetail({ username: "new_name" }))
       }),
     )
     const result = await updateUsername(USER_DETAIL.id, "new_name")
@@ -93,7 +100,7 @@ describe("用户所属团队（GET /api/users/{id}/team）", () => {
     server.use(
       http.get("/api/users/:id/team", ({ request }) => {
         requestedPath = new URL(request.url).pathname
-        return HttpResponse.json(userTeamResponse())
+        return json(userTeamResponse())
       }),
     )
     const result = await getUserTeam(USER_DETAIL.id)
@@ -104,7 +111,7 @@ describe("用户所属团队（GET /api/users/{id}/team）", () => {
   })
 
   it("无队：team 为 null，不是错误", async () => {
-    server.use(http.get("/api/users/:id/team", () => HttpResponse.json({ team: null })))
+    server.use(http.get("/api/users/:id/team", () => json({ team: null })))
     const result = await getUserTeam(USER_DETAIL.id)
 
     expect(result.problem).toBeNull()

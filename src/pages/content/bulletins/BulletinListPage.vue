@@ -21,14 +21,10 @@
       @retry="load"
     />
 
-    <div v-else class="card">
+    <div v-else class="card" :aria-busy="loading && items.length ? 'true' : undefined">
       <div class="card-h">
         <div class="card-t">全部公告</div>
         <div class="card-s">已加载 {{ items.length }} 条</div>
-        <div class="r">
-          <span v-if="loading" class="spin" aria-hidden="true"></span>
-          <span v-if="loading">加载中</span>
-        </div>
       </div>
       <div class="card-b">
         <LoadingState
@@ -117,7 +113,7 @@
 
 <script setup lang="ts">
 /**
- * 公告列表（W5-10，/bulletins）。
+ * 公告列表（/bulletins）。
  *
  * - 排序由后端给（is_pinned DESC, created_at DESC），前端只呈现「置顶」标记；
  * - 列表项不含 content_md（契约），正文只在详情页取，避免列表拉大对象；

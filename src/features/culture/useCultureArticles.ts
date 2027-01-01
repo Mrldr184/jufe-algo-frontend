@@ -4,7 +4,7 @@
  * 契约：排序由服务端固定 pinned DESC, published_at DESC；next 为 null 即末页。
  * 本 composable 只把 next 链接里的 cursor 原样回传（shared/utils/cursor），不猜 total。
  *
- * favorited="me" 是服务端收藏过滤（W7-R35）：只返回当前用户收藏的**已发布**文章，
+ * favorited="me" 是服务端收藏过滤：只返回当前用户收藏的**已发布**文章，
  * 排序与游标语义同普通列表（不按收藏时间排序），不新增端点。
  */
 import { computed, ref } from "vue"

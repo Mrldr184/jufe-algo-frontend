@@ -1,57 +1,46 @@
+/**
+ * 角色与用户状态的中文展示名。
+ *
+ * 只锁四件事：已知枚举映射中文、未知枚举原样返回（服务端新增值不被吞掉）、
+ * 非字符串输入归空串（未登录 / 缺字段时界面上不出现 null、undefined 字样）、
+ * 原型属性名不当成已知枚举（否则会把函数/对象当标签渲染出去）。
+ */
 import { describe, expect, it } from "vitest"
-import {
-  isAdminRole,
-  isCoachRole,
-  isTeacherRole,
-  ROLE_IDS,
-  roleLabel,
-  roleLandingPath,
-} from "@/shared/utils/role"
+import { userRoleLabel, userStatusLabel } from "@/shared/utils/role"
 
-describe("角色编号映射（学生=0 / 助教=1 / 管理员=2 / 教师=3）", () => {
-  it("ROLE_IDS 使用二期定稿的编号", () => {
-    expect(ROLE_IDS.user).toBe(0)
-    expect(ROLE_IDS.coach).toBe(1)
-    expect(ROLE_IDS.admin).toBe(2)
-    expect(ROLE_IDS.teacher).toBe(3)
+describe("角色与用户状态的中文展示名", () => {
+  it("已知角色枚举映射为中文名", () => {
+    expect(userRoleLabel("STUDENT")).toBe("学生")
+    expect(userRoleLabel("ASSISTANT")).toBe("助教")
+    expect(userRoleLabel("ADMIN")).toBe("管理员")
+    expect(userRoleLabel("TEACHER")).toBe("教师")
   })
 
-  it("isCoachRole 只认 1，isAdminRole 只认 2，isTeacherRole 只认 3", () => {
-    expect(isCoachRole(1)).toBe(true)
-    expect(isCoachRole(2)).toBe(false)
-    expect(isCoachRole(3)).toBe(false)
-    expect(isAdminRole(2)).toBe(true)
-    expect(isAdminRole(1)).toBe(false)
-    expect(isAdminRole(3)).toBe(false)
-    expect(isTeacherRole(3)).toBe(true)
-    expect(isTeacherRole(1)).toBe(false)
-    expect(isTeacherRole(2)).toBe(false)
+  it("已知用户状态映射为中文名", () => {
+    expect(userStatusLabel("ACTIVE")).toBe("正常")
+    expect(userStatusLabel("LEFT")).toBe("离校")
+    expect(userStatusLabel("GRADUATED")).toBe("毕业")
+    expect(userStatusLabel("DISABLED")).toBe("已禁用")
   })
 
-  it("兼容后端返回字符串编号与空值", () => {
-    expect(isCoachRole("1")).toBe(true)
-    expect(isAdminRole("2")).toBe(true)
-    expect(isTeacherRole("3")).toBe(true)
-    expect(isAdminRole(undefined)).toBe(false)
-    expect(isCoachRole(null)).toBe(false)
-    expect(isTeacherRole("")).toBe(false)
+  it("未知枚举原样返回，不吞掉服务端新增值", () => {
+    expect(userRoleLabel("MODERATOR")).toBe("MODERATOR")
+    expect(userStatusLabel("SUSPENDED")).toBe("SUSPENDED")
+    expect(userRoleLabel("")).toBe("")
+    expect(userStatusLabel("")).toBe("")
   })
 
-  it("roleLandingPath 按角色决定登录落地页（R15）", () => {
-    expect(roleLandingPath(0)).toBe("/")
-    expect(roleLandingPath(1)).toBe("/coach/overview")
-    expect(roleLandingPath(2)).toBe("/dashboard")
-    expect(roleLandingPath(3)).toBe("/coach/overview")
-    expect(roleLandingPath("3")).toBe("/coach/overview")
-    expect(roleLandingPath(undefined)).toBe("/")
+  it("非字符串输入归空串", () => {
+    for (const value of [null, undefined, 1, {}]) {
+      expect(userRoleLabel(value)).toBe("")
+      expect(userStatusLabel(value)).toBe("")
+    }
   })
 
-  it("roleLabel 输出中文角色名（1 = 助教，不再显示「教练」）", () => {
-    expect(roleLabel(0)).toBe("学生")
-    expect(roleLabel(1)).toBe("助教")
-    expect(roleLabel(2)).toBe("管理员")
-    expect(roleLabel(3)).toBe("教师")
-    expect(roleLabel(9)).toBe("学生")
-    expect(roleLabel(undefined)).toBe("学生")
+  it("原型属性名不当成已知枚举：原样返回字符串，不是函数或对象", () => {
+    for (const key of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+      expect(userRoleLabel(key)).toBe(key)
+      expect(userStatusLabel(key)).toBe(key)
+    }
   })
 })

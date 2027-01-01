@@ -17,9 +17,13 @@
 
       <template v-else>
         <div class="head">
-          <span class="st" :class="syncJobStatusTone(job.status)">{{
-            syncJobStatusText(job.status)
-          }}</span>
+          <span
+            class="st"
+            :class="syncJobStatusTone(job.status)"
+            data-testid="job-detail-status"
+            :data-status="job.status"
+            >{{ syncJobStatusText(job.status) }}</span
+          >
           <span class="muted">{{ job.platform ? platformLabelOf(job.platform) : "全部平台" }}</span>
         </div>
 
@@ -85,7 +89,7 @@
 
 <script setup lang="ts">
 /**
- * 同步作业详情面板（W3e-06）：耗时与失败原因统一口径，未完成显示「—」；
+ * 同步作业详情面板：耗时与失败原因统一口径，未完成显示「—」；
  * 只呈现作业状态与失败原因，不在界面上解释轮询/自动刷新。
  */
 import { computed } from "vue"

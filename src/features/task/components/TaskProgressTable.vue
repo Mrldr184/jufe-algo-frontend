@@ -93,11 +93,11 @@
           class="table-wrap"
           tabindex="0"
           role="region"
-          aria-label="成员进度矩阵，可横向滚动"
+          aria-label="成员进度矩阵"
           :aria-busy="loading ? 'true' : undefined"
           data-testid="table-scroll"
         >
-          <table class="progress-table">
+          <table class="progress-table dt dt--tight">
             <thead>
               <tr>
                 <th scope="col" class="member-col">成员</th>
@@ -197,7 +197,7 @@
 
 <script setup lang="ts">
 /**
- * 成员进度矩阵（P18）：每成员 done/total/percent + 逐题项明细。
+ * 成员进度矩阵：每成员 done/total/percent + 逐题项明细。
  * MANUAL 题项在 ACTIVE + staff 时可人工确认/撤销；ARCHIVED 或快照模式只读。
  */
 import { computed, ref, watch } from "vue"
@@ -399,26 +399,6 @@ const orgText = (member: TaskProgressMember): string => {
   border-spacing: 0;
   font-size: var(--fs-sm);
 }
-.progress-table th,
-.progress-table td {
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line-soft);
-  text-align: left;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-.progress-table th {
-  height: var(--th-h);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  color: var(--ink-2);
-  background: var(--card-2);
-  border-bottom-color: var(--line);
-}
-.progress-table td {
-  height: var(--row-h);
-  line-height: var(--lh-sm);
-}
 /* 表头吸顶 */
 .progress-table thead th {
   position: sticky;
@@ -441,11 +421,6 @@ const orgText = (member: TaskProgressMember): string => {
 }
 .progress-table thead .member-col {
   z-index: 3;
-}
-.progress-table .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--fw-num);
 }
 .progress-table .center {
   text-align: center;

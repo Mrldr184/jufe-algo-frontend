@@ -64,7 +64,7 @@
 
 <script setup lang="ts">
 /**
- * 我的收藏（P12 / W7-R35）。
+ * 我的收藏。
  *
  * 数据源：GET /api/culture/articles?favorited=me（服务端过滤 + 游标分页；排序仍按
  * pinned/published_at，不按收藏时间）。页面不再读取/展示本机快照 —— 换设备后收藏仍在。

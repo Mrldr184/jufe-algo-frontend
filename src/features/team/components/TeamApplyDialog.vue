@@ -38,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-/** 申请入队弹窗（W4-11）：理由可选；业务错误由页面映射后回传。 */
+/** 申请入队弹窗：理由可选；业务错误由页面映射后回传。 */
 import { ref, watch } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppModal from "@/shared/ui/AppModal.vue"

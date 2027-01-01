@@ -1,6 +1,6 @@
 <template>
   <div class="table-wrap">
-    <table class="table">
+    <table class="table dt dt--tight">
       <thead>
         <tr>
           <th scope="col">时间</th>
@@ -39,11 +39,16 @@
           @keydown.enter.prevent="$emit('detail', log)"
           @keydown.space.prevent="$emit('detail', log)"
         >
-          <td class="num time">{{ formatAuditTime(log.created_at) }}</td>
+          <td class="time">{{ formatAuditTime(log.created_at) }}</td>
           <td>
             <span class="actor">
               <LongText :text="actorName(log)" />
-              <span class="badge other">{{ actorRoleLabel(log) }}</span>
+              <span
+                class="badge other"
+                data-testid="log-actor-role"
+                :data-role="log.actor_role ?? ''"
+                >{{ actorRoleLabel(log) }}</span
+              >
             </span>
           </td>
           <td>
@@ -63,7 +68,7 @@
 
 <script setup lang="ts">
 /**
- * 操作日志表格（W5 ADM/OPS 审计只读）。
+ * 操作日志表格（审计只读）。
  *
  * 没有复用 AppTable：本表要求**整行可点**打开详情抽屉（键盘 Enter / Space 同效），
  * AppTable 不暴露 <tr> 级插槽；表格视觉与 AppTable 同源（行高 40、卡内横向滚动、五态内嵌）。
@@ -101,34 +106,6 @@ defineEmits<{ detail: [log: OperationLog]; refresh: [] }>()
   width: 100%;
   overflow-x: auto;
 }
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-sm);
-}
-.table th,
-.table td {
-  padding: 0 12px;
-  border-bottom: 1px solid var(--line-soft);
-  text-align: left;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-.table th {
-  height: var(--th-h);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  color: var(--ink-2);
-  background: var(--card-2);
-  border-bottom-color: var(--line);
-}
-.table td {
-  height: var(--row-h);
-  line-height: var(--lh-sm);
-}
-.table .num {
-  font-variant-numeric: tabular-nums;
-}
 @media (max-width: 640px) {
   .table {
     table-layout: fixed;
@@ -137,10 +114,6 @@ defineEmits<{ detail: [log: OperationLog]; refresh: [] }>()
     width: auto;
     color: var(--ink-2);
   }
-}
-.table .state {
-  padding: 0;
-  white-space: normal;
 }
 .log-row {
   cursor: pointer;
@@ -155,6 +128,7 @@ defineEmits<{ detail: [log: OperationLog]; refresh: [] }>()
 .time {
   width: 152px;
   color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
 }
 .actor {
   display: inline-flex;

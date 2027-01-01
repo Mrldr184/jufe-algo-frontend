@@ -1,7 +1,7 @@
 /**
  * 系统配置值的纯函数工具（JSON 语法 / 内容形状 / 已知键判断）。
  *
- * 契约（W5-08 / private.yaml）：
+ * 契约（private.yaml）：
  * - value 必须是 JSON **对象**（标量 / 数组 / null -> 400）；
  * - register.invite_code.teacher 必须**恰好**为 {salt, hash}：
  *   salt 为偶数长度十六进制、hash 为 64 位十六进制；否则 422。

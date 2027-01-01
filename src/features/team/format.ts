@@ -1,8 +1,8 @@
 /**
- * features/team 展示口径（W4-11）。
+ * features/team 展示口径。
  *
- * 新契约是 **大写枚举 + RFC3339 字符串**，与 shared/utils/team.ts 的旧 v1 口径
- * （unix 秒 / 小写枚举）不兼容；按新契约不复用旧文件，统一收在域内，避免两套
+ * 契约是 **大写枚举 + RFC3339 字符串**，与 shared/utils/team.ts 的旧口径
+ * （unix 秒 / 小写枚举）不兼容；统一收在域内，避免两套
  * 时间/状态口径漂移。
  */
 import { problemMessage, type Problem } from "@/shared/api/problem"

@@ -2,7 +2,9 @@
   <section class="my-rank-bar" aria-label="我的排名" data-testid="my-rank-bar">
     <div class="my-rank-lead">
       <span class="my-rank-title">我的排名</span>
-      <span class="my-rank-pos">第 {{ nullableCountText(myRank.rank) }} 名</span>
+      <span class="my-rank-pos" data-testid="my-rank-pos" :data-rank="String(myRank.rank ?? '')"
+        >第 {{ nullableCountText(myRank.rank) }} 名</span
+      >
     </div>
     <div class="my-rank-person">
       <UserLink

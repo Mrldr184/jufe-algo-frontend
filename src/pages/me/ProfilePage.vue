@@ -2,7 +2,7 @@
   <section class="page page-narrow">
     <PageHeader :crumbs="crumbs" />
     <!--
-      强制改密引导（P0 防锁死）：must_change_password=true 时后端网关会让除
+      强制改密引导（防锁死）：must_change_password=true 时后端网关会让除
       「查会话 / 改密 / 登出」外的私有接口返回 403 FAILED_PRECONDITION，
       资料接口必然失败。改密只需要旧密码 + 新密码，不依赖资料数据，
       所以它必须在本页任何加载态下都可见可用。
@@ -41,12 +41,12 @@
 
 <script setup lang="ts">
 /**
- * 我的资料（W2-17）：账号信息 / 学籍信息 / 改密 / 退出。
+ * 我的资料：账号信息 / 学籍信息 / 改密 / 退出。
  *
  * 数据来源：GET /api/users/{id}（本人，UserDetail）：无邮箱；班级为 ClassRef | null。
  * 用户名可改、姓名只读；保存用户名后同步 auth store。
  *
- * **P0（防锁死）**：must_change_password=true 时后端只放行「查会话/改密/登出」，
+ * **防锁死**：must_change_password=true 时后端只放行「查会话/改密/登出」，
  * 资料接口 403 FAILED_PRECONDITION 是设计行为（《用户与登录》 #6）。本页因此：
  * - 改密卡 + 退出卡渲染在资料区之外，加载中/失败都不影响；
  * - 资料失败且 code=FAILED_PRECONDITION 时，顶部给明确引导，并隐藏依赖资料的卡片。

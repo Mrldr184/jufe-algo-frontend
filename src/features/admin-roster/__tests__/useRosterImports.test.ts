@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { ROSTER_IMPORT, ROSTER_IMPORT_FAILED, problemResponse } from "@/test/msw/handlers"
+import {
+  ROSTER_IMPORT,
+  ROSTER_IMPORT_FAILED,
+  json,
+  problemResponse,
+  rosterImportsPage,
+} from "@/test/msw/handlers"
 import { useRosterImports } from "../useRosterImports"
-
-const pageLinks = (path: string, next: string | null = null, prev: string | null = null) => ({
-  self: path,
-  first: "/api/roster-imports?limit=20",
-  prev,
-  next,
-  last: "",
-})
 
 describe("名单导入日志状态（useRosterImports）", () => {
   it("首屏带 limit 与初始 status，返回 items", async () => {
@@ -18,10 +16,11 @@ describe("名单导入日志状态（useRosterImports）", () => {
     server.use(
       http.get("/api/roster-imports", ({ request }) => {
         url = request.url
-        return HttpResponse.json({
-          items: [ROSTER_IMPORT],
-          ...pageLinks("/api/roster-imports?limit=20&status=FAILED"),
-        })
+        return json(
+          rosterImportsPage([ROSTER_IMPORT], {
+            self: "/api/roster-imports?limit=20&status=FAILED",
+          }),
+        )
       }),
     )
     const state = useRosterImports({ status: "FAILED" })
@@ -41,19 +40,18 @@ describe("名单导入日志状态（useRosterImports）", () => {
         const current = new URL(request.url)
         urls.push(current.search)
         if (current.searchParams.get("cursor") === "abc") {
-          return HttpResponse.json({
-            items: [ROSTER_IMPORT_FAILED],
-            ...pageLinks(
-              "/api/roster-imports?limit=20&cursor=abc",
-              null,
-              "/api/roster-imports?limit=20",
-            ),
-          })
+          return json(
+            rosterImportsPage([ROSTER_IMPORT_FAILED], {
+              self: "/api/roster-imports?limit=20&cursor=abc",
+              prev: "/api/roster-imports?limit=20",
+            }),
+          )
         }
-        return HttpResponse.json({
-          items: [ROSTER_IMPORT],
-          ...pageLinks("/api/roster-imports?limit=20", "/api/roster-imports?limit=20&cursor=abc"),
-        })
+        return json(
+          rosterImportsPage([ROSTER_IMPORT], {
+            next: "/api/roster-imports?limit=20&cursor=abc",
+          }),
+        )
       }),
     )
     const state = useRosterImports()
@@ -76,7 +74,7 @@ describe("名单导入日志状态（useRosterImports）", () => {
     server.use(
       http.get("/api/roster-imports", ({ request }) => {
         urls.push(new URL(request.url).search)
-        return HttpResponse.json({ items: [], ...pageLinks("/api/roster-imports?limit=20") })
+        return json(rosterImportsPage([]))
       }),
     )
     const state = useRosterImports()
@@ -100,14 +98,13 @@ describe("名单导入日志状态（useRosterImports）", () => {
   })
 
   it("403 CSRF_FAILED 不当作无权限，进错误文案", async () => {
+    const csrfFailure = "安全校验失败，请刷新页面重试。"
     server.use(
-      http.get("/api/roster-imports", () =>
-        problemResponse(403, "CSRF_FAILED", "安全校验失败，请刷新页面重试。"),
-      ),
+      http.get("/api/roster-imports", () => problemResponse(403, "CSRF_FAILED", csrfFailure)),
     )
     const state = useRosterImports()
     await state.refresh()
     expect(state.forbidden.value).toBe(false)
-    expect(state.errorText.value).toContain("安全校验失败")
+    expect(state.errorText.value).toContain(csrfFailure)
   })
 })

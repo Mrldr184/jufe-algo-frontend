@@ -11,7 +11,8 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { createMemoryHistory, createRouter, type Router } from "vue-router"
 import { type Component, defineComponent, nextTick, onActivated, onMounted, onUnmounted } from "vue"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import App from "@/App.vue"
 import { routes } from "@/app/router"
@@ -38,12 +39,10 @@ const badgeState = vi.hoisted(() => ({
   team: { value: 0 },
 }))
 
-// App.vue 的待办徽标取数用 mock，避免单测发网络；保留实际导出，页面组件导入不受影响。
-vi.mock("@/features/task", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/task")>()
+// App.vue 的待办徽标取数用 mock，避免单测发网络；页面组件导入不受影响。
+vi.mock("@/features/task/badge", async () => {
   const { computed } = await import("vue")
   return {
-    ...actual,
     useTaskBadge: () => ({
       count: computed(() => badgeState.task.value),
       loading: { value: false },
@@ -52,11 +51,9 @@ vi.mock("@/features/task", async (importOriginal) => {
   }
 })
 
-vi.mock("@/features/team", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/team")>()
+vi.mock("@/features/team/useTeamBadge", async () => {
   const { computed } = await import("vue")
   return {
-    ...actual,
     useTeamBadge: () => ({
       counts: { value: null },
       total: computed(() => badgeState.team.value),
@@ -64,9 +61,12 @@ vi.mock("@/features/team", async (importOriginal) => {
       error: { value: "" },
       refresh: vi.fn(),
     }),
-    onTeamBadgeUpdated: () => () => {},
   }
 })
+
+vi.mock("@/features/team/badge", () => ({
+  onTeamBadgeUpdated: () => () => {},
+}))
 
 /* ------------------------------------------------------------------ *
  * 白名单与真实页面对齐
@@ -81,6 +81,25 @@ const actualPages: Record<string, unknown> = {
   CultureListPage,
 }
 
+const MSG_MISSING_ROUTE = "路由表缺少："
+const MSG_NOT_CACHED = " 不应被缓存"
+const MSG_TASKS_CACHE_HIT = "返回 /tasks 应命中缓存而不是重新挂载"
+const MSG_LOGIN_NOT_CACHED = "登录页不应被缓存"
+const MSG_DETAIL_NOT_CACHED = "详情页不应被缓存"
+const MSG_REGISTER_NOT_CACHED = "注册页不应被缓存"
+const MSG_LOGIN_KEEP = "登录态变化不应重建正在填写的登录页"
+const MSG_RANK_UNMOUNT = "退出后旧缓存实例应被卸载"
+const MSG_TASKS_REMOUNT = "退出后当前页按匿名会话重新挂载"
+const MSG_RANK_REUSE = "新用户不应复用上一用户的 rank 实例"
+const MSG_TASKS_REUSE = "新用户会话内应复用刚缓存的实例"
+
+const OLD_ARTICLE_TITLE = "旧文章"
+const NEW_ARTICLE_TITLE = "新文章"
+const OLD_CATEGORY_TITLE = "旧栏目文章"
+const NEW_CATEGORY_TITLE = "新栏目文章"
+const OLD_MORE_TITLE = "旧追加文章"
+const FIRST_PAGE_TITLE = "第一页文章"
+
 const componentNameOf = (component: unknown): string => {
   const named = component as { name?: string; __name?: string }
   return named.name ?? named.__name ?? ""
@@ -93,7 +112,8 @@ describe("routePageCache：白名单", () => {
     )
     expect(CACHED_PAGES.length).toBeGreaterThan(0)
     for (const page of CACHED_PAGES) {
-      expect(routeNames.has(page.route), "路由表缺少：" + page.route).toBe(true)
+      const missingReason = MSG_MISSING_ROUTE + page.route
+      expect(routeNames.has(page.route), missingReason).toBe(true)
       expect(componentNameOf(actualPages[page.component]), page.component).toBe(page.component)
     }
     expect(CACHED_PAGE_COMPONENT_NAMES).toEqual(CACHED_PAGES.map((page) => page.component))
@@ -118,7 +138,8 @@ describe("routePageCache：白名单", () => {
       "MyExports",
       "Profile",
     ]) {
-      expect(isCachedPageRoute(routeName), routeName + " 不应被缓存").toBe(false)
+      const notCachedReason = routeName + MSG_NOT_CACHED
+      expect(isCachedPageRoute(routeName), notCachedReason).toBe(false)
     }
     expect(isCachedPageRoute(null)).toBe(false)
     expect(isCachedPageRoute(undefined)).toBe(false)
@@ -283,25 +304,25 @@ describe("App.vue 高频页面 KeepAlive 缓存", () => {
     await go(router, "/rank")
     expect(pages.rank.state.mounts).toBe(1)
     await go(router, "/tasks")
-    expect(pages.tasks.state.mounts, "返回 /tasks 应命中缓存而不是重新挂载").toBe(1)
+    expect(pages.tasks.state.mounts, MSG_TASKS_CACHE_HIT).toBe(1)
     expect(pages.tasks.state.activations).toBeGreaterThanOrEqual(2)
 
     await go(router, "/login")
     expect(pages.login.state.mounts).toBe(1)
     await go(router, "/tasks")
     await go(router, "/login")
-    expect(pages.login.state.mounts, "登录页不应被缓存").toBe(2)
+    expect(pages.login.state.mounts, MSG_LOGIN_NOT_CACHED).toBe(2)
 
     await go(router, "/tasks/01930000-0000-7000-8000-000000000099")
     expect(pages.detail.state.mounts).toBe(1)
     await go(router, "/tasks")
     await go(router, "/tasks/01930000-0000-7000-8000-000000000099")
-    expect(pages.detail.state.mounts, "详情页不应被缓存").toBe(2)
+    expect(pages.detail.state.mounts, MSG_DETAIL_NOT_CACHED).toBe(2)
 
     await go(router, "/register")
     await go(router, "/tasks")
     await go(router, "/register")
-    expect(pages.register.state.mounts, "注册页不应被缓存").toBe(2)
+    expect(pages.register.state.mounts, MSG_REGISTER_NOT_CACHED).toBe(2)
     wrapper.unmount()
   })
 
@@ -321,7 +342,7 @@ describe("App.vue 高频页面 KeepAlive 缓存", () => {
     signIn("STUDENT", "user-b")
     await flushPromises()
     await nextTick()
-    expect(pages.login.state.mounts, "登录态变化不应重建正在填写的登录页").toBe(1)
+    expect(pages.login.state.mounts, MSG_LOGIN_KEEP).toBe(1)
 
     // 旧用户缓存的 tasks 实例仍要被销毁；换号后进入 /tasks 必须重新挂载
     expect(pages.tasks.state.unmounts).toBe(1)
@@ -347,9 +368,9 @@ describe("App.vue 高频页面 KeepAlive 缓存", () => {
     useAuthStore().clearSession()
     await flushPromises()
     await nextTick()
-    expect(pages.rank.state.unmounts, "退出后旧缓存实例应被卸载").toBe(1)
+    expect(pages.rank.state.unmounts, MSG_RANK_UNMOUNT).toBe(1)
     expect(pages.tasks.state.unmounts).toBe(1)
-    expect(pages.tasks.state.mounts, "退出后当前页按匿名会话重新挂载").toBe(2)
+    expect(pages.tasks.state.mounts, MSG_TASKS_REMOUNT).toBe(2)
 
     // 换号登录：anonymous -> user-b，再次重建；旧用户的 rank 缓存不复用
     signIn("STUDENT", "user-b")
@@ -357,9 +378,9 @@ describe("App.vue 高频页面 KeepAlive 缓存", () => {
     await nextTick()
     expect(pages.tasks.state.mounts).toBe(3)
     await go(router, "/rank")
-    expect(pages.rank.state.mounts, "新用户不应复用上一用户的 rank 实例").toBe(2)
+    expect(pages.rank.state.mounts, MSG_RANK_REUSE).toBe(2)
     await go(router, "/tasks")
-    expect(pages.tasks.state.mounts, "新用户会话内应复用刚缓存的实例").toBe(3)
+    expect(pages.tasks.state.mounts, MSG_TASKS_REUSE).toBe(3)
 
     // 角色变化：同一账号角色变化也要重建缓存
     signIn("TEACHER", "user-b")
@@ -419,26 +440,26 @@ describe("useCultureArticles：刷新保留旧内容与竞态", () => {
     server.use(
       http.get("/api/culture/articles", async () => {
         calls += 1
-        if (calls === 1) return HttpResponse.json(pageOf([article("a1", "旧文章")]))
+        if (calls === 1) return json(pageOf([article("a1", OLD_ARTICLE_TITLE)]))
         await gate.promise
-        return HttpResponse.json(pageOf([article("a2", "新文章")]))
+        return json(pageOf([article("a2", NEW_ARTICLE_TITLE)]))
       }),
     )
     const state = useCultureArticles()
     await state.load()
-    expect(state.items.value.map((item) => item.title)).toEqual(["旧文章"])
+    expect(state.items.value.map((item) => item.title)).toEqual([OLD_ARTICLE_TITLE])
 
     const refreshing = state.refresh()
     expect(state.loading.value).toBe(true)
     expect(
       state.items.value.map((item) => item.title),
       "刷新中应保留旧文章",
-    ).toEqual(["旧文章"])
+    ).toEqual([OLD_ARTICLE_TITLE])
 
     gate.resolve()
     await refreshing
     expect(state.loading.value).toBe(false)
-    expect(state.items.value.map((item) => item.title)).toEqual(["新文章"])
+    expect(state.items.value.map((item) => item.title)).toEqual([NEW_ARTICLE_TITLE])
   })
 
   it("并发 load：先发后回的旧响应不能覆盖新栏目的结果", async () => {
@@ -448,16 +469,16 @@ describe("useCultureArticles：刷新保留旧内容与竞态", () => {
         const category = new URL(request.url).searchParams.get("category")
         if (!category) {
           await firstGate.promise
-          return HttpResponse.json(pageOf([article("old", "旧栏目文章")]))
+          return json(pageOf([article("old", OLD_CATEGORY_TITLE)]))
         }
-        return HttpResponse.json(pageOf([article("new", "新栏目文章")]))
+        return json(pageOf([article("new", NEW_CATEGORY_TITLE)]))
       }),
     )
     const state = useCultureArticles()
     const first = state.load()
     const second = state.applyCategory("NEWS")
     await second
-    expect(state.items.value.map((item) => item.title)).toEqual(["新栏目文章"])
+    expect(state.items.value.map((item) => item.title)).toEqual([NEW_CATEGORY_TITLE])
     expect(state.category.value).toBe("NEWS")
 
     firstGate.resolve()
@@ -465,7 +486,7 @@ describe("useCultureArticles：刷新保留旧内容与竞态", () => {
     expect(
       state.items.value.map((item) => item.title),
       "旧响应应被丢弃",
-    ).toEqual(["新栏目文章"])
+    ).toEqual([NEW_CATEGORY_TITLE])
     expect(state.loading.value).toBe(false)
   })
 
@@ -478,23 +499,23 @@ describe("useCultureArticles：刷新保留旧内容与竞态", () => {
         calls += 1
         if (cursor) {
           await moreGate.promise
-          return HttpResponse.json(pageOf([article("more", "旧追加文章")]))
+          return json(pageOf([article("more", OLD_MORE_TITLE)]))
         }
-        return HttpResponse.json({
-          ...pageOf([article("first", "第一页文章")]),
+        return json({
+          ...pageOf([article("first", FIRST_PAGE_TITLE)]),
           next: "/api/culture/articles?limit=20&cursor=page2",
         })
       }),
     )
     const state = useCultureArticles()
     await state.load()
-    expect(state.items.value.map((item) => item.title)).toEqual(["第一页文章"])
+    expect(state.items.value.map((item) => item.title)).toEqual([FIRST_PAGE_TITLE])
 
     const loadingMore = state.loadMore()
     expect(state.loadingMore.value).toBe(true)
     const refreshing = state.refresh()
     await refreshing
-    expect(state.items.value.map((item) => item.title)).toEqual(["第一页文章"])
+    expect(state.items.value.map((item) => item.title)).toEqual([FIRST_PAGE_TITLE])
     expect(state.loadingMore.value).toBe(false)
 
     moreGate.resolve()
@@ -502,7 +523,7 @@ describe("useCultureArticles：刷新保留旧内容与竞态", () => {
     expect(
       state.items.value.map((item) => item.title),
       "旧加载更多结果不应追加",
-    ).toEqual(["第一页文章"])
+    ).toEqual([FIRST_PAGE_TITLE])
     expect(calls).toBeGreaterThanOrEqual(3)
   })
 })

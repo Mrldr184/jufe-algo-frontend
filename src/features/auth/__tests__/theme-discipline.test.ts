@@ -1,5 +1,5 @@
 /**
- * W2-16 / W2-17 + A3：主题与样式纪律守卫（glob 版，不再维护文件清单）。
+ * 主题与样式纪律守卫（glob 版，不再维护文件清单）。
  *
  * 扫描范围：src/features 与 src/shared/ui 下的所有 .vue（递归 glob，不再维护文件清单）。
  * 规则：
@@ -36,6 +36,12 @@ const styleBlockOf = (source: string): string => {
 }
 
 const FILES = SCAN_DIRS.flatMap((dir) => listVueFiles(dir)).sort()
+const MSG_HEX = " 不应使用 hex 颜色"
+const MSG_RGB = " 不应使用 rgb()/rgba()"
+const MSG_OKLCH = " 不应使用 oklch()"
+const MSG_THEME_VAR = " 的颜色值应引用主题变量："
+const MSG_UI_LIB = " 不应 import UI 组件库"
+const MSG_APP_BUTTON = " 的通用按钮应使用 AppButton"
 
 describe("主题与样式纪律（features + shared/ui glob）", () => {
   it("扫描范围有效：glob 到 features + shared/ui 的组件，且绝大多数有样式块", () => {
@@ -48,9 +54,9 @@ describe("主题与样式纪律（features + shared/ui glob）", () => {
     for (const path of FILES) {
       const style = styleBlockOf(readFileSync(path, "utf8"))
       const file = toPosix(path)
-      expect(style, file + " 不应使用 hex 颜色").not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
-      expect(style, file + " 不应使用 rgb()/rgba()").not.toMatch(/\brgba?\(/)
-      expect(style, file + " 不应使用 oklch()").not.toMatch(/\boklch\(/)
+      expect(style, file + MSG_HEX).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+      expect(style, file + MSG_RGB).not.toMatch(/\brgba?\(/)
+      expect(style, file + MSG_OKLCH).not.toMatch(/\boklch\(/)
     }
   })
 
@@ -64,7 +70,8 @@ describe("主题与样式纪律（features + shared/ui glob）", () => {
         const value = (match[3] ?? "").trim()
         const ok = value.includes("var(--") || EXEMPT.test(value)
         // 只写布局的声明不会命中 colorDecl；命中即必须走变量或豁免值。
-        expect(ok, file + " 的颜色值应引用主题变量：" + value).toBe(true)
+        const themeReason = file + MSG_THEME_VAR + value
+        expect(ok, themeReason).toBe(true)
       }
     }
   })
@@ -77,9 +84,9 @@ describe("主题与样式纪律（features + shared/ui glob）", () => {
     for (const path of FILES) {
       const source = readFileSync(path, "utf8")
       const file = toPosix(path)
-      expect(source, file + " 不应 import UI 组件库").not.toMatch(UI_LIB)
+      expect(source, file + MSG_UI_LIB).not.toMatch(UI_LIB)
       if (GENERIC_BUTTON.test(source)) {
-        expect(source, file + " 的通用按钮应使用 AppButton").toContain("AppButton")
+        expect(source, file + MSG_APP_BUTTON).toContain("AppButton")
       }
     }
   })

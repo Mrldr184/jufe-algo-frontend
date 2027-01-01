@@ -1,7 +1,7 @@
 /**
- * 提交判定（verdict）展示归一（PR2 首页「最近提交」，PR6 可复用）。
+ * 提交判定（verdict）展示归一（首页「最近提交」，可复用）。
  *
- * 后端自 1A 起已把六平台状态归一为 AC/WA/TLE/MLE/RE/CE/OLE/PE/UNKNOWN
+ * 后端已把六平台状态归一为 AC/WA/TLE/MLE/RE/CE/OLE/PE/UNKNOWN
  * （backend app/core_data/internal/biz/service/spider_normalize.go），
  * 但历史数据或外部 mock 仍可能是平台原文（Wrong Answer / Time Limit Exceeded / 编译错误…）。
  * 这里统一收敛成 2~3 个字母的短判定；完整原文只放进 title 供悬停查看，不撑宽徽章。

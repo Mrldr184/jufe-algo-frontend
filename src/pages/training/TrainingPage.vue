@@ -81,7 +81,7 @@
 
 <script setup lang="ts">
 /**
- * 训练页（P05）：战报、热力图、趋势、平台维度竖排一页。
+ * 训练页：战报、热力图、趋势、平台维度竖排一页。
  *
  * - 数据只来自 OJD 的 statistics / heatmap / platforms；趋势是「同一份 heatmap days 的按月展示」，
  *   不引入第二套统计口径。

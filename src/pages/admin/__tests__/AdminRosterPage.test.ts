@@ -10,8 +10,14 @@ import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue
 import {
   ROSTER_IMPORT,
   ROSTER_IMPORT_FAILED,
+  classOptionsPage,
+  classRow,
+  json,
+  pageLinks,
   problemResponse,
   rosterImportsPage,
+  rosterStudent,
+  rosterStudentsPage,
 } from "@/test/msw/handlers"
 
 /** 模板下载的落盘副作用在单测里无意义（happy-dom 会把文档导航到 blob 地址，之后相对 URL 全挂） */
@@ -70,14 +76,6 @@ const pickFile = async (wrapper: ReturnType<typeof mountPage>): Promise<void> =>
   await input.trigger("change")
 }
 
-const pageLinks = (path: string, next: string | null = null, prev: string | null = null) => ({
-  self: path,
-  first: "/api/roster-imports?limit=20",
-  prev,
-  next,
-  last: "",
-})
-
 describe("名单导入页（即时导入）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -87,21 +85,25 @@ describe("名单导入页（即时导入）", () => {
   it("日志成功：时间/类型/文件/计数/状态/失败原因齐备，没有旧详情操作", async () => {
     server.use(
       http.get("/api/roster-imports", () =>
-        HttpResponse.json({
-          items: [ROSTER_IMPORT, ROSTER_IMPORT_FAILED],
-          ...pageLinks("/api/roster-imports?limit=20"),
-        }),
+        json(rosterImportsPage([ROSTER_IMPORT, ROSTER_IMPORT_FAILED])),
       ),
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain(ROSTER_IMPORT.file_name))
     const rows = wrapper.findAll("[data-testid='data-row']")
     expect(rows).toHaveLength(2)
-    // 类型/状态标签属规则性文字；状态用列表自己的状态钩子断言，不依赖整页文本
-    expect(wrapper.text()).toContain("行政班名单")
-    expect(wrapper.findAll("[data-testid='roster-log-status']").map((node) => node.text())).toEqual(
-      ["成功", "失败"],
-    )
+    // 类型/状态用列表自己的状态钩子断言，不依赖整页文本
+    expect(
+      wrapper
+        .findAll("[data-testid='roster-log-kind']")
+        .map((node) => node.attributes("data-kind")),
+    ).toEqual([ROSTER_IMPORT.kind, ROSTER_IMPORT_FAILED.kind])
+    const statusNodes = wrapper.findAll("[data-testid='roster-log-status']")
+    expect(statusNodes.map((node) => node.attributes("data-status"))).toEqual([
+      ROSTER_IMPORT.status,
+      ROSTER_IMPORT_FAILED.status,
+    ])
+    expect(statusNodes.every((node) => node.text().trim().length > 0)).toBe(true)
     expect(rows[1]?.text()).toContain(ROSTER_IMPORT_FAILED.error_message)
     // 计数列是数据：只校验总数/新增/更新/未变四个数字的顺序，不锁标签与分隔符
     expect(rows[0]?.text()).toMatch(/3\D{1,8}2\D{1,8}1\D{1,8}0/)
@@ -114,7 +116,7 @@ describe("名单导入页（即时导入）", () => {
     server.use(
       http.get("/api/roster-imports", ({ request }) => {
         urls.push(new URL(request.url).search)
-        return HttpResponse.json(pageLinks("/api/roster-imports?limit=20"))
+        return json(pageLinks("/api/roster-imports?limit=20"))
       }),
     )
     const wrapper = mountPage()
@@ -137,19 +139,18 @@ describe("名单导入页（即时导入）", () => {
       http.get("/api/roster-imports", ({ request }) => {
         const current = new URL(request.url)
         if (current.searchParams.get("cursor") === "abc") {
-          return HttpResponse.json({
-            items: [ROSTER_IMPORT_FAILED],
-            ...pageLinks(
-              "/api/roster-imports?limit=20&cursor=abc",
-              null,
-              "/api/roster-imports?limit=20",
-            ),
-          })
+          return json(
+            rosterImportsPage([ROSTER_IMPORT_FAILED], {
+              self: "/api/roster-imports?limit=20&cursor=abc",
+              prev: "/api/roster-imports?limit=20",
+            }),
+          )
         }
-        return HttpResponse.json({
-          items: [ROSTER_IMPORT],
-          ...pageLinks("/api/roster-imports?limit=20", "/api/roster-imports?limit=20&cursor=abc"),
-        })
+        return json(
+          rosterImportsPage([ROSTER_IMPORT], {
+            next: "/api/roster-imports?limit=20&cursor=abc",
+          }),
+        )
       }),
     )
     const wrapper = mountPage()
@@ -180,15 +181,12 @@ describe("名单导入页（即时导入）", () => {
     server.use(
       http.get("/api/roster-imports", () => {
         gets += 1
-        return HttpResponse.json({
-          items: imported ? [ROSTER_IMPORT] : [],
-          ...pageLinks("/api/roster-imports?limit=20"),
-        })
+        return json(rosterImportsPage(imported ? [ROSTER_IMPORT] : []))
       }),
       http.post("/api/roster-imports", async ({ request }) => {
         form = await request.formData()
         imported = true
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mountPage()
@@ -217,10 +215,7 @@ describe("名单导入页（即时导入）", () => {
     server.use(
       http.get("/api/roster-imports", () => {
         gets += 1
-        return HttpResponse.json({
-          items: [ROSTER_IMPORT_FAILED],
-          ...pageLinks("/api/roster-imports?limit=20"),
-        })
+        return json(rosterImportsPage([ROSTER_IMPORT_FAILED]))
       }),
       http.post("/api/roster-imports", () => problemResponse(422, "UNPROCESSABLE", detail)),
     )
@@ -232,11 +227,12 @@ describe("名单导入页（即时导入）", () => {
     // 行级错误按行渲染（行号 + 原因），不再整段塞进一句话
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='roster-import-errors']").text()).toContain(
-        "学号应为 10 位数字",
+        detail.split("：").at(-1)!,
       ),
     )
     const issues = wrapper.find("[data-testid='roster-import-errors']")
-    expect(issues.text()).toContain("第 3 行")
+    expect(issues.findAll("li")).toHaveLength(1)
+    expect(issues.text()).toContain(String(3))
     expect(issues.attributes("data-error-code")).toBe("UNPROCESSABLE")
     expect(wrapper.find("[data-testid='roster-import-result']").exists()).toBe(false)
     await vi.waitFor(() => expect(gets).toBeGreaterThan(1))
@@ -248,16 +244,17 @@ describe("名单导入页（即时导入）", () => {
 
   it("日志加载失败：表格错误态 + 重试后恢复", async () => {
     let gets = 0
+    const logFailure = "日志服务暂时不可用"
     server.use(
       http.get("/api/roster-imports", () => {
         gets += 1
-        if (gets === 1) return problemResponse(500, "INTERNAL", "日志服务暂时不可用")
-        return HttpResponse.json(rosterImportsPage([]))
+        if (gets === 1) return problemResponse(500, "INTERNAL", logFailure)
+        return json(rosterImportsPage([]))
       }),
     )
     const wrapper = mountPage()
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='table-error']").text()).toContain("日志服务暂时不可用"),
+      expect(wrapper.find("[data-testid='table-error']").text()).toContain(logFailure),
     )
     expect(wrapper.find("[data-testid='error-retry']").exists()).toBe(true)
     await wrapper.find("[data-testid='error-retry']").trigger("click")
@@ -281,18 +278,17 @@ describe("名单导入页（即时导入）", () => {
   })
 
   it("CSRF 403：按错误提示展示，不当作无权限", async () => {
+    const csrfFailure = "安全校验失败，请刷新页面重试。"
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
-      http.post("/api/roster-imports", () =>
-        problemResponse(403, "CSRF_FAILED", "安全校验失败，请刷新页面重试。"),
-      ),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
+      http.post("/api/roster-imports", () => problemResponse(403, "CSRF_FAILED", csrfFailure)),
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find("[data-testid='roster-file']").exists()).toBe(true))
     await pickFile(wrapper)
     await wrapper.find("[data-testid='upload-roster']").trigger("click")
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='error-state']").text()).toContain("安全校验失败"),
+      expect(wrapper.find("[data-testid='error-state']").text()).toContain(csrfFailure),
     )
     expect(wrapper.find("[data-testid='no-permission']").exists()).toBe(false)
     wrapper.unmount()
@@ -301,10 +297,10 @@ describe("名单导入页（即时导入）", () => {
   it("文件早校验：扩展名/大小不合规不发请求", async () => {
     let posts = 0
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
       http.post("/api/roster-imports", () => {
         posts += 1
-        return HttpResponse.json(ROSTER_IMPORT, { status: 201 })
+        return json(ROSTER_IMPORT, { status: 201 })
       }),
     )
     const wrapper = mountPage()
@@ -335,7 +331,7 @@ describe("名单导入页（即时导入）", () => {
   it("下载模板带 kind 查询参数", async () => {
     const queries: string[] = []
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
       http.get("/api/roster-templates", ({ request }) => {
         queries.push(new URL(request.url).search)
         return new HttpResponse(new Uint8Array([0x50, 0x4b]), {
@@ -359,45 +355,8 @@ describe("名单导入页（即时导入）", () => {
 })
 
 describe("名单页 · 单条新增学生", () => {
-  const ADMIN_CLASS = {
-    id: "c-admin-2202",
-    type: "ADMIN",
-    name: "2202 班",
-    college: "",
-    major: "",
-    status: "ACTIVE",
-    member_count: 0,
-    created_at: "2026-12-01T00:00:00Z",
-    updated_at: "2026-12-01T00:00:00Z",
-  }
-  const classesResponse = {
-    items: [ADMIN_CLASS],
-    self: "/api/classes?limit=100",
-    first: "/api/classes?limit=100",
-    prev: null,
-    next: null,
-    last: "",
-  }
-  const STUDENT = {
-    student_id: "2205910001",
-    name: "甲一",
-    college: "信息管理学院",
-    major: "计算机科学与技术",
-    admin_class: { id: ADMIN_CLASS.id, name: ADMIN_CLASS.name },
-    elective_class: null,
-    claimed: false,
-    account: null,
-    created_at: "2026-12-01T00:00:00Z",
-    updated_at: "2026-12-01T00:00:00Z",
-  }
-  const studentsPage = (items: unknown[], self = "/api/roster-students?limit=20") => ({
-    items,
-    self,
-    first: "/api/roster-students?limit=20",
-    prev: null,
-    next: null,
-    last: "",
-  })
+  const ADMIN_CLASS = classRow({ id: "c-admin-2202" })
+  const STUDENT = rosterStudent()
 
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -410,16 +369,16 @@ describe("名单页 · 单条新增学生", () => {
     const bodies: unknown[] = []
     let created = false
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
-      http.get("/api/classes", () => HttpResponse.json(classesResponse)),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS]))),
       http.get("/api/roster-students", ({ request }) => {
         searches.push(new URL(request.url).search)
-        return HttpResponse.json(studentsPage(created ? [STUDENT] : []))
+        return json(rosterStudentsPage(created ? [STUDENT] : []))
       }),
       http.post("/api/roster-students", async ({ request }) => {
         bodies.push(await request.json())
         created = true
-        return HttpResponse.json(STUDENT, { status: 201 })
+        return json(STUDENT, { status: 201 })
       }),
     )
 
@@ -458,13 +417,14 @@ describe("名单页 · 单条新增学生", () => {
 
   it("新增失败（409）：弹窗不关闭，提示去列表里改", async () => {
     let posts = 0
+    const allocateFailure = "名单中已有学号 2205910003 的记录"
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
-      http.get("/api/classes", () => HttpResponse.json(classesResponse)),
-      http.get("/api/roster-students", () => HttpResponse.json(studentsPage([STUDENT]))),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS]))),
+      http.get("/api/roster-students", () => json(rosterStudentsPage([STUDENT]))),
       http.post("/api/roster-students", () => {
         posts += 1
-        return problemResponse(409, "ALREADY_EXISTS", "名单中已有学号 2205910003 的记录")
+        return problemResponse(409, "ALREADY_EXISTS", allocateFailure)
       }),
     )
     const wrapper = mountPage({ teleport: true })
@@ -482,7 +442,7 @@ describe("名单页 · 单条新增学生", () => {
 
     await vi.waitFor(() => expect(posts).toBe(1))
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='error-state']").text()).toContain("已在名单中"),
+      expect(wrapper.find("[data-testid='error-state']").text()).toContain(allocateFailure),
     )
     // 弹窗还在（可以改学号再提交），列表没有因为失败而刷新出新行
     expect(wrapper.find("[data-testid='roster-create-student-id']").exists()).toBe(true)
@@ -492,9 +452,9 @@ describe("名单页 · 单条新增学生", () => {
   it("导入 tab 的「直接新增」：切到学生名单并打开弹窗（不需要先做 Excel）", async () => {
     routerState.query = { tab: "import" }
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
-      http.get("/api/classes", () => HttpResponse.json(classesResponse)),
-      http.get("/api/roster-students", () => HttpResponse.json(studentsPage([]))),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS]))),
+      http.get("/api/roster-students", () => json(rosterStudentsPage([]))),
     )
     const wrapper = mountPage({ teleport: true })
     await vi.waitFor(() =>

@@ -66,7 +66,7 @@ import {
 } from "@/features/admin-users"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import CursorPager from "@/shared/ui/CursorPager.vue"
-import type { UsersRosterUsersContext } from "../useUsersRosterUsers"
+import type { UsersRosterUsersContext } from "@/features/admin-users"
 
 defineProps<{ ctx: UsersRosterUsersContext }>()
 </script>

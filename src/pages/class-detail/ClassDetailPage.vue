@@ -60,7 +60,9 @@
             <div class="card-t">近 365 天每日 AC</div>
             <div class="card-s">
               按 Asia/Shanghai 自然日切分、固定 365 点（含无数据日）
-              <template v-if="excludedNote"> · {{ excludedNote }}</template>
+              <span v-if="excludedNote" data-testid="class-availability">
+                · {{ excludedNote }}</span
+              >
             </div>
           </div>
           <div class="card-b">
@@ -120,7 +122,7 @@
 
 <script setup lang="ts">
 /**
- * 班级详情页（W3e-04，P14 /classes/:id）。
+ * 班级详情页（/classes/:id）。
  *
  * 数据来自 OJD 班级统计（汇总 + members + daily_series 365 + teams）；
  * 力扣日 AC 不可得时后端用 availability.excluded_platforms 说明，**不用 0 冒充**，

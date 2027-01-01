@@ -10,7 +10,7 @@ import {
   type ThemeChoice,
 } from "@/shared/utils/theme"
 
-/** 主题（F04）：四档选择 + 三主题应用；系统档跟随系统深浅变化。 */
+/** 主题：四档选择 + 三主题应用；系统档跟随系统深浅变化。 */
 export function useAppTheme() {
   const choice = ref<ThemeChoice>(
     readStoredThemeChoice(typeof localStorage === "undefined" ? null : localStorage),

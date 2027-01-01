@@ -5,18 +5,21 @@ import UserAvatar from "../UserAvatar.vue"
 
 describe("UserAvatar", () => {
   it("没有图片时显示姓名首字，姓名空时回退用户名", () => {
-    const byName = mount(UserAvatar, { props: { name: "张三", username: "zhangsan" } })
-    expect(byName.text()).toBe("张")
+    const name = "张三"
+    const byName = mount(UserAvatar, { props: { name, username: "zhangsan" } })
+    expect(byName.text()).toBe(Array.from(name)[0])
     byName.unmount()
 
-    const byUsername = mount(UserAvatar, { props: { name: "  ", username: "zhangsan" } })
-    expect(byUsername.text()).toBe("z")
+    const username = "zhangsan"
+    const byUsername = mount(UserAvatar, { props: { name: "  ", username } })
+    expect(byUsername.text()).toBe(username[0])
     byUsername.unmount()
   })
 
   it("有可用图片时渲染装饰性图片，坏图后回落首字", async () => {
+    const name = "张三"
     const wrapper = mount(UserAvatar, {
-      props: { name: "张三", src: "https://example.test/avatar.png" },
+      props: { name, src: "https://example.test/avatar.png" },
     })
     const img = wrapper.get("img")
     expect(img.attributes("src")).toBe("https://example.test/avatar.png")
@@ -25,7 +28,7 @@ describe("UserAvatar", () => {
 
     await img.trigger("error")
     expect(wrapper.find("img").exists()).toBe(false)
-    expect(wrapper.text()).toBe("张")
+    expect(wrapper.text()).toBe(Array.from(name)[0])
     wrapper.unmount()
   })
 })

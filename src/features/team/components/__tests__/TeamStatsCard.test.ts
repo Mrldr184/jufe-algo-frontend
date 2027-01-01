@@ -1,5 +1,5 @@
 /**
- * 团队统计卡五态（W4-11）：loading / error+retry / empty / data / 缺失值「—」。
+ * 团队统计卡五态：loading / error+retry / empty / data / 缺失值「—」。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -22,9 +22,10 @@ describe("团队统计卡五态（W4-11）", () => {
   })
 
   it("错误态：展示错误文案并可重试", async () => {
-    const wrapper = mountCard({ loading: false, error: "统计接口超时", statistics: null })
+    const failureDetail = "统计接口超时"
+    const wrapper = mountCard({ loading: false, error: failureDetail, statistics: null })
     expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain("统计接口超时")
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(failureDetail)
     const retry = wrapper.find('[data-testid="error-retry"]')
     expect(retry).toBeTruthy()
     await retry!.trigger("click")

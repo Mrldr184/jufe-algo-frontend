@@ -135,16 +135,19 @@ describe("useActivationRefresh", () => {
       await nextTick()
       expect(refresh).not.toHaveBeenCalled()
 
+      const syncErrorReason = "同步抛错不应冒泡到 Vue errorHandler"
+      const asyncErrorReason = "异步拒绝不应冒泡到 Vue errorHandler"
+      const rejectionReason = "异步拒绝不应成为 unhandledRejection"
       await leaveAndReturn(show)
       expect(refresh).toHaveBeenCalledTimes(1)
-      expect(errors, "同步抛错不应冒泡到 Vue errorHandler").toEqual([])
+      expect(errors, syncErrorReason).toEqual([])
 
       mode = "reject"
       await leaveAndReturn(show)
       expect(refresh).toHaveBeenCalledTimes(2)
       await new Promise((resolve) => setTimeout(resolve, 0))
-      expect(errors, "异步拒绝不应冒泡到 Vue errorHandler").toEqual([])
-      expect(unhandled, "异步拒绝不应成为 unhandledRejection").toEqual([])
+      expect(errors, asyncErrorReason).toEqual([])
+      expect(unhandled, rejectionReason).toEqual([])
       wrapper.unmount()
     } finally {
       process.off("unhandledRejection", onUnhandled)

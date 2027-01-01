@@ -15,7 +15,7 @@
           data-testid="oj-username"
           @keyup.enter="submit"
         />
-        <em v-if="fieldError" class="err">{{ fieldError }}</em>
+        <em v-if="fieldError" class="err" data-testid="oj-field-error">{{ fieldError }}</em>
       </label>
 
       <p v-if="isRebind" class="warn">{{ rebindHint }}</p>
@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 /**
- * 绑定 / 换绑弹窗（W3e-01）。
+ * 绑定 / 换绑弹窗。
  *
  * 真正的请求由父页面通过 submitHandler 注入（保证页面列表与弹窗共用同一份状态），
  * 弹窗只负责校验、busy 与错误展示；返回空串表示成功。
@@ -132,7 +132,7 @@ const close = (): void => {
 
 const submit = async (): Promise<void> => {
   if (submitting.value) return
-  const check = checkOjUsername(username.value)
+  const check = checkOjUsername(username.value, props.platform)
   fieldError.value = check.error
   if (!check.ok) return
   const account = props.account

@@ -132,7 +132,7 @@
             >
               {{ loadingMore ? "加载中…" : "加载更多" }}
             </AppButton>
-            <span v-else class="muted">已经到底了</span>
+            <span v-else class="muted" data-testid="submissions-end">已经到底了</span>
           </div>
         </div>
       </div>
@@ -150,7 +150,7 @@
 
 <script setup lang="ts">
 /**
- * 我的提交（P10）：游标分页 + 平台/判题筛选。
+ * 我的提交：游标分页 + 平台/判题筛选。
  *
  * - 契约：(submitted_at, id) 倒序；next 游标原样回传；
  * - availability.history_available=false 或 excluded_platforms 非空必须显式说明（力扣无流水），

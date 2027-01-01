@@ -173,17 +173,18 @@ const { themeLabel, cycleTheme } = useAppTheme()
 .content {
   flex: 1 0 auto;
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--w-page-wide);
   margin: 0 auto;
   padding: 24px var(--pad-page);
 }
 .boot {
-  max-width: 720px;
+  max-width: var(--w-page-narrow);
 }
 
 /* ---------------- 抽屉（≤860）：遮罩 + 侧滑 ---------------- */
 .sb-scrim {
   display: none;
+  animation: sb-scrim-in 160ms var(--ds-ease);
 }
 @media (max-width: 860px) {
   .hamb {
@@ -204,6 +205,11 @@ const { themeLabel, cycleTheme } = useAppTheme()
     inset: 0;
     z-index: 50;
     background: var(--scrim);
+  }
+}
+@keyframes sb-scrim-in {
+  from {
+    opacity: 0;
   }
 }
 </style>

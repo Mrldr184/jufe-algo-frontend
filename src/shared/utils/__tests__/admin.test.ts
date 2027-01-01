@@ -87,8 +87,8 @@ describe("后台展示口径与学号规则（F6 / B6）", () => {
       studentId7: "",
       error: "",
     })
-    expect(normalizeStudentIdInput("123").error).toContain("7 位或 10 位")
-    expect(normalizeStudentIdInput("2402506853").error).toContain("映射规则")
+    expect(normalizeStudentIdInput("123").error).toBe("学号应为 7 位或 10 位数字")
+    expect(normalizeStudentIdInput("2402506853").error).toBe("学号不符合 7/10 位映射规则")
   })
 
   it("时间格式化按北京时间，0 给「—」", () => {

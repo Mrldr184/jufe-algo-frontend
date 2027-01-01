@@ -1,5 +1,5 @@
 /**
- * W5 ADM/OPS：系统配置值纯函数（JSON 语法 / 教师邀请码形状 / 已知键判断）。
+ * 系统配置值纯函数（JSON 语法 / 教师邀请码形状 / 已知键判断）。
  */
 import { describe, expect, it } from "vitest"
 import {
@@ -30,27 +30,22 @@ describe("系统配置值校验（W5 ADM/OPS）", () => {
   it("JSON 语法错误给出可直接展示的提示", () => {
     const parsed = parseConfigDraft("{broken")
     expect(parsed.value).toBeNull()
-    expect(parsed.error).toContain("JSON 语法错误")
+    expect(parsed.error.split("：")[0]).toBe("JSON 语法错误")
   })
 
   it("教师邀请码：只允许 salt/hash 且格式严格", () => {
     const ok = { salt: "00ff", hash: HASH }
     expect(validateSystemConfigValue(TEACHER_INVITE_KEY, ok)).toBe("")
-    expect(validateSystemConfigValue(TEACHER_INVITE_KEY, { ...ok, extra: 1 })).toContain(
-      "只允许 salt 与 hash",
-    )
-    expect(validateSystemConfigValue(TEACHER_INVITE_KEY, { salt: "abc", hash: HASH })).toContain(
-      "偶数长度",
-    )
-    expect(
-      validateSystemConfigValue(TEACHER_INVITE_KEY, { salt: "00ff", hash: "ab".repeat(31) }),
-    ).toContain("64 位")
-    expect(validateSystemConfigValue(TEACHER_INVITE_KEY, { salt: "00fg", hash: HASH })).toContain(
-      "十六进制",
-    )
-    expect(validateSystemConfigValue(TEACHER_INVITE_KEY, { salt: "", hash: HASH })).toContain(
-      "非空",
-    )
+    const invalid: Array<[Record<string, unknown>, string]> = [
+      [{ ...ok, extra: 1 }, "该键只允许 salt 与 hash 两个字段（多余：extra）"],
+      [{ salt: "abc", hash: HASH }, "salt 必须是偶数长度的十六进制字符串"],
+      [{ salt: "00ff", hash: "ab".repeat(31) }, "hash 必须是 64 位十六进制字符串"],
+      [{ salt: "00fg", hash: HASH }, "salt 必须是偶数长度的十六进制字符串"],
+      [{ salt: "", hash: HASH }, "salt 必须是非空的偶数长度十六进制字符串"],
+    ]
+    for (const [value, message] of invalid) {
+      expect(validateSystemConfigValue(TEACHER_INVITE_KEY, value)).toBe(message)
+    }
   })
 
   it("未知键只要求对象，不做业务解释", () => {

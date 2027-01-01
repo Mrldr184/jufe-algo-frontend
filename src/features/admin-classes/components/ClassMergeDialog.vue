@@ -7,7 +7,7 @@
   >
     <div class="body">
       <ErrorState v-if="errorText" title="合并失败" :message="errorText" @retry="submit" />
-      <p v-if="doneText" class="ok">{{ doneText }}</p>
+      <p v-if="doneText" class="ok" data-testid="merge-done">{{ doneText }}</p>
 
       <label class="fld">
         <span>源班（合并后归档）</span>
@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 /**
- * 班级合并弹窗（W2-18 / 《班级与名单》 #3）。
+ * 班级合并弹窗（《班级与名单》 #3）。
  * 目标班下拉只列「同类型 + ACTIVE」的班，减少后端 422 的概率；最终仍由后端校验。
  */
 import { computed, ref, watch } from "vue"

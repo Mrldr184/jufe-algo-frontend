@@ -33,7 +33,7 @@
     </AppTable>
 
     <div class="problems">
-      <span class="label">题目 AC 人数：</span>
+      <span class="label" data-testid="contest-problems-label">题目 AC 人数：</span>
       <span v-for="problem in matrix.problems" :key="problem.problem_key" class="problem">
         <LongText :text="problem.problem_name || problem.problem_key" />
         <b class="num">{{ nullableCountText(problem.ac_count) }}</b>

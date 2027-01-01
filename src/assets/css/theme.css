@@ -1,22 +1,9 @@
 /*
- * JUFE Algo 主题 token（v12，2026-12-15）
+ * JUFE Algo 主题 token（唯一调色板）：三套主题——白天 light / 夜间 dark / 酱菜红 jufe（暖白 + 江财红强调）。
+ * 换肤由 <html data-theme> 控制；默认跟随系统，由 src/shared/utils/theme.ts 解析。
  *
- * 规格来源：DESIGN_SYSTEM.md（v12）
- * 三套主题：白天 light / 夜间 dark / 酱菜红 jufe（暖白 + 江财红强调）。
- * 换肤由 <html data-theme> 控制；默认跟随系统，由 src/utils/theme.ts 解析。
- *
- * 「酱菜红」主题 = 暖白纸感 + 江财红强调（v3，2026-12-05 二次验收反馈定稿）：
- * 负责人明确「白主题 + 红，不要黑主题 + 红」——黑底配红显脏。本版底色用带一点暖调的
- * 白/米白（页面 #FAF6F4、侧栏 #F5ECEA、卡片纯白），红只做强调与主按钮；
- * 既保持干净的白底，又用暖调纸张感避免“太白了”。
- *
- * 取色依据（2026-12-04 实测江财各站 CSS 规则）：
- * - 图书馆 lib.jxufe.edu.cn：#D51226（页面主色，饱和度 92）、#D20117、#A9161F
- * - 官网 www.jxufe.edu.cn：#8A1617×24 / #8C1515×14 / #B81C22 / #BD081D / #FF0035
- * - 招生就业 zsjy.jxufe.edu.cn：#E8271F / #BC2025；教务处 jwc.jxufe.edu.cn：#D03634
- * 基准取 #D51226（各站出现最多、最饱和的站点主色）；白底链接/主按钮用校园正红
- * #C8102E（对白底对比度 ≥5.5）；--bad 用玫红 #BC1D5C 与正红拉开色相，
- * 避免 WA / 错误态与链接、选中态撞色。
+ * jufe 用暖白纸感打底、红只做强调与主按钮：黑底配红显脏，暖调纸张也能避免纯白「太白了」。
+ * --bad 用玫红，与正红拉开色相，避免 WA / 错误态与链接、选中态撞色。
  */
 
 :root,
@@ -37,7 +24,7 @@ html[data-theme="light"] {
   --r-ctl: 8px;
   --r-pill: 999px;
 
-  /* 字号（v12 排版系统，全站唯一刻度；≤640 仅 h1 与输入控件例外） */
+  /* 字号（全站唯一刻度；≤640 仅 h1 与输入控件例外） */
   --fs-2xs: 0.75rem; /* 12：仅图例 / 角标 / 脚注 */
   --fs-xs: 0.8125rem; /* 13：辅助说明 / 表头 / 次行 */
   --fs-sm: 0.875rem; /* 14：表格正文 / 侧栏导航 / 按钮 sm */
@@ -61,7 +48,7 @@ html[data-theme="light"] {
   --lh-3xl: 36px;
   --lh-4xl: 40px;
 
-  /* 字重（2026-12-05 验收反馈：小字太细看不清，正文整体调粗一档） */
+  /* 字重（小字太细看不清，正文整体调粗一档） */
   --fw-body: 500;
   --fw-medium: 600;
   --fw-bold: 700;
@@ -76,7 +63,7 @@ html[data-theme="light"] {
   --sp-6: 24px;
   --sp-7: 32px;
 
-  /* 语义尺寸（v12） */
+  /* 语义尺寸 */
   --pad-page: 24px;
   --gap: 16px;
   --pad-card-x: 16px; /* ≤640 为 12px */
@@ -93,7 +80,7 @@ html[data-theme="light"] {
   --section-gap: 20px;
   --ann: 0px; /* 公告条高度：App.vue 有公告时置 40px */
 
-  /* 页面容器宽度档位（v12：从 11 档收到 3 档 + 认证特例） */
+  /* 页面容器宽度档位（3 档 + 认证特例） */
   --w-page-wide: 1200px;
   --w-page-mid: 1040px;
   --w-page-narrow: 720px;
@@ -112,7 +99,7 @@ html[data-theme="light"] {
   --line-soft: oklch(94% 0 0);
 
   /* 文字 */
-  /* W6-05：小字在 card/card-2 上达到 WCAG AA（≥4.5:1），层级保持 ink < ink-2 < ink-3 */
+  /* 小字在 card/card-2 上达到 WCAG AA（≥4.5:1），层级保持 ink < ink-2 < ink-3 */
   --ink: oklch(14.5% 0 0);
   --ink-2: oklch(48% 0 0);
   --ink-3: oklch(54% 0 0);
@@ -134,7 +121,7 @@ html[data-theme="light"] {
   /* 语义色 */
   --ok: oklch(45% 0.14 152);
   --ok-soft: oklch(45% 0.14 152 / 0.1);
-  /* W6-05：--bad 同时用于 .badge.wa/.st.bad 的浅色底文字，需在 card-2 上也 ≥4.5 */
+  /* --bad 同时用于 .badge.wa/.st.bad 的浅色底文字，需在 card-2 上也 ≥4.5 */
   --bad: oklch(50% 0.245 27.325);
   --bad-soft: oklch(50% 0.245 27.325 / 0.1);
   --warn: oklch(48% 0.12 85);
@@ -144,7 +131,7 @@ html[data-theme="light"] {
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
   /* 抽屉 / 弹层遮罩（三套主题共用；不跟随文字色，深色主题下也不能变白） */
   --scrim: oklch(0% 0 0 / 0.4);
-  /* 同值 token：弹层遮罩 / 弹窗阴影 / 加载遮罩 / 危险按钮 hover 文字（A3 颜色收口，视觉不变） */
+  /* 同值 token：弹层遮罩 / 弹窗阴影 / 加载遮罩 / 危险按钮 hover 文字 */
   --scrim-mask: oklch(0% 0 0 / 0.42);
   --shadow-modal: 0 16px 48px oklch(0% 0 0 / 0.18);
   --overlay: rgba(0, 0, 0, 0.08);
@@ -175,7 +162,7 @@ html[data-theme="dark"] {
   --ink-2: oklch(75% 0 0);
   --ink-3: oklch(67% 0 0);
 
-  /* W6-05：dark 下链接/选中文字要 ≥4.5:1，48.8% 蓝在 card-2 只有 2.0:1 → 提亮到 72% */
+  /* dark 下链接/选中文字要 ≥4.5:1，48.8% 蓝在 card-2 只有 2.0:1 → 提亮到 72% */
   --accent: oklch(72% 0.16 264.376);
   --accent-soft: oklch(72% 0.16 264.376 / 0.16);
   --primary: oklch(92.2% 0 0);
@@ -228,7 +215,7 @@ html[data-theme="jufe"] {
   --bar-track: var(--card-3);
   --bar-fill: var(--ink-3);
 
-  /* W6-05：语义色同时是 .st/.badge 的文字色，浅色底（ok-soft/bad-soft/warn 14%）上也要 AA */
+  /* 语义色同时是 .st/.badge 的文字色，浅色底（ok-soft/bad-soft/warn 14%）上也要 AA */
   --ok: #176b42;
   --ok-soft: rgba(23, 107, 66, 0.1);
   /* --bad 用玫红，与 --accent 正红拉开色相，WA/错误态不与链接、选中态撞色 */

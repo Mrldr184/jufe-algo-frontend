@@ -11,7 +11,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { delay, http, HttpResponse } from "msw"
+import { delay, http } from "msw"
 import { server } from "@/test/msw/server"
 import { useContestCalendar, useContests } from "@/features/contest"
 import { useRankings } from "@/features/rank"
@@ -31,6 +31,7 @@ import {
   syncJobsPage,
   tasksPage,
   usersPage,
+  json,
 } from "@/test/msw/handlers"
 
 /** base64url 形状的游标：不含 &、=、% */
@@ -256,9 +257,9 @@ const handlerOf = (path: string, requests: SeenRequest[]) =>
     requests.push({ url, cursor })
     if (cursor === CURSOR_PAGE2) {
       await delay(25)
-      return HttpResponse.json(pageBody(url, null, "p2"))
+      return json(pageBody(url, null, "p2"))
     }
-    return HttpResponse.json(pageBody(url, CURSOR_PAGE2, "p1"))
+    return json(pageBody(url, CURSOR_PAGE2, "p1"))
   })
 
 const assertNextLink = (next: string | null | undefined, current: URL, path: string): void => {
@@ -268,7 +269,8 @@ const assertNextLink = (next: string | null | undefined, current: URL, path: str
   expect(nextUrl.searchParams.get("cursor")).toBe(CURSOR_PAGE2)
   for (const [key, value] of current.searchParams) {
     if (key === "cursor") continue
-    expect(nextUrl.searchParams.get(key), "next 应保留 " + key).toBe(value)
+    const keepReason = "next 应保留 " + key
+    expect(nextUrl.searchParams.get(key), keepReason).toBe(value)
   }
 }
 
@@ -293,7 +295,8 @@ describe.each(CASES)("$name 走统一游标列表", ({ path, create, filter, exp
     expect(lastSeen(requests).cursor).not.toContain("&")
     for (const [key, value] of requests[0]!.url.searchParams) {
       if (key === "cursor") continue
-      expect(lastSeen(requests).url.searchParams.get(key), "翻页应保留 " + key).toBe(value)
+      const keepReason = "翻页应保留 " + key
+      expect(lastSeen(requests).url.searchParams.get(key), keepReason).toBe(value)
     }
     expect(markerOf(state)).toBe("p2")
     expect(state.hasPrev.value).toBe(true)
@@ -312,7 +315,8 @@ describe.each(CASES)("$name 走统一游标列表", ({ path, create, filter, exp
       expect(state.depth.value).toBe(1)
       expect(markerOf(state)).toBe("p1")
       for (const [key, value] of Object.entries(expectedFilters ?? {})) {
-        expect(filtered.url.searchParams.get(key), "筛选参数 " + key).toBe(value)
+        const filterReason = "筛选参数 " + key
+        expect(filtered.url.searchParams.get(key), filterReason).toBe(value)
       }
       assertNextLink(state.page?.value?.next, filtered.url, path)
     }
@@ -335,7 +339,7 @@ describe("提交列表走手动加载更多（第 14 项）", () => {
         const cursor = url.searchParams.get("cursor")
         requests.push({ url, cursor })
         if (cursor === SUBMISSION_CURSOR) {
-          return HttpResponse.json(
+          return json(
             pageBodyWithNext(
               url,
               [
@@ -349,7 +353,7 @@ describe("提交列表走手动加载更多（第 14 项）", () => {
             ),
           )
         }
-        return HttpResponse.json(
+        return json(
           pageBodyWithNext(
             url,
             [SUBMISSION_ROW],

@@ -1,5 +1,5 @@
 /**
- * 入队申请状态（W4-11 / 《团队》/5）：MINE（我的申请）/ REVIEW（待我审批）。
+ * 入队申请状态（《团队》/5）：MINE（我的申请）/ REVIEW（待我审批）。
  *
  * - 游标分页，按 created_at 倒序；
  * - MINE：撤回仅 PENDING；已处理未读（viewed_by_applicant=false）时页面自动标记已读清红点；
@@ -94,7 +94,7 @@ export const useTeamApplications = () => {
   }
 
   /**
-   * 进入「我的申请」后批量标记已处理未读 → 清红点（R-W4-11）。
+   * 进入「我的申请」后批量标记已处理未读 → 清红点。
    * 失败静默（红点是增强信息，不打扰用户）。
    */
   const markProcessedViewed = async (): Promise<void> => {

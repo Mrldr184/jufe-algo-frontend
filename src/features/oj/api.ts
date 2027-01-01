@@ -9,8 +9,8 @@
  *
  * 本文件只做「调用生成客户端 + 归一成 {data, problem}」，不写展示文案。
  */
-import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
-import { toProblem, type Problem } from "@/shared/api/problem"
+import { client, csrfHeaders } from "@/shared/api/client"
+import { call, callNoContent, type ApiResult } from "@/shared/api/call"
 import type { components, operations } from "@/api/gen/types"
 
 export type Platform = components["schemas"]["Platform"]
@@ -37,70 +37,41 @@ export type SyncJobKind = components["schemas"]["SyncJobKind"]
 export type SyncJobCreateRequest = components["schemas"]["SyncJobCreateRequest"]
 export type SyncJobsQuery = NonNullable<operations["getSyncJobs"]["parameters"]["query"]>
 
-export interface ApiResult<T> {
-  data: T | null
-  problem: Problem | null
-}
-
-const ok = <T>(data: T): ApiResult<T> => ({ data, problem: null })
-const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
-
-const csrf = (): { header: { "X-CSRF-Token": string } } => ({
-  header: { "X-CSRF-Token": currentCsrfToken() },
-})
+export type { ApiResult }
 
 /** 六平台统一同步总览（含有效绑定、授权/账号摘要、同步摘要与可用动作）。 */
-export const getOjSyncOverview = async (): Promise<ApiResult<OjSyncOverview>> => {
-  const { data, response } = await client.GET("/api/oj/sync-overview")
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+export const getOjSyncOverview = async (): Promise<ApiResult<OjSyncOverview>> =>
+  call(await client.GET("/api/oj/sync-overview"))
 
 /** 绑定服务端抓取平台：201 + Location；教师 403；插件平台 422；冲突 409。 */
-export const createOjAccount = async (body: OJAccountCreateRequest): Promise<ApiResult<true>> => {
-  const { data, response } = await client.POST("/api/oj-accounts", { params: csrf(), body })
-  const problem = problemOf(response, data)
-  if (problem) return fail(problem)
-  if (response.status !== 201) return fail(toProblem(data, response.status))
-  return ok(true)
-}
+export const createOjAccount = async (body: OJAccountCreateRequest): Promise<ApiResult<true>> =>
+  callNoContent(await client.POST("/api/oj-accounts", { params: csrfHeaders(), body }), 201)
 
 /** 换绑服务端抓取平台：binding_version+1，服务端可抓平台会重跑全量。 */
 export const updateOjAccount = async (
   id: string,
   body: OJAccountPatchRequest,
-): Promise<ApiResult<true>> => {
-  const { data, response } = await client.PATCH("/api/oj-accounts/{id}", {
-    params: { path: { id }, ...csrf() },
-    body,
-  })
-  const problem = problemOf(response, data)
-  if (problem) return fail(problem)
-  if (response.status !== 200) return fail(toProblem(data, response.status))
-  return ok(true)
-}
+): Promise<ApiResult<true>> =>
+  callNoContent(
+    await client.PATCH("/api/oj-accounts/{id}", {
+      params: { path: { id }, ...csrfHeaders() },
+      body,
+    }),
+    200,
+  )
 
 /** 按平台解除绑定：204；同一事务清理账号、插件授权/会话/运行、同步态与该平台数据。 */
-export const deleteOjPlatformBinding = async (platform: Platform): Promise<ApiResult<true>> => {
-  const { data, response } = await client.DELETE("/api/oj/bindings/{platform}", {
-    params: { path: { platform }, ...csrf() },
-  })
-  const problem = problemOf(response, data)
-  if (problem) return fail(problem)
-  if (response.status !== 204) return fail(toProblem(data, response.status))
-  return ok(true)
-}
+export const deleteOjPlatformBinding = async (platform: Platform): Promise<ApiResult<true>> =>
+  callNoContent(
+    await client.DELETE("/api/oj/bindings/{platform}", {
+      params: { path: { platform }, ...csrfHeaders() },
+    }),
+  )
 
 /** 我的插件授权列表（响应不含任何凭据） */
 export const listPluginAuthorizations = async (): Promise<
   ApiResult<PluginAuthorizationsResponse>
-> => {
-  const { data, response } = await client.GET("/api/plugin-authorizations")
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+> => call(await client.GET("/api/plugin-authorizations"))
 
 /**
  * 创建插件授权：返回 authorization_url + claim_code。
@@ -110,42 +81,29 @@ export const listPluginAuthorizations = async (): Promise<
 export const createPluginAuthorization = async (
   platform: PluginPlatform,
   codeChallenge: string,
-): Promise<ApiResult<PluginAuthorizationGrant>> => {
-  const { data, response } = await client.POST("/api/plugin-authorizations", {
-    params: csrf(),
-    body: { platform, code_challenge: codeChallenge },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<PluginAuthorizationGrant>> =>
+  call(
+    await client.POST("/api/plugin-authorizations", {
+      params: csrfHeaders(),
+      body: { platform, code_challenge: codeChallenge },
+    }),
+  )
 
 /** 撤销授权：204（幂等，已撤销仍 204） */
-export const revokePluginAuthorization = async (id: string): Promise<ApiResult<true>> => {
-  const { data, response } = await client.DELETE("/api/plugin-authorizations/{id}", {
-    params: { path: { id }, ...csrf() },
-  })
-  const problem = problemOf(response, data)
-  if (problem) return fail(problem)
-  if (response.status !== 204) return fail(toProblem(data, response.status))
-  return ok(true)
-}
+export const revokePluginAuthorization = async (id: string): Promise<ApiResult<true>> =>
+  callNoContent(
+    await client.DELETE("/api/plugin-authorizations/{id}", {
+      params: { path: { id }, ...csrfHeaders() },
+    }),
+  )
 
 /** 同步作业列表（管理员可看任意用户；keyset 游标） */
-export const listSyncJobs = async (query: SyncJobsQuery): Promise<ApiResult<SyncJobsPage>> => {
-  const { data, response } = await client.GET("/api/sync-jobs", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+export const listSyncJobs = async (query: SyncJobsQuery): Promise<ApiResult<SyncJobsPage>> =>
+  call(await client.GET("/api/sync-jobs", { params: { query } }))
 
 /** 作业详情（轮询）：终态含 error_code/error_message */
-export const getSyncJob = async (id: string): Promise<ApiResult<SyncJob>> => {
-  const { data, response } = await client.GET("/api/sync-jobs/{id}", { params: { path: { id } } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+export const getSyncJob = async (id: string): Promise<ApiResult<SyncJob>> =>
+  call(await client.GET("/api/sync-jobs/{id}", { params: { path: { id } } }))
 
 /**
  * 触发同步作业：202 + Location + Retry-After。
@@ -154,11 +112,9 @@ export const getSyncJob = async (id: string): Promise<ApiResult<SyncJob>> => {
 export const createSyncJob = async (
   body: SyncJobCreateRequest,
 ): Promise<ApiResult<SyncJob> & { retryAfter: number }> => {
-  const { data, response } = await client.POST("/api/sync-jobs", { params: csrf(), body })
-  const retryAfterHeader = Number(response.headers.get("retry-after"))
+  const result = await client.POST("/api/sync-jobs", { params: csrfHeaders(), body })
+  const retryAfterHeader = Number(result.response.headers.get("retry-after"))
   const retryAfter =
     Number.isFinite(retryAfterHeader) && retryAfterHeader > 0 ? retryAfterHeader : 5
-  const problem = problemOf(response, data)
-  if (problem || !data) return { ...fail(problem ?? toProblem(data, response.status)), retryAfter }
-  return { ...ok(data), retryAfter }
+  return { ...call(result), retryAfter }
 }

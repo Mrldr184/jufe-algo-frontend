@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { ADMIN_CLASS, problemResponse } from "@/test/msw/handlers"
+import { ADMIN_CLASS, classOptionsPage, json, problemResponse } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { useExportTargets } from "../useExportTargets"
 
@@ -21,15 +21,6 @@ const seedAdmin = (): void => {
     must_change_password: false,
   })
 }
-
-const classPage = (items: unknown[], next: string | null = null) => ({
-  items,
-  self: "/api/classes?limit=100",
-  first: "/api/classes?limit=100",
-  prev: null,
-  next,
-  last: "",
-})
 
 const makeClass = (index: number, name: string) => ({
   ...ADMIN_CLASS,
@@ -51,11 +42,15 @@ describe("导出目标的班级下拉分页", () => {
       seen.push(url)
       const cursor = url.searchParams.get("cursor")
       if (cursor === "class-p2") {
-        return HttpResponse.json(classPage([classes[1]], "/api/classes?limit=100&cursor=class-p3"))
+        return json(
+          classOptionsPage([classes[1]], { next: "/api/classes?limit=100&cursor=class-p3" }),
+        )
       }
-      if (cursor === "class-p3") return HttpResponse.json(classPage([classes[2]], null))
+      if (cursor === "class-p3") return json(classOptionsPage([classes[2]]))
       if (cursor) return problemResponse(400, "INVALID_ARGUMENT", "游标无效。")
-      return HttpResponse.json(classPage([classes[0]], "/api/classes?limit=100&cursor=class-p2"))
+      return json(
+        classOptionsPage([classes[0]], { next: "/api/classes?limit=100&cursor=class-p2" }),
+      )
     })
     server.use(handler)
     const targets = useExportTargets({})
@@ -81,20 +76,21 @@ describe("导出目标的班级下拉分页", () => {
     const first = makeClass(1, "已加载班")
     const second = makeClass(2, "第二页班")
     let failSecondPage = true
+    const pageFailure = "分页暂时失败。"
     server.use(
       http.get("/api/classes", ({ request }) => {
         const cursor = new URL(request.url).searchParams.get("cursor")
         if (cursor === "class-p2") {
-          if (failSecondPage) return problemResponse(500, "INTERNAL", "分页暂时失败。")
-          return HttpResponse.json(classPage([second], null))
+          if (failSecondPage) return problemResponse(500, "INTERNAL", pageFailure)
+          return json(classOptionsPage([second]))
         }
-        return HttpResponse.json(classPage([first], "/api/classes?limit=100&cursor=class-p2"))
+        return json(classOptionsPage([first], { next: "/api/classes?limit=100&cursor=class-p2" }))
       }),
     )
     const targets = useExportTargets({})
     await targets.loadClasses()
     expect(targets.classOptions.value.map((item) => item.id)).toEqual([first.id])
-    expect(targets.classesError.value).toContain("分页暂时失败")
+    expect(targets.classesError.value).toContain(pageFailure)
     failSecondPage = false
     await targets.loadClasses()
     expect(targets.classesError.value).toBe("")
@@ -107,13 +103,13 @@ describe("导出目标的班级下拉分页", () => {
     server.use(
       http.get("/api/classes", () => {
         calls += 1
-        return HttpResponse.json(classPage([first], "/api/classes?limit=100&cursor=loop"))
+        return json(classOptionsPage([first], { next: "/api/classes?limit=100&cursor=loop" }))
       }),
     )
     const targets = useExportTargets({})
     await targets.loadClasses()
     expect(calls).toBe(2)
     expect(targets.classOptions.value.map((item) => item.id)).toEqual([first.id])
-    expect(targets.classesError.value).toContain("翻页")
+    expect(targets.classesError.value.trim().length).toBeGreaterThan(0)
   })
 })

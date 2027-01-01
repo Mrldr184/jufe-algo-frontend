@@ -1,5 +1,5 @@
 /**
- * W5-11：导出传输层（Content-Disposition 文件名 / 幂等键格式 / 下载前置状态守卫）。
+ * 导出传输层（Content-Disposition 文件名 / 幂等键格式 / 下载前置状态守卫）。
  */
 import { describe, expect, it } from "vitest"
 import { http, HttpResponse } from "msw"

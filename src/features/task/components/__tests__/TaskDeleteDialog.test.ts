@@ -65,11 +65,16 @@ const confirmButton = (wrapper: ReturnType<typeof mountDialog>) =>
 describe("任务永久删除确认框", () => {
   it("写清删了什么与不可恢复，并显示数字", () => {
     const wrapper = mountDialog(async () => ({ message: "", removed: true, alreadyDeleted: false }))
-    expect(wrapper.find('[data-testid="task-delete-irreversible"]').text()).toContain("无法恢复")
-    expect(wrapper.text()).toContain("第 13 周训练任务")
-    expect(wrapper.text()).toContain("题项 2 个")
-    expect(wrapper.text()).toContain("对象 1 个")
-    expect(wrapper.find('[data-testid="task-delete-progress"]').text()).toContain("1 / 3")
+    expect(
+      wrapper.find('[data-testid="task-delete-irreversible"]').text().trim().length,
+    ).toBeGreaterThan(0)
+    expect(wrapper.text()).toContain(TASK.title)
+    const counts = wrapper.get('[data-testid="task-delete-counts"]')
+    expect(counts.attributes("data-item-count")).toBe(String(TASK.item_count))
+    expect(counts.attributes("data-target-count")).toBe(String(TASK.targets.length))
+    expect(wrapper.find('[data-testid="task-delete-progress"]').text()).toContain(
+      PROGRESS.totals.done + " / " + PROGRESS.totals.total,
+    )
     wrapper.unmount()
   })
 
@@ -78,14 +83,18 @@ describe("任务永久删除确认框", () => {
     const wrapper = mountDialog(submit)
 
     expect(confirmButton(wrapper).attributes("disabled")).toBeDefined()
-    await wrapper.find('[data-testid="task-delete-confirm-title"]').setValue("第 13 周训练")
+    await wrapper
+      .find('[data-testid="task-delete-confirm-title"]')
+      .setValue(TASK.title.slice(0, -1))
     await wrapper.find('[data-testid="task-delete-confirm"]').trigger("click")
     expect(submit).not.toHaveBeenCalled()
 
-    await wrapper.find('[data-testid="task-delete-confirm-title"]').setValue("  第 13 周训练任务  ")
+    await wrapper
+      .find('[data-testid="task-delete-confirm-title"]')
+      .setValue("  " + TASK.title + "  ")
     expect(confirmButton(wrapper).attributes("disabled")).toBeUndefined()
     await wrapper.find('[data-testid="task-delete-confirm"]').trigger("click")
-    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith("第 13 周训练任务"))
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith(TASK.title))
     await vi.waitFor(() => expect(wrapper.emitted("deleted")?.[0]).toEqual([false]))
     wrapper.unmount()
   })

@@ -1,6 +1,14 @@
 /** features/rank 公共出口 */
 export { default as RankingTable } from "./components/RankingTable.vue"
 export { useRankings } from "./useRankings"
+export { useRankClasses } from "./useRankClasses"
+export {
+  firstQueryValue,
+  tabFromQuery,
+  useRankQuery,
+  type QueryPatch,
+  type RankTab,
+} from "./useRankQuery"
 export {
   fetchRankings,
   fetchMyClassScope,
@@ -14,10 +22,6 @@ export {
   type ApiResult,
 } from "./api"
 export {
-  rankScopeText,
-  rankPeriodText,
-  RANK_SCOPES,
-  RANK_PERIODS,
   RANK_SCORE_TITLE,
   RANK_SCOPE_OPTION_TEXT,
   isInvalidCursorProblem,

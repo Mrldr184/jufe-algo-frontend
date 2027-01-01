@@ -88,7 +88,7 @@
 
 <script setup lang="ts">
 /**
- * 公告编辑器（W5-10，/bulletins/new 与 /bulletins/:id/edit，staff）。
+ * 公告编辑器（/bulletins/new 与 /bulletins/:id/edit，staff）。
  *
  * - 前端先校验：标题 1..200、content_md trim 后非空（≤200000），不合法不发请求；
  * - 后端 422 → 映射到「正文」字段错误（契约 content_md 必填非空），400 → 表单顶部错误；

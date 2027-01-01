@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 /**
- * 后台「系统配置」页（W5 ADM/OPS 系统部分）。
+ * 后台「系统配置」页。
  *
  * 权限：仅管理员（父路由 /dashboard/system 的 meta.requiresRole=admin，本页是 tab 内嵌组件）；列表 403 → 「无权限」五态。
  * 敏感值：列表接口契约上不回显 value，只有点开某个 key 才 GET 单键；
@@ -69,7 +69,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 
-/** embedded=true 时由父页面（A11 运维页）提供标题，本组件只渲染配置表 + 编辑抽屉 */
+/** embedded=true 时由父页面（运维页）提供标题，本组件只渲染配置表 + 编辑抽屉 */
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 import { toast } from "@/shared/utils/toast"
 import PageHeader from "@/shared/ui/PageHeader.vue"

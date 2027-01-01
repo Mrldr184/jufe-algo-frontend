@@ -1,6 +1,12 @@
 <template>
   <form class="form" novalidate @submit.prevent="submit">
-    <ErrorState v-if="errorText" :title="errorTitle" :message="errorText" @retry="submit" />
+    <ErrorState
+      v-if="errorText"
+      :title="errorTitle"
+      :message="errorText"
+      :data-error-kind="errorKind"
+      @retry="submit"
+    />
 
     <label class="fld">
       <span>用户名</span>
@@ -11,7 +17,13 @@
         :disabled="submitting"
         :aria-invalid="fieldError.username ? 'true' : undefined"
       />
-      <em v-if="fieldError.username" class="note-bad">{{ fieldError.username }}</em>
+      <em
+        v-if="fieldError.username"
+        class="note-bad"
+        data-testid="field-error"
+        data-field="username"
+        >{{ fieldError.username }}</em
+      >
     </label>
 
     <label class="fld">
@@ -24,7 +36,13 @@
         :disabled="submitting"
         :aria-invalid="fieldError.password ? 'true' : undefined"
       />
-      <em v-if="fieldError.password" class="note-bad">{{ fieldError.password }}</em>
+      <em
+        v-if="fieldError.password"
+        class="note-bad"
+        data-testid="field-error"
+        data-field="password"
+        >{{ fieldError.password }}</em
+      >
     </label>
 
     <div class="remember">
@@ -51,7 +69,7 @@
 
 <script setup lang="ts">
 /**
- * 登录表单（W2-16）。
+ * 登录表单。
  * - 失败提示优先用后端 problem.detail（《用户与登录》 #5 统一 401 不区分原因）
  * - 成功后由页面按 safeRedirect 回跳
  * - 「记住我」默认勾选（ADR-030）：true 持久 Cookie，false 会话级 Cookie
@@ -73,6 +91,7 @@ const remember = ref(true)
 const submitting = ref(false)
 const errorText = ref("")
 const errorTitle = ref("登录失败")
+const errorKind = ref<"login-failed" | "rate-limited">("login-failed")
 const fieldError = reactive<{ username: string; password: string }>({ username: "", password: "" })
 
 const validate = (): boolean => {
@@ -86,10 +105,12 @@ const submit = async (): Promise<void> => {
   errorText.value = ""
   if (!validate()) return
   submitting.value = true
-  const problem = await auth.login(username.value, password.value, remember.value)
+  const problem = await auth.loginWithPassword(username.value, password.value, remember.value)
   submitting.value = false
   if (problem) {
-    errorTitle.value = problem.code === "RATE_LIMITED" ? "登录过于频繁" : "登录失败"
+    const rateLimited = problem.code === "RATE_LIMITED"
+    errorKind.value = rateLimited ? "rate-limited" : "login-failed"
+    errorTitle.value = rateLimited ? "登录过于频繁" : "登录失败"
     errorText.value = problemMessage(problem)
     return
   }

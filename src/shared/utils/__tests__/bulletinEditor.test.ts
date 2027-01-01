@@ -39,10 +39,7 @@ describe("bulletinEditor", () => {
 
   it("insertList 保留选区前后内容", () => {
     const result = insertList("前\n甲\n乙\n后", 2, 5, "ol")
-    expect(result.value).toContain("前")
-    expect(result.value).toContain("<li>甲</li>")
-    expect(result.value).toContain("<li>乙</li>")
-    expect(result.value.endsWith("后")).toBe(true)
+    expect(result.value).toBe("前\n<ol>\n  <li>甲</li>\n  <li>乙</li>\n</ol>\n后")
   })
 
   it("insertParagraph 把多行纯文本拆成段落", () => {

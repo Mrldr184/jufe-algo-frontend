@@ -1,14 +1,14 @@
 /**
- * 个人主页 OJ 账号卡（独立验证）：有效账号边界、编码与去重、本人管理入口的角色规则、
+ * 个人主页 OJ 账号卡：有效账号边界、编码与去重、本人管理入口的角色规则、
  * 不渲染契约之外的同步/授权运维字段。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import UserProfilePage from "@/pages/user-profile/UserProfilePage.vue"
-import { USER_DETAIL } from "@/test/msw/handlers"
+import { USER_DETAIL, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({
@@ -42,7 +42,7 @@ const signIn = (role: "STUDENT" | "TEACHER" | "ADMIN", id: string): void => {
 }
 
 const serveDetail = (detail: unknown): void => {
-  server.use(http.get("/api/users/:id", () => HttpResponse.json(detail)))
+  server.use(http.get("/api/users/:id", () => json(detail)))
 }
 
 const waitForProfile = async (wrapper: ReturnType<typeof mountPage>): Promise<void> => {
@@ -85,9 +85,9 @@ describe("个人主页 OJ 账号卡 · 边界与角色", () => {
     for (const link of links) {
       expect(link.attributes("target")).toBe("_blank")
       expect(link.attributes("rel")?.split(/\s+/).sort()).toEqual(["noopener", "noreferrer"])
-      expect(link.attributes("aria-label")).toContain(
-        "打开 " + USER_DETAIL.name + " 的主页（新窗口）",
-      )
+      const label = link.attributes("aria-label") ?? ""
+      expect(label).toContain(USER_DETAIL.name)
+      expect(label.length).toBeGreaterThan(USER_DETAIL.name.length)
     }
     expect(wrapper.text()).not.toContain("not_numeric")
     expect(wrapper.text()).not.toContain("bad/name")

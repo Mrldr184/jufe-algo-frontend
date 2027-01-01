@@ -1,35 +1,32 @@
 /**
- * 名单导入日志状态（独立验证）：只锁数据语义与请求行为。
+ * 名单导入日志状态：只锁数据语义与请求行为。
  *
  * 覆盖：错误清空旧数据、无 next 不翻页、换筛选重置游标、初始筛选进首屏、
  * 403 无权限清空数据、失败日志行保留失败原因与 0 计数、items 缺失按空列表处理。
  *
  * 期望来源：private.yaml 的 getRosterImports（kind/status/cursor/limit + Page 链接）
- * 与 t6 任务卡（日志分页/kind 过滤/失败原因）。
  */
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { ROSTER_IMPORT, ROSTER_IMPORT_FAILED, problemResponse } from "@/test/msw/handlers"
+import {
+  ROSTER_IMPORT,
+  ROSTER_IMPORT_FAILED,
+  json,
+  problemResponse,
+  rosterImportsPage,
+} from "@/test/msw/handlers"
 import { useRosterImports } from "../useRosterImports"
-
-const pageOf = (items: unknown[], links: { next?: string | null; prev?: string | null } = {}) => ({
-  items,
-  self: "/api/roster-imports?limit=20",
-  first: "/api/roster-imports?limit=20",
-  prev: links.prev ?? null,
-  next: links.next ?? null,
-  last: "",
-})
 
 describe("useRosterImports 数据语义", () => {
   it("列表出错时清掉上一页数据，不把旧行留在屏幕上", async () => {
     let failing = false
+    const logFailure = "日志服务暂时不可用"
     server.use(
       http.get("/api/roster-imports", () =>
         failing
-          ? problemResponse(500, "INTERNAL", "日志服务暂时不可用")
-          : HttpResponse.json(pageOf([ROSTER_IMPORT])),
+          ? problemResponse(500, "INTERNAL", logFailure)
+          : json(rosterImportsPage([ROSTER_IMPORT])),
       ),
     )
     const state = useRosterImports()
@@ -39,7 +36,7 @@ describe("useRosterImports 数据语义", () => {
     failing = true
     await state.refresh()
     expect(state.rows.value).toEqual([])
-    expect(state.errorText.value).toContain("日志服务暂时不可用")
+    expect(state.errorText.value).toContain(logFailure)
     expect(state.forbidden.value).toBe(false)
   })
 
@@ -48,7 +45,7 @@ describe("useRosterImports 数据语义", () => {
     server.use(
       http.get("/api/roster-imports", () => {
         gets += 1
-        return HttpResponse.json(pageOf([ROSTER_IMPORT]))
+        return json(rosterImportsPage([ROSTER_IMPORT]))
       }),
     )
     const state = useRosterImports()
@@ -67,12 +64,12 @@ describe("useRosterImports 数据语义", () => {
         const url = new URL(request.url)
         searches.push(url.search)
         if (url.searchParams.get("cursor") === "page2") {
-          return HttpResponse.json(
-            pageOf([ROSTER_IMPORT_FAILED], { prev: "/api/roster-imports?limit=20" }),
+          return json(
+            rosterImportsPage([ROSTER_IMPORT_FAILED], { prev: "/api/roster-imports?limit=20" }),
           )
         }
-        return HttpResponse.json(
-          pageOf([ROSTER_IMPORT], { next: "/api/roster-imports?limit=20&cursor=page2" }),
+        return json(
+          rosterImportsPage([ROSTER_IMPORT], { next: "/api/roster-imports?limit=20&cursor=page2" }),
         )
       }),
     )
@@ -93,7 +90,7 @@ describe("useRosterImports 数据语义", () => {
     server.use(
       http.get("/api/roster-imports", ({ request }) => {
         captured = request.url
-        return HttpResponse.json(pageOf([]))
+        return json(rosterImportsPage([]))
       }),
     )
     const state = useRosterImports({ kind: "ADMIN", status: "FAILED" })
@@ -111,7 +108,7 @@ describe("useRosterImports 数据语义", () => {
       http.get("/api/roster-imports", () =>
         denied
           ? problemResponse(403, "PERMISSION_DENIED", "无权执行该操作。")
-          : HttpResponse.json(pageOf([ROSTER_IMPORT])),
+          : json(rosterImportsPage([ROSTER_IMPORT])),
       ),
     )
     const state = useRosterImports()
@@ -127,7 +124,7 @@ describe("useRosterImports 数据语义", () => {
 
   it("失败日志行：保留失败原因与 0 计数（0 不是缺失）", async () => {
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(pageOf([ROSTER_IMPORT_FAILED]))),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([ROSTER_IMPORT_FAILED]))),
     )
     const state = useRosterImports()
     await state.refresh()
@@ -144,7 +141,7 @@ describe("useRosterImports 数据语义", () => {
   it("items 缺失（契约可选）按空列表处理，不当成错误", async () => {
     server.use(
       http.get("/api/roster-imports", () =>
-        HttpResponse.json({
+        json({
           self: "/api/roster-imports?limit=20",
           first: "/api/roster-imports?limit=20",
           prev: null,

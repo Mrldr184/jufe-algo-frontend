@@ -1,5 +1,5 @@
 /**
- * 通用分页纯函数（BIZ-15）。
+ * 通用分页纯函数。
  *
  * 背景：后端 group.ListReply 只有 `list`/`total`（int64 可能序列化为字符串），没有 totalPage；
  * 且请求只认 `page`/`size`（不是 pageNum/pageSize）。前端取全量时必须按“本页条数 < pageSize 即最后一页”循环，

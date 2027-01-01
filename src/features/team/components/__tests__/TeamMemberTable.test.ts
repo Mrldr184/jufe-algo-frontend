@@ -51,17 +51,17 @@ const mountTable = async (rows: TeamMember[] = [LEADER, MEMBER]) => {
 describe("团队成员主页入口", () => {
   it("每个成员的姓名就是主页链接，并有可读名称", async () => {
     const { wrapper } = await mountTable()
-    const leaderLink = wrapper.get('a[aria-label="查看 张三 的主页"]')
-    const memberLink = wrapper.get('a[aria-label="查看 李四 的主页"]')
-    expect(leaderLink.attributes("href")).toBe("/users/" + LEADER.user_id)
-    expect(memberLink.attributes("href")).toBe("/users/" + MEMBER.user_id)
-    expect(leaderLink.text()).toContain("张三")
-    expect(memberLink.text()).toContain("李四")
+    const leaderLink = wrapper.get('a[href="/users/' + LEADER.user_id + '"]')
+    const memberLink = wrapper.get('a[href="/users/' + MEMBER.user_id + '"]')
+    expect(leaderLink.attributes("aria-label")).toContain(LEADER.name)
+    expect(memberLink.attributes("aria-label")).toContain(MEMBER.name)
+    expect(leaderLink.text()).toContain(LEADER.name)
+    expect(memberLink.text()).toContain(MEMBER.name)
 
     const rows = wrapper.findAll('[data-testid="data-row"]')
     const leaderText = rows[0]!.text()
-    expect(leaderText).toContain("张三")
-    expect(leaderText).toContain("@s20230001")
+    expect(leaderText).toContain(LEADER.name)
+    expect(leaderText).toContain("@" + LEADER.username)
     // 同一成员只有一个进入主页的 tab stop（不再保留下方「主页」文本链接）
     expect(wrapper.findAll('a[href="/users/' + LEADER.user_id + '"]')).toHaveLength(1)
     wrapper.unmount()
@@ -69,11 +69,11 @@ describe("团队成员主页入口", () => {
 
   it("点击主页链接进入该成员主页，链接可键盘聚焦", async () => {
     const { router, wrapper } = await mountTable()
-    const link = wrapper.get('a[aria-label="查看 李四 的主页"]').element as HTMLElement
+    const link = wrapper.get('a[href="/users/' + MEMBER.user_id + '"]').element as HTMLElement
     link.focus()
     expect(document.activeElement).toBe(link)
 
-    await wrapper.get('a[aria-label="查看 李四 的主页"]').trigger("click")
+    await wrapper.get('a[href="/users/' + MEMBER.user_id + '"]').trigger("click")
     await flushPromises()
     expect(router.currentRoute.value.name).toBe("UserProfile")
     expect(router.currentRoute.value.path).toBe("/users/" + MEMBER.user_id)
@@ -82,8 +82,8 @@ describe("团队成员主页入口", () => {
 
   it("成员缺少 user_id 时仍显示资料但不生成主页链接", async () => {
     const { wrapper } = await mountTable([{ ...MEMBER, user_id: "   " }])
-    expect(wrapper.text()).toContain("李四")
-    expect(wrapper.text()).toContain("@s20230002")
+    expect(wrapper.text()).toContain(MEMBER.name)
+    expect(wrapper.text()).toContain("@" + MEMBER.username)
     expect(wrapper.findAll("a")).toHaveLength(0)
     wrapper.unmount()
   })
@@ -91,8 +91,8 @@ describe("团队成员主页入口", () => {
   it("user_id 作为单个路径段编码，不会偏离成员主页路由", async () => {
     const oddId = "a/b c?"
     const { wrapper } = await mountTable([{ ...MEMBER, user_id: oddId }])
-    const link = wrapper.get('a[aria-label="查看 李四 的主页"]')
-    expect(link.attributes("href")).toBe("/users/" + encodeURIComponent(oddId))
+    const link = wrapper.get('a[href="/users/' + encodeURIComponent(oddId) + '"]')
+    expect(link.attributes("aria-label")).toContain(MEMBER.name)
     wrapper.unmount()
   })
 })

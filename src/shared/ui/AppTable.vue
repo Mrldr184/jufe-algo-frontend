@@ -3,11 +3,11 @@
     class="table-wrap"
     tabindex="0"
     role="region"
-    aria-label="数据表格，可横向滚动"
+    aria-label="数据表格"
     :aria-busy="loading ? 'true' : undefined"
     data-testid="table-scroll"
   >
-    <table class="table">
+    <table class="table dt">
       <thead>
         <tr>
           <th
@@ -19,6 +19,7 @@
             ]"
             :style="col.width ? { width: col.width } : undefined"
             scope="col"
+            :data-column-key="col.key"
             data-testid="data-header"
           >
             {{ col.title }}
@@ -189,52 +190,8 @@ const formatCell = (value: unknown): string => {
   width: 100%;
   overflow-x: auto;
 }
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-sm);
-}
-.table th,
-.table td {
-  padding: 0 16px;
-  border-bottom: 1px solid var(--line-soft);
-  text-align: left;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-.table th {
-  height: var(--th-h);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  color: var(--ink-2);
-  background: var(--card-2);
-  border-bottom-color: var(--line);
-}
-.table td {
-  height: var(--row-h);
-  line-height: var(--lh-sm);
-}
 .table tbody tr:hover {
   background: var(--card-2);
-}
-.table .num,
-.table .cell-num {
-  text-align: right;
-  font-weight: var(--fw-num);
-  font-variant-numeric: tabular-nums;
-}
-.table .cell-main {
-  color: var(--ink);
-  font-size: var(--fs-base);
-  line-height: 22px;
-  font-weight: var(--fw-body);
-}
-.table .cell-empty {
-  color: var(--ink-3);
-}
-.table .state {
-  padding: 0;
-  white-space: normal;
 }
 /* 首次加载占位：状态行加同高骨架行，按最终行高占位；LoadingState 保留完整的延迟揭示与动画。 */
 .table-loading-row:hover {
@@ -329,10 +286,6 @@ const formatCell = (value: unknown): string => {
   background: var(--card-2);
 }
 @media (max-width: 640px) {
-  .table th,
-  .table td {
-    padding: 0 12px;
-  }
   .table-loading-status {
     gap: var(--sp-2);
     padding: 0 12px;

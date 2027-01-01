@@ -15,15 +15,28 @@
           aria-hidden="true"
         ></i>
         <span class="oj-name">{{ row.label }}</span>
+        <span v-if="row.publicAccount" class="oj-public-account" data-testid="oj-public-account"
+          >@{{ row.publicAccount }}</span
+        >
         <span class="st none" data-testid="oj-channel">{{ row.channelLabel }}</span>
-        <span class="st" :class="row.stateTone" data-testid="oj-binding-state">
+        <span
+          class="st"
+          :class="row.stateTone"
+          data-testid="oj-binding-state"
+          :data-state="String(row.raw.binding_state ?? '')"
+        >
           {{ row.stateText }}
         </span>
       </div>
 
-      <div v-if="row.accountLabel" class="oj-line" data-testid="oj-account">
-        <span class="oj-account-name">{{ row.accountLabel }}</span>
-        <span v-if="row.accountNote" class="muted"> · {{ row.accountNote }}</span>
+      <p v-if="row.publicAccountHint" class="oj-hint" data-testid="oj-public-hint">
+        {{ row.publicAccountHint }}
+      </p>
+
+      <div v-if="row.legacyAccountLabel" class="oj-line" data-testid="oj-account">
+        <span class="muted">历史账号 </span>
+        <span class="oj-account-name">@{{ row.legacyAccountLabel }}</span>
+        <span class="muted"> · 需重新授权</span>
       </div>
 
       <div v-if="row.authorizationLine" class="oj-line" data-testid="oj-authorization">
@@ -41,7 +54,13 @@
       <p v-if="row.needsRebindHint" class="oj-warn" data-testid="oj-rebind-hint">
         {{ row.needsRebindHint }}
       </p>
-      <p class="oj-note meta-text">{{ row.description }}</p>
+      <p
+        v-if="!row.bound && !row.legacyAccountLabel"
+        class="oj-note meta-text"
+        data-testid="oj-note"
+      >
+        {{ row.description }}
+      </p>
     </div>
 
     <div class="oj-acts">
@@ -111,6 +130,17 @@ defineEmits<{ action: [action: OjSyncAction] }>()
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
+.oj-public-account {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+}
 .oj-account-name {
   font-family: var(--mono);
   color: var(--ink);
@@ -122,7 +152,8 @@ defineEmits<{ action: [action: OjSyncAction] }>()
   color: var(--bad);
   overflow-wrap: anywhere;
 }
-.oj-warn {
+.oj-warn,
+.oj-hint {
   margin: 0;
   font-size: var(--fs-xs);
   line-height: var(--lh-xs);

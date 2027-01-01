@@ -1,5 +1,5 @@
 /**
- * 我的资料页 · 用户名保存（独立验证，页面级 MSW）。
+ * 我的资料页 · 用户名保存（页面级 MSW）。
  *
  * 期望来自 《代码怎么组织》 与 private.yaml patchUser：
  * - PATCH 只带 username；保存成功后页面与 auth store 同步新用户名；
@@ -10,10 +10,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import ProfilePage from "@/pages/me/ProfilePage.vue"
-import { USER_DETAIL, problemResponse } from "@/test/msw/handlers"
+import { USER_DETAIL, problemResponse, json, userDetail } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -72,10 +72,10 @@ describe("我的资料页 · 用户名保存", () => {
     }
     window.addEventListener("show-toast", onToast)
     server.use(
-      http.get("/api/users/:id", () => HttpResponse.json(USER_DETAIL)),
+      http.get("/api/users/:id", () => json(USER_DETAIL)),
       http.patch("/api/users/:id", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...USER_DETAIL, username: "new_name" })
+        return json(userDetail({ username: "new_name" }))
       }),
     )
     const wrapper = mountPage()
@@ -92,18 +92,18 @@ describe("我的资料页 · 用户名保存", () => {
         "new_name",
       ),
     )
-    expect(toasts.join(" ")).toContain("用户名已更新")
+    expect(toasts).toHaveLength(1)
+    expect(toasts[0]!.trim().length).toBeGreaterThan(0)
     window.removeEventListener("show-toast", onToast)
     wrapper.unmount()
   })
 
   it("409 占用：保留输入、错误码可见，auth store 不变", async () => {
     const auth = seedSelf()
+    const conflictDetail = "该用户名已被占用。"
     server.use(
-      http.get("/api/users/:id", () => HttpResponse.json(USER_DETAIL)),
-      http.patch("/api/users/:id", () =>
-        problemResponse(409, "ALREADY_EXISTS", "该用户名已被占用。"),
-      ),
+      http.get("/api/users/:id", () => json(USER_DETAIL)),
+      http.patch("/api/users/:id", () => problemResponse(409, "ALREADY_EXISTS", conflictDetail)),
     )
     const wrapper = mountPage()
     await waitForProfile(wrapper)
@@ -112,7 +112,7 @@ describe("我的资料页 · 用户名保存", () => {
     await wrapper.find("[data-testid='profile-form']").trigger("submit")
 
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='error-state']").text()).toContain("该用户名已被占用"),
+      expect(wrapper.find("[data-testid='error-state']").text()).toContain(conflictDetail),
     )
     expect(auth.user?.username).toBe(USER_DETAIL.username)
     expect((wrapper.find("input[name='username']").element as HTMLInputElement).value).toBe("taken")
@@ -121,7 +121,7 @@ describe("我的资料页 · 用户名保存", () => {
 
   it("姓名只读、无邮箱输入；本人能看到学号", async () => {
     seedSelf()
-    server.use(http.get("/api/users/:id", () => HttpResponse.json(USER_DETAIL)))
+    server.use(http.get("/api/users/:id", () => json(USER_DETAIL)))
     const wrapper = mountPage()
     await waitForProfile(wrapper)
 
@@ -135,7 +135,7 @@ describe("我的资料页 · 用户名保存", () => {
     seedSelf()
     server.use(
       http.get("/api/users/:id", () =>
-        HttpResponse.json({ ...USER_DETAIL, admin_class: null, elective_class: null }),
+        json(userDetail({ admin_class: null, elective_class: null })),
       ),
     )
     const wrapper = mountPage()

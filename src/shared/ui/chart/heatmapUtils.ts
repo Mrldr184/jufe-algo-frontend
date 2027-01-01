@@ -2,9 +2,9 @@
  * 贡献日历（热力图）纯函数工具：数据索引、日期换算与主题色阶。
  *
  * 说明：
- * - 渲染时先把 props.data 建成 Map，避免每个方块线性 find（BIZ-09）；
+ * - 渲染时先把 props.data 建成 Map，避免每个方块线性 find；
  * - 日期一律按本地时间换算，避免 toISOString 的 UTC 偏移；
- * - 色阶统一走主题变量 --heatmap-ac-color（BIZ-17），不再逐级硬编码 rgba。
+ * - 色阶统一走主题变量 --heatmap-ac-color，不再逐级硬编码 rgba。
  */
 
 export interface HeatmapDatum {
@@ -51,7 +51,7 @@ export const HEATMAP_LEVEL_PERCENT: readonly number[] = [0, 20, 40, 60, 80, 100]
 /**
  * 根据提交次数返回日历方块背景色。
  * 统一使用组件根上声明的主题变量 --heatmap-ac-color：主题层可覆盖该变量整体换色，
- * 默认值保持原有绿色，因此默认四套主题下的外观与改造前一致。
+ * 默认值保持原有绿色。
  */
 export const resolveHeatmapColor = (count: number): string => {
   const level = heatmapLevel(count)

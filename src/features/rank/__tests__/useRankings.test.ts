@@ -3,9 +3,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse, rankingsPage } from "@/test/msw/handlers"
+import { problemResponse, rankingsPage, json } from "@/test/msw/handlers"
 import { useRankings } from "../useRankings"
 
 const SELF_ID = "01930000-0000-7000-8000-000000000001"
@@ -46,7 +46,7 @@ describe("useRankings · myRank", () => {
     server.use(
       http.get("/api/rankings", () => {
         calls += 1
-        return HttpResponse.json(body)
+        return json(body)
       }),
     )
     const state = useRankings()
@@ -82,9 +82,9 @@ describe("useRankings · myRank", () => {
     server.use(
       http.get("/api/rankings", async ({ request }) => {
         calls += 1
-        if (!new URL(request.url).searchParams.get("cursor")) return HttpResponse.json(first)
+        if (!new URL(request.url).searchParams.get("cursor")) return json(first)
         await gate.promise
-        return HttpResponse.json(second)
+        return json(second)
       }),
     )
     const state = useRankings()
@@ -115,9 +115,7 @@ describe("useRankings · myRank", () => {
     let fail = false
     server.use(
       http.get("/api/rankings", () =>
-        fail
-          ? problemResponse(500, "INTERNAL", "榜单服务暂时不可用")
-          : HttpResponse.json(pageWith(makeSelf())),
+        fail ? problemResponse(500, "INTERNAL", "榜单服务暂时不可用") : json(pageWith(makeSelf())),
       ),
     )
     const state = useRankings()
@@ -146,7 +144,7 @@ describe("useRankings · myRank", () => {
       http.get("/api/rankings", ({ request }) => {
         const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
         seen.push(period)
-        return HttpResponse.json(pageWith(period === "WEEK" ? week : career))
+        return json(pageWith(period === "WEEK" ? week : career))
       }),
     )
     const state = useRankings()

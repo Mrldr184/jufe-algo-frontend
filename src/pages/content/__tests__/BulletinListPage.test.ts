@@ -1,15 +1,15 @@
 /**
- * W5-10：公告列表（空态 / 置顶与游标加载更多 / 错误态 / staff 删除交互）。
+ * 公告列表（空态 / 置顶与游标加载更多 / 错误态 / staff 删除交互）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { SESSION_PAYLOAD, problemResponse } from "@/test/msw/handlers"
+import { SESSION_PAYLOAD, problemResponse, json, noContent } from "@/test/msw/handlers"
 import BulletinListPage from "@/pages/content/bulletins/BulletinListPage.vue"
 import { useAuthStore } from "@/shared/stores/auth"
-import { BULLETIN_ROW, BULLETIN_ROW_OLD, bulletinsPage } from "./fixtures"
+import { BULLETIN_ROW, BULLETIN_ROW_OLD, bulletinsPage } from "../testing/bulletinFixtures"
 
 const push = vi.fn()
 vi.mock("vue-router", async (importOriginal) => {
@@ -60,7 +60,7 @@ describe("公告列表（W5-10）", () => {
 
   it("空态：没有任何公告时给 EmptyState 与原因，学生看不到新建入口", async () => {
     seed("STUDENT")
-    server.use(http.get("/api/bulletins", () => HttpResponse.json(bulletinsPage([], null))))
+    server.use(http.get("/api/bulletins", () => json(bulletinsPage([], null))))
     const wrapper = mountPage()
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="bulletin-empty"]').exists()).toBe(true),
@@ -78,17 +78,15 @@ describe("公告列表（W5-10）", () => {
         const url = new URL(request.url)
         queries.push(url.search)
         const cursor = url.searchParams.get("cursor")
-        if (cursor) return HttpResponse.json(bulletinsPage([BULLETIN_ROW_OLD], null))
-        return HttpResponse.json(
-          bulletinsPage([BULLETIN_ROW], "/api/bulletins?limit=20&cursor=page2"),
-        )
+        if (cursor) return json(bulletinsPage([BULLETIN_ROW_OLD], null))
+        return json(bulletinsPage([BULLETIN_ROW], "/api/bulletins?limit=20&cursor=page2"))
       }),
     )
     seed("ASSISTANT")
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("期末考试安排"))
-    expect(wrapper.text()).toContain("置顶")
-    expect(wrapper.text()).toContain("李老师")
+    await vi.waitFor(() => expect(wrapper.text()).toContain(BULLETIN_ROW.title))
+    expect(wrapper.find('[data-testid="bulletin-pinned"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain(BULLETIN_ROW.author_name)
     // 2026-12-08T02:00:00Z → 北京时间 10:00（不是浏览器本地时区）
     expect(wrapper.text()).toContain("2026-12-08 10:00")
     expect(wrapper.find('[data-testid="bulletin-new"]').exists()).toBe(true)
@@ -96,7 +94,7 @@ describe("公告列表（W5-10）", () => {
     expect(wrapper.findAll('[data-testid="bulletin-row"]').length).toBe(1)
 
     await wrapper.find('[data-testid="bulletin-more"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("上周训练总结"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(BULLETIN_ROW_OLD.title))
     expect(queries.some((query) => query.includes("cursor=page2"))).toBe(true)
     expect(wrapper.findAll('[data-testid="bulletin-row"]').length).toBe(2)
     await settle()
@@ -105,11 +103,11 @@ describe("公告列表（W5-10）", () => {
 
   it("错误态：500 → 卡内错误条 + 重试（不弹整页遮罩）", async () => {
     seed("STUDENT")
-    server.use(
-      http.get("/api/bulletins", () => problemResponse(500, "INTERNAL", "公告服务暂时不可用")),
-    )
+    const loadFailure = "公告服务暂时不可用"
+    server.use(http.get("/api/bulletins", () => problemResponse(500, "INTERNAL", loadFailure)))
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("公告服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.text()).toContain(loadFailure)
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     await settle()
     wrapper.unmount()
@@ -118,10 +116,10 @@ describe("公告列表（W5-10）", () => {
   it("staff 删除：二次确认后 DELETE，成功回列表刷新", async () => {
     const deleted: string[] = []
     server.use(
-      http.get("/api/bulletins", () => HttpResponse.json(bulletinsPage([BULLETIN_ROW], null))),
+      http.get("/api/bulletins", () => json(bulletinsPage([BULLETIN_ROW], null))),
       http.delete("/api/bulletins/:id", ({ params }) => {
         deleted.push(String(params.id))
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     seed("ASSISTANT")
@@ -130,7 +128,12 @@ describe("公告列表（W5-10）", () => {
       expect(wrapper.findAll('[data-testid="bulletin-delete"]').length).toBe(1),
     )
     await wrapper.find('[data-testid="bulletin-delete"]').trigger("click")
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("删除后无法恢复"))
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-testid="confirm-message"]')?.textContent).toContain(
+      BULLETIN_ROW.title,
+    )
     ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
     await vi.waitFor(() => expect(deleted).toContain(BULLETIN_ROW.id))
     await settle()

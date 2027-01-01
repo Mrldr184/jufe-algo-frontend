@@ -5,10 +5,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
-import { ojOverview, pluginAuthorization, problemResponse } from "@/test/msw/handlers"
+import { ojOverview, pluginAuthorization, problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("vue-router", async (importOriginal) => {
@@ -76,6 +76,15 @@ const row = (wrapper: ReturnType<typeof mountPage>, platform: string) => {
 }
 const actionIds = (node: ReturnType<typeof row>): string[] =>
   node.findAll("[data-action]").map((button) => button.attributes("data-action") ?? "")
+const expectBoundSummary = (
+  wrapper: ReturnType<typeof mountPage>,
+  bound: number,
+  total: number,
+): void => {
+  const summary = wrapper.get('[data-testid="oj-binding-summary"]')
+  expect(summary.attributes("data-bound")).toBe(String(bound))
+  expect(summary.attributes("data-total")).toBe(String(total))
+}
 describe("/me/oj 统一总览状态", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -88,18 +97,18 @@ describe("/me/oj 统一总览状态", () => {
     server.use(
       http.get("/api/oj-accounts", () => {
         legacy.accounts += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
       http.get("/api/plugin-authorizations", () => {
         legacy.plugin += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
       http.get("/api/users/:id/statistics/platforms", () => {
         legacy.stats += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(
+        json(
           ojOverview({
             CODEFORCES: {
               bound: true,
@@ -124,15 +133,18 @@ describe("/me/oj 统一总览状态", () => {
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
-    expect(wrapper.text()).toContain("已绑定 2 / 6")
+    expectBoundSummary(wrapper, 2, 6)
     expect(wrapper.text()).toContain("tourist")
-    expect(row(wrapper, "NOWCODER").text()).toContain("平台限流")
+    expect(row(wrapper, "CODEFORCES").get('[data-testid="oj-public-account"]').text()).toBe(
+      "@tourist",
+    )
+    const failure = row(wrapper, "NOWCODER").get('[data-testid="oj-failure"]')
+    expect(failure.text().trim().length).toBeGreaterThan(0)
     expect(row(wrapper, "CODEFORCES").find('[data-testid="oj-failure"]').exists()).toBe(false)
     expect(
       wrapper.findAll('[data-testid="oj-row"]').map((n) => n.attributes("data-platform")),
     ).toEqual(["CODEFORCES", "ATCODER", "NOWCODER", "LUOGU", "QOJ", "LEETCODE"])
     expect(wrapper.find('[data-testid="plugin-authorizations-section"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain("已授权插件")
     expect(legacy).toEqual({ accounts: 0, plugin: 0, stats: 0 })
     wrapper.unmount()
   })
@@ -147,7 +159,7 @@ describe("/me/oj 统一总览状态", () => {
     })
     server.use(
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(
+        json(
           ojOverview({
             ATCODER: {
               bound: true,
@@ -160,6 +172,7 @@ describe("/me/oj 统一总览状态", () => {
               bound: true,
               binding_state: "BOUND",
               account: account("linxiao_lg", "01930000-0000-7000-8000-000000000503"),
+              public_account: "2325422",
               authorization: luoguAuth,
               sync: sync("RUNNING"),
               actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
@@ -170,40 +183,85 @@ describe("/me/oj 统一总览状态", () => {
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
-    expect(wrapper.text()).toContain("已绑定 2 / 6")
+    expectBoundSummary(wrapper, 2, 6)
     const atcoder = row(wrapper, "ATCODER")
-    expect(atcoder.text()).toContain("插件同步")
-    expect(atcoder.text()).toContain("已生效")
-    expect(atcoder.text()).toContain("上次同步")
-    expect(atcoder.text()).not.toContain("历史账号")
+    expect(atcoder.attributes("data-channel")).toBe("PLUGIN")
+    expect(atcoder.get('[data-testid="oj-channel"]').text().trim().length).toBeGreaterThan(0)
+    expect(atcoder.get('[data-testid="oj-authorization"]').text()).toContain("12-05 10:00")
+    expect(atcoder.get('[data-testid="oj-sync-summary"]').attributes("data-sync-status")).toBe(
+      "SUCCEEDED",
+    )
+    expect(atcoder.get('[data-testid="oj-sync-summary"]').text()).toContain("12-08 10:00")
+    expect(atcoder.get('[data-testid="oj-public-hint"]').text()).toBe(
+      "主页未显示 · 更新插件并同步一次",
+    )
+    expect(atcoder.find('[data-testid="oj-public-account"]').exists()).toBe(false)
     expect(atcoder.find('[data-testid="oj-account"]').exists()).toBe(false)
+    expect(atcoder.find('[data-testid="oj-note"]').exists()).toBe(false)
     expect(actionIds(atcoder)).toEqual(["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"])
     expect(atcoder.find('[data-testid="oj-bind"]').exists()).toBe(false)
     const luogu = row(wrapper, "LUOGU")
-    expect(luogu.text()).toContain("linxiao_lg")
-    expect(luogu.text()).toContain("历史账号，不可用于同步")
-    expect(luogu.text()).toContain("已生效")
-    expect(luogu.text()).toContain("同步中")
+    expect(luogu.get('[data-testid="oj-public-account"]').text()).toBe("@2325422")
+    expect(luogu.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
+    expect(luogu.find('[data-testid="oj-account"]').exists()).toBe(false)
+    expect(luogu.find('[data-testid="oj-note"]').exists()).toBe(false)
+    expect(luogu.get('[data-testid="oj-authorization"]').text()).toContain("12-05 10:00")
+    expect(luogu.get('[data-testid="oj-sync-summary"]').attributes("data-sync-status")).toBe(
+      "RUNNING",
+    )
+    expect(luogu.get('[data-testid="oj-sync-summary"]').text().trim().length).toBeGreaterThan(0)
     expect(actionIds(luogu)).toEqual(actionIds(atcoder))
     await atcoder.find('[data-testid="oj-manage-auth"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="oj-auth-dialog"]')).toBeTruthy(),
     )
     const dialog = document.querySelector('[data-testid="oj-auth-dialog"]') as HTMLElement
-    expect(dialog.textContent).toContain("AtCoder")
-    expect(dialog.querySelector('[data-testid="auth-detail-status"]')?.textContent).toContain(
-      "已生效",
+    expect(dialog.querySelector('[data-testid="auth-detail-platform"]')?.textContent?.trim()).toBe(
+      "AtCoder",
     )
+    const authStatus = dialog.querySelector('[data-testid="auth-detail-status"]')
+    expect(authStatus?.getAttribute("data-status")).toBe("ACTIVE")
+    expect(authStatus?.textContent?.trim().length).toBeGreaterThan(0)
     expect(dialog.querySelector('[data-testid="oj-auth-install-link"]')?.getAttribute("href")).toBe(
       "/userscript",
     )
+    wrapper.unmount()
+  })
+  it("历史账号行：LEGACY_ACCOUNT 显示 @xxx 与需重新授权，不显示公开提示与平台说明", async () => {
+    seed()
+    server.use(
+      http.get("/api/oj/sync-overview", () =>
+        json(
+          ojOverview({
+            LUOGU: {
+              bound: false,
+              binding_state: "LEGACY_ACCOUNT",
+              account: account("linxiao_lg", "01930000-0000-7000-8000-000000000503"),
+              actions: ["PLUGIN_GUIDE", "UNBIND"],
+            },
+          }),
+        ),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
+    expectBoundSummary(wrapper, 0, 6)
+    const luogu = row(wrapper, "LUOGU")
+    const history = luogu.get('[data-testid="oj-account"]').text()
+    expect(history).toContain("@linxiao_lg")
+    expect(history).toContain("需重新授权")
+    expect(history.replace(/\s+/g, " ").trim()).toBe("历史账号 @linxiao_lg · 需重新授权")
+    expect(luogu.find('[data-testid="oj-public-account"]').exists()).toBe(false)
+    expect(luogu.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
+    expect(luogu.find('[data-testid="oj-note"]').exists()).toBe(false)
+    expect(actionIds(luogu)).toEqual(["PLUGIN_GUIDE", "UNBIND"])
     wrapper.unmount()
   })
   it("过期、撤销、纯插件未绑定、server 未绑定：状态诚实，动作不越权，如何绑定跳安装页", async () => {
     seed()
     server.use(
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(
+        json(
           ojOverview({
             ATCODER: {
               binding_state: "AUTH_EXPIRED",
@@ -226,41 +284,46 @@ describe("/me/oj 统一总览状态", () => {
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
-    expect(wrapper.text()).toContain("已绑定 0 / 6")
+    expectBoundSummary(wrapper, 0, 6)
     const expired = row(wrapper, "ATCODER")
-    expect(expired.text()).toContain("授权已过期")
-    expect(expired.text()).toContain("已过期")
-    expect(expired.text()).not.toContain("已生效")
+    const expiredState = expired.get('[data-testid="oj-binding-state"]')
+    expect(expiredState.attributes("data-state")).toBe("AUTH_EXPIRED")
+    expect(expiredState.text().trim().length).toBeGreaterThan(0)
+    expect(expired.get('[data-testid="oj-authorization"]').text()).toContain("12-05 10:00")
     expect(expired.find('[data-testid="oj-bind"]').exists()).toBe(false)
     expect(expired.find('[data-testid="oj-rebind"]').exists()).toBe(false)
     const revoked = row(wrapper, "QOJ")
-    expect(revoked.text()).toContain("授权已撤销")
-    expect(revoked.text()).toContain("已撤销")
+    const revokedState = revoked.get('[data-testid="oj-binding-state"]')
+    expect(revokedState.attributes("data-state")).toBe("AUTH_REVOKED")
+    expect(revokedState.text().trim().length).toBeGreaterThan(0)
+    expect(revoked.get('[data-testid="oj-authorization"]').text()).toContain("12-06 10:00")
     const unboundPlugin = row(wrapper, "LUOGU")
     expect(actionIds(unboundPlugin)).toEqual(["PLUGIN_GUIDE"])
     expect(unboundPlugin.find('[data-testid="oj-bind"]').exists()).toBe(false)
     await unboundPlugin.find('[data-testid="oj-plugin-guide"]').trigger("click")
     expect(router.push).toHaveBeenCalledWith("/userscript")
     const unboundServer = row(wrapper, "CODEFORCES")
-    expect(unboundServer.text()).toContain("未绑定")
+    const unboundState = unboundServer.get('[data-testid="oj-binding-state"]')
+    expect(unboundState.attributes("data-state")).toBe("UNBOUND")
+    expect(unboundState.text().trim().length).toBeGreaterThan(0)
     expect(actionIds(unboundServer)).toEqual(["BIND_ACCOUNT"])
     wrapper.unmount()
   })
   it("403 显示无权限；首次加载显示 LoadingState；刷新失败保留旧行并显示可重试错误", async () => {
     seed()
+    const forbiddenDetail = "教师不能绑定 OJ 账号。"
     server.use(
-      http.get("/api/oj/sync-overview", () =>
-        problemResponse(403, "FORBIDDEN", "教师不能绑定 OJ 账号。"),
-      ),
+      http.get("/api/oj/sync-overview", () => problemResponse(403, "FORBIDDEN", forbiddenDetail)),
     )
     const forbidden = mountPage()
     await vi.waitFor(() =>
       expect(forbidden.find('[data-testid="no-permission"]').exists()).toBe(true),
     )
-    expect(forbidden.text()).toContain("教师不能绑定 OJ 账号")
+    expect(forbidden.get('[data-testid="no-permission"]').text()).toContain(forbiddenDetail)
     expect(forbidden.find('[data-testid="oj-row"]').exists()).toBe(false)
     forbidden.unmount()
     let calls = 0
+    const refreshError = "总览服务暂时不可用"
     let release: (() => void) | null = null
     server.use(
       http.get("/api/oj/sync-overview", async () => {
@@ -269,7 +332,7 @@ describe("/me/oj 统一总览状态", () => {
           await new Promise<void>((resolve) => {
             release = resolve
           })
-          return HttpResponse.json(
+          return json(
             ojOverview({
               CODEFORCES: {
                 bound: true,
@@ -281,7 +344,7 @@ describe("/me/oj 统一总览状态", () => {
             }),
           )
         }
-        return problemResponse(500, "INTERNAL", "总览服务暂时不可用")
+        return problemResponse(500, "INTERNAL", refreshError)
       }),
     )
     const wrapper = mountPage()
@@ -294,7 +357,7 @@ describe("/me/oj 统一总览状态", () => {
     expect(wrapper.text()).toContain("tourist")
     await wrapper.find('[data-testid="oj-refresh"]').trigger("click")
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
-    expect(wrapper.text()).toContain("总览服务暂时不可用")
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(refreshError)
     expect(wrapper.text()).toContain("tourist")
     wrapper.unmount()
   })

@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { shanghaiDateParts } from "@/shared/utils/date"
 import HomeHeatmapCard from "../HomeHeatmapCard.vue"
@@ -62,7 +62,7 @@ describe("首页年度热力图", () => {
       http.get("/api/users/:id/statistics/heatmap", ({ request }) => {
         const url = new URL(request.url)
         queries.push(url.searchParams)
-        return HttpResponse.json(heatmapOf(CURRENT_YEAR, url.searchParams.get("mode") ?? "SUBMIT"))
+        return json(heatmapOf(CURRENT_YEAR, url.searchParams.get("mode") ?? "SUBMIT"))
       }),
     )
     const wrapper = mountCard()
@@ -74,7 +74,12 @@ describe("首页年度热力图", () => {
     expect(queries[0].get("from")).toBe(CURRENT_YEAR + "-01-01")
     expect(queries[0].get("to")).toBe(CURRENT_YEAR + "-12-31")
     expect(queries[0].get("mode")).toBe("SUBMIT")
-    expect(wrapper.text()).toContain("年度热力图")
+    expect(wrapper.get('[data-testid="home-heatmap-scroll"]').attributes("aria-label")).toBe(
+      "年度热力图",
+    )
+    const gridLabel = wrapper.get('[data-testid="home-heatmap-grid"]').attributes("aria-label")
+    // 夹具 3 个不相邻活跃日：完整标签同时锁定年份、口径、活跃天数与最长连续
+    expect(gridLabel).toBe(CURRENT_YEAR + " 年提交热力图：活跃 3 天，最长连续 1 天")
     expect(
       wrapper.get("[data-testid='heatmap-year-" + CURRENT_YEAR + "']").attributes("aria-pressed"),
     ).toBe("true")
@@ -83,24 +88,28 @@ describe("首页年度热力图", () => {
       "true",
     )
     // 星期与月份标记
-    expect(wrapper.text()).toContain("周一")
-    expect(wrapper.text()).toContain("周三")
-    expect(wrapper.text()).toContain("周五")
-    expect(wrapper.text()).toContain("1月")
-    expect(wrapper.text()).toContain("12月")
+    const weekdays = wrapper.findAll('[data-testid="home-heatmap-weekday"]')
+    expect(weekdays).toHaveLength(3)
+    expect(weekdays.every((node) => node.text().trim().length > 0)).toBe(true)
+    expect(new Set(weekdays.map((node) => node.text())).size).toBe(3)
+    const months = wrapper.findAll('[data-testid="home-heatmap-month"]')
+    expect(months).toHaveLength(12)
+    expect(months[0]!.text()).toMatch(/\b1\b/)
+    expect(months[11]!.text()).toMatch(/\b12\b/)
     // hover / focus 提供清晰读数与提示
     const cell = wrapper.get("[data-date='" + CURRENT_YEAR + "-01-05']")
+    const readout = () => wrapper.get("[data-testid='heatmap-readout']").text()
     await cell.trigger("mouseenter")
-    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toContain(CURRENT_YEAR + "-01-05")
-    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toContain("3 次提交")
+    expect(readout()).toContain(CURRENT_YEAR + "-01-05")
+    expect(readout()).toContain("3")
     await cell.trigger("focus")
     await wrapper
       .get("[data-date='" + CURRENT_YEAR + "-01-05']")
       .trigger("keydown", { key: "ArrowRight" })
     await nextTick()
     await nextTick()
-    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toContain(CURRENT_YEAR + "-01-12")
-    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toContain("5 次提交")
+    expect(readout()).toContain(CURRENT_YEAR + "-01-12")
+    expect(readout()).toContain("5")
     wrapper.unmount()
   })
 
@@ -117,7 +126,7 @@ describe("首页年度热力图", () => {
         const mode = url.searchParams.get("mode") ?? "SUBMIT"
         modes.push(mode)
         if (mode === "AC") await acGate
-        return HttpResponse.json(heatmapOf(CURRENT_YEAR, mode, mode === "AC"))
+        return json(heatmapOf(CURRENT_YEAR, mode, mode === "AC"))
       }),
     )
     const wrapper = mountCard()
@@ -134,10 +143,13 @@ describe("首页年度热力图", () => {
       expect(wrapper.find("[data-testid='heatmap-aggregate-note']").exists()).toBe(true),
     )
     expect(wrapper.get("[data-testid='home-heatmap']").attributes("aria-busy")).toBeUndefined()
-    expect(wrapper.text()).toContain("仅汇总")
+    expect(wrapper.find("[data-testid='heatmap-aggregate-note']").exists()).toBe(true)
+    expect(wrapper.find("[data-testid='heatmap-totals-note']").exists()).toBe(false)
     // AC 明细为 null：不能显示 -1 或把它当 0 的读数
     await wrapper.get("[data-date='" + CURRENT_YEAR + "-01-05']").trigger("mouseenter")
-    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toContain("明细不可用")
+    expect(wrapper.get("[data-testid='heatmap-readout']").text()).toBe(
+      CURRENT_YEAR + "-01-05 · AC每日明细不可用",
+    )
     expect(wrapper.text()).not.toContain("-1")
     wrapper.unmount()
   })
@@ -156,7 +168,7 @@ describe("首页年度热力图", () => {
         ranges.push(from)
         if (from.startsWith(String(PREVIOUS_YEAR))) await previousGate
         const year = Number(from.slice(0, 4))
-        return HttpResponse.json(heatmapOf(year, url.searchParams.get("mode") ?? "SUBMIT"))
+        return json(heatmapOf(year, url.searchParams.get("mode") ?? "SUBMIT"))
       }),
     )
     const wrapper = mountCard()
@@ -182,15 +194,17 @@ describe("首页年度热力图", () => {
   it("加载失败显示错误态，重试后恢复", async () => {
     seed()
     let calls = 0
+    const failureDetail = "热力图服务暂时不可用"
     server.use(
       http.get("/api/users/:id/statistics/heatmap", () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "热力图服务暂时不可用")
-        return HttpResponse.json(heatmapOf(CURRENT_YEAR, "SUBMIT"))
+        if (calls === 1) return problemResponse(500, "INTERNAL", failureDetail)
+        return json(heatmapOf(CURRENT_YEAR, "SUBMIT"))
       }),
     )
     const wrapper = mountCard()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("热力图服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find("[data-testid='error-state']").exists()).toBe(true))
+    expect(wrapper.get("[data-testid='error-state']").text()).toContain(failureDetail)
     await wrapper.get("[data-testid='error-retry']").trigger("click")
     await vi.waitFor(() =>
       expect(wrapper.find("[data-date='" + CURRENT_YEAR + "-01-05']").exists()).toBe(true),

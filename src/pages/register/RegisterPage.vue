@@ -34,10 +34,10 @@
 
 <script setup lang="ts">
 /**
- * 注册页（W2-16）：学生认领 / 教师邀请码 两个 Tab。
+ * 注册页：学生认领 / 教师邀请码 两个 Tab。
  * 逻辑都在各自表单组件（features/auth）里，页面只做编排。
  *
- * Tab 以 ?tab= 为单一真相源（W6-01）：`?tab=teacher` 深链直接打开教师表单，
+ * Tab 以 ?tab= 为单一真相源：`?tab=teacher` 深链直接打开教师表单，
  * 其余（含无参）回落学生认领；切换时用 replace 同步 URL，避免历史堆叠。
  */
 import { ref, watch } from "vue"
@@ -72,7 +72,7 @@ const selectMode = (next: RegisterTab): void => {
 .auth-wrap {
   width: 100%;
   max-width: var(--w-auth-wide);
-  min-height: calc(100vh - 200px);
+  min-height: calc(100dvh - 200px);
   margin: 0 auto;
   padding: 24px 0;
   display: grid;

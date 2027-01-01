@@ -1,5 +1,5 @@
 /**
- * W6-06：App 壳的主题切换（四档循环 + data-theme 落地 + localStorage 记忆）。
+ * App 壳的主题切换（四档循环 + data-theme 落地 + localStorage 记忆）。
  * 主题入口在侧栏底部账号菜单里；这里只断言用户可见结果：菜单文案、<html data-theme>、存储值。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"

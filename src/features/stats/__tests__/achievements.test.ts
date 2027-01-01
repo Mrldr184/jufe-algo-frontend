@@ -169,13 +169,11 @@ describe("combineAchievements 防泄露", () => {
     opaque(result)
     opaque(other)
 
-    // 占位卡有可显示的标题与描述，但都不是后端那一条的原文。
-    expect(result.title.trim()).not.toBe("")
-    expect(result.description.trim()).not.toBe("")
-    expect(result.title).not.toContain("一发入魂")
-    expect(result.description).not.toContain("同一道题首提交即通过")
-    expect(other.title).not.toContain("零的传说")
-    expect(other.description).not.toContain("另一个隐藏条件")
+    // 占位卡只给通用占位，不透出后端那一条的原文。
+    expect(result.title).toBe("???")
+    expect(result.description.trim().length).toBeGreaterThan(0)
+    expect(other.title).toBe("???")
+    expect(other.description.trim().length).toBeGreaterThan(0)
 
     // 两条不同的隐藏成就拿到同一张卡：文案不随条目变化，无法据此区分。
     expect(other.title).toBe(result.title)
@@ -186,17 +184,22 @@ describe("combineAchievements 防泄露", () => {
   })
 
   it("隐藏已解锁用后端名称展示，分类与稀有度留空", () => {
+    const backendTitle = "一发入魂"
     const [result] = combineAchievements(
-      response([item({ key: "first-try-soul", title: "一发入魂", hidden: true, unlocked: true })]),
+      response([
+        item({ key: "first-try-soul", title: backendTitle, hidden: true, unlocked: true }),
+      ]),
     )
-    expect(result.title).toBe("一发入魂")
+    expect(result.title).toBe(backendTitle)
     expect(result.category).toBeNull()
     expect(result.rarity).toBeNull()
   })
 
   it("公开未解锁展示前端元数据（名称/分类/稀有度）", () => {
+    const meta = PUBLIC_ACHIEVEMENT_META.find((entry) => entry.key === "hundred-ac")!
     const [result] = combineAchievements(response([item({ key: "hundred-ac" })]))
-    expect(result.title).toBe("百题斩")
+    expect(result.title).toBe(meta.name)
+    expect(meta.name.trim().length).toBeGreaterThan(0)
     expect(result.category).toBe("TOTAL")
     expect(result.rarity).toBe("uncommon")
     expect(result.unlocked).toBe(false)

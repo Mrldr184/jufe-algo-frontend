@@ -30,10 +30,18 @@
         <LongText :text="String(row.name ?? '') || '—'" />
       </template>
       <template #cell-role="{ row }">
-        <span class="role">{{ userRoleLabel(row.role) }}</span>
+        <span class="role" data-testid="user-role" :data-role="row.role">{{
+          userRoleLabel(row.role)
+        }}</span>
       </template>
       <template #cell-status="{ row }">
-        <span class="st" :class="statusTone(row.status)">{{ statusText(row.status) }}</span>
+        <span
+          class="st"
+          :class="statusTone(row.status)"
+          data-testid="user-status"
+          :data-status="row.status"
+          >{{ statusText(row.status) }}</span
+        >
       </template>
       <template #cell-actions="{ row }">
         <div class="acts">
@@ -68,7 +76,7 @@
 
 <script setup lang="ts">
 /**
- * 后台用户表格（W2-18）。
+ * 后台用户表格。
  *
  * 学号（student_id）不展示：后台不允许改（422），展示也没有操作价值。
  * User（列表）没有班级字段，因此不设“行政班”列；姓名由名单导入决定，后台不可改。

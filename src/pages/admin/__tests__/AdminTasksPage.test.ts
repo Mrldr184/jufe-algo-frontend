@@ -1,7 +1,7 @@
 /**
- * W5-12 / A09：后台任务管理页（/dashboard/tasks）。
+ * 后台任务管理页（/dashboard/tasks）。
  *
- * 覆盖（W5-12 的勾选证据）：
+ * 覆盖：
  * - 200 列表：ALL / ACTIVE / ARCHIVED 三个 Tab 都带正确 status 参数，行渲染创建者/对象/题项；
  * - adminMode：管理员页显示「归档」动作（普通任务页没有）；
  * - 403 → NoPermission 五态；
@@ -11,10 +11,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { flushPromises } from "@vue/test-utils"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { json, problemResponse, tasksPage } from "@/test/msw/handlers"
 import AdminTasksPage from "@/pages/admin/tasks/AdminTasksPage.vue"
 import type { Task } from "@/features/task"
 
@@ -65,15 +65,7 @@ const TASK_ARCHIVED: Task = {
   archived_at: "2026-12-08T00:00:00Z",
 }
 
-const pageOf = (items: Task[]) => ({
-  items,
-  self: "/api/tasks?limit=20",
-  first: "/api/tasks?limit=20",
-  prev: null,
-  next: null,
-  last: "",
-  data_synced_at: "2026-12-09T01:20:00Z",
-})
+const pageOf = (items: Task[]) => tasksPage(items, "2026-12-09T01:20:00Z")
 
 const mountPage = () =>
   mount(AdminTasksPage, {
@@ -105,15 +97,15 @@ describe("后台任务管理页 /dashboard/tasks（W5-12 / A09）", () => {
       http.get("/api/tasks", ({ request }) => {
         const url = new URL(request.url)
         statuses.push(url.searchParams.get("status") ?? "")
-        return HttpResponse.json(pageOf([TASK_ACTIVE, TASK_ARCHIVED]))
+        return json(pageOf([TASK_ACTIVE, TASK_ARCHIVED]))
       }),
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain(TASK_ACTIVE.title))
     expect(statuses[0]).toBe("ALL")
-    expect(wrapper.text()).toContain("2202 班")
-    expect(wrapper.text()).toContain("3")
-    expect(wrapper.text()).toContain("李老师")
+    expect(wrapper.text()).toContain(String(TASK_ACTIVE.targets[0]!.name))
+    expect(wrapper.text()).toContain(String(TASK_ACTIVE.item_count))
+    expect(wrapper.text()).toContain(String(TASK_ACTIVE.creator_name))
     expect(wrapper.text()).not.toContain("01930000…")
     expect(wrapper.find('[data-testid="admin-task-sync-at"]').exists()).toBe(true)
     wrapper.unmount()
@@ -125,7 +117,7 @@ describe("后台任务管理页 /dashboard/tasks（W5-12 / A09）", () => {
       http.get("/api/tasks", ({ request }) => {
         const url = new URL(request.url)
         statuses.push(url.searchParams.get("status") ?? "")
-        return HttpResponse.json(pageOf([TASK_ACTIVE]))
+        return json(pageOf([TASK_ACTIVE]))
       }),
     )
     const wrapper = mountPage()
@@ -154,11 +146,11 @@ describe("后台任务管理页 /dashboard/tasks（W5-12 / A09）", () => {
     server.use(
       http.get("/api/tasks", () => {
         requests += 1
-        return HttpResponse.json(pageOf([]))
+        return json(pageOf([]))
       }),
     )
     const wrapper = mountPage()
-    // useTasks 的 loading 初始 false：挂载首帧会短暂渲染空态（W6-COVERAGE 记录的已知 UX 小问题），
+    // useTasks 的 loading 初始 false：挂载首帧会短暂渲染空态，
     // 这里先等请求完成，避免把「加载前的空态闪现」当成最终空态。
     await vi.waitFor(() => expect(requests).toBe(1))
     await flushPromises()
@@ -170,7 +162,7 @@ describe("后台任务管理页 /dashboard/tasks（W5-12 / A09）", () => {
   it("归档：二次确认后 POST archive；失败（422）保留列表且不假装成功", async () => {
     let archived = 0
     server.use(
-      http.get("/api/tasks", () => HttpResponse.json(pageOf([TASK_ACTIVE]))),
+      http.get("/api/tasks", () => json(pageOf([TASK_ACTIVE]))),
       http.post("/api/tasks/:id/archive", () => {
         archived += 1
         return problemResponse(422, "FAILED_PRECONDITION", "任务已归档或状态不允许归档")

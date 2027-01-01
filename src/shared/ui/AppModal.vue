@@ -9,9 +9,11 @@
         @click.self="handleBackdrop"
       >
         <div
+          ref="panelEl"
           class="modal"
           role="dialog"
           aria-modal="true"
+          tabindex="-1"
           :aria-label="title"
           :style="{ maxWidth: width + 'px' }"
         >
@@ -54,7 +56,8 @@
  * 交互：点遮罩 / 右上角 × / Esc 关闭（emit close）；打开时锁 body 滚动，关闭或卸载时恢复。
  * 说明：按钮一律用 AppButton；视觉只用 theme.css token，无写死色值。
  */
-import { onBeforeUnmount, watch } from "vue"
+import { onBeforeUnmount, ref, watch } from "vue"
+import { useDialogFocus } from "@/shared/composables/useDialogFocus"
 import AppButton from "@/shared/ui/AppButton.vue"
 
 const props = withDefaults(
@@ -75,6 +78,9 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ close: [] }>()
+
+const panelEl = ref<HTMLElement | null>(null)
+useDialogFocus(panelEl, () => props.open)
 
 let previousBodyOverflow = ""
 let listening = false
@@ -159,6 +165,9 @@ onBeforeUnmount(() => {
   box-shadow: var(--shadow-modal);
   overflow: hidden;
 }
+.modal:focus {
+  outline: none;
+}
 
 .modal-h {
   display: flex;
@@ -213,9 +222,19 @@ onBeforeUnmount(() => {
   transition: opacity 0.16s ease;
 }
 
+.modal-fade-enter-active .modal,
+.modal-fade-leave-active .modal {
+  transition: transform 0.16s var(--ds-ease);
+}
+
 .modal-fade-enter-from,
 .modal-fade-leave-to {
   opacity: 0;
+}
+
+.modal-fade-enter-from .modal,
+.modal-fade-leave-to .modal {
+  transform: translateY(8px);
 }
 
 @media (max-width: 640px) {

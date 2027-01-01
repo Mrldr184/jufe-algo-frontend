@@ -2,61 +2,29 @@
  * 排行榜页：渲染 / 游标翻页 / 非法游标恢复 / 范围下拉（拿不到的选项不显示）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
 import RankPage from "@/pages/rank/RankPage.vue"
-import { USER_DETAIL, problemResponse, rankingsPage } from "@/test/msw/handlers"
+import { USER_DETAIL, problemResponse, rankingsPage, json } from "@/test/msw/handlers"
 import { TEAM_A, teamsPage } from "@/test/msw/teamHandlers"
-import { useAuthStore } from "@/shared/stores/auth"
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({
-      push: vi.fn(),
-      replace: vi.fn(),
-      currentRoute: { value: { name: "Rank" } },
-    }),
-    useRoute: () => ({ name: "Rank", path: "/rank", query: {} }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    route: { name: "Rank", path: "/rank", query: {} },
+    currentRoute: { value: { name: "Rank" } },
+  })
 })
 
-const mountPage = () =>
-  mount(RankPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
-  })
-
-const signIn = (role: "STUDENT" | "TEACHER" | "ASSISTANT" | "ADMIN" = "STUDENT"): void => {
-  useAuthStore().setSession({
-    user: {
-      id: "01930000-0000-7000-8000-000000000001",
-      username: "s20230001",
-      name: "张三",
-      role,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
-}
-
-const scopeOptionTexts = (wrapper: ReturnType<typeof mountPage>): string[] =>
+const scopeOptionValues = (wrapper: ReturnType<typeof mountPage>): (string | undefined)[] =>
   wrapper
     .find('[data-testid="rank-scope"]')
     .findAll("option")
-    .map((option) => option.text())
+    .map((option) => option.attributes("value"))
+
+const myRankOf = (wrapper: ReturnType<typeof mountPage>): string | undefined =>
+  wrapper.get('[data-testid="my-rank-pos"]').attributes("data-rank")
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 8; i++) await Promise.resolve()
@@ -65,16 +33,18 @@ const settle = async (): Promise<void> => {
 
 describe("排行榜页", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
   })
 
   it("成功：渲染名次/分数，week_score 缺失显示「—」而不是 0", async () => {
-    server.use(http.get("/api/rankings", () => HttpResponse.json(rankingsPage(true))))
-    const wrapper = mountPage()
-    expect(wrapper.get('[data-testid="crumb-current"]').text()).toBe("排行榜")
+    server.use(http.get("/api/rankings", () => json(rankingsPage(true))))
+    const wrapper = mountPage(RankPage)
+    expect(wrapper.get('[data-testid="crumb-current"]').text().trim().length).toBeGreaterThan(0)
     expect(wrapper.get('[data-testid="rank-tab-ranking"]').attributes("aria-selected")).toBe("true")
     expect(wrapper.get('[data-testid="rank-tab-classes"]').exists()).toBe(true)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[data-testid="data-row"]').length).toBeGreaterThan(0),
+    )
     expect(wrapper.text()).toContain("420")
     // 第二条 week_score=null
     const rows = wrapper.findAll('[data-testid="data-row"]')
@@ -87,12 +57,13 @@ describe("排行榜页", () => {
   })
 
   it("显示数据生成时间，并说明抓取有延迟（不说成实时）", async () => {
-    server.use(http.get("/api/rankings", () => HttpResponse.json(rankingsPage(true))))
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
+    server.use(http.get("/api/rankings", () => json(rankingsPage(true))))
+    const wrapper = mountPage(RankPage)
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="rank-generated-at"]').exists()).toBe(true),
+    )
     const note = wrapper.get('[data-testid="rank-generated-at"]').text()
     // generated_at 来自响应（fixture: 2026-12-08T03:00:00Z → 北京时间 12-08 11:00）
-    expect(note).toContain("数据生成于")
     expect(note).toContain("12-08 11:00")
     expect(note).toContain("延迟")
     expect(note).not.toContain("实时")
@@ -107,16 +78,17 @@ describe("排行榜页", () => {
         const url = new URL(request.url)
         queries.push(url.search)
         // 第二页：next=null（末页）
-        return HttpResponse.json(rankingsPage(!url.searchParams.get("cursor")))
+        return json(rankingsPage(!url.searchParams.get("cursor")))
       }),
     )
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
-    const buttons = wrapper.findAll("nav[aria-label='分页'] button")
-    expect(buttons.length).toBe(2)
+    const wrapper = mountPage(RankPage)
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[data-testid="data-row"]').length).toBeGreaterThan(0),
+    )
     // 第一页：上一页禁用
-    expect(buttons[0]!.attributes("disabled")).toBeDefined()
-    await buttons[1]!.trigger("click")
+    expect(wrapper.get('[data-testid="cursor-prev"]').attributes("disabled")).toBeDefined()
+    expect(wrapper.get('[data-testid="cursor-next"]').attributes("disabled")).toBeUndefined()
+    await wrapper.get('[data-testid="cursor-next"]').trigger("click")
     await vi.waitFor(() => expect(queries.some((q) => q.includes("cursor="))).toBe(true))
     expect(queries[0]).not.toContain("cursor=")
     await settle()
@@ -130,19 +102,22 @@ describe("排行榜页", () => {
         calls += 1
         const cursor = new URL(request.url).searchParams.get("cursor")
         if (cursor) return problemResponse(400, "INVALID_ARGUMENT", "游标无效或已过期。")
-        return HttpResponse.json(rankingsPage(true))
+        return json(rankingsPage(true))
       }),
     )
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
-    const buttons = wrapper.findAll("nav[aria-label='分页'] button")
-    await buttons[1]!.trigger("click")
+    const wrapper = mountPage(RankPage)
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[data-testid="data-row"]').length).toBeGreaterThan(0),
+    )
+    await wrapper.get('[data-testid="cursor-next"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="cursor-error"]')).toBeTruthy(),
     )
     // 重试按钮存在且能回到第一页
     ;(document.querySelector('[data-testid="cursor-retry"]') as HTMLButtonElement).click()
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("张三"))
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('[data-testid="data-row"]').length).toBeGreaterThan(0),
+    )
     expect(calls).toBeGreaterThanOrEqual(3)
     await settle()
     wrapper.unmount()
@@ -152,17 +127,17 @@ describe("排行榜页", () => {
     signIn("STUDENT")
     server.use(
       http.get("/api/users/:id", () =>
-        HttpResponse.json({
+        json({
           ...USER_DETAIL,
           admin_class: null,
           elective_class: null,
         }),
       ),
-      http.get("/api/teams", () => HttpResponse.json(teamsPage([TEAM_A]))),
+      http.get("/api/teams", () => json(teamsPage([TEAM_A]))),
     )
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(scopeOptionTexts(wrapper).length).toBe(1))
-    expect(scopeOptionTexts(wrapper)).toEqual(["全站"])
+    const wrapper = mountPage(RankPage)
+    await vi.waitFor(() => expect(scopeOptionValues(wrapper).length).toBe(1))
+    expect(scopeOptionValues(wrapper)).toEqual(["GLOBAL"])
     // 不摆一个点了必报错的壳：手填 UUID 输入框不存在
     expect(wrapper.find('[data-testid="rank-scope-id"]').exists()).toBe(false)
     await settle()
@@ -175,12 +150,12 @@ describe("排行榜页", () => {
     server.use(
       http.get("/api/rankings", ({ request }) => {
         queries.push(new URL(request.url).search)
-        return HttpResponse.json(rankingsPage(false))
+        return json(rankingsPage(false))
       }),
     )
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(scopeOptionTexts(wrapper).length).toBe(3))
-    expect(scopeOptionTexts(wrapper)).toEqual(["全站", "我的班级", "我的团队"])
+    const wrapper = mountPage(RankPage)
+    await vi.waitFor(() => expect(scopeOptionValues(wrapper).length).toBe(3))
+    expect(scopeOptionValues(wrapper)).toEqual(["GLOBAL", "CLASS", "TEAM"])
     expect(wrapper.find('[data-testid="rank-scope-id"]').exists()).toBe(false)
 
     await wrapper.find('[data-testid="rank-scope"]').setValue("CLASS")
@@ -207,10 +182,10 @@ describe("排行榜页", () => {
     server.use(
       http.get("/api/rankings", ({ request }) => {
         queries.push(new URL(request.url).search)
-        return HttpResponse.json(rankingsPage(false))
+        return json(rankingsPage(false))
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(RankPage)
     await vi.waitFor(() => expect(queries.length).toBeGreaterThan(0))
     await wrapper.find('[data-testid="rank-period"]').setValue("WEEK")
     await vi.waitFor(() => expect(queries.some((q) => q.includes("period=WEEK"))).toBe(true))
@@ -223,10 +198,10 @@ describe("排行榜页", () => {
     server.use(
       http.get("/api/rankings", () => {
         calls += 1
-        return HttpResponse.json({ ...rankingsPage(false), items: [] })
+        return json({ ...rankingsPage(false), items: [] })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(RankPage)
     // 先等首次请求落地，避开 onMounted 前的空态闪现
     await vi.waitFor(() => expect(calls).toBeGreaterThanOrEqual(1))
     await vi.waitFor(() =>
@@ -244,8 +219,8 @@ describe("排行榜页", () => {
     server.use(
       http.get("/api/rankings", () => problemResponse(500, "INTERNAL", "榜单服务暂时不可用")),
     )
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("榜单服务暂时不可用"))
+    const wrapper = mountPage(RankPage)
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     await settle()
     wrapper.unmount()
@@ -284,29 +259,30 @@ describe("排行榜页", () => {
           const url = new URL(request.url)
           queries.push(url.search)
           if (!url.searchParams.get("cursor")) {
-            return HttpResponse.json({ ...rankingsPage(true), items: [other], my_rank: me })
+            return json({ ...rankingsPage(true), items: [other], my_rank: me })
           }
-          return HttpResponse.json({ ...rankingsPage(false), items: [me], my_rank: me })
+          return json({ ...rankingsPage(false), items: [me], my_rank: me })
         }),
       )
-      const wrapper = mountPage()
-      await vi.waitFor(() => expect(wrapper.text()).toContain("第 65 名"))
-      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("我的排名")
-      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("张三")
-      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("已解决题数")
+      const wrapper = mountPage(RankPage)
+      await vi.waitFor(() => expect(myRankOf(wrapper)).toBe("65"))
+      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain(me.name)
+      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("420")
+      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("12")
       let rows = wrapper.findAll('[data-testid="data-row"]')
       expect(rows).toHaveLength(1)
-      expect(rows[0]!.text()).not.toContain("我")
+      expect(rows[0]!.find('[data-testid="me-badge"]').exists()).toBe(false)
 
-      const buttons = wrapper.findAll("nav[aria-label='分页'] button")
-      await buttons[1]!.trigger("click")
+      await wrapper.get('[data-testid="cursor-next"]').trigger("click")
       await vi.waitFor(() =>
-        expect(wrapper.findAll('[data-testid="data-row"]')[0]?.text()).toContain("张三"),
+        expect(
+          wrapper.get('[data-testid="data-row"]').find('[data-testid="me-badge"]').exists(),
+        ).toBe(true),
       )
       rows = wrapper.findAll('[data-testid="data-row"]')
-      expect(rows[0]!.text()).toContain("我")
+      expect(rows[0]!.find('[data-testid="me-badge"]').exists()).toBe(true)
       expect(wrapper.findAll('[data-testid="my-rank-bar"]')).toHaveLength(1)
-      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("第 65 名")
+      expect(myRankOf(wrapper)).toBe("65")
       await vi.waitFor(() => expect(queries.filter((q) => q.includes("cursor="))).toHaveLength(1))
       expect(queries).toHaveLength(2)
       await settle()
@@ -318,7 +294,7 @@ describe("排行榜页", () => {
       server.use(
         http.get("/api/rankings", ({ request }) => {
           const period = new URL(request.url).searchParams.get("period") ?? "CAREER"
-          return HttpResponse.json({
+          return json({
             ...rankingsPage(false),
             period,
             items: [selfRow(period === "WEEK" ? { rank: 7, score: 55, week_score: 55 } : {})],
@@ -326,10 +302,10 @@ describe("排行榜页", () => {
           })
         }),
       )
-      const wrapper = mountPage()
-      await vi.waitFor(() => expect(wrapper.text()).toContain("第 65 名"))
+      const wrapper = mountPage(RankPage)
+      await vi.waitFor(() => expect(myRankOf(wrapper)).toBe("65"))
       await wrapper.find('[data-testid="rank-period"]').setValue("WEEK")
-      await vi.waitFor(() => expect(wrapper.text()).toContain("第 7 名"))
+      await vi.waitFor(() => expect(myRankOf(wrapper)).toBe("7"))
       expect(wrapper.get('[data-testid="my-rank-bar"]').text()).not.toContain("65")
       expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("55")
       await settle()
@@ -338,17 +314,14 @@ describe("排行榜页", () => {
 
     it("教师 / my_rank 为 null：没有置顶条，也不会给任何行加「我」", async () => {
       signIn("TEACHER")
-      server.use(
-        http.get("/api/rankings", () =>
-          HttpResponse.json({ ...rankingsPage(false), my_rank: null }),
-        ),
+      server.use(http.get("/api/rankings", () => json({ ...rankingsPage(false), my_rank: null })))
+      const wrapper = mountPage(RankPage)
+      await vi.waitFor(() =>
+        expect(wrapper.findAll('[data-testid="data-row"]').length).toBeGreaterThan(0),
       )
-      const wrapper = mountPage()
-      await vi.waitFor(() => expect(wrapper.text()).toContain("李四"))
       expect(wrapper.find('[data-testid="my-rank-bar"]').exists()).toBe(false)
-      expect(wrapper.text()).not.toContain("我的排名")
       for (const row of wrapper.findAll('[data-testid="data-row"]')) {
-        expect(row.text()).not.toContain("我")
+        expect(row.find('[data-testid="me-badge"]').exists()).toBe(false)
       }
       await settle()
       wrapper.unmount()

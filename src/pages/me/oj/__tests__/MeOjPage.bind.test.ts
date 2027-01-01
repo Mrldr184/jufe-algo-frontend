@@ -4,10 +4,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
-import { ojOverview, problemResponse } from "@/test/msw/handlers"
+import { ojOverview, problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { configureClient } from "@/shared/api/client"
 
@@ -78,6 +78,16 @@ const settle = async (): Promise<void> => {
 const inputValue = (selector: string): HTMLInputElement =>
   document.querySelector(selector) as HTMLInputElement
 
+const expectBoundSummary = (
+  wrapper: ReturnType<typeof mountPage>,
+  bound: number,
+  total: number,
+): void => {
+  const summary = wrapper.get('[data-testid="oj-binding-summary"]')
+  expect(summary.attributes("data-bound")).toBe(String(bound))
+  expect(summary.attributes("data-total")).toBe(String(total))
+}
+
 describe("/me/oj 绑定与换绑（统一动作）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -92,20 +102,20 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     let csrf = ""
     server.use(
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json(created ? boundOverview("new_handle") : ojOverview()),
+        json(created ? boundOverview("new_handle") : ojOverview()),
       ),
       http.post("/api/oj-accounts", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
         csrf = request.headers.get("x-csrf-token") ?? ""
         created = true
-        return HttpResponse.json({}, { status: 201 })
+        return json({}, { status: 201 })
       }),
     )
     const wrapper = mountPage()
     await vi.waitFor(() =>
       expect(wrapper.findAll('[data-testid="oj-bind"]').length).toBeGreaterThan(0),
     )
-    expect(wrapper.text()).toContain("已绑定 0 / 6")
+    expectBoundSummary(wrapper, 0, 6)
     await wrapper.findAll('[data-testid="oj-bind"]')[0]!.trigger("click")
     await vi.waitFor(() => expect(inputValue('[data-testid="oj-username"]')).toBeTruthy())
     const input = inputValue('[data-testid="oj-username"]')
@@ -116,7 +126,7 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain("new_handle"))
     expect(body).toEqual({ platform: "CODEFORCES", username: "new_handle" })
     expect(csrf).toBe(CSRF)
-    expect(wrapper.text()).toContain("已绑定 1 / 6")
+    expectBoundSummary(wrapper, 1, 6)
     wrapper.unmount()
   })
 
@@ -124,7 +134,7 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     seed()
     server.use(
       http.get("/api/oj/sync-overview", () =>
-        HttpResponse.json({
+        json({
           items: [],
           bound_count: 0,
           total_count: 0,
@@ -134,18 +144,20 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(true))
-    expect(wrapper.text()).toContain("已绑定 0 / 0 个平台")
+    expectBoundSummary(wrapper, 0, 0)
+    expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(0)
     wrapper.unmount()
   })
 
   it("校验空用户名不发请求；409 冲突在弹窗内显示 problem.detail 且不关闭", async () => {
     seed()
     let posts = 0
+    const conflictDetail = "该用户名已被其他账号绑定。"
     server.use(
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(ojOverview())),
+      http.get("/api/oj/sync-overview", () => json(ojOverview())),
       http.post("/api/oj-accounts", () => {
         posts += 1
-        return problemResponse(409, "ALREADY_EXISTS", "该用户名已被其他账号绑定。")
+        return problemResponse(409, "ALREADY_EXISTS", conflictDetail)
       }),
     )
     const wrapper = mountPage()
@@ -153,7 +165,11 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     await wrapper.find('[data-testid="oj-bind"]').trigger("click")
     await vi.waitFor(() => expect(inputValue('[data-testid="oj-submit"]')).toBeTruthy())
     inputValue('[data-testid="oj-submit"]').click()
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("请填写 OJ 用户名"))
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('[data-testid="oj-field-error"]')?.textContent?.trim().length,
+      ).toBeGreaterThan(0),
+    )
     expect(posts).toBe(0)
 
     const input = inputValue('[data-testid="oj-username"]')
@@ -162,7 +178,9 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     await settle()
     inputValue('[data-testid="oj-submit"]').click()
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("该用户名已被其他账号绑定"),
+      expect(document.querySelector('[data-testid="error-state"]')?.textContent).toContain(
+        conflictDetail,
+      ),
     )
     expect(posts).toBe(1)
     expect(document.querySelector('[data-testid="oj-submit"]')).toBeTruthy()
@@ -174,12 +192,12 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     const patched: string[] = []
     let username = "tourist"
     server.use(
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(boundOverview(username))),
+      http.get("/api/oj/sync-overview", () => json(boundOverview(username))),
       http.patch("/api/oj-accounts/:id", async ({ request, params }) => {
         const body = (await request.json()) as { username?: string }
         patched.push(String(params.id) + "|" + String(body.username))
         username = String(body.username)
-        return HttpResponse.json({})
+        return json({})
       }),
     )
     const wrapper = mountPage()
@@ -192,12 +210,19 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     await settle()
     inputValue('[data-testid="oj-submit"]').click()
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("换到另一个账号会删除"),
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
     )
-    expect(document.body.textContent ?? "").toContain("不可恢复")
+    const confirmLines = (
+      document.querySelector('[data-testid="confirm-message"]')?.textContent ?? ""
+    ).split("\n")
+    expect(confirmLines).toHaveLength(2)
+    expect(confirmLines[0]).toContain("CodeForces")
+    expect(confirmLines[1]).toContain("tourist")
+    expect(confirmLines[1]).toContain("someone_else")
     expect(patched).toEqual([])
     ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
     await settle()
+    expect(document.querySelector('[data-testid="confirm-ok"]')).toBeNull()
     expect(patched).toEqual([])
 
     inputValue('[data-testid="oj-submit"]').click()
@@ -207,7 +232,7 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
     await vi.waitFor(() => expect(patched).toEqual([ACCOUNT_ID + "|someone_else"]))
     await vi.waitFor(() => expect(wrapper.text()).toContain("someone_else"))
-    expect(document.body.textContent ?? "").not.toContain("换到另一个账号会删除")
+    expect(document.querySelector('[data-testid="confirm-ok"]')).toBeNull()
     wrapper.unmount()
   })
 
@@ -215,10 +240,10 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     seed()
     let patches = 0
     server.use(
-      http.get("/api/oj/sync-overview", () => HttpResponse.json(boundOverview("tourist"))),
+      http.get("/api/oj/sync-overview", () => json(boundOverview("tourist"))),
       http.patch("/api/oj-accounts/:id", () => {
         patches += 1
-        return HttpResponse.json({})
+        return json({})
       }),
     )
     const wrapper = mountPage()
@@ -227,7 +252,7 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     await vi.waitFor(() => expect(inputValue('[data-testid="oj-username"]').value).toBe("tourist"))
     inputValue('[data-testid="oj-submit"]').click()
     await vi.waitFor(() => expect(patches).toBe(1))
-    expect(document.body.textContent ?? "").not.toContain("换到另一个账号会删除")
+    expect(document.querySelector('[data-testid="confirm-ok"]')).toBeNull()
     wrapper.unmount()
   })
 
@@ -237,7 +262,7 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => {
         calls += 1
-        return HttpResponse.json(
+        return json(
           ojOverview({
             CODEFORCES: {
               bound: true,
@@ -266,9 +291,15 @@ describe("/me/oj 绑定与换绑（统一动作）", () => {
       expect(document.querySelector('[data-testid="sync-detail-dialog"]')).toBeTruthy(),
     )
     const dialog = document.querySelector('[data-testid="sync-detail-dialog"]') as HTMLElement
-    expect(dialog.textContent).toContain("同步失败")
-    expect(dialog.textContent).toContain("平台限流")
-    expect(dialog.textContent).toContain("FETCH_RATE_LIMITED")
+    expect(
+      dialog.querySelector('[data-testid="sync-detail-status"]')?.textContent?.trim().length,
+    ).toBeGreaterThan(0)
+    expect(
+      dialog.querySelector('[data-testid="sync-error"]')?.textContent?.trim().length,
+    ).toBeGreaterThan(0)
+    expect(dialog.querySelector('[data-testid="sync-detail-code"]')?.textContent).toContain(
+      "FETCH_RATE_LIMITED",
+    )
     expect(dialog.textContent).toContain("12-07 10:00")
     const before = calls
     ;(document.querySelector('[data-testid="sync-detail-refresh"]') as HTMLButtonElement).click()

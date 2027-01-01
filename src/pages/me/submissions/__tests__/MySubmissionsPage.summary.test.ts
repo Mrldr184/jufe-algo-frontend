@@ -9,7 +9,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { PLATFORM_STATS, json, submissionsPage } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { useAuthStore } from "@/shared/stores/auth"
 import MySubmissionsPage from "@/pages/me/submissions/MySubmissionsPage.vue"
@@ -35,14 +36,6 @@ const stubs = {
   ConfirmDialog: { template: "<div />" },
 }
 
-const PAGE_LINKS = {
-  self: "/api/submissions",
-  first: "/api/submissions",
-  prev: null,
-  next: null,
-  last: "",
-}
-
 const seed = (): void => {
   useAuthStore().setSession({
     user: {
@@ -65,33 +58,17 @@ const mockSubmissions = (calls?: { count: number }): void => {
   server.use(
     http.get("/api/submissions", () => {
       if (calls) calls.count += 1
-      return HttpResponse.json({
-        items: [],
-        availability: { history_available: true, excluded_platforms: [], reason: null },
-        ...PAGE_LINKS,
-      })
+      return json(submissionsPage([]))
     }),
   )
 }
 
-const LEETCODE_ROW = {
-  platform: "LEETCODE",
-  bound: true,
-  solved: 120,
-  ac_submits: 140,
-  submits: 160,
-  submit_history_available: false,
-  daily_ac_available: false,
-  observed_at: "2026-12-08T02:00:00Z",
-  previous_observed_at: "2026-12-07T02:00:00Z",
-  previous_solved: 114,
-  delta_24h: 6,
-}
+const LEETCODE_ROW = PLATFORM_STATS.items[1]!
 
 const mockPlatforms = (row: Record<string, unknown>): void => {
   server.use(
     http.get("/api/users/:id/statistics/platforms", () =>
-      HttpResponse.json({ items: [{ ...LEETCODE_ROW, ...row }] }),
+      json({ items: [{ ...LEETCODE_ROW, ...row }] }),
     ),
   )
 }
@@ -181,7 +158,7 @@ describe("P10 力扣汇总条", () => {
     server.use(
       http.get("/api/users/:id/statistics/platforms", () => {
         platformCalls += 1
-        return HttpResponse.json({ items: [LEETCODE_ROW] })
+        return json({ items: [LEETCODE_ROW] })
       }),
     )
     const wrapper = mountPage()

@@ -10,11 +10,13 @@ describe("名单文件前端早校验（W2-18 / 《班级与名单》）", () =>
   })
 
   it("超 5MiB / 扩展名不符 / 空文件 / 未选择都拒绝", () => {
-    expect(checkRosterFile({ name: "a.xlsx", size: ROSTER_MAX_BYTES + 1 }).error).toContain("5 MiB")
-    expect(checkRosterFile({ name: "a.xls", size: 1024 }).error).toContain(".xlsx")
+    expect(checkRosterFile({ name: "a.xlsx", size: ROSTER_MAX_BYTES + 1 }).error).toBe(
+      "文件超过 5 MiB 上限，请拆分后上传",
+    )
+    expect(checkRosterFile({ name: "a.xls", size: 1024 }).error).toBe("只支持 .xlsx 或 .csv 文件")
     expect(checkRosterFile({ name: "a.pdf", size: 1024 }).ok).toBe(false)
-    expect(checkRosterFile({ name: "a.xlsx", size: 0 }).error).toContain("文件为空")
-    expect(checkRosterFile(null).error).toContain("请选择")
+    expect(checkRosterFile({ name: "a.xlsx", size: 0 }).error).toBe("文件为空，请重新导出后上传")
+    expect(checkRosterFile(null).error).toBe("请选择名单文件")
   })
 
   it("文件大小展示", () => {

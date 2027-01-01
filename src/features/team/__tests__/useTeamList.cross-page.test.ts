@@ -1,5 +1,5 @@
 /**
- * 团队列表跨页状态：成员身份是用户级事实，不因当前页、翻页或搜索而改变（PR #90 回归）。
+ * 团队列表跨页状态：成员身份是用户级事实，不因当前页、翻页或搜索而改变。
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { ADMIN_CLASS } from "@/test/msw/handlers"
+import { ADMIN_CLASS, json } from "@/test/msw/handlers"
 import { listTaskClasses } from "../api"
 
 const classPage = (items: unknown[], next: string | null) => ({
@@ -22,11 +22,9 @@ describe("任务表单班级候选分页", () => {
         const url = new URL(request.url)
         seen.push(url)
         if (url.searchParams.get("cursor") === "task-p2") {
-          return HttpResponse.json(classPage([second], null))
+          return json(classPage([second], null))
         }
-        return HttpResponse.json(
-          classPage([ADMIN_CLASS], "/api/classes?limit=100&status=ACTIVE&cursor=task-p2"),
-        )
+        return json(classPage([ADMIN_CLASS], "/api/classes?limit=100&status=ACTIVE&cursor=task-p2"))
       }),
     )
     const result = await listTaskClasses()
@@ -42,9 +40,7 @@ describe("任务表单班级候选分页", () => {
     server.use(
       http.get("/api/classes", () => {
         calls += 1
-        return HttpResponse.json(
-          classPage([ADMIN_CLASS], "/api/classes?limit=100&cursor=page-" + (calls + 1)),
-        )
+        return json(classPage([ADMIN_CLASS], "/api/classes?limit=100&cursor=page-" + (calls + 1)))
       }),
     )
     const result = await listTaskClasses()

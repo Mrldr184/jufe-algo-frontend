@@ -59,7 +59,7 @@
 
 <script setup lang="ts">
 /**
- * 用户列表筛选条（W2-18）。
+ * 用户列表筛选条。
  * 下拉即时生效；关键词回车/失焦生效（避免每个字符打一次请求）。
  */
 import AppButton from "@/shared/ui/AppButton.vue"

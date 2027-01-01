@@ -2,7 +2,6 @@
  * 周期报告测试夹具：覆盖当前 31 个 section（WEEK 30 / MONTH 31）、4 种 kind、EMPTY、
  * null/0 值与长标签；报告只包含学生训练相关段落。字段形状严格来自 PeriodReport 契约；members 只列上榜前 10（保留姓名），
  * inactive_members 只列前 10 零活跃成员（学号/行政班/最近一次提交，学号可空、不出现姓名）。
- * comment 逐字取自 2026-12-20 文案矩阵（§3 判例 / §1.5 全空库），前端不改写。
  */
 import {
   normalizePeriodAnchor,

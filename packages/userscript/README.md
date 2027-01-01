@@ -36,7 +36,7 @@
 - **QOJ**：按语义锚点解析新旧模板，不依赖固定列号——提交号取 `/submission/{id}` 或首格，题号取 `/problem/{id}`，提交者取 `/user/profile/{encoded}` 或 `.uoj-username`（HTML 解码 + URL 解码，trim 后先精确、再忽略大小写比较）；判题优先 `uoj-score`（≥100 记 AC，其它分数 / 部分分记 `UNKNOWN`），否则看判题文本；语言按表头映射或已知语言语义识别，时间优先 `<time datetime>`，否则按 UTC+8 文本解析并转 UTC。`tbody` 可缺省；首页空表或单格 `colspan` 的 `None` / 无 / 空行返回空页（`hasNext=false`），其它页视为版面变化。请求 URL 与最终 URL 都校验 origin 为 `https://qoj.ac`、路径 `/submissions`、`page` 与 `submitter` 匹配；跨站、错页、登录、挑战页、账号不符分别抛明确错误。
 - **AtCoder**：只请求 `https://atcoder.jp`。当前账号优先从当前页导航 / 菜单的 `/users/<name>` 识别，否则请求官方首页识别；登录页 / 挑战页给出明确错误。同步数据来源是官方用户历史页 `/users/{account}/history`：按出现顺序去重提取 `/contests/<contest>`（跳过 `archive`），逐场读取 `/contests/<contest>/submissions?f.User={account}`（多页时带 `page`）。表头 / 行内语义解析：题号取 `/contests/{contest}/tasks/{task}`，提交者取 `/users/{name}` 并校验等于授权账号，判题按 `label-success` 等类名 / 状态文本，语言保留原文，时间按 JST（`YYYY-MM-DD HH:mm:ss+0900` 或 `<time datetime>`）转 UTC；行内有 `/submissions/{id}` 用数字提交号，否则由 `contest + task + 提交时间 + 页内同元组序号` 生成稳定 id（超过 64 字符取短哈希）。多个 contest 的行拼成顺序数据流，按每页上限（100 条）切成逻辑页上报；空页视为该场结束，`remote_count` 报 0（未知）由 `has_next` 收尾；URL 校验 origin、路径、`page` 与 `f.User`。
 - **抓取节流与重试**：下一页在上一页上报 / 限速等待期间预取，任意时刻在途 ≤2（1 个抓取 + 1 个串行上报）；单页网络 / 超时 / 暂时不可用按 500 / 1000 / 2000ms 退避重试最多 3 次；人机验证、登录失效、账号不符、解析失败不重试。
-- **验证边界**：QOJ 新旧模板与 AtCoder 历史 / 提交页解析目前由夹具单测覆盖（`src/shared/utils/__tests__/pluginSyncOjPage.test.ts`、`pluginSyncAtCoderPage.test.ts`），尚无真实登录页面的 DOM 实测；QOJ 新模板来自公开第三方夹具，部分分 / 非 100 分的判题按 `UNKNOWN` 保守处理。
+- **验证边界**：QOJ 新旧模板与 AtCoder 历史 / 提交页解析目前由夹具单测覆盖（`tests/pluginSyncOjPage.test.ts`、`tests/pluginSyncAtCoderPage.test.ts`），尚无真实登录页面的 DOM 实测；QOJ 新模板来自公开第三方夹具，部分分 / 非 100 分的判题按 `UNKNOWN` 保守处理。
 
 ## 权限与隐私红线
 
@@ -65,14 +65,19 @@
 | `src/update.ts`         | 面板「检查更新」与 `@updateURL` 版本比对                                                                                                      |
 | `scripts/simulate.mjs`  | 模拟全链路（不进生产打包）：fake plugin server + 洛谷 / QOJ 页面夹具；覆盖授权、同步、重试、自动同步与节流                                    |
 | `scripts/sim-entry.ts`  | 模拟脚本的打包入口（只 re-export 真实模块）                                                                                                   |
+| `tests/`                | Vitest 单测：协议 / 授权 / 同步状态机 / 自动同步 / 页面解析 / 面板 / 运行时接线，由根 `npm run test` 执行                                     |
 | `build.mjs`             | esbuild 构建：banner（含三平台 `@match` / `@connect`）+ 单文件 IIFE + 产物断言 + 版本闸门                                                     |
 | `package.json`          | `version` 与 `userscript.apiOrigin` 是**单一配置源**                                                                                          |
 
 ## 命令
 
 ```bash
-# 本包类型检查（根仓库的 npm run build / type-check 不覆盖 packages/）
+# 本包严格类型检查（tsconfig.json 含 noUnusedLocals 等；根 npm run type-check 经
+# tsconfig.userscript-tests.json 检查 tests 及导入的 src，但不启用这些未用项检查）
 node node_modules/typescript/bin/tsc -p packages/userscript/tsconfig.json
+
+# 本包单测（根 npm run test 也会一起跑）
+npx vitest run packages/userscript/tests --pool=threads
 
 # 默认构建：只写 packages/userscript/dist/，绝不改动 public 产物
 node packages/userscript/build.mjs
@@ -154,7 +159,7 @@ node packages/userscript/build.mjs --release
 
 ## 测试口径与验证边界
 
-- 根 `npm run test` 的 Vitest 覆盖：`src/shared/utils/__tests__/pluginSyncOjPage.test.ts`（洛谷解析与语言目录、QOJ 新旧模板语义解析、空页、解码用户名、`uoj-score` 与文本判题、时间、URL 校验、发现账号、退避重试与不重试边界）、`pluginSyncAtCoderPage.test.ts`（当前用户与历史页、提交页表头 / 无表头语义、判题 / 语言 / 时间、无数字提交号稳定 id、URL 校验、多 contest 逻辑分页、空页、prefetch / reset、重试边界）、`src/__tests__/userscript/syncSessionSelfHeal.test.ts`（终态重放自愈最多一次、401 清 id、ACTIVE 重放续传、旧后端无 status 兼容、协议解析）、`src/__tests__/userscript/syncAccount.test.ts`（同步开始上报 `account` 的请求体、缺省与格式边界）、`src/shared/oj/__tests__/catalog.test.ts`（共享协议与前端目录 / 脚本配额一致）、`pluginBridge.test.ts`（授权页 opener 白名单）、`pluginSyncUi.test.ts` / `pluginSyncUserscript.test.ts`、`userscriptVersion.test.ts` / `userscriptSource.test.ts`（版本同源、公共产物不残留旧消息 / 废弃路由、凭据边界与安装产物读取）。
+- 根 `npm run test` 的 Vitest 覆盖（本包测试位于 `packages/userscript/tests/`，由 `vitest.config.ts` 与 `tsconfig.userscript-tests.json` 纳入）：`pluginSyncOjPage.test.ts`（洛谷解析与语言目录、QOJ 新旧模板语义解析、空页、解码用户名、`uoj-score` 与文本判题、时间、URL 校验、发现账号、退避重试与不重试边界）、`pluginSyncAtCoderPage.test.ts`（当前用户与历史页、提交页表头 / 无表头语义、判题 / 语言 / 时间、无数字提交号稳定 id、URL 校验、多 contest 逻辑分页、空页、prefetch / reset、重试边界、断点恢复）、`autoSyncOptions.test.ts`（间隔档位与旧存值归一、到期判定、客户端节流、页面生命周期）、`autoSyncRuntime.test.ts`（运行时接线与停摆原因）、`syncPacing.test.ts`（页序与限速、在途上限、重扫/restart）、`syncAccount.test.ts`（同步开始上报 `account` 的请求体、缺省与格式边界）、`syncSessionSelfHeal.test.ts`（终态重放自愈最多一次、401 清 id、ACTIVE 重放续传、旧后端无 status 兼容、协议解析）、`pluginSyncUi.test.ts`（面板主按钮、自动同步选项与停摆提示、更新入口、上次同步/吸附/自动收起）、`pluginSyncUserscript.test.ts`（digest、协议错误映射、授权页消息与 claim 轮询、完整授权、同步状态机）；web 侧另有 `src/shared/oj/__tests__/catalog.test.ts`（共享协议与前端目录 / 脚本配额一致）、`pluginBridge.test.ts`（授权页 opener 白名单）、`userscriptVersion.test.ts` / `userscriptSource.test.ts`（版本同源、公共产物不残留旧消息 / 废弃路由、凭据边界与安装产物读取）。
 - `node packages/userscript/build.mjs --check` 验证 banner、IIFE、关键端点 / 头 / 消息类型、注入基址、AtCoder `@match` / `@connect` 与无 localStorage / Cookie 写入；public 版本与源码相同时还会逐字节比对已发布产物。
 - `node packages/userscript/scripts/simulate.mjs` 用 fake plugin server + 洛谷 / QOJ 页面夹具跑全链路（授权、分页、重放、重扫、错误分支、自动同步、节流与预取）。
 - **未声称已验证**：真实浏览器在洛谷 / QOJ / AtCoder 登录态下的端到端点击验收、真实 QOJ 新模板与 AtCoder 登录页 DOM 实测均未在本仓自动化中跑通；夹具通过不等于线上页面结构与选择器已实测。

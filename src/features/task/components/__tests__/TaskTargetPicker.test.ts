@@ -43,14 +43,14 @@ describe("布置对象选择器（班级分组 + 搜索）", () => {
     const wrapper = mountPicker()
 
     const admin = groupText(wrapper, "ADMIN")
-    expect(admin).toContain("2202 班")
-    expect(admin).toContain("2203 班")
-    expect(admin).not.toContain("数据结构选课班")
+    expect(admin).toContain(CLASSES[0]!.name)
+    expect(admin).toContain(CLASSES[2]!.name)
+    expect(admin).not.toContain(CLASSES[1]!.name)
 
     const elective = groupText(wrapper, "ELECTIVE")
-    expect(elective).toContain("数据结构选课班")
-    expect(elective).not.toContain("2202 班")
-    expect(elective).not.toContain("2203 班")
+    expect(elective).toContain(CLASSES[1]!.name)
+    expect(elective).not.toContain(CLASSES[0]!.name)
+    expect(elective).not.toContain(CLASSES[2]!.name)
 
     wrapper.unmount()
   })
@@ -58,7 +58,7 @@ describe("布置对象选择器（班级分组 + 搜索）", () => {
   it("段内保持后端顺序：2202 在 2203 之前，前端不重排", () => {
     const wrapper = mountPicker()
     const admin = groupText(wrapper, "ADMIN")
-    expect(admin.indexOf("2202 班")).toBeLessThan(admin.indexOf("2203 班"))
+    expect(admin.indexOf(CLASSES[0]!.name)).toBeLessThan(admin.indexOf(CLASSES[2]!.name))
     wrapper.unmount()
   })
 
@@ -94,13 +94,13 @@ describe("布置对象选择器（班级分组 + 搜索）", () => {
     const search = wrapper.find('[data-testid="target-class-search"]')
 
     await search.setValue("选课")
-    expect(groupText(wrapper, "ELECTIVE")).toContain("数据结构选课班")
+    expect(groupText(wrapper, "ELECTIVE")).toContain(CLASSES[1]!.name)
     expect(wrapper.find('[data-testid="target-class-group-ADMIN"]').exists()).toBe(false)
 
     await search.setValue("2202")
     const admin = groupText(wrapper, "ADMIN")
-    expect(admin).toContain("2202 班")
-    expect(admin).not.toContain("2203 班")
+    expect(admin).toContain(CLASSES[0]!.name)
+    expect(admin).not.toContain(CLASSES[2]!.name)
     expect(wrapper.find('[data-testid="target-class-group-ELECTIVE"]').exists()).toBe(false)
 
     await search.setValue("   ")
@@ -127,7 +127,7 @@ describe("布置对象选择器（班级分组 + 搜索）", () => {
 
     const chips = wrapper.findAll('[data-testid="selected-target"]')
     expect(chips).toHaveLength(1)
-    expect(chips[0]!.text()).toContain("2202 班")
+    expect(chips[0]!.text()).toContain(CLASSES[0]!.name)
     wrapper.unmount()
   })
 })

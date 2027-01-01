@@ -1,4 +1,5 @@
 // 平台统计、个人统计与热力图 fixture。
+import type { Heatmap, UserStatistics } from "@/features/stats"
 
 export const PLATFORM_STATS = {
   items: [
@@ -45,7 +46,7 @@ export const PLATFORM_STATS = {
 }
 
 /** 个人统计 fixture：CAREER 三数含力扣；时间窗三数不含（excluded_platforms 声明） */
-export const USER_STATISTICS = {
+export const USER_STATISTICS: UserStatistics = {
   user_id: "01930000-0000-7000-8000-000000000101",
   period: "CAREER",
   solved_problems: 420,
@@ -60,8 +61,13 @@ export const USER_STATISTICS = {
   },
 }
 
+export const userStatistics = (overrides: Partial<UserStatistics> = {}): UserStatistics => ({
+  ...USER_STATISTICS,
+  ...overrides,
+})
+
 /** 热力图 fixture：力扣日 AC 不可得 → day.ac = null */
-export const HEATMAP = {
+export const HEATMAP: Heatmap = {
   from: "2026-01-01",
   to: "2026-12-08",
   mode: "SUBMIT",
@@ -76,3 +82,8 @@ export const HEATMAP = {
     excluded_platforms: ["LEETCODE"],
   },
 }
+
+export const heatmap = (overrides: Partial<Heatmap> = {}): Heatmap => ({
+  ...HEATMAP,
+  ...overrides,
+})

@@ -5,6 +5,20 @@
 import { describe, expect, it } from "vitest"
 import { unbindConfirmMessage } from "../confirmText"
 
+const PLUGIN_NOTICE = "该平台的插件授权也会立即失效，需要重新授权才能继续同步。"
+
+const expectedUnbind = (
+  platformLabel: string,
+  submitted: string,
+  username: string,
+  plugin: boolean,
+): string =>
+  [
+    `解绑会删除${platformLabel}在站内的${submitted}（以及 AC、平台统计等其它数据），删除后无法恢复。`,
+    ...(plugin ? [PLUGIN_NOTICE] : []),
+    `确定解绑 ${username} 吗？`,
+  ].join("\n")
+
 describe("解绑确认（数量口径）", () => {
   it("接口给了提交条数就报这个数", () => {
     const text = unbindConfirmMessage({
@@ -13,8 +27,7 @@ describe("解绑确认（数量口径）", () => {
       username: "s20230001",
       submits: 751,
     })
-    expect(text).toContain("751")
-    expect(text).not.toContain("全部提交记录")
+    expect(text).toBe(expectedUnbind("洛谷", " 751 条提交记录", "s20230001", true))
   })
 
   it("数量缺失、非有限数或为 0 时不报数字", () => {
@@ -25,18 +38,17 @@ describe("解绑确认（数量口径）", () => {
         username: "u",
         submits,
       })
-      expect(text).not.toMatch(/\d+ 条提交记录/)
-      expect(text).toContain("全部提交记录")
+      expect(text).toBe(expectedUnbind("洛谷", "全部提交记录", "u", true))
     }
   })
 
   it("插件渠道提示授权会立即失效，服务端渠道不提这条", () => {
     expect(
       unbindConfirmMessage({ platform: "LUOGU", channel: "PLUGIN", username: "u", submits: 1 }),
-    ).toContain("插件授权")
+    ).toBe(expectedUnbind("洛谷", " 1 条提交记录", "u", true))
     expect(
       unbindConfirmMessage({ platform: "QOJ", channel: "PLUGIN", username: "u", submits: 1 }),
-    ).toContain("插件授权")
+    ).toBe(expectedUnbind("QOJ", " 1 条提交记录", "u", true))
     expect(
       unbindConfirmMessage({
         platform: "CODEFORCES",
@@ -44,7 +56,7 @@ describe("解绑确认（数量口径）", () => {
         username: "u",
         submits: 1,
       }),
-    ).not.toContain("插件授权")
+    ).toBe(expectedUnbind("CodeForces", " 1 条提交记录", "u", false))
   })
 
   it("渠道完全取自入参：平台名不再决定是否提示插件授权", () => {
@@ -56,14 +68,14 @@ describe("解绑确认（数量口径）", () => {
         username: "u",
         submits: 1,
       }),
-    ).toContain("插件授权")
+    ).toBe(expectedUnbind("CodeForces", " 1 条提交记录", "u", true))
     // 反过来，插件平台只要后端总览给的是 SERVER，就不提插件授权（不再静态回退推断）
     expect(
       unbindConfirmMessage({ platform: "LUOGU", channel: "SERVER", username: "u", submits: 1 }),
-    ).not.toContain("插件授权")
+    ).toBe(expectedUnbind("洛谷", " 1 条提交记录", "u", false))
     expect(
       unbindConfirmMessage({ platform: "ATCODER", channel: "SERVER", username: "u", submits: 1 }),
-    ).not.toContain("插件授权")
+    ).toBe(expectedUnbind("AtCoder", " 1 条提交记录", "u", false))
   })
 
   it("纯插件授权没有用户名：用平台名收尾，不出现「确定解绑 吗？」", () => {
@@ -73,10 +85,7 @@ describe("解绑确认（数量口径）", () => {
       username: null,
       submits: 3,
     })
-    expect(plugin).toContain("插件授权")
-    expect(plugin).toContain("3")
-    expect(plugin).toContain("确定解绑 AtCoder 吗？")
-    expect(plugin).not.toContain("确定解绑 吗")
+    expect(plugin).toBe(expectedUnbind("AtCoder", " 3 条提交记录", "AtCoder", true))
 
     const server = unbindConfirmMessage({
       platform: "CODEFORCES",
@@ -84,7 +93,6 @@ describe("解绑确认（数量口径）", () => {
       username: "tourist",
       submits: 3,
     })
-    expect(server).not.toContain("插件授权")
-    expect(server).toContain("确定解绑 tourist 吗？")
+    expect(server).toBe(expectedUnbind("CodeForces", " 3 条提交记录", "tourist", false))
   })
 })

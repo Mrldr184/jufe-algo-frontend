@@ -116,8 +116,8 @@ export const fetchDashboardMetrics = async (
 ): Promise<ApiResult<DashboardMetrics>> => {
   const result = await fetchUserStatisticsOverview(userId)
   if (result.problem) return { data: null, problem: result.problem }
-  if (!result.data) return { data: null, problem: null }
-  const raw = result.data as unknown as Record<string, unknown>
+  const raw = asRecord(result.data)
+  if (!raw) return { data: null, problem: null }
   return {
     data: {
       careerAcSubmits: finiteOrNull(raw.career_ac_submits),

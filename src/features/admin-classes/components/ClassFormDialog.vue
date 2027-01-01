@@ -15,7 +15,9 @@
       <label class="fld">
         <span>名称</span>
         <input v-model.trim="name" data-testid="class-name" maxlength="128" />
-        <em v-if="fieldError.name" class="err">{{ fieldError.name }}</em>
+        <em v-if="fieldError.name" class="err" data-testid="class-name-error">{{
+          fieldError.name
+        }}</em>
       </label>
 
       <label class="fld">
@@ -44,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-/** 班级新建/改名弹窗（W2-18）：类型不可改；同类型同名冲突由后端 409 返回 */
+/** 班级新建/改名弹窗：类型不可改；同类型同名冲突由后端 409 返回 */
 import { reactive, ref, watch } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppModal from "@/shared/ui/AppModal.vue"

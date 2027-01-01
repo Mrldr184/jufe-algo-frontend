@@ -60,7 +60,7 @@ import {
   RosterStudentTable,
   clearRoster,
 } from "@/features/admin-roster"
-import type { UsersRosterStudentsContext } from "../useUsersRosterStudents"
+import type { UsersRosterStudentsContext } from "@/features/admin-roster"
 
 defineProps<{ ctx: UsersRosterStudentsContext }>()
 </script>

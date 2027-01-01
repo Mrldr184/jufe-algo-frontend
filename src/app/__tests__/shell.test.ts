@@ -11,7 +11,8 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { createMemoryHistory, createRouter } from "vue-router"
 import { nextTick } from "vue"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { noContent } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import App from "@/App.vue"
 import { useAuthStore } from "@/shared/stores/auth"
@@ -21,7 +22,7 @@ const badgeState = vi.hoisted(() => ({
   team: { value: 0 },
 }))
 
-vi.mock("@/features/task", async () => {
+vi.mock("@/features/task/badge", async () => {
   const { computed } = await import("vue")
   return {
     useTaskBadge: () => ({
@@ -32,7 +33,7 @@ vi.mock("@/features/task", async () => {
   }
 })
 
-vi.mock("@/features/team", async () => {
+vi.mock("@/features/team/useTeamBadge", async () => {
   const { computed } = await import("vue")
   return {
     useTeamBadge: () => ({
@@ -42,9 +43,12 @@ vi.mock("@/features/team", async () => {
       error: { value: "" },
       refresh: vi.fn(),
     }),
-    onTeamBadgeUpdated: () => () => {},
   }
 })
+
+vi.mock("@/features/team/badge", () => ({
+  onTeamBadgeUpdated: () => () => {},
+}))
 
 const buildRouter = () =>
   createRouter({
@@ -195,8 +199,9 @@ describe("壳：侧栏折叠（PR1）", () => {
 
     // 折叠态 logo 是普通按钮：不再声明 popover 语义，点一下就是展开
     const logo = wrapper.get('[data-testid="sidebar-logo"]')
-    expect(logo.attributes("aria-label")).toBe("展开侧栏菜单")
-    expect(logo.attributes("title")).toBe("展开侧栏菜单")
+    const logoLabel = logo.attributes("aria-label") ?? ""
+    expect(logoLabel.trim().length).toBeGreaterThan(0)
+    expect(logo.attributes("title")).toBe(logoLabel)
     expect(logo.attributes("aria-haspopup")).toBeUndefined()
     expect(logo.attributes("aria-expanded")).toBeUndefined()
 
@@ -216,7 +221,7 @@ describe("壳：底部账号区（PR1）", () => {
     signIn()
     const wrapper = mountShell()
     await nextTick()
-    expect(wrapper.text()).toContain("张三")
+    expect(wrapper.text()).toContain(STUDENT.name)
     expect(wrapper.find('[data-testid="account-menu"]').exists()).toBe(false)
 
     await wrapper.get('[data-testid="account-trigger"]').trigger("click")
@@ -228,7 +233,7 @@ describe("壳：底部账号区（PR1）", () => {
   })
 
   it("「退出登录」走 auth.logout 并回登录页", async () => {
-    server.use(http.delete("/api/auth/session", () => new HttpResponse(null, { status: 204 })))
+    server.use(http.delete("/api/auth/session", () => noContent()))
     signIn()
     const router = buildRouter()
     const wrapper = mountShell(router)

@@ -1,9 +1,8 @@
 /**
- * 后台展示文案（W2-18）：后端字符串枚举 → 中文。
+ * 后台展示文案：后端字符串枚举 → 中文。
  *
- * 与 v1 的 @/shared/utils/admin.ts（小写枚举 + 秒级时间戳）分开：
- * 新契约用大写下划线枚举（UserStatus/ClassType/ClassStatus/RosterKind/RosterImportStatus）
- * 与 RFC 3339 时间戳，两套口径不要混用（v1 那套是历史数据口径）。
+ * 大写下划线枚举（UserStatus/ClassType/ClassStatus/RosterKind/RosterImportStatus）
+ * 与 RFC 3339 时间戳；不要与旧的小写枚举 + 秒级时间戳口径混用。
  */
 
 export const USER_STATUS_TEXT: Record<string, string> = {

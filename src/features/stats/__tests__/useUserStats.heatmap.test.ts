@@ -1,8 +1,8 @@
 /** 训练页 / 成员主页共用的热力图状态：快速切换提交与 AC 时只认最后一次请求。 */
 import { describe, expect, it, vi } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 import { useUserStats } from "../useUserStats"
 
 const USER_ID = "01930000-0000-7000-8000-000000000101"
@@ -48,7 +48,7 @@ const installPendingHeatmap = (): PendingHeatmap[] => {
       pending.push({ mode, release: gate.resolve })
       const ok = await gate.promise
       if (!ok) return problemResponse(500, "INTERNAL", "热力图服务暂时不可用")
-      return HttpResponse.json(heatmapOf(mode))
+      return json(heatmapOf(mode))
     }),
   )
   return pending

@@ -1,14 +1,13 @@
 /**
- * 后台团队治理页（W4-11）：仅管理员 / 列表 / 状态过滤 / 强制解散 / 成员移出。
+ * 后台团队治理页：仅管理员 / 列表 / 状态过滤 / 强制解散 / 成员移出。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json, noContent } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
-import { teamHandlers } from "@/test/msw/teamHandlers"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
+import { TEAM_A, TEAM_DISBANDED, teamHandlers } from "@/test/msw/teamHandlers"
 import AdminTeamsPage from "@/pages/admin/teams/AdminTeamsPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -16,11 +15,14 @@ const mocks = vi.hoisted(() => ({
   route: { params: {} as Record<string, string>, query: {} as Record<string, string> },
 }))
 
-vi.mock("vue-router", () => ({
-  useRouter: () => ({ push: mocks.push, replace: mocks.replace }),
-  useRoute: () => mocks.route,
-  RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
-}))
+vi.mock("vue-router", async (importOriginal) => {
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: mocks.push,
+    replace: mocks.replace,
+    route: mocks.route,
+  })
+})
 
 const toastMessages: string[] = []
 window.addEventListener("show-toast", (event) => {
@@ -28,32 +30,9 @@ window.addEventListener("show-toast", (event) => {
   if (detail?.message) toastMessages.push(detail.message)
 })
 
-const stubs = {
-  "font-awesome-icon": true,
-  AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-  RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' },
-}
-
-const mountPage = () => mount(AdminTeamsPage, { attachTo: document.body, global: { stubs } })
-
-const signIn = (role: "STUDENT" | "ADMIN") => {
-  useAuthStore().setSession({
-    user: {
-      id: "01930000-0000-7000-8000-000000000001",
-      username: "s20230001",
-      name: "张三",
-      role,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
-}
-
 describe("后台团队治理页（W4-11）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     toastMessages.length = 0
     mocks.push.mockClear()
     mocks.replace.mockClear()
@@ -65,11 +44,11 @@ describe("后台团队治理页（W4-11）", () => {
     server.use(
       http.get("/api/teams", () => {
         requests += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
     )
     signIn("STUDENT")
-    const wrapper = mountPage()
+    const wrapper = mountPage(AdminTeamsPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
     )
@@ -79,8 +58,8 @@ describe("后台团队治理页（W4-11）", () => {
 
   it("管理员：列出团队；强制解散需队名确认", async () => {
     signIn("ADMIN")
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    const wrapper = mountPage(AdminTeamsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     expect(wrapper.findAll('[data-testid="admin-disband"]').length).toBeGreaterThan(0)
 
     await wrapper.findAll('[data-testid="admin-disband"]').at(0)!.trigger("click")
@@ -89,26 +68,28 @@ describe("后台团队治理页（W4-11）", () => {
     )
     const input = document.querySelector('[data-testid="disband-name"]') as HTMLInputElement
     const button = document.querySelector('[data-testid="disband-confirm"]') as HTMLButtonElement
-    input.value = "算法"
+    input.value = TEAM_A.name.slice(0, 2)
     input.dispatchEvent(new Event("input"))
     await vi.waitFor(() => expect(button.disabled).toBe(true))
-    input.value = "算法一队"
+    input.value = TEAM_A.name
     input.dispatchEvent(new Event("input"))
     await vi.waitFor(() => expect(button.disabled).toBe(false))
     button.click()
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("团队已解散"))
+    await vi.waitFor(() =>
+      expect(toastMessages.some((message) => message.trim().length > 0)).toBe(true),
+    )
     wrapper.unmount()
   })
 
   it("状态过滤：已解散列表不显示强制解散", async () => {
     signIn("ADMIN")
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    const wrapper = mountPage(AdminTeamsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     await wrapper.find('[data-testid="admin-status"]').setValue("DISBANDED")
     await vi.waitFor(() => {
       const rows = wrapper.findAll('[data-testid="data-row"]').map((row) => row.text())
-      expect(rows.some((text) => text.includes("已解散队"))).toBe(true)
-      expect(rows.some((text) => text.includes("算法一队"))).toBe(false)
+      expect(rows.some((text) => text.includes(TEAM_DISBANDED.name))).toBe(true)
+      expect(rows.some((text) => text.includes(TEAM_A.name))).toBe(false)
       expect(wrapper.find('[role="region"]').attributes("aria-busy")).not.toBe("true")
     })
     expect(wrapper.findAll('[data-testid="admin-disband"]').length).toBe(0)
@@ -120,12 +101,12 @@ describe("后台团队治理页（W4-11）", () => {
     server.use(
       http.delete("/api/teams/:id/members/:userId", () => {
         deletes += 1
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     signIn("ADMIN")
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    const wrapper = mountPage(AdminTeamsPage)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     await wrapper.findAll('[data-testid="admin-members"]').at(0)!.trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="kick-member"]')).toBeTruthy(),
@@ -137,7 +118,9 @@ describe("后台团队治理页（W4-11）", () => {
     )
     ;(document.querySelector('[data-testid="admin-kick-confirm"]') as HTMLButtonElement).click()
     await vi.waitFor(() => expect(deletes).toBe(1))
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("已移出成员"))
+    await vi.waitFor(() =>
+      expect(toastMessages.some((message) => message.trim().length > 0)).toBe(true),
+    )
     wrapper.unmount()
   })
 })

@@ -1,8 +1,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useAuthStore } from "@/shared/stores/auth"
-import { useTaskBadge } from "@/features/task"
-import { onTeamBadgeUpdated, useTeamBadge } from "@/features/team"
+import { useTaskBadge } from "@/features/task/badge"
+import { onTeamBadgeUpdated } from "@/features/team/badge"
+import { useTeamBadge } from "@/features/team/useTeamBadge"
 import { formatUnreadBadge, visibleNavSections, type NavBadgeKey, type NavSection } from "@/app/nav"
 import { pageCacheSessionKey } from "@/app/routePageCache"
 

@@ -24,7 +24,9 @@
         </div>
         <div class="frow">
           <dt class="lb">角色</dt>
-          <dd class="val">{{ userTeamRoleLabel(team.role) }}</dd>
+          <dd class="val" data-testid="user-team-role" :data-role="team.role">
+            {{ userTeamRoleLabel(team.role) }}
+          </dd>
         </div>
         <div class="frow">
           <dt class="lb">加入时间</dt>

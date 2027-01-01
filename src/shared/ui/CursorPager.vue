@@ -7,7 +7,7 @@
       @click="$emit('prev')"
       >上一页</AppButton
     >
-    <span class="info">第 {{ depth }} 页</span>
+    <span class="info" data-testid="cursor-depth" :data-depth="depth">第 {{ depth }} 页</span>
     <AppButton
       size="md"
       data-testid="cursor-next"

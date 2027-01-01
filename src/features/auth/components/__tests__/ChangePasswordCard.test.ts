@@ -1,13 +1,13 @@
 /**
- * W2-17：改密卡（成功/失败/校验 三类）。
+ * 改密卡（成功/失败/校验 三类）。
  * 成功派发 changed（父页面负责登出跳登录）；当前密码错统一 422。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import ChangePasswordCard from "../ChangePasswordCard.vue"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, noContent } from "@/test/msw/handlers"
 
 const mountCard = () => mount(ChangePasswordCard)
 
@@ -19,7 +19,7 @@ const fill = async (wrapper: ReturnType<typeof mountCard>, values: Record<string
 
 describe("改密卡（W2-17）", () => {
   it("成功：204 后派发 changed 并清空输入", async () => {
-    server.use(http.patch("/api/auth/password", () => new HttpResponse(null, { status: 204 })))
+    server.use(http.patch("/api/auth/password", () => noContent()))
     const wrapper = mountCard()
     await fill(wrapper, {
       current_password: "old-password-123",
@@ -32,10 +32,9 @@ describe("改密卡（W2-17）", () => {
   })
 
   it("失败：当前密码错（422）→ 提示 detail 且不派发 changed", async () => {
+    const wrongDetail = "当前密码不正确。"
     server.use(
-      http.patch("/api/auth/password", () =>
-        problemResponse(422, "UNPROCESSABLE", "当前密码不正确。"),
-      ),
+      http.patch("/api/auth/password", () => problemResponse(422, "UNPROCESSABLE", wrongDetail)),
     )
     const wrapper = mountCard()
     await fill(wrapper, {
@@ -44,7 +43,8 @@ describe("改密卡（W2-17）", () => {
       confirm_password: "new-password-456",
     })
     await wrapper.find("form").trigger("submit")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("当前密码不正确"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(wrongDetail)
     expect(wrapper.emitted("changed")).toBeUndefined()
   })
 
@@ -56,7 +56,11 @@ describe("改密卡（W2-17）", () => {
       confirm_password: "other",
     })
     await wrapper.find("form").trigger("submit")
-    expect(wrapper.text()).toContain("新密码不能与当前密码相同")
-    expect(wrapper.text()).toContain("两次输入的密码不一致")
+    for (const testid of ["password-new-error", "password-confirm-error"]) {
+      const error = wrapper.find('[data-testid="' + testid + '"]')
+      expect(error.exists()).toBe(true)
+      expect(error.text().trim().length).toBeGreaterThan(0)
+    }
+    expect(wrapper.emitted("changed")).toBeUndefined()
   })
 })

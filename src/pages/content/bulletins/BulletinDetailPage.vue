@@ -32,44 +32,45 @@
         :height="160"
       />
 
-      <article v-else-if="bulletin" class="card">
-        <header class="dhead">
-          <div class="dmain">
-            <div class="dtop">
-              <span v-if="bulletin.is_pinned" class="st wait">置顶</span>
-              <h1 class="dtitle">{{ bulletin.title }}</h1>
-            </div>
-            <p class="dmeta">
-              <span class="author">{{ bulletin.author_name }}</span>
-              <span class="sep" aria-hidden="true">·</span>
-              <span class="num">{{ formatDateTime(bulletin.created_at) }}</span>
-              <template v-if="bulletin.updated_at !== bulletin.created_at">
-                <span class="sep" aria-hidden="true">·</span>
-                <span class="num">更新于 {{ formatDateTime(bulletin.updated_at) }}</span>
-              </template>
-            </p>
-          </div>
-          <div class="dacts">
-            <AppButton size="sm" variant="ghost" data-testid="bulletin-back" @click="goList"
-              >返回列表</AppButton
+      <template v-else-if="bulletin">
+        <PageHeader :crumbs="crumbs">
+          <AppButton size="sm" variant="ghost" data-testid="bulletin-back" @click="goList"
+            >返回列表</AppButton
+          >
+          <template v-if="auth.isStaff">
+            <AppButton size="sm" data-testid="bulletin-edit" @click="goEdit">编辑</AppButton>
+            <AppButton
+              size="sm"
+              variant="ghost"
+              class="text-danger"
+              data-testid="bulletin-delete"
+              @click="deleteOpen = true"
+              >删除</AppButton
             >
-            <template v-if="auth.isStaff">
-              <AppButton size="sm" data-testid="bulletin-edit" @click="goEdit">编辑</AppButton>
-              <AppButton
-                size="sm"
-                variant="ghost"
-                class="text-danger"
-                data-testid="bulletin-delete"
-                @click="deleteOpen = true"
-                >删除</AppButton
-              >
-            </template>
+          </template>
+        </PageHeader>
+        <article class="card">
+          <header class="dhead">
+            <div class="dmain">
+              <div v-if="bulletin.is_pinned" class="dtop">
+                <span class="st wait">置顶</span>
+              </div>
+              <p class="dmeta">
+                <span class="author">{{ bulletin.author_name }}</span>
+                <span class="sep" aria-hidden="true">·</span>
+                <span class="num">{{ formatDateTime(bulletin.created_at) }}</span>
+                <template v-if="bulletin.updated_at !== bulletin.created_at">
+                  <span class="sep" aria-hidden="true">·</span>
+                  <span class="num">更新于 {{ formatDateTime(bulletin.updated_at) }}</span>
+                </template>
+              </p>
+            </div>
+          </header>
+          <div class="card-b dbody">
+            <MarkdownView :markdown="bulletin.content_md" empty-text="这篇公告没有正文" />
           </div>
-        </header>
-        <div class="card-b dbody">
-          <MarkdownView :markdown="bulletin.content_md" empty-text="这篇公告没有正文" />
-        </div>
-      </article>
+        </article>
+      </template>
 
       <ConfirmDialog
         :open="deleteOpen"
@@ -87,20 +88,21 @@
 
 <script setup lang="ts">
 /**
- * 公告详情（W5-10，/bulletins/:id）。
+ * 公告详情（/bulletins/:id）。
  *
  * - 正文 content_md 只经 shared MarkdownView 渲染（marked + DOMPurify 清洗），
  *   页面不自己拼 v-html —— XSS 用例见 __tests__/BulletinDetailPage.test.ts；
  * - 404 → 空态文案；403 → 无权限五态；其它错误 → 错误条 + 重试；
  * - staff 可编辑/删除，删除成功回列表并 toast 提示。
  */
-import { onMounted, ref } from "vue"
+import { computed, onMounted, ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { formatDateTime, useBulletinDetail } from "@/features/content"
 import { useAuthStore } from "@/shared/stores/auth"
 import AppButton from "@/shared/ui/AppButton.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import MarkdownView from "@/shared/ui/markdown/MarkdownView.vue"
+import PageHeader from "@/shared/ui/PageHeader.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
@@ -114,6 +116,11 @@ const bulletinId = String(route.params.id ?? "")
 
 const { bulletin, loading, errorText, forbidden, notFound, load, remove } =
   useBulletinDetail(bulletinId)
+
+const crumbs = computed(() => [
+  { label: "公告", to: "/bulletins" },
+  { label: bulletin.value?.title || "公告详情" },
+])
 
 const deleteOpen = ref(false)
 const deleting = ref(false)
@@ -168,22 +175,17 @@ onMounted(() => {
   gap: 8px;
   min-width: 0;
 }
-.dtitle {
-  margin: 0;
-  font-size: 20px;
-  font-weight: var(--fw-bold);
-  color: var(--ink);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
 .dmeta {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin: 8px 0 0;
+  margin: 0;
   font-size: 12px;
   color: var(--ink-3);
+}
+.dtop + .dmeta {
+  margin-top: 8px;
 }
 .author {
   max-width: 220px;
@@ -193,12 +195,6 @@ onMounted(() => {
 }
 .sep {
   color: var(--ink-3);
-}
-.dacts {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  flex: none;
 }
 .dbody {
   padding: 16px;

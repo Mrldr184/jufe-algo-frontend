@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
 import PluginAuthorizationDetails from "../PluginAuthorizationDetails.vue"
 import { pluginAuthorization } from "@/test/msw/handlers"
+import { platformLabelOf } from "@/shared/utils/platform"
 import type { PluginAuthorization } from "../../api"
 
 const auth = (over: Record<string, unknown> = {}): PluginAuthorization =>
@@ -22,9 +23,12 @@ describe("PluginAuthorizationDetails", () => {
         }),
       },
     })
-    expect(wrapper.get('[data-testid="auth-detail-platform"]').text()).toBe("洛谷")
-    expect(wrapper.get('[data-testid="auth-detail-status"]').text()).toBe("已过期")
-    expect(wrapper.text()).not.toContain("已生效")
+    expect(wrapper.get('[data-testid="auth-detail-platform"]').text()).toBe(
+      platformLabelOf("LUOGU"),
+    )
+    const status = wrapper.get('[data-testid="auth-detail-status"]')
+    expect(status.attributes("data-status")).toBe("EXPIRED")
+    expect(status.text().trim().length).toBeGreaterThan(0)
     expect(wrapper.text()).toContain("12-01 08:00")
     expect(wrapper.text()).toContain("11-30 09:00")
     expect(wrapper.text()).toContain("oj.sync")
@@ -37,7 +41,9 @@ describe("PluginAuthorizationDetails", () => {
         authorization: auth({ effective_status: "PENDING", status: "PENDING", expires_at: null }),
       },
     })
-    expect(pending.get('[data-testid="auth-detail-status"]').text()).toBe("待领取")
+    const pendingStatus = pending.get('[data-testid="auth-detail-status"]')
+    expect(pendingStatus.attributes("data-status")).toBe("PENDING")
+    expect(pendingStatus.text().trim().length).toBeGreaterThan(0)
     await pending.get('[data-testid="revoke-auth"]').trigger("click")
     expect(pending.emitted("revoke")?.[0]?.[0]).toBe("01930000-0000-7000-8000-0000000006a1")
     pending.unmount()
@@ -51,7 +57,9 @@ describe("PluginAuthorizationDetails", () => {
         }),
       },
     })
-    expect(revoked.get('[data-testid="auth-detail-status"]').text()).toBe("已撤销")
+    const revokedStatus = revoked.get('[data-testid="auth-detail-status"]')
+    expect(revokedStatus.attributes("data-status")).toBe("REVOKED")
+    expect(revokedStatus.text().trim().length).toBeGreaterThan(0)
     expect(revoked.find('[data-testid="revoke-auth"]').exists()).toBe(false)
     expect(revoked.text()).toContain("12-06 10:00")
     revoked.unmount()
@@ -62,7 +70,9 @@ describe("PluginAuthorizationDetails", () => {
       props: { authorization: auth(), showPlatform: false },
     })
     expect(wrapper.find('[data-testid="auth-detail-platform"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="auth-detail-status"]').text()).toBe("已生效")
+    const status = wrapper.get('[data-testid="auth-detail-status"]')
+    expect(status.attributes("data-status")).toBe("ACTIVE")
+    expect(status.text().trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 })

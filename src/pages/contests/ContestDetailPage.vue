@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 /**
- * 比赛排行榜（P21 /contests/:id）。
+ * 比赛排行榜（/contests/:id）。
  *
  * 契约要点：official_rank_available=false 时 official_rank 为 **null**；
  * 本页经 ContestMatrixTable 统一渲染成「—」，绝不 fallback 成 0。
@@ -42,42 +42,36 @@ import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
-import { problemMessage } from "@/shared/api/problem"
+import { useRequest } from "@/shared/composables/useRequest"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 
 const crumbs = [{ label: "比赛", to: "/contests" }, { label: "比赛排行榜" }]
 
 const route = useRoute()
 const contestId = computed(() => String(route.params.id ?? ""))
-const matrix = ref<ContestMatrix | null>(null)
-const loading = ref(true)
-const errorText = ref("")
 const forbidden = ref(false)
-
-// 每次取数带序号：切换/重试立即清空上一排行榜，旧响应晚到也不能覆盖当前比赛
-let requestSeq = 0
+// 请求序号由 useRequest 统一维护：切换/重试后旧响应晚到也不能覆盖当前比赛
+const {
+  data: matrix,
+  loading,
+  errorText,
+  run,
+  fail,
+} = useRequest<ContestMatrix>({
+  initialLoading: true,
+  onError: (problem) => {
+    if (problem.status === 403) forbidden.value = true
+  },
+})
 
 const load = async (): Promise<void> => {
   const id = contestId.value
-  const seq = ++requestSeq
-  matrix.value = null
-  errorText.value = ""
   forbidden.value = false
   if (!id) {
-    loading.value = false
-    errorText.value = "缺少比赛 ID"
+    fail("缺少比赛 ID")
     return
   }
-  loading.value = true
-  const result = await fetchContestMatrix(id)
-  if (seq !== requestSeq || id !== contestId.value) return
-  loading.value = false
-  if (result.problem) {
-    if (result.problem.status === 403) forbidden.value = true
-    errorText.value = problemMessage(result.problem)
-    return
-  }
-  matrix.value = result.data
+  await run(() => fetchContestMatrix(id))
 }
 
 // 同路由参数切换（/contests/A → /contests/B）复用组件实例：按新 id 重新取数

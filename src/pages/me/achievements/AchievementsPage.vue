@@ -224,4 +224,13 @@ onMounted(load)
     margin-left: 0;
   }
 }
+@media (max-width: 640px) {
+  .wall {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .filters .seg-tabs {
+    flex-wrap: wrap;
+  }
+}
 </style>

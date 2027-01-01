@@ -32,6 +32,7 @@
             class="st"
             :class="statusTone"
             data-testid="detail-status"
+            :data-status="article.status"
           >
             {{ statusLabel }}
           </span>
@@ -178,7 +179,7 @@
 
 <script setup lang="ts">
 /**
- * 文化文章详情页（W5-09，/culture/:id）。
+ * 文化文章详情页（/culture/:id）。
  *
  * - 正文只用 MarkdownView（marked + DOMPurify），页面不写 v-html；
  * - 点赞/收藏 PUT/DELETE 幂等，先乐观更新，失败回滚（composable 内处理）；

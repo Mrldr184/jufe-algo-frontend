@@ -1,6 +1,7 @@
 /** overview → 首页领域模型：submits 映射保留 null；旧后端缺 submits 时 AC-only。 */
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { fetchDashboardMetrics } from "../api"
 
@@ -37,9 +38,7 @@ const overview = (overrides: Record<string, unknown> = {}) => ({
 })
 
 const serve = (body: unknown) =>
-  server.use(
-    http.get("/api/users/:id/statistics/overview", () => HttpResponse.json(body as object)),
-  )
+  server.use(http.get("/api/users/:id/statistics/overview", () => json(body as object)))
 
 describe("fetchDashboardMetrics", () => {
   it("映射完整 overview：AC 对比与 submits 对比各取自己的字段", async () => {

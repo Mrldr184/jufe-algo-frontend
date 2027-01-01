@@ -14,6 +14,7 @@
             rel="noopener noreferrer"
             :title="titleOf(link)"
             :aria-label="ariaLabelOf(link)"
+            :data-platform="link.platform"
           >
             <span class="pdot" :data-platform="link.platform" aria-hidden="true"></span>
             <span class="oj-account-platform">{{ link.label }}</span>

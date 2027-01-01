@@ -1,5 +1,5 @@
 /**
- * W4-11 团队展示口径：大写枚举 / RFC3339 / 红点两种口径 / 409 错误映射。
+ * 团队展示口径：大写枚举 / RFC3339 / 红点两种口径 / 409 错误映射。
  */
 import { describe, expect, it } from "vitest"
 import {
@@ -99,22 +99,25 @@ describe("团队展示口径（W4-11）", () => {
     ).toBe("你已加入其他团队 2202 班。")
 
     const already = problem({ code: "ALREADY_EXISTS", status: 409, detail: "" })
-    expect(teamActionErrorMessage(already, "apply")).toContain("等待组长审批")
-
     const full = problem({ code: "FAILED_PRECONDITION", status: 409, detail: "" })
-    expect(teamActionErrorMessage(full, "apply")).toContain("满员")
-    expect(teamActionErrorMessage(full, "decide")).toContain("已被处理")
-    expect(teamActionErrorMessage(full, "leave")).toContain("转让")
-    expect(teamActionErrorMessage(full, "kick")).toContain("不能移出组长")
-
-    expect(
-      teamActionErrorMessage(problem({ code: "ALREADY_EXISTS", detail: "" }), "create"),
-    ).toContain("已加入其他团队")
-    expect(
-      teamActionErrorMessage(
-        problem({ code: "UNPROCESSABLE", status: 422, detail: "" }),
-        "disband",
-      ),
-    ).toContain("队名")
+    const expected: Array<[ReturnType<typeof teamActionErrorMessage>, string]> = [
+      [teamActionErrorMessage(already, "apply"), "你已提交过该团队的申请，请等待组长审批"],
+      [teamActionErrorMessage(full, "apply"), "你已加入其他团队，或该团队已满员/已解散"],
+      [teamActionErrorMessage(full, "decide"), "该申请已被处理，或团队已满员/已解散"],
+      [teamActionErrorMessage(full, "leave"), "组长不能直接退出，请先把队长转让给其他成员"],
+      [teamActionErrorMessage(full, "kick"), "不能移出组长，请先转让队长或解散团队"],
+      [
+        teamActionErrorMessage(problem({ code: "ALREADY_EXISTS", detail: "" }), "create"),
+        "你已加入其他团队，或该队名已被占用",
+      ],
+      [
+        teamActionErrorMessage(
+          problem({ code: "UNPROCESSABLE", status: 422, detail: "" }),
+          "disband",
+        ),
+        "输入的队名与当前队名不一致，请重新输入",
+      ],
+    ]
+    for (const [actual, message] of expected) expect(actual).toBe(message)
   })
 })

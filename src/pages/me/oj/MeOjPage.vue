@@ -27,7 +27,14 @@
       <section v-if="overview || !errorText" class="card">
         <div class="card-h">
           <div class="card-t">我的绑定</div>
-          <div class="card-s">已绑定 {{ boundCount }} / {{ totalCount }} 个平台</div>
+          <div
+            class="card-s"
+            data-testid="oj-binding-summary"
+            :data-bound="boundCount"
+            :data-total="totalCount"
+          >
+            已绑定 {{ boundCount }} / {{ totalCount }} 个平台
+          </div>
         </div>
         <div class="card-b">
           <LoadingState v-if="!overview" title="正在读取绑定" subtitle="" :height="120" />

@@ -1,8 +1,8 @@
 /**
  * 文化域展示工具：日期统一按 Asia/Shanghai 展示（不依赖浏览器时区）。
  *
- * 新契约的 published_at / created_at / awarded_on 是 RFC3339 字符串（不是 v1 的秒级时间戳），
- * 所以这里不复用旧 v1 的秒级格式化函数。
+ * published_at / created_at / awarded_on 是 RFC3339 字符串（不是秒级时间戳），
+ * 所以这里不复用旧的秒级格式化函数。
  */
 import { shanghaiDateParts } from "@/shared/utils/date"
 
@@ -36,7 +36,7 @@ export const formatCultureDate = (value?: string | null): string => {
  *
  * 契约：GET /api/culture/assets/{id} 返回二进制，响应头 Cache-Control: private, max-age=86400
  * + X-Content-Type-Options: nosniff。图片是同源请求，浏览器自动带 HttpOnly 会话 Cookie，
- * 不额外拼 token；URL 只含资产 UUID（天然避开 v1 的 ?id= 形式与缓存串号问题）。
+ * 不额外拼 token；URL 只含资产 UUID（天然避开 ?id= 形式与缓存串号问题）。
  */
 export const cultureAssetUrl = (assetId?: string | null): string => {
   const id = typeof assetId === "string" ? assetId.trim() : ""

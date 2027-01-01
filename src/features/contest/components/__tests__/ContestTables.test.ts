@@ -1,5 +1,5 @@
 /**
- * W6-06：比赛/站内榜/赛历三个展示组件（null 官方名次 → 「—」、空态、错误重试）。
+ * 比赛/站内榜/赛历三个展示组件（null 官方名次 → 「—」、空态、错误重试）。
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -12,6 +12,7 @@ import {
   contestCalendarPage,
   contestsPage,
 } from "@/test/msw/handlers"
+import { platformLabelOf } from "@/shared/utils/platform"
 
 const stubs = {
   RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
@@ -26,11 +27,13 @@ describe("比赛列表（W6-06）", () => {
     const rows = wrapper.findAll('[data-testid="data-row"]')
     expect(rows[0]!.text()).toContain("Codeforces Round 1900")
     expect(rows[0]!.text()).toContain("CodeForces")
-    expect(rows[0]!.text()).toContain("已结束")
+    const phase = rows[0]!.get('[data-testid="contest-phase"]')
+    expect(phase.attributes("data-phase")).toBe("FINISHED")
+    expect(phase.text().trim().length).toBeGreaterThan(0)
     expect(rows[0]!.text()).toContain("12")
 
     const lcCells = rows[1]!.findAll('[data-testid="data-cell"]').map((cell) => cell.text())
-    expect(lcCells).toContain("力扣")
+    expect(lcCells[1]).toBe(platformLabelOf("LEETCODE"))
     // 官方名次、AC 题数两列都是「—」（不渲染成 0）
     const [rankCell, acCell] = lcCells.slice(-2)
     expect(rankCell).toBe("—")
@@ -45,11 +48,12 @@ describe("比赛列表（W6-06）", () => {
     expect(empty.find('[data-testid="table-empty"]').exists()).toBe(true)
     empty.unmount()
 
+    const failureDetail = "比赛服务暂时不可用"
     const failed = mount(ContestTable, {
-      props: { rows: [], errorText: "比赛服务暂时不可用" },
+      props: { rows: [], errorText: failureDetail },
       global: { stubs },
     })
-    expect(failed.text()).toContain("比赛服务暂时不可用")
+    expect(failed.get('[data-testid="table-error"]').text()).toContain(failureDetail)
     const retry = failed.find('[data-testid="error-retry"]')
     await retry.trigger("click")
     expect(failed.emitted("refresh")).toHaveLength(1)
@@ -62,13 +66,28 @@ describe("比赛站内榜（W6-06）", () => {
     const wrapper = mount(ContestMatrixTable, {
       props: { matrix: CONTEST_MATRIX as never },
     })
-    expect(wrapper.find("[data-testid='official-rank-note']").text()).toContain(
-      "该平台不提供官方名次",
-    )
+    const rankNote = wrapper.find("[data-testid='official-rank-note']")
+    expect(rankNote.exists()).toBe(true)
+    expect(rankNote.text().trim().length).toBeGreaterThan(0)
     const ranks = wrapper.findAll("[data-testid='official-rank']").map((cell) => cell.text())
     expect(ranks).toEqual(["—", "—"])
-    expect(wrapper.text()).toContain("站内排名")
-    expect(wrapper.text()).toContain("题目 AC 人数")
+    const headers = wrapper.findAll('[data-testid="data-header"]')
+    expect(headers.map((node) => node.attributes("data-column-key"))).toEqual([
+      "name",
+      "class",
+      "ac",
+      "rank",
+      "official",
+    ])
+    expect(
+      headers
+        .find((node) => node.attributes("data-column-key") === "rank")!
+        .text()
+        .trim().length,
+    ).toBeGreaterThan(0)
+    expect(
+      wrapper.get('[data-testid="contest-problems-label"]').text().trim().length,
+    ).toBeGreaterThan(0)
     wrapper.unmount()
   })
 
@@ -89,8 +108,12 @@ describe("比赛赛历（W6-06）", () => {
       props: { rows: contestCalendarPage().items as unknown as Record<string, unknown>[] },
     })
     expect(wrapper.text()).toContain("Codeforces Round 1901")
-    expect(wrapper.text()).toContain("未开始")
-    expect(wrapper.text()).toContain("2 小时 15 分")
+    const row = wrapper.get('[data-testid="data-row"]')
+    const phase = row.get('[data-testid="contest-phase"]')
+    expect(phase.attributes("data-phase")).toBe("UPCOMING")
+    expect(phase.text().trim().length).toBeGreaterThan(0)
+    const cells = row.findAll('[data-testid="data-cell"]').map((cell) => cell.text())
+    expect(cells[4]).toMatch(/2.*15/)
     expect(wrapper.findAll("a")[0]!.attributes("href")).toBe("https://codeforces.com/contest/1901")
 
     const empty = mount(ContestCalendarTable, { props: { rows: [] } })
@@ -100,10 +123,11 @@ describe("比赛赛历（W6-06）", () => {
   })
 
   it("错误态：展示 detail 并派发 refresh", async () => {
+    const failureDetail = "赛历服务不可用"
     const wrapper = mount(ContestCalendarTable, {
-      props: { rows: [], errorText: "赛历服务不可用" },
+      props: { rows: [], errorText: failureDetail },
     })
-    expect(wrapper.text()).toContain("赛历服务不可用")
+    expect(wrapper.get('[data-testid="table-error"]').text()).toContain(failureDetail)
     const retry = wrapper.find('[data-testid="error-retry"]')
     await retry.trigger("click")
     expect(wrapper.emitted("refresh")).toHaveLength(1)

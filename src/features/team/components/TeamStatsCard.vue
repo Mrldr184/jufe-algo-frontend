@@ -40,7 +40,7 @@
 
 <script setup lang="ts">
 /**
- * 团队统计卡（W4-11 / OJD GET /api/teams/{id}/statistics）：
+ * 团队统计卡（GET /api/teams/{id}/statistics）：
  * 五态拆分（loading / error+retry / empty / data），数值 0 与「不可用」分开 ——
  * active_members 缺失显示「—」，绝不兜成 0。
  */

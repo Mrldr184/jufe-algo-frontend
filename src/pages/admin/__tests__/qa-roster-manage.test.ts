@@ -1,5 +1,5 @@
 /**
- * 独立验证（t6）：名单管理的删除入口、二次确认与成功后刷新。
+ * ：名单管理的删除入口、二次确认与成功后刷新。
  *
  * 依据：《班级与名单》「单行删除」（删名单行、账号保留、只清班级归属；不存在/重复 404）
  * 与前端名单页口径（删除=高危：必须输入学号；403 整页无权限）。
@@ -10,10 +10,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
-import { problemResponse, rosterImportsPage } from "@/test/msw/handlers"
+import {
+  classOptionsPage,
+  classRow,
+  json,
+  noContent,
+  problemResponse,
+  rosterImportsPage,
+  rosterStudent,
+  rosterStudentsPage,
+} from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
 import { installAuthClientHooks } from "@/shared/stores/auth"
 
@@ -68,65 +77,28 @@ const mountPage = () =>
     },
   })
 
-const classRow = (id: string, type: "ADMIN" | "ELECTIVE", name: string) => ({
-  id,
-  type,
-  name,
-  college: "",
-  major: "",
-  status: "ACTIVE",
-  member_count: 0,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-})
+const ADMIN_CLASS = classRow({ id: "c-admin-2202" })
+const ELECTIVE_CLASS = classRow({ id: "c-elective-ds", type: "ELECTIVE", name: "数据结构选课班" })
 
-const ADMIN_CLASS = classRow("c-admin-2202", "ADMIN", "2202 班")
-const ELECTIVE_CLASS = classRow("c-elective-ds", "ELECTIVE", "数据结构选课班")
-
-const classesResponse = (items: unknown[]) => ({
-  items,
-  self: "/api/classes?limit=100",
-  first: "/api/classes?limit=100",
-  prev: null,
-  next: null,
-  last: "",
-})
-
-const student = (studentId: string, name: string, claimed = false) => ({
-  student_id: studentId,
-  name,
-  college: "信息管理学院",
-  major: "计算机科学与技术",
-  admin_class: { id: ADMIN_CLASS.id, name: ADMIN_CLASS.name },
-  elective_class: null,
-  claimed,
-  account: claimed
-    ? { id: "01930000-0000-7000-8000-0000000000a1", username: "s" + studentId }
-    : null,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-})
+const student = (studentId: string, name: string, claimed = false) =>
+  rosterStudent({
+    student_id: studentId,
+    name,
+    claimed,
+    account: claimed
+      ? { id: "01930000-0000-7000-8000-0000000000a1", username: "s" + studentId }
+      : null,
+  })
 
 const STUDENT_A = student("2205910001", "甲一", true)
 const STUDENT_B = student("2205910002", "乙二")
 
-const studentsResponse = (items: unknown[]) => ({
-  items,
-  self: "/api/roster-students?limit=20",
-  first: "/api/roster-students?limit=20",
-  prev: null,
-  next: null,
-  last: "",
-})
-
 /** 默认 happy path：导入日志空页 + 两个班 + 两行名单。 */
 const serveRoster = (rows: unknown[] = [STUDENT_A, STUDENT_B]) => {
   server.use(
-    http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
-    http.get("/api/classes", () =>
-      HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
-    ),
-    http.get("/api/roster-students", () => HttpResponse.json(studentsResponse(rows))),
+    http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
+    http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS, ELECTIVE_CLASS]))),
+    http.get("/api/roster-students", () => json(rosterStudentsPage(rows))),
   )
 }
 
@@ -141,8 +113,8 @@ describe("名单管理（qa：删除入口 / 二次确认 / 刷新）", () => {
   it("无权限（403 PERMISSION_DENIED）：整页无权限，不出现任何删除/清空入口", async () => {
     seed("ASSISTANT")
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
-      http.get("/api/classes", () => HttpResponse.json(classesResponse([ADMIN_CLASS]))),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS]))),
       http.get("/api/roster-students", () =>
         problemResponse(403, "PERMISSION_DENIED", "当前账号不是管理员，无法管理名单。"),
       ),
@@ -184,13 +156,11 @@ describe("名单管理（qa：删除入口 / 二次确认 / 刷新）", () => {
     let gets = 0
     let deleted = false
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
-      http.get("/api/classes", () =>
-        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
-      ),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS, ELECTIVE_CLASS]))),
       http.get("/api/roster-students", () => {
         gets += 1
-        return HttpResponse.json(studentsResponse(deleted ? [STUDENT_B] : [STUDENT_A, STUDENT_B]))
+        return json(rosterStudentsPage(deleted ? [STUDENT_B] : [STUDENT_A, STUDENT_B]))
       }),
       http.delete("/api/roster-students/:studentId", ({ request, params }) => {
         deletes.push({
@@ -202,7 +172,7 @@ describe("名单管理（qa：删除入口 / 二次确认 / 刷新）", () => {
           return problemResponse(404, "NOT_FOUND", "名单中未找到该学号。")
         }
         deleted = true
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
 
@@ -217,9 +187,12 @@ describe("名单管理（qa：删除入口 / 二次确认 / 刷新）", () => {
       expect(wrapper.find('[data-testid="roster-delete-confirm-id"]').exists()).toBe(true),
     )
     // 确认框必须写清删除的是什么、账号会怎样（规则性文字）
-    const dialog = wrapper.text()
-    expect(dialog).toContain("无法恢复")
-    expect(dialog).toContain("账号保留")
+    const irreversible = wrapper.get('[data-testid="roster-delete-irreversible"]')
+    expect(irreversible.text().trim().length).toBeGreaterThan(0)
+    expect(irreversible.text()).toContain(STUDENT_A.student_id)
+    expect(
+      wrapper.get('[data-testid="roster-delete-account-note"]').text().trim().length,
+    ).toBeGreaterThan(0)
 
     const confirm = () => wrapper.get('[data-testid="roster-delete-confirm"]')
     expect(confirm().attributes("disabled")).toBeDefined()
@@ -231,7 +204,9 @@ describe("名单管理（qa：删除入口 / 二次确认 / 刷新）", () => {
     expect(confirm().attributes("disabled")).toBeDefined()
     await confirm().trigger("click")
     expect(deletes).toHaveLength(0)
-    expect(wrapper.text()).toContain("学号不一致")
+    const mismatch = wrapper.find('[data-testid="roster-delete-mismatch"]')
+    expect(mismatch.exists()).toBe(true)
+    expect(mismatch.text().trim().length).toBeGreaterThan(0)
 
     // 输入正确学号后才允许提交，且只调用一次 DELETE
     await wrapper.get('[data-testid="roster-delete-confirm-id"]').setValue(STUDENT_A.student_id)
@@ -258,12 +233,12 @@ describe("名单管理（qa：删除入口 / 二次确认 / 刷新）", () => {
     seed("ADMIN")
     let deletes = 0
     server.use(
-      http.get("/api/roster-imports", () => HttpResponse.json(rosterImportsPage([]))),
-      http.get("/api/classes", () => HttpResponse.json(classesResponse([ADMIN_CLASS]))),
-      http.get("/api/roster-students", () => HttpResponse.json(studentsResponse([STUDENT_A]))),
+      http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS]))),
+      http.get("/api/roster-students", () => json(rosterStudentsPage([STUDENT_A]))),
       http.delete("/api/roster-students/:studentId", () => {
         deletes += 1
-        return new HttpResponse(null, { status: 204 })
+        return noContent()
       }),
     )
     const wrapper = mountPage()

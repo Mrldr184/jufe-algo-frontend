@@ -140,7 +140,8 @@ describe("路由 chunk 预热", () => {
       // 初始化只排队，不阻塞首屏/不立即加载
       expect(scheduler.tasks.length).toBe(1)
       for (const name of Object.keys(loaders) as Array<keyof Fixture["loaders"]>) {
-        expect(called(loaders[name]), role + "/" + name + " 不应在空闲前加载").toBe(false)
+        const earlyLoadReason = role + "/" + name + " 不应在空闲前加载"
+        expect(called(loaders[name]), earlyLoadReason).toBe(false)
       }
 
       scheduler.runAll()

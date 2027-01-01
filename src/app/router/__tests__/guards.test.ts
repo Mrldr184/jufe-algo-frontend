@@ -1,14 +1,15 @@
 /**
- * F03：路由守卫测试（内存 history，直接跑真实路由表 + 真实守卫）。
+ * 路由守卫测试（内存 history，直接跑真实路由表 + 真实守卫）。
  *
  * 覆盖：未登录跳登录并带 redirect、public 页放行、admin/staff 角色拦截到 /403、
- * 初始密码强制改密，以及本轮新增的 /culture/review（staff）、/me/exports（登录）、
+ * 初始密码强制改密，以及 /culture/review（staff）、/me/exports（登录）、
  * /dashboard/*（requiresRole=admin，旧 /admin/* 走 redirect）、/bulletins/new（staff）可见性。
  */
 import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { createMemoryHistory, type Router } from "vue-router"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { createAppRouter } from "@/app/router"
 
@@ -29,9 +30,7 @@ const SESSION = (role: string, mustChangePassword = false) => ({
 })
 
 const mockSession = (role: string, mustChangePassword = false): void => {
-  server.use(
-    http.get("/api/auth/session", () => HttpResponse.json(SESSION(role, mustChangePassword))),
-  )
+  server.use(http.get("/api/auth/session", () => json(SESSION(role, mustChangePassword))))
 }
 
 describe("后台 requiresRole=admin（W6：统一 /dashboard/*）", () => {
@@ -65,7 +64,7 @@ describe("后台 requiresRole=admin（W6：统一 /dashboard/*）", () => {
     const router = buildRouter()
     await router.push("/admin/operation-logs")
     expect(router.currentRoute.value.name).toBe("Login")
-    // redirect 先于守卫：原始路径换成 A11 的 /dashboard/system?tab=logs
+    // redirect 先于守卫：原始路径换成 /dashboard/system?tab=logs
     expect(router.currentRoute.value.query.redirect).toBe("/dashboard/system?tab=logs")
   })
 

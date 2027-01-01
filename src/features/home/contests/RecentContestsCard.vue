@@ -48,9 +48,13 @@
               <span class="num">{{ formatContestRelativeTime(item.start_at) }}</span>
             </div>
           </div>
-          <span class="st" :class="contestPhaseTone(item.phase)">{{
-            contestPhaseText(item.phase)
-          }}</span>
+          <span
+            class="st"
+            :class="contestPhaseTone(item.phase)"
+            data-testid="home-contest-phase"
+            :data-phase="item.phase"
+            >{{ contestPhaseText(item.phase) }}</span
+          >
         </component>
       </div>
     </div>

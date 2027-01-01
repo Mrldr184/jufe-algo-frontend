@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
-import { ADMIN_CLASS } from "@/test/msw/handlers"
+import { ADMIN_CLASS, activeClassesPage, json } from "@/test/msw/handlers"
 import { listRosterClasses } from "../api"
-
-const classPage = (items: unknown[], next: string | null) => ({
-  items,
-  self: "/api/classes?limit=100&status=ACTIVE",
-  first: "/api/classes?limit=100&status=ACTIVE",
-  prev: null,
-  next,
-  last: "",
-})
 
 describe("名单班级下拉分页", () => {
   it("沿 next 收集全部页并保留 ACTIVE/limit=100", async () => {
@@ -26,10 +17,12 @@ describe("名单班级下拉分页", () => {
         const url = new URL(request.url)
         seen.push(url)
         if (url.searchParams.get("cursor") === "roster-p2") {
-          return HttpResponse.json(classPage([second], null))
+          return json(activeClassesPage([second]))
         }
-        return HttpResponse.json(
-          classPage([ADMIN_CLASS], "/api/classes?limit=100&status=ACTIVE&cursor=roster-p2"),
+        return json(
+          activeClassesPage([ADMIN_CLASS], {
+            next: "/api/classes?limit=100&status=ACTIVE&cursor=roster-p2",
+          }),
         )
       }),
     )
@@ -46,8 +39,10 @@ describe("名单班级下拉分页", () => {
     server.use(
       http.get("/api/classes", () => {
         calls += 1
-        return HttpResponse.json(
-          classPage([ADMIN_CLASS], "/api/classes?limit=100&cursor=page-" + (calls + 1)),
+        return json(
+          activeClassesPage([ADMIN_CLASS], {
+            next: "/api/classes?limit=100&cursor=page-" + (calls + 1),
+          }),
         )
       }),
     )

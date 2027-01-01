@@ -1,5 +1,5 @@
 /**
- * F05：五态组件 + F06：AppButton/AppPagination/AppTable 的渲染测试。
+ * 五态组件 + AppButton/AppPagination/AppTable 的渲染测试。
  * 断言的是契约（文本/事件/禁用），不是内部实现。
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -24,20 +24,22 @@ describe("五态组件（F05）", () => {
   })
 
   it("EmptyState 透传标题/描述/动作插槽", () => {
+    const actionText = "下一步"
     const wrapper = mount(EmptyState, {
       props: { title: "T-1", description: "D-1" },
-      slots: { default: "<button>下一步</button>" },
+      slots: { default: `<button>${actionText}</button>` },
     })
     expect(wrapper.text()).toContain("T-1")
     expect(wrapper.text()).toContain("D-1")
-    expect(wrapper.find("button").text()).toBe("下一步")
+    expect(wrapper.find("button").text()).toBe(actionText)
   })
 
   it("LoadingState 前 300ms 不可见（透明度 0、文本仍在 DOM），到点才揭示", async () => {
     vi.useFakeTimers()
-    const wrapper = mount(LoadingState, { props: { title: "加载中", height: 120 } })
+    const title = "加载中"
+    const wrapper = mount(LoadingState, { props: { title, height: 120 } })
     const root = wrapper.get('[data-testid="loading-state"]')
-    expect(root.text()).toContain("加载中")
+    expect(root.text()).toContain(title)
     expect(opacityOf(root.element)).toBe("0")
 
     await vi.advanceTimersByTimeAsync(LOADING_REVEAL_DELAY_MS - 1)
@@ -64,8 +66,9 @@ describe("五态组件（F05）", () => {
   })
 
   it("ErrorState 点击重试派发 retry 事件", async () => {
-    const wrapper = mount(ErrorState, { props: { title: "加载失败", message: "网络错误" } })
-    expect(wrapper.text()).toContain("网络错误")
+    const message = "网络错误"
+    const wrapper = mount(ErrorState, { props: { title: "加载失败", message } })
+    expect(wrapper.text()).toContain(message)
     await wrapper.find("button").trigger("click")
     expect(wrapper.emitted("retry")).toHaveLength(1)
   })
@@ -85,18 +88,20 @@ describe("五态组件（F05）", () => {
   })
 
   it("LongText 把完整文本放进 title", () => {
-    const wrapper = mount(LongText, { props: { text: "一个很长很长的标题文本" } })
-    expect(wrapper.attributes("title")).toBe("一个很长很长的标题文本")
+    const longText = "一个很长很长的标题文本"
+    const wrapper = mount(LongText, { props: { text: longText } })
+    expect(wrapper.attributes("title")).toBe(longText)
   })
 })
 
 describe("AppButton / AppPagination / AppTable（F06）", () => {
   it("AppButton 透传文案并响应 disabled", () => {
+    const label = "保存"
     const wrapper = mount(AppButton, {
       props: { variant: "primary", size: "sm", disabled: true },
-      slots: { default: "保存" },
+      slots: { default: label },
     })
-    expect(wrapper.text()).toBe("保存")
+    expect(wrapper.text()).toBe(label)
     expect(wrapper.attributes("disabled")).toBeDefined()
   })
 
@@ -108,33 +113,36 @@ describe("AppButton / AppPagination / AppTable（F06）", () => {
   })
 
   it("AppTable 渲染列与行", () => {
+    const columns = [
+      { key: "name", title: "姓名" },
+      { key: "ac", title: "AC", align: "right" as const },
+    ]
+    const rows = [{ name: "张三", ac: 100 }]
     const wrapper = mount(AppTable, {
-      props: {
-        columns: [
-          { key: "name", title: "姓名" },
-          { key: "ac", title: "AC", align: "right" },
-        ],
-        rows: [{ name: "张三", ac: 100 }],
-      },
+      props: { columns, rows },
     })
-    expect(wrapper.text()).toContain("姓名")
-    expect(wrapper.text()).toContain("张三")
+    expect(wrapper.findAll('[data-testid="data-header"]').map((node) => node.text())).toEqual(
+      columns.map((column) => column.title),
+    )
+    expect(wrapper.get('[data-testid="data-row"]').text()).toContain(rows[0]!.name)
   })
 
   it("AppTable 三态：loading / error / empty 都渲染在表内", () => {
     const loading = mount(AppTable, {
       props: { columns: [{ key: "a", title: "A" }], rows: [], loading: true },
     })
-    expect(loading.text()).toContain("加载中")
+    expect(loading.find('[data-testid="loading-state"]').exists()).toBe(true)
 
     const error = mount(AppTable, {
       props: { columns: [{ key: "a", title: "A" }], rows: [], error: "boom" },
     })
-    expect(error.text()).toContain("加载失败")
+    expect(error.find('[data-testid="error-state"]').exists()).toBe(true)
+    expect(error.get('[data-testid="table-error"]').text()).toContain("boom")
 
     const empty = mount(AppTable, {
       props: { columns: [{ key: "a", title: "A" }], rows: [], emptyTitle: "暂无数据" },
     })
-    expect(empty.text()).toContain("暂无数据")
+    expect(empty.find('[data-testid="table-empty"]').exists()).toBe(true)
+    expect(empty.find('[data-testid="empty-state"]').exists()).toBe(true)
   })
 })

@@ -15,6 +15,9 @@ const CLASSES = [
   { id: "c-elective", type: "ELECTIVE", name: "数据结构选课班", status: "ACTIVE" },
 ] as unknown as RosterClassOption[]
 
+const STUDENT_ID = "2205910003"
+const STUDENT_NAME = "丙三"
+
 const mountDialog = (handler = vi.fn(async () => "")) =>
   mount(RosterStudentCreateDialog, {
     attachTo: document.body,
@@ -37,8 +40,8 @@ const fill = async (
 ): Promise<void> => {
   await wrapper
     .find('[data-testid="roster-create-student-id"]')
-    .setValue(values.studentId ?? "2205910003")
-  await wrapper.find('[data-testid="roster-create-name"]').setValue(values.name ?? "丙三")
+    .setValue(values.studentId ?? STUDENT_ID)
+  await wrapper.find('[data-testid="roster-create-name"]').setValue(values.name ?? STUDENT_NAME)
   if (values.adminClass) {
     await wrapper.find('[data-testid="roster-create-admin-class"]').setValue(values.adminClass)
   }
@@ -84,15 +87,15 @@ describe("新增名单学生弹窗", () => {
 
     expect(calls).toHaveLength(1)
     expect(calls[0]).toEqual({
-      student_id: "2205910003",
-      name: "丙三",
+      student_id: STUDENT_ID,
+      name: STUDENT_NAME,
       college: "信息管理学院",
       major: "计算机科学与技术",
       admin_class_id: "c-admin",
       elective_class_id: null,
     })
     // 只填行政班：选课班按 null 提交（不是空串，契约要求 string|null）
-    expect(wrapper.emitted("created")?.[0]).toEqual(["2205910003", "丙三"])
+    expect(wrapper.emitted("created")?.[0]).toEqual([STUDENT_ID, STUDENT_NAME])
     wrapper.unmount()
   })
 
@@ -113,15 +116,14 @@ describe("新增名单学生弹窗", () => {
   })
 
   it("409（学号已存在）：展示可读提示、不关闭弹窗、不当作成功", async () => {
-    const handler = vi.fn(
-      async () => "该学号已在名单中，请到列表里用「编辑」修改，而不是再次新增。",
-    )
+    const duplicateMessage = "该学号已在名单中，请到列表里用「编辑」修改，而不是再次新增。"
+    const handler = vi.fn(async () => duplicateMessage)
     const wrapper = mountDialog(handler)
     await fill(wrapper, { adminClass: "c-admin" })
     await saveButton(wrapper).trigger("click")
 
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="error-state"]').text()).toContain("已在名单中"),
+      expect(wrapper.find('[data-testid="error-state"]').text()).toContain(duplicateMessage),
     )
     expect(wrapper.emitted("created")).toBeUndefined()
     expect(wrapper.emitted("close")).toBeUndefined()

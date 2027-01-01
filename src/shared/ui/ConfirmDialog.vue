@@ -1,6 +1,6 @@
 <template>
   <AppModal :open="open" :title="title" :width="420" :close-on-backdrop="!busy" @close="cancel">
-    <p class="msg">{{ message }}</p>
+    <p class="msg" data-testid="confirm-message">{{ message }}</p>
     <template #footer>
       <AppButton size="sm" :disabled="busy" data-testid="confirm-cancel" @click="cancel"
         >取消</AppButton

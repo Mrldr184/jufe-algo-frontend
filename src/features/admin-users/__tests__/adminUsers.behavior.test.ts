@@ -1,19 +1,19 @@
 /**
- * 后台用户页（独立验证）：改角色/状态只带对应字段；页面不展示邮箱、学号与行政班列。
+ * 后台用户页：改角色/状态只带对应字段；页面不展示邮箱、学号与行政班列。
  *
  * 期望来自 private.yaml User/UserPatchRequest（User 列表无 email、无班级扁平字段）与 《代码怎么组织》：
  * - PATCH 只允许 role/status（姓名只读，后台无姓名/用户名编辑入口）；
  * - 列表项只渲染用户名/姓名/角色/状态，不渲染学号与邮箱。
  * 只锁请求、状态与数据，不锁 DOM 结构与说明文案。
  */
-import { beforeEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { nextTick } from "vue"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import AdminUsersTable from "../components/AdminUsersTable.vue"
 import UserEditDialog from "../components/UserEditDialog.vue"
-import { ADMIN_USER_ROW, problemResponse, usersPage } from "@/test/msw/handlers"
+import { ADMIN_USER_ROW, problemResponse, usersPage, json } from "@/test/msw/handlers"
 import { listUsers, patchUser } from "../api"
 
 describe("后台用户传输层", () => {
@@ -22,7 +22,7 @@ describe("后台用户传输层", () => {
     server.use(
       http.patch("/api/users/:id", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...ADMIN_USER_ROW, role: "ASSISTANT", status: "DISABLED" })
+        return json({ ...ADMIN_USER_ROW, role: "ASSISTANT", status: "DISABLED" })
       }),
     )
     const result = await patchUser(ADMIN_USER_ROW.id, { role: "ASSISTANT", status: "DISABLED" })
@@ -38,7 +38,7 @@ describe("后台用户传输层", () => {
     server.use(
       http.patch("/api/users/:id", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({ ...ADMIN_USER_ROW, status: "LEFT" })
+        return json({ ...ADMIN_USER_ROW, status: "LEFT" })
       }),
     )
     await patchUser(ADMIN_USER_ROW.id, { status: "LEFT" })
@@ -62,17 +62,18 @@ describe("后台用户传输层", () => {
     server.use(
       http.get("/api/users", ({ request }) => {
         captured = request.url
-        return HttpResponse.json(usersPage(false))
+        return json(usersPage(false))
       }),
     )
-    await listUsers({ limit: 20, role: "STUDENT", status: "ACTIVE", class_id: "c1", keyword: "张" })
+    const keyword = "张"
+    await listUsers({ limit: 20, role: "STUDENT", status: "ACTIVE", class_id: "c1", keyword })
 
     const params = new URL(captured).searchParams
     expect(params.get("limit")).toBe("20")
     expect(params.get("role")).toBe("STUDENT")
     expect(params.get("status")).toBe("ACTIVE")
     expect(params.get("class_id")).toBe("c1")
-    expect(params.get("keyword")).toBe("张")
+    expect(params.get("keyword")).toBe(keyword)
   })
 })
 
@@ -86,10 +87,10 @@ describe("后台用户表格：不展示邮箱 / 学号 / 行政班", () => {
         },
       },
     })
-    const headers = wrapper.findAll('[data-testid="data-header"]').map((th) => th.text())
-    expect(headers.join("|")).not.toContain("邮箱")
-    expect(headers.join("|")).not.toContain("学号")
-    expect(headers.join("|")).not.toContain("行政班")
+    const headers = wrapper
+      .findAll('[data-testid="data-header"]')
+      .map((th) => th.attributes("data-column-key"))
+    expect(headers).toEqual(["username", "name", "role", "status", "actions"])
     expect(wrapper.text()).toContain(ADMIN_USER_ROW.name)
     expect(wrapper.text()).not.toContain(ADMIN_USER_ROW.student_id)
     wrapper.unmount()

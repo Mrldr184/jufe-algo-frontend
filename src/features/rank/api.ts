@@ -9,8 +9,8 @@
  * - 班级：GET /api/users/{id} 的行政班（缺省回选修班）；
  * - 团队：GET /api/teams 的 my_role 过滤（一人一队；契约无 mine 参数）。
  */
-import { client, problemOf } from "@/shared/api/client"
-import { toProblem, type Problem } from "@/shared/api/problem"
+import { client } from "@/shared/api/client"
+import { call, type ApiResult } from "@/shared/api/call"
 import { nextCursorOf } from "@/shared/utils/cursor"
 import type { components, operations } from "@/api/gen/types"
 
@@ -27,36 +27,25 @@ export interface RankingScopeTarget {
   name: string
 }
 
-export interface ApiResult<T> {
-  data: T | null
-  problem: Problem | null
-}
+export type { ApiResult }
 
-const ok = <T>(data: T): ApiResult<T> => ({ data, problem: null })
-const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
-
-export const fetchRankings = async (query: RankingsQuery): Promise<ApiResult<RankingsPage>> => {
-  const { data, response } = await client.GET("/api/rankings", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+export const fetchRankings = async (query: RankingsQuery): Promise<ApiResult<RankingsPage>> =>
+  call(await client.GET("/api/rankings", { params: { query } }))
 
 /** 本人班级（「我的班级」榜的 scope_id）：行政班优先，其次选修班；都没有返回 null */
 export const fetchMyClassScope = async (
   userId: string,
 ): Promise<ApiResult<RankingScopeTarget | null>> => {
-  const { data, response } = await client.GET("/api/users/{id}", {
-    params: { path: { id: userId } },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+  const { data, problem } = call(
+    await client.GET("/api/users/{id}", { params: { path: { id: userId } } }),
+  )
+  if (!data) return { data: null, problem }
   const admin = data.admin_class
   const elective = data.elective_class
   const id = admin?.id ?? elective?.id ?? null
-  if (!id) return ok(null)
+  if (!id) return { data: null, problem: null }
   const name = admin ? admin.name : (elective?.name ?? "")
-  return ok({ id, name })
+  return { data: { id, name }, problem: null }
 }
 
 /**
@@ -67,16 +56,15 @@ export const findMyTeamScope = async (): Promise<ApiResult<RankingScopeTarget | 
   let cursor: string | undefined
   for (let page = 0; page < 5; page++) {
     const query: TeamsQuery = { limit: 100, ...(cursor ? { cursor } : {}) }
-    const { data, response } = await client.GET("/api/teams", { params: { query } })
-    const problem = problemOf(response, data)
-    if (problem || !data) return fail(problem ?? toProblem(data, response.status))
+    const { data, problem } = call(await client.GET("/api/teams", { params: { query } }))
+    if (!data) return { data: null, problem }
     const mine = (data.items ?? []).find(
       (team) => team.my_role !== null && team.status === "ACTIVE",
     )
-    if (mine) return ok({ id: mine.id, name: mine.name })
+    if (mine) return { data: { id: mine.id, name: mine.name }, problem: null }
     const next = nextCursorOf(data)
     if (!next) break
     cursor = next
   }
-  return ok(null)
+  return { data: null, problem: null }
 }

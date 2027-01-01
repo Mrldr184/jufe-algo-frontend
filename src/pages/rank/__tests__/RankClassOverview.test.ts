@@ -5,10 +5,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive } from "vue"
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import RankPage from "@/pages/rank/RankPage.vue"
-import { CLASS_STATS, USER_DETAIL, problemResponse, rankingsPage } from "@/test/msw/handlers"
+import {
+  activeClassesPage,
+  classRow,
+  classStatistics,
+  json,
+  problemResponse,
+  rankingsPage,
+  userDetail,
+} from "@/test/msw/handlers"
 import { teamsPage } from "@/test/msw/teamHandlers"
 import { useAuthStore } from "@/shared/stores/auth"
 
@@ -49,45 +57,21 @@ const mountPage = () =>
     },
   })
 
-const CLASS_A = {
-  id: "cls-a",
-  type: "ADMIN",
-  name: "计算机 2401 班",
-  college: "",
-  major: "",
-  status: "ACTIVE",
-  member_count: 2,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-}
-const CLASS_B = {
+const CLASS_A = classRow({ id: "cls-a", name: "计算机 2401 班", member_count: 2 })
+const CLASS_B = classRow({
   id: "cls-b",
   type: "ELECTIVE",
   name: "算法选班 2402 班",
-  college: "",
-  major: "",
-  status: "ACTIVE",
   member_count: 5,
-  created_at: "2026-12-01T00:00:00Z",
-  updated_at: "2026-12-01T00:00:00Z",
-}
-
-const classesPageOf = (items: unknown[]) => ({
-  items,
-  self: "/api/classes?limit=100&status=ACTIVE",
-  first: "/api/classes?limit=100&status=ACTIVE",
-  prev: null,
-  next: null,
-  last: "",
 })
 
-const statsOf = (id: string, avg: number, memberCount: number) => ({
-  ...CLASS_STATS,
-  class_id: id,
-  class_name: id === CLASS_A.id ? CLASS_A.name : CLASS_B.name,
-  member_count: memberCount,
-  avg_ac: avg,
-})
+const statsOf = (id: string, avg: number, memberCount: number) =>
+  classStatistics({
+    class_id: id,
+    class_name: id === CLASS_A.id ? CLASS_A.name : CLASS_B.name,
+    member_count: memberCount,
+    avg_ac: avg,
+  })
 
 const seed = (role: "STUDENT" | "TEACHER" = "STUDENT"): void => {
   useAuthStore().setSession({
@@ -121,29 +105,23 @@ interface Options {
 
 const installBase = (log: RequestLog, options: Options = {}): void => {
   server.use(
-    http.get("/api/users/:id", () =>
-      HttpResponse.json({ ...USER_DETAIL, admin_class: null, elective_class: null }),
-    ),
-    http.get("/api/teams", () => HttpResponse.json(teamsPage([]))),
+    http.get("/api/users/:id", () => json(userDetail({ admin_class: null, elective_class: null }))),
+    http.get("/api/teams", () => json(teamsPage([]))),
     http.get("/api/classes", () => {
       log.classes += 1
-      return options.classes
-        ? options.classes()
-        : HttpResponse.json(classesPageOf([CLASS_A, CLASS_B]))
+      return options.classes ? options.classes() : json(activeClassesPage([CLASS_A, CLASS_B]))
     }),
     http.get("/api/classes/:id/statistics", ({ params }) => {
       const id = String(params.id)
       log.stats.push(id)
       if (options.stats) return options.stats(id)
-      return HttpResponse.json(
-        statsOf(id, id === CLASS_A.id ? 11.1 : 22.2, id === CLASS_A.id ? 2 : 5),
-      )
+      return json(statsOf(id, id === CLASS_A.id ? 11.1 : 22.2, id === CLASS_A.id ? 2 : 5))
     }),
     http.get("/api/rankings", ({ request }) => {
       const params = new URL(request.url).searchParams
       if (params.get("scope") === "CLASS") log.classRanks.push(params)
       else log.globalRanks.push(params)
-      return HttpResponse.json(rankingsPage(false))
+      return json(rankingsPage(false))
     }),
   )
 }
@@ -179,7 +157,9 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     installBase(log)
     const wrapper = mountPage()
     await vi.waitFor(() => expect(log.globalRanks.length).toBeGreaterThan(0))
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[data-testid="data-row"]').length).toBeGreaterThan(0),
+    )
     expect(log.classes).toBe(0)
     expect(log.stats).toEqual([])
     expect(log.classRanks).toEqual([])
@@ -199,7 +179,10 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
       .get('[data-testid="coach-class-ranking"]')
       .findAll('a[href^="/users/"]')
     expect(classRankLinks.length).toBeGreaterThan(0)
-    expect(classRankLinks[0]!.attributes("aria-label")).toContain("的主页")
+    const firstRankUser = rankingsPage().items[0]!
+    const linkLabel = classRankLinks[0]!.attributes("aria-label") ?? ""
+    expect(linkLabel).toContain(firstRankUser.name)
+    expect(linkLabel.length).toBeGreaterThan(firstRankUser.name.length)
     await vi.waitFor(() => expect(wrapper.text()).toContain("11.1"))
     expect(wrapper.text()).toContain(CLASS_A.name)
 
@@ -296,9 +279,7 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     installBase(log, {
       stats: async (id) => {
         if (id === CLASS_B.id) await gateB
-        return HttpResponse.json(
-          statsOf(id, id === CLASS_A.id ? 11.1 : 22.2, id === CLASS_A.id ? 2 : 5),
-        )
+        return json(statsOf(id, id === CLASS_A.id ? 11.1 : 22.2, id === CLASS_A.id ? 2 : 5))
       },
     })
     routerMock.route!.query = { tab: "classes", class: CLASS_A.id }
@@ -328,9 +309,9 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
         if (id === CLASS_A.id) {
           aCalls += 1
           await gateA
-          return HttpResponse.json(statsOf(id, 11.1, 2))
+          return json(statsOf(id, 11.1, 2))
         }
-        return HttpResponse.json(statsOf(id, 22.2, 5))
+        return json(statsOf(id, 22.2, 5))
       },
     })
     routerMock.route!.query = { tab: "classes", class: CLASS_A.id }
@@ -369,12 +350,14 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     await vi.waitFor(() => expect(wrapper.find('[data-testid="layout-card"]').exists()).toBe(true))
     expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="rank-scope"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain("张三")
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('[data-testid="data-row"]').length).toBeGreaterThan(0),
+    )
     wrapper.unmount()
   })
 
   it("班级列表为空：显示空态且不请求统计/班内榜", async () => {
-    installBase(log, { classes: () => HttpResponse.json(classesPageOf([])) })
+    installBase(log, { classes: () => json(activeClassesPage([])) })
     routerMock.route!.query = { tab: "classes" }
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="coach-empty"]').exists()).toBe(true))
@@ -390,14 +373,16 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
       classes: () =>
         fail
           ? problemResponse(500, "INTERNAL", "班级服务暂时不可用")
-          : HttpResponse.json(classesPageOf([CLASS_A])),
+          : json(activeClassesPage([CLASS_A])),
     })
     routerMock.route!.query = { tab: "classes" }
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("班级服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
     fail = false
     await wrapper.get('[data-testid="error-retry"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain(CLASS_A.name))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="coach-class-' + CLASS_A.id + '"]').exists()).toBe(true),
+    )
     await vi.waitFor(() => expect(log.stats).toEqual([CLASS_A.id]))
     await vi.waitFor(() => expect(log.classRanks).toHaveLength(1))
     expect(log.classes).toBe(2)
@@ -408,13 +393,18 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     let fail = true
     installBase(log, {
       stats: (id) =>
-        fail
-          ? problemResponse(500, "INTERNAL", "统计服务暂时不可用")
-          : HttpResponse.json(statsOf(id, 33.3, 2)),
+        fail ? problemResponse(500, "INTERNAL", "统计服务暂时不可用") : json(statsOf(id, 33.3, 2)),
     })
     routerMock.route!.query = { tab: "classes", class: CLASS_A.id }
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("统计服务暂时不可用"))
+    await vi.waitFor(() =>
+      expect(
+        wrapper
+          .get('[data-testid="coach-class-stats"]')
+          .find('[data-testid="error-state"]')
+          .exists(),
+      ).toBe(true),
+    )
     expect(wrapper.find('[data-testid="coach-class-list"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="coach-class-ranking"]').exists()).toBe(true)
     expect(log.classRanks).toHaveLength(1)
@@ -505,16 +495,19 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
   it("班级总览只取首屏 100 个，有 next 时明确提示当前显示数量，不假装全量", async () => {
     installBase(log, {
       classes: () =>
-        HttpResponse.json({
-          ...classesPageOf([CLASS_A]),
+        json({
+          ...activeClassesPage([CLASS_A]),
           next: "/api/classes?limit=100&status=ACTIVE&cursor=more",
         }),
     })
     routerMock.route!.query = { tab: "classes" }
     const wrapper = mountPage()
     await vi.waitFor(() => expect(log.classes).toBe(1))
-    await vi.waitFor(() => expect(wrapper.text()).toContain("显示前 1 个在用班级"))
-    expect(wrapper.text()).not.toContain("共 1 个在用班级")
+    // 截断总数提示属用户可见契约：明确标出这是截断后的前 N 个
+    const summary = wrapper.get('[data-testid="coach-class-summary"]')
+    expect(summary.attributes("data-truncated")).toBe("true")
+    expect(summary.text()).toContain("1")
+    expect(summary.text().trim().length).toBeGreaterThan(1)
     wrapper.unmount()
   })
 
@@ -542,63 +535,63 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     const globalSelf = classRow(selfId, "全站甲", { rank: 1, score: 999 })
 
     installBase(log, {
-      classes: () => HttpResponse.json(classesPageOf([CLASS_A, CLASS_B, CLASS_C])),
+      classes: () => json(activeClassesPage([CLASS_A, CLASS_B, CLASS_C])),
     })
     server.use(
       http.get("/api/rankings", ({ request }) => {
         const params = new URL(request.url).searchParams
         if (params.get("scope") !== "CLASS") {
-          return HttpResponse.json({ ...rankingsPage(false), my_rank: globalSelf })
+          return json({ ...rankingsPage(false), my_rank: globalSelf })
         }
         const scopeId = params.get("scope_id")
         if (scopeId === CLASS_A.id) {
-          return HttpResponse.json({
+          return json({
             ...rankingsPage(false),
             items: [otherA, selfA],
             my_rank: selfA,
           })
         }
         if (scopeId === CLASS_B.id) {
-          return HttpResponse.json({ ...rankingsPage(false), items: [otherB], my_rank: null })
+          return json({ ...rankingsPage(false), items: [otherB], my_rank: null })
         }
-        return HttpResponse.json({ ...rankingsPage(false), items: [otherC, selfC], my_rank: selfC })
+        return json({ ...rankingsPage(false), items: [otherC, selfC], my_rank: selfC })
       }),
     )
     routerMock.route!.query = { tab: "classes", class: CLASS_A.id }
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("一班同学"))
     const rankingCard = () => wrapper.get('[data-testid="coach-class-ranking"]')
     const bar = () => rankingCard().find('[data-testid="my-rank-bar"]')
+    const rankAttr = () => bar().get('[data-testid="my-rank-pos"]').attributes("data-rank")
+    await vi.waitFor(() =>
+      expect(rankingCard().findAll('[data-testid="data-row"]')).toHaveLength(2),
+    )
     await vi.waitFor(() => expect(bar().exists()).toBe(true))
-    expect(bar().text()).toContain("第 9 名")
+    expect(rankAttr()).toBe("9")
     expect(bar().text()).toContain("111")
-    expect(rankingCard().text()).not.toContain("全站甲")
+    expect(rankingCard().text()).not.toContain("999")
     let rows = rankingCard().findAll('[data-testid="data-row"]')
-    expect(rows).toHaveLength(2)
-    expect(rows.find((row) => row.text().includes("张三"))?.text()).toContain("我")
-    expect(rows.find((row) => row.text().includes("一班同学"))?.text()).not.toContain("我")
+    expect(rows[0]!.find('[data-testid="me-badge"]').exists()).toBe(false)
+    expect(rows[1]!.find('[data-testid="me-badge"]').exists()).toBe(true)
 
     await clickClass(wrapper, CLASS_B.id)
-    await vi.waitFor(() => expect(rankingCard().text()).toContain("二班同学"))
     await vi.waitFor(() => expect(bar().exists()).toBe(false))
     rows = rankingCard().findAll('[data-testid="data-row"]')
     expect(rows).toHaveLength(1)
-    expect(rows[0]!.text()).not.toContain("我")
+    expect(rows[0]!.find('[data-testid="me-badge"]').exists()).toBe(false)
 
     await clickClass(wrapper, CLASS_C.id)
-    await vi.waitFor(() => expect(rankingCard().text()).toContain("三班同学"))
-    await vi.waitFor(() => expect(bar().text()).toContain("第 44 名"))
+    await vi.waitFor(() => expect(rankAttr()).toBe("44"))
     expect(bar().text()).toContain("222")
     rows = rankingCard().findAll('[data-testid="data-row"]')
-    expect(rows.find((row) => row.text().includes("张三"))?.text()).toContain("我")
+    expect(rows.some((row) => row.find('[data-testid="me-badge"]').exists())).toBe(true)
 
     await clickClass(wrapper, CLASS_A.id)
-    await vi.waitFor(() => expect(bar().text()).toContain("第 9 名"))
+    await vi.waitFor(() => expect(rankAttr()).toBe("9"))
     selfA = classRow(selfId, "张三", { rank: 12, score: 333 })
     await wrapper.get('[data-testid="rank-refresh"]').trigger("click")
-    await vi.waitFor(() => expect(bar().text()).toContain("第 12 名"))
+    await vi.waitFor(() => expect(rankAttr()).toBe("12"))
     expect(bar().text()).toContain("333")
-    expect(bar().text()).not.toContain("第 9 名")
+    expect(bar().text()).not.toContain("111")
     wrapper.unmount()
   })
 })

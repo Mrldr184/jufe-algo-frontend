@@ -11,7 +11,7 @@
 </template>
 
 <script setup lang="ts">
-/** 退出登录卡（W2-17）；实际登出动作由页面调用 auth.logout 完成 */
+/** 退出登录卡；实际登出动作由页面调用 auth.logout 完成 */
 import AppButton from "@/shared/ui/AppButton.vue"
 
 defineEmits<{ logout: [] }>()

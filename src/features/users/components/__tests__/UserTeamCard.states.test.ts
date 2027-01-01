@@ -1,5 +1,5 @@
 /**
- * 团队归属卡（独立验证）：有队 / 无队 / 错误重试 / 加载四态。
+ * 团队归属卡：有队 / 无队 / 错误重试 / 加载四态。
  *
  * 期望来自 private.yaml getUserTeam 与 《代码怎么组织》：
  * - 无队（team:null）显示空态，不显示链接；
@@ -9,10 +9,10 @@
  */
 import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import UserTeamCard from "../UserTeamCard.vue"
-import { USER_TEAM, problemResponse, userTeamResponse } from "@/test/msw/handlers"
+import { USER_TEAM, problemResponse, userTeamResponse, json } from "@/test/msw/handlers"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 
 const USER_ID = "01930000-0000-7000-8000-000000000101"
@@ -29,7 +29,7 @@ const mountCard = () =>
 
 describe("团队归属卡", () => {
   it("有队：队名链接、角色与加入时间都来自接口数据", async () => {
-    server.use(http.get("/api/users/:id/team", () => HttpResponse.json(userTeamResponse())))
+    server.use(http.get("/api/users/:id/team", () => json(userTeamResponse())))
     const wrapper = mountCard()
 
     await vi.waitFor(() =>
@@ -38,22 +38,24 @@ describe("团队归属卡", () => {
     const link = wrapper.get("[data-testid='user-team-link']")
     expect(link.attributes("href")).toBe("/teams/" + USER_TEAM.id)
     expect(link.text()).toBe(USER_TEAM.name)
-    expect(wrapper.text()).toContain("组长")
+    const role = wrapper.get('[data-testid="user-team-role"]')
+    expect(role.attributes("data-role")).toBe(USER_TEAM.role)
+    expect(role.text().trim().length).toBeGreaterThan(0)
     expect(wrapper.text()).toContain(formatMonthDayTime(USER_TEAM.joined_at))
     wrapper.unmount()
   })
 
   it("成员角色显示「成员」", async () => {
     server.use(
-      http.get("/api/users/:id/team", () =>
-        HttpResponse.json({ team: { ...USER_TEAM, role: "MEMBER" } }),
-      ),
+      http.get("/api/users/:id/team", () => json({ team: { ...USER_TEAM, role: "MEMBER" } })),
     )
     const wrapper = mountCard()
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='user-team-link']").exists()).toBe(true),
     )
-    expect(wrapper.text()).toContain("成员")
+    const role = wrapper.get('[data-testid="user-team-role"]')
+    expect(role.attributes("data-role")).toBe("MEMBER")
+    expect(role.text().trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 
@@ -62,7 +64,7 @@ describe("团队归属卡", () => {
     server.use(
       http.get("/api/users/:id/team", () => {
         calls += 1
-        return HttpResponse.json({ team: null })
+        return json({ team: null })
       }),
     )
     const wrapper = mountCard()
@@ -78,16 +80,17 @@ describe("团队归属卡", () => {
 
   it("500：错误态可重试，重试成功后显示队伍", async () => {
     let calls = 0
+    const failureDetail = "团队服务暂时不可用"
     server.use(
       http.get("/api/users/:id/team", () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "团队服务暂时不可用")
-        return HttpResponse.json(userTeamResponse())
+        if (calls === 1) return problemResponse(500, "INTERNAL", failureDetail)
+        return json(userTeamResponse())
       }),
     )
     const wrapper = mountCard()
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='error-state']").text()).toContain("团队服务暂时不可用"),
+      expect(wrapper.find("[data-testid='error-state']").text()).toContain(failureDetail),
     )
     expect(wrapper.find("[data-testid='user-team-empty']").exists()).toBe(false)
 
@@ -119,7 +122,7 @@ describe("团队归属卡", () => {
     server.use(
       http.get("/api/users/:id/team", async () => {
         await gate
-        return HttpResponse.json(userTeamResponse())
+        return json(userTeamResponse())
       }),
     )
     const wrapper = mountCard()

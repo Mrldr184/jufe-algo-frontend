@@ -1,12 +1,13 @@
 /**
- * 侧栏「任务」红点（《任务》 / R-W4-11）。
+ * 侧栏「任务」红点（《任务》）。
  *
  * 口径：别人布置给我且未完成的 ACTIVE 任务数（自建/ARCHIVED 不计），唯一来源
  * GET /api/task-badge-counts。跨组件刷新用 CustomEvent（模仿 shared/utils/admin.ts）：
  * 进入任务页、人工确认/撤销、归档、创建任务后广播 TASK_BADGE_EVENT。
  */
-import { onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, watch } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"
+import { useRequest } from "@/shared/composables/useRequest"
 import { getTaskBadgeCounts } from "./api"
 
 export const TASK_BADGE_EVENT = "jufe:task-badge-updated"
@@ -30,19 +31,20 @@ export const onTaskBadgeUpdated = (handler: () => void): (() => void) => {
  */
 export const useTaskBadge = () => {
   const auth = useAuthStore()
-  const count = ref(0)
-  const loading = ref(false)
+  const { data, loading, run, reset } = useRequest<{ unfinished_count: number }>({
+    clearOnError: false,
+  })
+  const count = computed(() =>
+    data.value ? Math.max(0, Math.floor(data.value.unfinished_count)) : 0,
+  )
   let off: (() => void) | null = null
 
   const refresh = async (): Promise<void> => {
     if (!auth.isLogin) {
-      count.value = 0
+      reset()
       return
     }
-    loading.value = true
-    const result = await getTaskBadgeCounts()
-    loading.value = false
-    if (result.data) count.value = Math.max(0, Math.floor(result.data.unfinished_count))
+    await run(() => getTaskBadgeCounts())
   }
 
   onMounted(() => {
@@ -55,7 +57,7 @@ export const useTaskBadge = () => {
     () => [auth.isLogin, auth.user?.id] as const,
     ([loggedIn]) => {
       if (loggedIn) void refresh()
-      else count.value = 0
+      else reset()
     },
     { immediate: true },
   )

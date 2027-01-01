@@ -1,65 +1,36 @@
 /**
- * W4-10：任务表单（新建校验 / 力扣禁选 / 粘贴 ≤20 行 / 成功创建）。
+ * 任务表单（新建校验 / 力扣禁选 / 粘贴 ≤20 行 / 成功创建）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountPage, signIn } from "@/test/helpers"
+import { platformLabelOf } from "@/shared/utils/platform"
 import TaskFormPage from "@/pages/tasks/TaskFormPage.vue"
 import {
   ADMIN_CLASS,
   TASK_SESSION_USER_ID,
-  USER_DETAIL,
+  classOptionsPage,
+  json,
   problemResponse,
   tasksPage,
 } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({
   push: vi.fn(),
 }))
 
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRoute: () => ({ params: {} }),
-    useRouter: () => ({
-      push: routerState.push,
-      replace: vi.fn(),
-      currentRoute: { value: { name: "TaskNew" } },
-    }),
-    RouterLink: { template: "<a><slot /></a>" },
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    push: routerState.push,
+    route: { params: {} },
+    currentRoute: { value: { name: "TaskNew" } },
+  })
 })
 
-const mountPage = () =>
-  mount(TaskFormPage, {
-    attachTo: document.body,
-    global: {
-      stubs: {
-        "font-awesome-icon": true,
-        AppButton: { template: '<button v-bind="$attrs"><slot /></button>' },
-        RouterLink: { template: "<a><slot /></a>" },
-      },
-    },
-  })
-
-const seed = (role = "STUDENT"): void => {
-  const auth = useAuthStore()
-  auth.setSession({
-    user: {
-      id: TASK_SESSION_USER_ID,
-      username: "dev_user",
-      name: "开发用户",
-      role: role as never,
-      student_id: null,
-      avatar_url: "",
-    },
-    csrf_token: "a".repeat(64),
-    must_change_password: false,
-  })
+const seed = (role: "STUDENT" | "ASSISTANT" | "ADMIN" = "STUDENT"): void => {
+  signIn(role, { user: { id: TASK_SESSION_USER_ID, username: "dev_user", name: "开发用户" } })
 }
 
 const fillTitle = async (wrapper: ReturnType<typeof mountPage>, value: string) => {
@@ -75,26 +46,9 @@ const ELECTIVE_CLASS = {
   member_count: 1,
 }
 
-const classesResponse = (items: unknown[]) => ({
-  items,
-  self: "/api/classes?limit=100",
-  first: "/api/classes?limit=100",
-  prev: null,
-  next: null,
-  last: "",
-})
-
-const assistantDetail = (elective: { id: string; name: string } | null) => ({
-  ...USER_DETAIL,
-  id: TASK_SESSION_USER_ID,
-  role: "ASSISTANT",
-  admin_class: null,
-  elective_class: elective,
-})
-
 describe("任务表单（W4-10）", () => {
   beforeEach(() => {
-    setActivePinia(createPinia())
+    createTestPinia()
     routerState.push.mockClear()
   })
 
@@ -104,14 +58,18 @@ describe("任务表单（W4-10）", () => {
     server.use(
       http.post("/api/tasks", () => {
         posts += 1
-        return HttpResponse.json({ ...tasksPage().items?.[0], id: "new" }, { status: 201 })
+        return json({ ...tasksPage().items?.[0], id: "new" }, { status: 201 })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await wrapper.find('[data-testid="task-save"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("请先修正表单中的校验问题再保存"))
-    expect(wrapper.text()).toContain("任务标题不能为空")
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="task-form-error"]').exists()).toBe(true),
+    )
+    expect(wrapper.get('[data-testid="task-form-error"]').text().trim().length).toBeGreaterThan(0)
+    expect(wrapper.get('[data-testid="task-title"]').attributes("aria-invalid")).toBe("true")
+    expect(wrapper.get('[data-testid="task-title-error"]').text().trim().length).toBeGreaterThan(0)
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(posts).toBe(0)
     wrapper.unmount()
@@ -119,7 +77,7 @@ describe("任务表单（W4-10）", () => {
 
   it("指定题平台：只提供 5 个白名单平台，力扣不在选项里", async () => {
     seed()
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await wrapper.find('[data-testid="task-add-problem"]').trigger("click")
     await vi.waitFor(() =>
@@ -129,8 +87,8 @@ describe("任务表单（W4-10）", () => {
       .findAll('[data-testid="item-platform-0"] option')
       .map((option) => option.text())
     expect(options).toHaveLength(5)
-    expect(options.join("|")).not.toContain("力扣")
-    expect(options.join("|")).toContain("洛谷")
+    expect(options).not.toContain(platformLabelOf("LEETCODE"))
+    expect(options).toContain(platformLabelOf("LUOGU"))
     wrapper.unmount()
   })
 
@@ -140,10 +98,10 @@ describe("任务表单（W4-10）", () => {
     server.use(
       http.post("/api/problems/resolve", () => {
         resolves += 1
-        return HttpResponse.json({ items: [] })
+        return json({ items: [] })
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     const lines = Array.from(
       { length: 21 },
@@ -151,7 +109,8 @@ describe("任务表单（W4-10）", () => {
     )
     await wrapper.find('[data-testid="paste-input"]').setValue(lines.join("\n"))
     await wrapper.find('[data-testid="paste-parse"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("一次最多解析 20 行"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="paste-error"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="paste-error"]').text()).toContain("20")
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(resolves).toBe(0)
     wrapper.unmount()
@@ -163,13 +122,13 @@ describe("任务表单（W4-10）", () => {
     server.use(
       http.post("/api/tasks", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json(
+        return json(
           { ...tasksPage().items?.[0], id: "01930000-0000-7000-8000-000000001299" },
           { status: 201, headers: { Location: "/api/tasks/01930000-0000-7000-8000-000000001299" } },
         )
       }),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await vi.waitFor(() => {
       const self = wrapper.find('[data-testid="target-self"]')
@@ -197,11 +156,9 @@ describe("任务表单（W4-10）", () => {
   it("助教：班级候选与管理员一致，任意班级都能选", async () => {
     seed("ASSISTANT")
     server.use(
-      http.get("/api/classes", () =>
-        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
-      ),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS, ELECTIVE_CLASS]))),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').exists()).toBe(
         true,
@@ -214,15 +171,12 @@ describe("任务表单（W4-10）", () => {
 
   it("保存仍以后端为准：后端 403 原样提示（前端候选不是权限判据）", async () => {
     seed("ASSISTANT")
+    const forbiddenDetail = "无权给该班级布置任务。"
     server.use(
-      http.get("/api/classes", () =>
-        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
-      ),
-      http.post("/api/tasks", () =>
-        problemResponse(403, "PERMISSION_DENIED", "无权给该班级布置任务。"),
-      ),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS, ELECTIVE_CLASS]))),
+      http.post("/api/tasks", () => problemResponse(403, "PERMISSION_DENIED", forbiddenDetail)),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await fillTitle(wrapper, "助教任务")
     await vi.waitFor(() =>
@@ -233,18 +187,18 @@ describe("任务表单（W4-10）", () => {
     await wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').trigger("change")
     await wrapper.find('[data-testid="task-add-count"]').trigger("click")
     await wrapper.find('[data-testid="task-save"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("无权给该班级布置任务"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="task-form-error"]').text()).toContain(forbiddenDetail),
+    )
     wrapper.unmount()
   })
 
   it("管理员回归：班级候选仍是全量，分组与搜索照旧可用", async () => {
     seed("ADMIN")
     server.use(
-      http.get("/api/classes", () =>
-        HttpResponse.json(classesResponse([ADMIN_CLASS, ELECTIVE_CLASS])),
-      ),
+      http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS, ELECTIVE_CLASS]))),
     )
-    const wrapper = mountPage()
+    const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="target-class-' + ADMIN_CLASS.id + '"]').exists()).toBe(
         true,

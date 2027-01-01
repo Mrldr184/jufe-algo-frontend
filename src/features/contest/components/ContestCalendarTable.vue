@@ -24,7 +24,12 @@
     </template>
     <template #cell-platform="{ row }">{{ platformLabelOf(String(row.platform ?? "")) }}</template>
     <template #cell-phase="{ row }">
-      <span class="st" :class="contestPhaseTone(String(row.phase ?? ''))">
+      <span
+        class="st"
+        :class="contestPhaseTone(String(row.phase ?? ''))"
+        data-testid="contest-phase"
+        :data-phase="String(row.phase ?? '')"
+      >
         {{ contestPhaseText(String(row.phase ?? "")) }}
       </span>
     </template>
@@ -38,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-/** 平台赛历（W3e-05）：只读；时长取 end-start，缺失时「—」 */
+/** 平台赛历：只读；时长取 end-start，缺失时「—」 */
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import { contestDurationText, contestPhaseText, contestPhaseTone } from "../constants"

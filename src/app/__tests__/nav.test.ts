@@ -1,5 +1,5 @@
 /**
- * 侧栏菜单（W6-01）：nav.ts 是唯一菜单源。
+ * 侧栏菜单：nav.ts 是唯一菜单源。
  *
  * 覆盖：
  * - 未读徽标格式（0 不显示 / 1..99 原值 / >99 99+）；
@@ -24,6 +24,14 @@ const ctxOf = (role: "guest" | "STUDENT" | "ASSISTANT" | "TEACHER" | "ADMIN"): N
 
 const routesOf = (role: "guest" | "STUDENT" | "ASSISTANT" | "TEACHER" | "ADMIN"): string[] =>
   navRouteTargets(ctxOf(role))
+
+const missingAdminItem = (path: string): string => "后台菜单缺少 " + path
+const roleExpectsReports = (role: string): string => role + " 应看到周报与月报"
+const roleMissesReports = (role: string): string => role + " 不应看到周报与月报"
+const roleMissesUsersRoster = (role: string): string => role + " 不应看到用户与名单"
+const roleStillSeesNotifications = (role: string): string => role + " 仍能进入未读通知页"
+const roleStillSeesBroadcast = (role: string): string => role + " 仍能进入发送群发"
+const roleStillSeesMessages = (role: string): string => role + " 仍能进入私信"
 
 describe("侧栏未读徽标（W5-10）", () => {
   it("没有未读时不显示", () => {
@@ -100,7 +108,7 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
       "/dashboard/system",
       "/dashboard/sync-jobs",
     ]) {
-      expect(routes, "后台菜单缺少 " + path).toContain(path)
+      expect(routes, missingAdminItem(path)).toContain(path)
     }
     expect(routes).toContain("/content/reports")
     expect(routes).not.toContain("/dashboard/reports")
@@ -121,10 +129,10 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
       "bulletin-new",
     ])
     for (const role of ["ADMIN", "ASSISTANT", "TEACHER"] as const) {
-      expect(routesOf(role), role + " 应看到周报与月报").toContain("/content/reports")
+      expect(routesOf(role), roleExpectsReports(role)).toContain("/content/reports")
     }
     for (const role of ["guest", "STUDENT"] as const) {
-      expect(routesOf(role), role + " 不应看到周报与月报").not.toContain("/content/reports")
+      expect(routesOf(role), roleMissesReports(role)).not.toContain("/content/reports")
     }
     const admin = NAV_SECTIONS.find((section) => section.key === "admin")
     expect(admin?.items.find((item) => item.key === "admin-reports")).toBeUndefined()
@@ -143,7 +151,7 @@ describe("菜单角色过滤（《页面与路由》 导航可见性）", () => 
     expect(adminRoutes).not.toContain("/dashboard/users")
     expect(adminRoutes).not.toContain("/dashboard/roster")
     for (const role of ["guest", "STUDENT", "ASSISTANT", "TEACHER"] as const) {
-      expect(routesOf(role), role + " 不应看到用户与名单").not.toContain("/dashboard/users-roster")
+      expect(routesOf(role), roleMissesUsersRoster(role)).not.toContain("/dashboard/users-roster")
     }
   })
 
@@ -165,15 +173,15 @@ describe("群发与私信已下线", () => {
   it("侧栏不再有未读通知页与发送群发入口；公告保留", () => {
     for (const role of ["STUDENT", "ASSISTANT", "TEACHER", "ADMIN"] as const) {
       const routes = routesOf(role)
-      expect(routes, role + " 仍能进入未读通知页").not.toContain("/messages/notifications")
-      expect(routes, role + " 仍能进入发送群发").not.toContain("/broadcasts/new")
+      expect(routes, roleStillSeesNotifications(role)).not.toContain("/messages/notifications")
+      expect(routes, roleStillSeesBroadcast(role)).not.toContain("/broadcasts/new")
       expect(routes).toContain("/bulletins")
     }
   })
 
   it("侧栏不再有私信入口（任何角色）", () => {
     for (const role of ["STUDENT", "ASSISTANT", "TEACHER", "ADMIN"] as const) {
-      expect(routesOf(role), role + " 仍能进入私信").not.toContain("/messages")
+      expect(routesOf(role), roleStillSeesMessages(role)).not.toContain("/messages")
     }
   })
 })
@@ -188,8 +196,10 @@ describe("菜单目标与路由对齐", () => {
   it("所有菜单目标都是站内绝对路径（配合路由对齐测试查死链）", () => {
     for (const role of ["guest", "STUDENT", "TEACHER", "ADMIN"] as const) {
       for (const path of routesOf(role)) {
-        expect(path.startsWith("/"), path + " 不是站内绝对路径").toBe(true)
-        expect(path.startsWith("//"), path + " 不能是协议相对地址").toBe(false)
+        const notAbsoluteReason = path + " 不是站内绝对路径"
+        const protocolRelativeReason = path + " 不能是协议相对地址"
+        expect(path.startsWith("/"), notAbsoluteReason).toBe(true)
+        expect(path.startsWith("//"), protocolRelativeReason).toBe(false)
       }
     }
   })

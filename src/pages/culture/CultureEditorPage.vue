@@ -139,7 +139,7 @@
 
 <script setup lang="ts">
 /**
- * 投稿 / 编辑文章页（W5-09，/culture/new 与 /culture/:id/edit）。
+ * 投稿 / 编辑文章页（/culture/new 与 /culture/:id/edit）。
  *
  * - MarkdownEditor + TagInput（≤10）+ CoverUploader（multipart，前端先校验 ≤2MB/类型）；
  * - 学生保存后提示「已提交待审核」；staff 直接发布（以服务端返回的 status 为准）；

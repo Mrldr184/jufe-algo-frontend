@@ -112,7 +112,7 @@
 
 <script setup lang="ts">
 /**
- * 插件授权页（W3e-02，P03 /plugin/authorize）。
+ * 插件授权页（/plugin/authorize）。
  *
  * 由插件弹窗打开时（opener 存在）：发起授权后只显示「等待插件确认」，
  * 成功后显示「已生效」；领取码/授权链接收进「插件没反应？手动兜底」。

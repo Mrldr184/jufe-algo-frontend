@@ -7,44 +7,16 @@ import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
 import CultureArticleCard from "../components/CultureArticleCard.vue"
 import HonorCard from "../components/HonorCard.vue"
+import { cultureArticle, cultureHonor } from "@/test/msw/handlers"
 
-const ARTICLE = {
-  id: "01930000-0000-7000-8000-000000000911",
-  category: "NOTE",
-  status: "PUBLISHED",
+const ARTICLE = cultureArticle({
   title: "线段树入门",
   summary: "把区间操作拆成可合并的标记。",
   cover_asset_id: "01930000-0000-7000-8000-000000000931",
-  author_id: "01930000-0000-7000-8000-000000000001",
-  author_name: "张三",
   pinned: true,
-  published_at: "2026-12-08T10:00:00Z",
-  reject_reason: null,
-  view_count: 128,
-  like_count: 42,
-  favorite_count: 3,
-  tags: ["线段树", "题解"],
-  created_at: "2026-12-08T09:00:00Z",
-  updated_at: "2026-12-08T10:00:00Z",
-}
+})
 
-const HONOR = {
-  id: "01930000-0000-7000-8000-000000000961",
-  contest_name: "2026 年 ICPC 江西省赛",
-  award_level: "国家级一等奖",
-  member_user_ids: ["01930000-0000-7000-8000-000000000971", "01930000-0000-7000-8000-000000000972"],
-  members: [
-    { user_id: "01930000-0000-7000-8000-000000000971", name: "张三" },
-    { user_id: "01930000-0000-7000-8000-000000000972", name: null },
-  ],
-  awarded_on: "2026-11-20",
-  certificate_asset_id: "01930000-0000-7000-8000-000000000981",
-  article_id: "01930000-0000-7000-8000-000000000991",
-  link: null,
-  created_by: "01930000-0000-7000-8000-000000000002",
-  created_at: "2026-11-21T10:00:00Z",
-  updated_at: "2026-11-21T10:00:00Z",
-}
+const HONOR = cultureHonor()
 
 const stubs = { RouterLink: { template: "<a><slot /></a>" } }
 
@@ -57,11 +29,11 @@ describe("文化文章卡片", () => {
     expect(wrapper.find('[data-testid="card-pinned"]').exists()).toBe(true)
     expect(wrapper.text()).toContain(ARTICLE.title)
     expect(wrapper.text()).toContain(ARTICLE.summary)
-    expect(wrapper.text()).toContain("张三")
+    expect(wrapper.text()).toContain(ARTICLE.author_name)
     // 2026-12-08T10:00:00Z → 北京时间 18:00
     expect(wrapper.text()).toContain("2026-12-08 18:00")
     expect(wrapper.get('[data-testid="card-likes"]').text()).toContain("42")
-    expect(wrapper.text()).toContain("线段树")
+    expect(wrapper.text()).toContain(ARTICLE.tags[0])
     expect(wrapper.find("img").attributes("src")).toBe(
       "/api/culture/assets/" + ARTICLE.cover_asset_id,
     )
@@ -85,10 +57,14 @@ describe("荣誉卡片", () => {
       global: { stubs },
     })
     expect(wrapper.text()).toContain(HONOR.contest_name)
-    expect(wrapper.text()).toContain("国家级一等奖")
+    expect(wrapper.get('[data-testid="honor-award"]').text()).toContain(HONOR.award_level)
     expect(wrapper.text()).toContain("2026-11-20")
-    expect(wrapper.text()).toContain("张三")
-    expect(wrapper.text()).toContain("未知用户")
+    const members = wrapper.findAll('[data-testid="honor-member"]')
+    expect(members).toHaveLength(2)
+    expect(members[0]!.text()).toBe(HONOR.members[0]!.name)
+    expect(members[1]!.classes()).toContain("unknown")
+    expect(members[1]!.text().trim().length).toBeGreaterThan(0)
+    expect(members[1]!.text()).not.toBe(members[0]!.text())
     expect(wrapper.find('[data-testid="honor-certificate"]').attributes("src")).toBe(
       "/api/culture/assets/" + HONOR.certificate_asset_id,
     )
@@ -103,7 +79,7 @@ describe("荣誉卡片", () => {
       props: { article: ARTICLE as never },
       global: { stubs },
     })
-    expect(wrapper.text()).not.toContain("阅读")
+    expect(wrapper.text()).not.toContain(String(ARTICLE.view_count))
     // 点赞数照旧（真实计数）
     expect(wrapper.find('[data-testid="card-likes"]').text()).toContain("42")
     wrapper.unmount()

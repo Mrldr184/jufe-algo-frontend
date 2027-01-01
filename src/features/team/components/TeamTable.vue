@@ -17,7 +17,7 @@
     <template #cell-name="{ row }">
       <div class="name-cell">
         <LongText :text="String(row.name ?? '')" />
-        <span v-if="row.my_role" class="me-tag">我的团队</span>
+        <span v-if="row.my_role" class="me-tag" data-testid="my-team-badge">我的团队</span>
         <span v-if="row.status === 'DISBANDED'" class="st none">已解散</span>
       </div>
       <div class="leader-line cell-sub">
@@ -74,7 +74,7 @@
 
 <script setup lang="ts">
 /**
- * 团队列表表格（W4-11）。
+ * 团队列表表格。
  *
  * - 只展示契约字段：队名 / 组长 / 成员数（含队长 ≤10）/ 状态 / 创建时间；
  * - 我的团队用 me-tag + 队内角色高亮（列表排序由 useTeamList 负责置顶）；

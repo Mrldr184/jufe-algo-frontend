@@ -43,10 +43,9 @@ describe("rebindConfirmMessage（后果与前后 handle）", () => {
       currentHandle: "tourist",
       nextHandle: "Petr",
     })
-    expect(text).toContain("换到另一个账号会删除当前账号在本站的该平台提交与比赛记录，不可恢复")
-    expect(text).toContain("CodeForces")
-    expect(text).toContain("tourist")
-    expect(text).toContain("Petr")
+    expect(text).toBe(
+      "CodeForces换到另一个账号会删除当前账号在本站的该平台提交与比赛记录，不可恢复。\n当前账号 tourist → 新账号 Petr，确定继续吗？",
+    )
   })
 
   it("平台名缺失时退化为「该平台」，不出现空占位", () => {
@@ -55,6 +54,8 @@ describe("rebindConfirmMessage（后果与前后 handle）", () => {
       currentHandle: "a",
       nextHandle: "b",
     })
-    expect(text).toContain("该平台")
+    expect(text).toBe(
+      "该平台换到另一个账号会删除当前账号在本站的该平台提交与比赛记录，不可恢复。\n当前账号 a → 新账号 b，确定继续吗？",
+    )
   })
 })

@@ -34,6 +34,11 @@ let hooks: ClientHooks = {
  */
 export const currentCsrfToken = (): string => hooks.getCsrfToken() ?? ""
 
+/** 写请求 params 的 header 形状：补全生成契约要求必填的 X-CSRF-Token（值仍由中间件覆盖） */
+export const csrfHeaders = (): { header: { "X-CSRF-Token": string } } => ({
+  header: { "X-CSRF-Token": currentCsrfToken() },
+})
+
 /** app 启动时注入真实实现（必须在首次请求前调用） */
 export const configureClient = (next: ClientHooks): void => {
   hooks = next

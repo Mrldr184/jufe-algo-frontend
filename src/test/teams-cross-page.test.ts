@@ -6,10 +6,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, onMounted, onUnmounted } from "vue"
 import { mount, type VueWrapper } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { onTeamBadgeUpdated, useTeamBadge } from "@/features/team"
 import { server } from "@/test/msw/server"
 import {
+  CROSS_PAGE_TEAMS,
   MY_TEAM_ID,
   MY_TEAM_NAME,
   applicationsPageOf,
@@ -80,6 +82,11 @@ const signIn = (role: "STUDENT" | "TEACHER" | "ADMIN" | "ASSISTANT") => {
 }
 
 const WAIT = { timeout: 3000 }
+const FIRST_TEAM_NAME = CROSS_PAGE_TEAMS[0]!.name
+const NEXT_PAGE_TEAM_NAME = CROSS_PAGE_TEAMS[20]!.name
+const PENDING_TEAM_NAME = CROSS_PAGE_TEAMS[21]!.name
+const TEAM_KEYWORD = FIRST_TEAM_NAME.slice(0, 2)
+const MY_TEAM_KEYWORD = MY_TEAM_NAME.slice(0, 2)
 
 const rowTexts = (wrapper: VueWrapper): string[] =>
   wrapper.findAll('[data-testid="data-row"]').map((row) => row.text())
@@ -117,15 +124,15 @@ describe("团队列表页跨页状态", () => {
       expect(wrapper.find('[data-testid="create-team"]').exists()).toBe(true)
     }
 
-    await vi.waitFor(() => expect(rowTexts(wrapper)[0] ?? "").toContain("训练队 01"), WAIT)
+    await vi.waitFor(() => expect(rowTexts(wrapper)[0] ?? "").toContain(FIRST_TEAM_NAME), WAIT)
     await vi.waitFor(expectEveryRowCanApply, WAIT)
 
     await wrapper.find('[data-testid="cursor-next"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("训练队 21"), WAIT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(NEXT_PAGE_TEAM_NAME), WAIT)
     await vi.waitFor(expectEveryRowCanApply, WAIT)
 
     await wrapper.find('[data-testid="cursor-prev"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("训练队 01"), WAIT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(FIRST_TEAM_NAME), WAIT)
     await vi.waitFor(expectEveryRowCanApply, WAIT)
 
     wrapper.unmount()
@@ -140,12 +147,12 @@ describe("团队列表页跨页状态", () => {
     expectNoApplyOrCreate(wrapper)
 
     await wrapper.find('[data-testid="cursor-next"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("训练队 21"), WAIT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(NEXT_PAGE_TEAM_NAME), WAIT)
     await vi.waitFor(() => expectPinnedOnce(wrapper), WAIT)
     expectNoApplyOrCreate(wrapper)
 
     await wrapper.find('[data-testid="cursor-prev"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("训练队 01"), WAIT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(FIRST_TEAM_NAME), WAIT)
     await vi.waitFor(() => expectPinnedOnce(wrapper), WAIT)
     expectNoApplyOrCreate(wrapper)
 
@@ -181,33 +188,33 @@ describe("团队列表页跨页状态", () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expectPinnedOnce(wrapper), WAIT)
 
-    await wrapper.find('[data-testid="team-keyword"]').setValue("训练")
+    await wrapper.find('[data-testid="team-keyword"]').setValue(TEAM_KEYWORD)
     await wrapper.find('[data-testid="search-teams"]').trigger("click")
     await vi.waitFor(
-      () => expect(requests.some((request) => request.keyword === "训练")).toBe(true),
+      () => expect(requests.some((request) => request.keyword === TEAM_KEYWORD)).toBe(true),
       WAIT,
     )
     await vi.waitFor(() => {
       const rows = rowTexts(wrapper)
-      expect(rows.some((text) => text.includes("训练队 01"))).toBe(true)
+      expect(rows.some((text) => text.includes(FIRST_TEAM_NAME))).toBe(true)
       expect(rows.some((text) => text.includes(MY_TEAM_NAME))).toBe(false)
     }, WAIT)
     expectNoApplyOrCreate(wrapper)
 
     // 搜索结果跨页时，我的团队仍不插进不匹配的列表
     await wrapper.find('[data-testid="cursor-next"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("训练队 21"), WAIT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(NEXT_PAGE_TEAM_NAME), WAIT)
     await vi.waitFor(() => {
       const rows = rowTexts(wrapper)
-      expect(rows.some((text) => text.includes("训练队 21"))).toBe(true)
+      expect(rows.some((text) => text.includes(NEXT_PAGE_TEAM_NAME))).toBe(true)
       expect(rows.some((text) => text.includes(MY_TEAM_NAME))).toBe(false)
     }, WAIT)
     expectNoApplyOrCreate(wrapper)
 
-    await wrapper.find('[data-testid="team-keyword"]').setValue("星火")
+    await wrapper.find('[data-testid="team-keyword"]').setValue(MY_TEAM_KEYWORD)
     await wrapper.find('[data-testid="search-teams"]').trigger("click")
     await vi.waitFor(
-      () => expect(requests.some((request) => request.keyword === "星火")).toBe(true),
+      () => expect(requests.some((request) => request.keyword === MY_TEAM_KEYWORD)).toBe(true),
       WAIT,
     )
     await vi.waitFor(() => expectPinnedOnce(wrapper), WAIT)
@@ -217,7 +224,7 @@ describe("团队列表页跨页状态", () => {
     await vi.waitFor(() => {
       const rows = rowTexts(wrapper)
       expect(rows[0] ?? "").toContain(MY_TEAM_NAME)
-      expect(rows.some((text) => text.includes("训练队 01"))).toBe(true)
+      expect(rows.some((text) => text.includes(FIRST_TEAM_NAME))).toBe(true)
     }, WAIT)
     expectNoApplyOrCreate(wrapper)
 
@@ -227,14 +234,14 @@ describe("团队列表页跨页状态", () => {
   it("申请中：待审批申请在翻页与搜索后仍可撤回，未加入时其他队仍可申请", async () => {
     installTeamsCrossPageServer({
       viewer: null,
-      applications: [myTeamApplication(teamNamed("训练队 22"))],
+      applications: [myTeamApplication(teamNamed(PENDING_TEAM_NAME))],
     })
     signIn("STUDENT")
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("训练队 01"), WAIT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(FIRST_TEAM_NAME), WAIT)
 
     await wrapper.find('[data-testid="cursor-next"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("训练队 22"), WAIT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(PENDING_TEAM_NAME), WAIT)
     await vi.waitFor(
       () => expect(wrapper.findAll('[data-testid="withdraw-application"]')).toHaveLength(1),
       WAIT,
@@ -245,7 +252,7 @@ describe("团队列表页跨页状态", () => {
     expect(wrapper.find('[data-testid="create-team"]').exists()).toBe(true)
 
     await wrapper.find('[data-testid="cursor-prev"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("训练队 01"), WAIT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(FIRST_TEAM_NAME), WAIT)
     await vi.waitFor(() => {
       const rows = wrapper.findAll('[data-testid="data-row"]')
       expect(rows.length).toBeGreaterThan(0)
@@ -253,12 +260,12 @@ describe("团队列表页跨页状态", () => {
     }, WAIT)
     expect(wrapper.findAll('[data-testid="withdraw-application"]')).toHaveLength(0)
 
-    await wrapper.find('[data-testid="team-keyword"]').setValue("训练队 22")
+    await wrapper.find('[data-testid="team-keyword"]').setValue(PENDING_TEAM_NAME)
     await wrapper.find('[data-testid="search-teams"]').trigger("click")
     await vi.waitFor(() => {
       const rows = wrapper.findAll('[data-testid="data-row"]')
       expect(rows).toHaveLength(1)
-      expect(rows[0]?.text()).toContain("训练队 22")
+      expect(rows[0]?.text()).toContain(PENDING_TEAM_NAME)
     }, WAIT)
     await vi.waitFor(
       () => expect(wrapper.findAll('[data-testid="withdraw-application"]')).toHaveLength(1),
@@ -283,14 +290,14 @@ describe("团队列表页跨页状态", () => {
     })
     server.use(
       http.get("/api/team-applications", () =>
-        HttpResponse.json(applicationsPageOf([{ ...approved, viewed_by_applicant: viewed }])),
+        json(applicationsPageOf([{ ...approved, viewed_by_applicant: viewed }])),
       ),
       http.post("/api/team-applications/:id/viewed", () => {
         viewed = true
-        return HttpResponse.json({ ...approved, viewed_by_applicant: true })
+        return json({ ...approved, viewed_by_applicant: true })
       }),
       http.get("/api/team-badge-counts", () =>
-        HttpResponse.json({
+        json({
           pending_applications: 0,
           application_updates: viewed ? 0 : 1,
         }),
@@ -321,13 +328,13 @@ describe("团队列表页跨页状态", () => {
     )
 
     await wrapper.find('[data-testid="cursor-next"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("训练队 21"), WAIT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(NEXT_PAGE_TEAM_NAME), WAIT)
     await vi.waitFor(() => expectPinnedOnce(wrapper), WAIT)
     expectNoApplyOrCreate(wrapper)
     expect(wrapper.find('[data-testid="application-result"]').exists()).toBe(false)
 
     await wrapper.find('[data-testid="cursor-prev"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("训练队 01"), WAIT)
+    await vi.waitFor(() => expect(wrapper.text()).toContain(FIRST_TEAM_NAME), WAIT)
     await vi.waitFor(() => expectPinnedOnce(wrapper), WAIT)
     expectNoApplyOrCreate(wrapper)
 

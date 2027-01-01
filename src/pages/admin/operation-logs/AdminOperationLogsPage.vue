@@ -101,7 +101,7 @@
 
 <script setup lang="ts">
 /**
- * 后台「操作日志」页（W5 ADM/OPS 审计部分）。
+ * 后台「操作日志」页。
  *
  * 权限：仅管理员（父路由 /dashboard/system 的 meta.requiresRole=admin，本页是 tab 内嵌组件）；页面自身也按接口 403 走「无权限」五态 —— 隐藏入口不等于权限。
  * 筛选：actor（姓名/用户名，兼容 actor_id）/ action / target_type / from / to（AND，左闭右开）；
@@ -124,7 +124,7 @@ import PageHeader from "@/shared/ui/PageHeader.vue"
 
 const crumbs = [{ label: "后台", to: "/dashboard" }, { label: "操作日志" }]
 
-/** embedded=true 时由父页面（A11 运维页）提供标题，本组件只渲染筛选 + 表格 + 抽屉 */
+/** embedded=true 时由父页面（运维页）提供标题，本组件只渲染筛选 + 表格 + 抽屉 */
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 /** 目标类型下拉：与格式化的 target_type 字典同源（含插件授权、OJ 绑定、名单等实际写入值） */

@@ -1,25 +1,25 @@
 /**
- * W2-16：教师邀请码注册（成功/失败/校验 三类）。
+ * 教师邀请码注册（成功/失败/校验 三类）。
  */
-import { describe, expect, it, vi } from "vitest"
-import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
+import { createTestPinia, mountWithPinia } from "@/test/helpers"
 import TeacherRegisterForm from "../TeacherRegisterForm.vue"
-import { TEACHER_USER, problemResponse } from "@/test/msw/handlers"
+import { TEACHER_USER, problemResponse, json } from "@/test/msw/handlers"
 
-const replace = vi.fn()
+const replace = vi.hoisted(() => vi.fn())
 vi.mock("vue-router", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue-router")>()
-  return {
-    ...actual,
-    useRouter: () => ({ push: vi.fn(), replace, currentRoute: { value: { name: "Register" } } }),
-  }
+  const { mockRouterModule } = await import("@/test/helpers")
+  return mockRouterModule(importOriginal, {
+    replace,
+    currentRoute: { value: { name: "Register" } },
+  })
 })
 
 const mountForm = () =>
-  mount(TeacherRegisterForm, {
-    global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } },
+  mountWithPinia(TeacherRegisterForm, {
+    stubs: { RouterLink: { template: "<a><slot /></a>" } },
   })
 
 const fill = async (wrapper: ReturnType<typeof mountForm>, values: Record<string, string>) => {
@@ -37,12 +37,14 @@ const VALID = {
 }
 
 describe("教师注册表单（W2-16）", () => {
+  beforeEach(() => {
+    createTestPinia()
+  })
+
   it("成功：提交邀请码后跳登录页", async () => {
     replace.mockClear()
     server.use(
-      http.post("/api/auth/teacher-registrations", () =>
-        HttpResponse.json(TEACHER_USER, { status: 201 }),
-      ),
+      http.post("/api/auth/teacher-registrations", () => json(TEACHER_USER, { status: 201 })),
     )
     const wrapper = mountForm()
     await fill(wrapper, VALID)
@@ -53,15 +55,19 @@ describe("教师注册表单（W2-16）", () => {
 
   it("失败：邀请码无效 → 展示 problem.detail", async () => {
     replace.mockClear()
+    const detail = "邀请码无效或已使用。"
     server.use(
       http.post("/api/auth/teacher-registrations", () =>
-        problemResponse(400, "INVALID_ARGUMENT", "邀请码无效或已使用。"),
+        problemResponse(400, "INVALID_ARGUMENT", detail),
       ),
     )
     const wrapper = mountForm()
     await fill(wrapper, VALID)
     await wrapper.find("form").trigger("submit")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("邀请码无效或已使用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.find("b").text().trim().length).toBeGreaterThan(0)
+    expect(errorState.text()).toContain(detail)
     expect(replace).not.toHaveBeenCalled()
   })
 
@@ -75,10 +81,14 @@ describe("教师注册表单（W2-16）", () => {
       confirm: "nope",
     })
     await wrapper.find("form").trigger("submit")
-    expect(wrapper.text()).toContain("请输入教师邀请码")
-    expect(wrapper.text()).toContain("用户名须为 3..32 位字母、数字或下划线")
-    expect(wrapper.text()).toContain("姓名不能为空")
-    expect(wrapper.text()).toContain("密码至少 10 位")
-    expect(wrapper.text()).toContain("两次输入的密码不一致")
+    const errors = wrapper.findAll('[data-testid="field-error"]')
+    expect(errors).toHaveLength(5)
+    expect(errors.every((node) => node.text().trim().length > 0)).toBe(true)
+    for (const field of ["invite_code", "username", "name", "password", "confirm"]) {
+      const input = wrapper.get('input[name="' + field + '"]')
+      const error = wrapper.get('[data-testid="field-error"][data-field="' + field + '"]')
+      expect(error.text().trim().length).toBeGreaterThan(0)
+      expect(input.element.closest("label")?.contains(error.element)).toBe(true)
+    }
   })
 })

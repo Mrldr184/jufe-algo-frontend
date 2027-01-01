@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
+import { json } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { emptyOperationLogFilters, useOperationLogs } from "../useOperationLogs"
 
@@ -18,12 +19,13 @@ describe("操作日志筛选参数", () => {
     server.use(
       http.get("/api/operation-logs", ({ request }) => {
         seen.push(new URL(request.url))
-        return HttpResponse.json(page)
+        return json(page)
       }),
     )
     const state = useOperationLogs()
-    await state.applyFilters({ ...emptyOperationLogFilters(), actor: "  张三  " })
-    expect(seen.at(-1)?.searchParams.get("actor")).toBe("张三")
+    const actorName = "张三"
+    await state.applyFilters({ ...emptyOperationLogFilters(), actor: "  " + actorName + "  " })
+    expect(seen.at(-1)?.searchParams.get("actor")).toBe(actorName)
     expect(seen.at(-1)?.searchParams.get("actor_id")).toBeNull()
 
     const legacyId = "01930000-0000-7000-8000-000000000001"

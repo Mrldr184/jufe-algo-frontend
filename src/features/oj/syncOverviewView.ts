@@ -37,8 +37,9 @@ export interface OjSyncRowView {
   bound: boolean
   stateText: string
   stateTone: StatusTone
-  accountLabel: string
-  accountNote: string
+  publicAccount: string
+  publicAccountHint: string
+  legacyAccountLabel: string
   authorizationLine: string
   syncLine: string
   failureText: string
@@ -128,6 +129,13 @@ export const toOjSyncRowView = (item: OjSyncPlatform): OjSyncRowView => {
       ? syncFailureReason(item.failure_code, item.failure_message)
       : { text: "", code: "" }
   const failureText = item.sync.status === "FAILED" ? reason.text || "同步失败，请稍后重试。" : ""
+  const publicAccount = item.public_account ?? ""
+  const publicAccountHint =
+    item.channel === "PLUGIN" && item.bound && !publicAccount
+      ? "主页未显示 · 更新插件并同步一次"
+      : ""
+  const legacyAccountLabel =
+    item.channel === "PLUGIN" && !item.bound && !publicAccount ? (item.account?.username ?? "") : ""
   return {
     platform: item.platform,
     channel: item.channel,
@@ -138,8 +146,9 @@ export const toOjSyncRowView = (item: OjSyncPlatform): OjSyncRowView => {
     bound: item.bound,
     stateText: meta.text,
     stateTone: meta.tone,
-    accountLabel: item.account?.username ?? "",
-    accountNote: item.account && item.channel === "PLUGIN" ? "历史账号，不可用于同步" : "",
+    publicAccount,
+    publicAccountHint,
+    legacyAccountLabel,
     authorizationLine: item.authorization ? authorizationSummaryLine(item.authorization) : "",
     syncLine: syncSummaryLine(item.sync),
     failureText,

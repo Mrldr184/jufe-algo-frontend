@@ -52,20 +52,25 @@ describe("力扣三数正常、缺席只在流水/热力图", () => {
     expect(nullableCountText(cf.submits)).toBe("900")
   })
 
-  it("统计汇总：排除平台必须给出「今日/本周不含」的说明（不再说仅生涯汇总）", () => {
-    const labelOf = (key: string) => (key === "LEETCODE" ? "力扣" : key)
-    expect(excludedPlatformLabels(USER_STATISTICS.availability, labelOf)).toEqual(["力扣"])
+  it("统计汇总：排除平台按 labelOf 映射并进入说明，无排除平台时不硬塞提示", () => {
+    const labelOf = (key: string) => "label:" + key.toLowerCase()
+    const availability = USER_STATISTICS.availability
+    expect(excludedPlatformLabels(availability, labelOf)).toEqual(["label:leetcode"])
 
-    const note = availabilityNote(USER_STATISTICS.availability, labelOf)
-    expect(note).toContain("力扣")
-    expect(note).toContain("没有提交流水")
-    expect(note).toContain("今日/本周的统计与每日明细不含这些平台")
-    expect(note).not.toContain("仅生涯汇总")
+    const note = availabilityNote(availability, labelOf)
+    expect(note).toContain("label:leetcode")
+    expect(note).not.toContain("LEETCODE")
+    expect(note.trim().length).toBeGreaterThan("label:leetcode".length)
+
+    const multi = { ...availability, excluded_platforms: ["LEETCODE", "LUOGU"] }
+    expect(excludedPlatformLabels(multi, labelOf)).toEqual(["label:leetcode", "label:luogu"])
+    const multiNote = availabilityNote(multi, labelOf)
+    expect(multiNote).toContain("label:leetcode")
+    expect(multiNote).toContain("label:luogu")
+    expect(multiNote).not.toBe(note)
 
     // 没有排除平台时不硬塞提示
-    expect(
-      availabilityNote({ ...USER_STATISTICS.availability, excluded_platforms: [] }, labelOf),
-    ).toBe("")
+    expect(availabilityNote({ ...availability, excluded_platforms: [] }, labelOf)).toBe("")
     expect(availabilityNote(null, labelOf)).toBe("")
   })
 

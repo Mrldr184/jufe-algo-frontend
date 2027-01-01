@@ -1,5 +1,5 @@
 /**
- * I-172 回归：授权页把 PKCE verifier / claim_code 发给 **opener（洛谷/QOJ）**，
+ * 授权页把 PKCE verifier / claim_code 发给 **opener（洛谷/QOJ）**，
  * 不能用 JUFE 本站 origin 当 targetOrigin（浏览器会静默丢弃，导致 token 交换必 422）。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

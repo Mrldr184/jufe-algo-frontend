@@ -4,7 +4,7 @@
       <div class="footer-main">
         <div class="footer-brand">
           <h4>JUFE - Algo</h4>
-          <p class="description">JUFE - Algo，算法训练数据监测平台。</p>
+          <p class="description">算法训练数据监测平台。</p>
         </div>
         <div class="social-icons">
           <a

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest"
  *
  * 产物形态（IIFE / @match / 协议常量 / 下载地址）由
  * `node packages/userscript/build.mjs --check` 负责；这里只锁：
- * 产物版本与源码同源、v1 端点不回流、凭据只进 GM 存储。
+ * 产物版本与源码同源、旧端点不回流、凭据只进 GM 存储。
  */
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))

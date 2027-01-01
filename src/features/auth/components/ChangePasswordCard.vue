@@ -34,7 +34,9 @@
             data-testid="password-new"
             :disabled="submitting"
           />
-          <span v-if="fieldError.newPassword" class="note-bad">{{ fieldError.newPassword }}</span>
+          <span v-if="fieldError.newPassword" class="note-bad" data-testid="password-new-error">{{
+            fieldError.newPassword
+          }}</span>
         </label>
         <label class="fld">
           <span>确认新密码</span>
@@ -47,7 +49,9 @@
             data-testid="password-confirm"
             :disabled="submitting"
           />
-          <span v-if="fieldError.confirm" class="note-bad">{{ fieldError.confirm }}</span>
+          <span v-if="fieldError.confirm" class="note-bad" data-testid="password-confirm-error">{{
+            fieldError.confirm
+          }}</span>
         </label>
         <div class="actions">
           <AppButton variant="primary" type="submit" :disabled="submitting">
@@ -61,7 +65,7 @@
 
 <script setup lang="ts">
 /**
- * 改密卡（W2-17 / 《用户与登录》 #6 + ADR-017）。
+ * 改密卡（《用户与登录》 #6 / ADR-017）。
  * 契约：PATCH /api/auth/password → 204；当前密码错统一 422（不区分账号状态）。
  * 成功后由父页面登出并跳登录页（其它设备旧会话已失效）。
  */

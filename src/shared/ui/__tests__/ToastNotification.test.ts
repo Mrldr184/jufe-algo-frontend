@@ -1,5 +1,5 @@
 /**
- * W6-06：ToastNotification 监听全局 show-toast 事件并渲染/自动消失。
+ * ToastNotification 监听全局 show-toast 事件并渲染/自动消失。
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
@@ -21,12 +21,13 @@ describe("ToastNotification（W6-06）", () => {
   })
 
   it("收到 show-toast 后渲染文案并标出 type", async () => {
+    const message = "已保存"
     const wrapper = mount(ToastNotification, { attachTo: document.body })
-    pushToast({ id: 1, message: "已保存", type: "success", duration: 5000 })
+    pushToast({ id: 1, message, type: "success", duration: 5000 })
     await tick()
     const toast = wrapper.find('[data-testid="toast"]')
     expect(toast.exists()).toBe(true)
-    expect(toast.text()).toBe("已保存")
+    expect(toast.text()).toBe(message)
     expect(toast.attributes("data-type")).toBe("success")
     wrapper.unmount()
   })
@@ -44,13 +45,15 @@ describe("ToastNotification（W6-06）", () => {
   })
 
   it("同毫秒连续两条（不同 id）都保留，不被去重吞掉", async () => {
+    const first = "第一条"
+    const second = "第二条"
     const wrapper = mount(ToastNotification, { attachTo: document.body })
-    pushToast({ id: 7, message: "第一条" })
-    pushToast({ id: 8, message: "第二条" })
+    pushToast({ id: 7, message: first })
+    pushToast({ id: 8, message: second })
     await tick()
     expect(wrapper.findAll('[data-testid="toast"]')).toHaveLength(2)
-    expect(wrapper.text()).toContain("第一条")
-    expect(wrapper.text()).toContain("第二条")
+    expect(wrapper.text()).toContain(first)
+    expect(wrapper.text()).toContain(second)
     wrapper.unmount()
   })
 

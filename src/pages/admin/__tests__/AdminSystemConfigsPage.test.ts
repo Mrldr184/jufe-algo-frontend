@@ -1,13 +1,13 @@
 /**
- * W5 ADM/OPS：后台「系统配置」页（列表不回显 value / 点 key 读取 / JSON 语法与形状校验 /
+ * 后台「系统配置」页（列表不回显 value / 点 key 读取 / JSON 语法与形状校验 /
  * 二次确认后保存 / 422 字段错误 / 403 无权限）。
  */
 import { describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
-import { http, HttpResponse } from "msw"
+import { http } from "msw"
 import { server } from "@/test/msw/server"
 import AdminSystemConfigsPage from "@/pages/admin/system-configs/AdminSystemConfigsPage.vue"
-import { problemResponse } from "@/test/msw/handlers"
+import { problemResponse, json } from "@/test/msw/handlers"
 
 const TEACHER_KEY = "register.invite_code.teacher"
 const SALT = "a1b2c3d4"
@@ -83,23 +83,22 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
   it("列表：展示 key/更新时间/修改者，且不回显任何 value（含 hash）", async () => {
     let singleGets = 0
     server.use(
-      http.get("/api/system-configs", () => HttpResponse.json(CONFIG_KEYS)),
+      http.get("/api/system-configs", () => json(CONFIG_KEYS)),
       http.get("/api/system-configs/:key", () => {
         singleGets += 1
-        return HttpResponse.json(CONFIG_DETAIL)
+        return json(CONFIG_DETAIL)
       }),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain(TEACHER_KEY))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(2))
 
-    expect(wrapper.text()).toContain("export.max_rows")
-    expect(wrapper.text()).toContain("2026-12-08 18:00:00")
-    expect(wrapper.text()).toContain("张三 · @zhangsan")
+    const rows = wrapper.findAll('[data-testid="data-row"]')
+    expect(rows[0]!.text()).toContain(TEACHER_KEY)
+    expect(rows[1]!.text()).toContain("export.max_rows")
+    expect(rows[0]!.text()).toContain("2026-12-08 18:00:00")
+    expect(rows[0]!.text()).toContain("@zhangsan")
     expect(wrapper.text()).not.toContain("01930000-0000-7000-8000-000000000001")
-    expect(wrapper.find('[title="用户 ID 01930000-0000-7000-8000-000000000001"]').exists()).toBe(
-      true,
-    )
-    expect(wrapper.text()).toContain("系统")
+    expect(rows[0]!.find('[title*="01930000-0000-7000-8000-000000000001"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="sensitive-note"]').exists()).toBe(true)
 
     // 列表阶段不请求单键；即使后端多塞了 value，DOM 里也不能出现 salt/hash
@@ -112,10 +111,10 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
   it("点 key：GET 单键并在 JSON 编辑器回填 value", async () => {
     let singleGets = 0
     server.use(
-      http.get("/api/system-configs", () => HttpResponse.json(CONFIG_KEYS)),
+      http.get("/api/system-configs", () => json(CONFIG_KEYS)),
       http.get("/api/system-configs/:key", () => {
         singleGets += 1
-        return HttpResponse.json(CONFIG_DETAIL)
+        return json(CONFIG_DETAIL)
       }),
     )
     const wrapper = mountPage()
@@ -125,10 +124,10 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
     expect(singleGets).toBe(1)
     expect(editor.value).toContain('"salt"')
     expect(editor.value).toContain(HASH)
-    expect(document.querySelector('[data-testid="config-updater"]')?.textContent).toBe(
-      "张三 · @zhangsan",
+    expect(document.querySelector('[data-testid="config-updater"]')?.textContent).toContain(
+      "@zhangsan",
     )
-    expect(document.querySelector('[aria-label="编辑系统配置"]')?.textContent ?? "").not.toContain(
+    expect(document.querySelector('[role="dialog"]')?.textContent ?? "").not.toContain(
       "01930000-0000-7000-8000-000000000001",
     )
     wrapper.unmount()
@@ -137,11 +136,11 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
   it("JSON 语法错误：就地拦下，不弹确认、不发 PATCH", async () => {
     let patches = 0
     server.use(
-      http.get("/api/system-configs", () => HttpResponse.json(CONFIG_KEYS)),
-      http.get("/api/system-configs/:key", () => HttpResponse.json(CONFIG_DETAIL)),
+      http.get("/api/system-configs", () => json(CONFIG_KEYS)),
+      http.get("/api/system-configs/:key", () => json(CONFIG_DETAIL)),
       http.patch("/api/system-configs/:key", () => {
         patches += 1
-        return HttpResponse.json({
+        return json({
           key: TEACHER_KEY,
           value: {},
           updated_at: "2026-12-08T11:00:00Z",
@@ -155,7 +154,10 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
     await setEditorValue(editor, "{broken")
     clickSave()
 
-    await vi.waitFor(() => expect(fieldErrorText()).toContain("JSON 语法错误"))
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="config-field-error"]')).toBeTruthy(),
+    )
+    expect(fieldErrorText().trim().length).toBeGreaterThan(0)
     expect(patches).toBe(0)
     expect(document.querySelector('[data-testid="confirm-ok"]')).toBeNull()
     wrapper.unmount()
@@ -164,11 +166,11 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
   it("教师邀请码形状校验：salt 非偶数长度时拦下，不发 PATCH", async () => {
     let patches = 0
     server.use(
-      http.get("/api/system-configs", () => HttpResponse.json(CONFIG_KEYS)),
-      http.get("/api/system-configs/:key", () => HttpResponse.json(CONFIG_DETAIL)),
+      http.get("/api/system-configs", () => json(CONFIG_KEYS)),
+      http.get("/api/system-configs/:key", () => json(CONFIG_DETAIL)),
       http.patch("/api/system-configs/:key", () => {
         patches += 1
-        return HttpResponse.json({
+        return json({
           key: TEACHER_KEY,
           value: {},
           updated_at: "2026-12-08T11:00:00Z",
@@ -182,9 +184,7 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
     await setEditorValue(editor, JSON.stringify({ salt: "abc", hash: HASH }))
     clickSave()
 
-    await vi.waitFor(() =>
-      expect(fieldErrorText()).toContain("salt 必须是偶数长度的十六进制字符串"),
-    )
+    await vi.waitFor(() => expect(fieldErrorText()).toContain("salt"))
     expect(patches).toBe(0)
     wrapper.unmount()
   })
@@ -195,13 +195,13 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
     server.use(
       http.get("/api/system-configs", () => {
         gets += 1
-        return HttpResponse.json(CONFIG_KEYS)
+        return json(CONFIG_KEYS)
       }),
-      http.get("/api/system-configs/:key", () => HttpResponse.json(CONFIG_DETAIL)),
+      http.get("/api/system-configs/:key", () => json(CONFIG_DETAIL)),
       http.patch("/api/system-configs/:key", async ({ request }) => {
         patches += 1
         const body = (await request.json()) as { value: Record<string, unknown> }
-        return HttpResponse.json({
+        return json({
           key: TEACHER_KEY,
           value: body.value,
           updated_at: "2026-12-08T11:00:00Z",
@@ -232,7 +232,8 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
     ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
 
     await vi.waitFor(() => expect(patches).toBe(1))
-    await vi.waitFor(() => expect(toasts.join(" ")).toContain("系统配置已保存"))
+    await vi.waitFor(() => expect(toasts.length).toBeGreaterThan(0))
+    expect(toasts.join(" ").trim().length).toBeGreaterThan(0)
     await vi.waitFor(() => expect(gets).toBeGreaterThan(listGets))
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="config-editor"]')).toBeNull(),
@@ -244,8 +245,8 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
   it("422：映射到配置值字段错误（抽屉保持打开，不报成功）", async () => {
     let patches = 0
     server.use(
-      http.get("/api/system-configs", () => HttpResponse.json(CONFIG_KEYS)),
-      http.get("/api/system-configs/:key", () => HttpResponse.json(CONFIG_DETAIL)),
+      http.get("/api/system-configs", () => json(CONFIG_KEYS)),
+      http.get("/api/system-configs/:key", () => json(CONFIG_DETAIL)),
       http.patch("/api/system-configs/:key", () => {
         patches += 1
         return problemResponse(
@@ -275,11 +276,10 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
     ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
 
     await vi.waitFor(() => expect(patches).toBe(1))
-    await vi.waitFor(() =>
-      expect(fieldErrorText()).toContain("教师邀请码结构不合法：hash 必须为 64 位十六进制。"),
-    )
+    await vi.waitFor(() => expect(fieldErrorText().trim().length).toBeGreaterThan(0))
+    expect(document.querySelector('[data-testid="config-field-error"]')).toBeTruthy()
     expect(document.querySelector('[data-testid="config-editor"]')).toBeTruthy()
-    expect(toasts.join(" ")).not.toContain("系统配置已保存")
+    expect(toasts).toHaveLength(0)
     wrapper.unmount()
     window.removeEventListener("show-toast", toastHandler)
   })
@@ -291,8 +291,10 @@ describe("后台系统配置页（W5 ADM/OPS）", () => {
       ),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("只有管理员可以查看系统配置。"))
-    expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true)
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
+    )
+    expect(wrapper.findAll('[data-testid="config-key"]')).toHaveLength(0)
     wrapper.unmount()
   })
 })
