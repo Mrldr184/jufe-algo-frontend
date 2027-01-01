@@ -12,8 +12,8 @@ describe("用户筛选条（W6-06）", () => {
   it("fixedRole 时隐藏角色下拉，只保留状态/关键词", () => {
     const wrapper = mountBar({ fixedRole: "TEACHER" })
     expect(wrapper.find('[data-testid="filter-role-select"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="filter-status-select"]').text()).toContain("全部状态")
-    expect(wrapper.text()).not.toContain("全部角色")
+    expect(wrapper.find('[data-testid="filter-status-select"]').exists()).toBe(true)
+    expect(wrapper.findAll("select")).toHaveLength(1)
   })
 
   it("状态下拉即时生效：选中/清空都派发 update:filters", async () => {
@@ -26,11 +26,12 @@ describe("用户筛选条（W6-06）", () => {
   })
 
   it("关键词在回车时提交并 trim；刷新/重置筛选各自派发事件", async () => {
+    const keyword = "张三"
     const wrapper = mountBar({ filters: { keyword: "" } })
     const input = wrapper.get('[data-testid="filter-keyword"]')
-    await input.setValue("  张三  ")
+    await input.setValue("  " + keyword + "  ")
     await input.trigger("keyup.enter")
-    expect(wrapper.emitted("update:filters")?.[0]).toEqual([{ keyword: "张三" }])
+    expect(wrapper.emitted("update:filters")?.[0]).toEqual([{ keyword }])
 
     await wrapper.get('[data-testid="filter-refresh"]').trigger("click")
     await wrapper.get('[data-testid="filter-reset"]').trigger("click")

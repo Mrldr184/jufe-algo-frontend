@@ -23,8 +23,9 @@ describe("操作日志筛选参数", () => {
       }),
     )
     const state = useOperationLogs()
-    await state.applyFilters({ ...emptyOperationLogFilters(), actor: "  张三  " })
-    expect(seen.at(-1)?.searchParams.get("actor")).toBe("张三")
+    const actorName = "张三"
+    await state.applyFilters({ ...emptyOperationLogFilters(), actor: "  " + actorName + "  " })
+    expect(seen.at(-1)?.searchParams.get("actor")).toBe(actorName)
     expect(seen.at(-1)?.searchParams.get("actor_id")).toBeNull()
 
     const legacyId = "01930000-0000-7000-8000-000000000001"

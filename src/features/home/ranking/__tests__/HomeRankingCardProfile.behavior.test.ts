@@ -31,6 +31,8 @@ describe("首页全站排行榜窗口 · 主页入口", () => {
   })
 
   it("行内有 user_id 时整行进入该用户主页；user_id 缺失或空白时回落 /rank；底部仍去完整榜单", async () => {
+    const ghostName = "无号同学"
+    const namedUserName = "有号同学"
     server.use(
       http.get("/api/rankings", () =>
         json(
@@ -39,7 +41,7 @@ describe("首页全站排行榜窗口 · 主页入口", () => {
               rank: 1,
               user_id: "   ",
               username: "ghost",
-              name: "无号同学",
+              name: ghostName,
               role: "STUDENT",
               score: 5,
             },
@@ -47,7 +49,7 @@ describe("首页全站排行榜窗口 · 主页入口", () => {
               rank: 2,
               user_id: "01930000-0000-7000-8000-000000000701",
               username: "rank_second",
-              name: "有号同学",
+              name: namedUserName,
               role: "STUDENT",
               score: 4,
             },
@@ -62,9 +64,9 @@ describe("首页全站排行榜窗口 · 主页入口", () => {
     const rows = wrapper.findAll('[data-testid="home-ranking-row"]')
     expect(rows[0]!.attributes("href")).toBe("/rank")
     expect(rows[0]!.attributes("href")).not.toContain("/users/")
-    expect(rows[0]!.text()).toContain("无号同学")
+    expect(rows[0]!.text()).toContain(ghostName)
     expect(rows[1]!.attributes("href")).toBe("/users/01930000-0000-7000-8000-000000000701")
-    expect(rows[1]!.text()).toContain("有号同学")
+    expect(rows[1]!.text()).toContain(namedUserName)
     expect(wrapper.get('[data-testid="home-ranking-all"]').attributes("href")).toBe("/rank")
     wrapper.unmount()
   })

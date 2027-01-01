@@ -6,7 +6,13 @@ import { mount } from "@vue/test-utils"
 import { http } from "msw"
 import { server } from "@/test/msw/server"
 import ClassMembersDialog from "../ClassMembersDialog.vue"
-import { ADMIN_CLASS, classMembersPage, problemResponse, json } from "@/test/msw/handlers"
+import {
+  ADMIN_CLASS,
+  CLASS_MEMBER,
+  classMembersPage,
+  problemResponse,
+  json,
+} from "@/test/msw/handlers"
 
 const mountClosed = () =>
   mount(ClassMembersDialog, {
@@ -23,20 +29,21 @@ describe("班级成员弹窗（W6-06）", () => {
     server.use(http.get("/api/classes/:id/members", () => json(classMembersPage())))
     const wrapper = mountClosed()
     await wrapper.setProps({ open: true })
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("s20230002"))
-    expect(document.body.textContent).toContain("李四")
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain(CLASS_MEMBER.username))
+    expect(document.body.textContent).toContain(CLASS_MEMBER.name)
 
     const headers = Array.from(document.querySelectorAll('[data-testid="data-header"]')).map((th) =>
-      (th.textContent ?? "").trim(),
+      th.getAttribute("data-column-key"),
     )
-    expect(headers).toHaveLength(4)
-    expect(headers.join("|")).not.toContain("学号")
-    expect(headers.join("|")).not.toContain("邮箱")
+    expect(headers).toEqual(["username", "name", "role", "status"])
     const cells = Array.from(document.querySelectorAll('[data-testid="data-cell"]')).map((td) =>
       (td.textContent ?? "").trim(),
     )
-    expect(cells).toContain("学生")
-    expect(cells).toContain("正常")
+    expect(cells).toHaveLength(4)
+    expect(cells[0]).toBe(CLASS_MEMBER.username)
+    expect(cells[1]).toBe(CLASS_MEMBER.name)
+    expect(cells[2]!.length).toBeGreaterThan(0)
+    expect(cells[3]!.length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 

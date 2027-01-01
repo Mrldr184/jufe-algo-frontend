@@ -39,9 +39,9 @@ const mountStats = (totalMembers: number) =>
   })
 
 describe("任务详情的 0 分母", () => {
-  it("没有成员：进度卡头说「暂无成员」，不渲染 0/0 与 0.0%", () => {
+  it("没有成员：进度卡头给空态，不渲染 0/0 与 0.0%", () => {
     const wrapper = mountProgress(0)
-    expect(wrapper.text()).toContain("暂无成员")
+    expect(wrapper.find('[data-testid="task-progress-no-members"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain("0/0")
     expect(wrapper.text()).not.toContain("0.0%")
     wrapper.unmount()
@@ -53,7 +53,7 @@ describe("任务详情的 0 分母", () => {
     ])
     expect(wrapper.text()).toContain("0/4")
     expect(wrapper.text()).toContain("0.0%")
-    expect(wrapper.text()).not.toContain("暂无成员")
+    expect(wrapper.find('[data-testid="task-progress-no-members"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

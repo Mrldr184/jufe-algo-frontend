@@ -52,14 +52,13 @@ describe("解散团队二次确认（W4-11）", () => {
   })
 
   it("后端返回错误时展示错误、不 emit disbanded", async () => {
-    const submitHandler = vi.fn().mockResolvedValue("队名不一致，请重新输入")
+    const errorText = "队名不一致，请重新输入"
+    const submitHandler = vi.fn().mockResolvedValue(errorText)
     const wrapper = mountDialog(submitHandler)
     await nextTick()
     await typeName(TEAM_A.name)
     confirmButton().click()
-    await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("队名不一致，请重新输入"),
-    )
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain(errorText))
     expect(wrapper.emitted("disbanded")).toBeFalsy()
     wrapper.unmount()
   })

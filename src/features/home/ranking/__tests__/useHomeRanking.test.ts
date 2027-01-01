@@ -44,12 +44,13 @@ describe("useHomeRanking", () => {
   it("首次加载显示首载态；空结果后的刷新在途仍保持空态，不回到首载态", async () => {
     let calls = 0
     const gate = deferred<void>()
+    const refreshedName = "刷新后的榜首"
     server.use(
       http.get("/api/rankings", async () => {
         calls += 1
         if (calls === 1) return json(rankings([]))
         await gate.promise
-        return json(rankings([row(1, "刷新后的榜首")]))
+        return json(rankings([row(1, refreshedName)]))
       }),
     )
     const state = useHomeRanking()
@@ -74,7 +75,7 @@ describe("useHomeRanking", () => {
     await refreshing
     expect(state.loading.value).toBe(false)
     expect(state.rows.value).toHaveLength(1)
-    expect(state.rows.value[0]?.name).toBe("刷新后的榜首")
+    expect(state.rows.value[0]?.name).toBe(refreshedName)
     expect(state.isEmpty.value).toBe(false)
     expect(state.showInitialLoading.value).toBe(false)
   })
@@ -82,10 +83,11 @@ describe("useHomeRanking", () => {
   it("失败后重试仍按首次加载显示加载态，恢复后回到正常结果", async () => {
     let calls = 0
     const gate = deferred<void>()
+    const loadFailure = "榜单暂时不可用"
     server.use(
       http.get("/api/rankings", async () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "榜单暂时不可用")
+        if (calls === 1) return problemResponse(500, "INTERNAL", loadFailure)
         await gate.promise
         return json(rankings([row(1, "恢复后的榜首")]))
       }),
@@ -93,7 +95,7 @@ describe("useHomeRanking", () => {
     const state = useHomeRanking()
     await state.load()
     expect(state.hasSettled.value).toBe(false)
-    expect(state.errorText.value).toContain("榜单暂时不可用")
+    expect(state.errorText.value).toContain(loadFailure)
     expect(state.showInitialLoading.value).toBe(false)
     expect(state.isEmpty.value).toBe(false)
 
@@ -113,26 +115,28 @@ describe("useHomeRanking", () => {
   it("已有数据刷新在途保留旧行并标为刷新，不显示首载态", async () => {
     let calls = 0
     const gate = deferred<void>()
+    const oldName = "旧榜首"
+    const newName = "新榜首"
     server.use(
       http.get("/api/rankings", async () => {
         calls += 1
-        if (calls === 1) return json(rankings([row(1, "旧榜首")]))
+        if (calls === 1) return json(rankings([row(1, oldName)]))
         await gate.promise
-        return json(rankings([row(1, "新榜首")]))
+        return json(rankings([row(1, newName)]))
       }),
     )
     const state = useHomeRanking()
     await state.load()
-    expect(state.rows.value[0]?.name).toBe("旧榜首")
+    expect(state.rows.value[0]?.name).toBe(oldName)
 
     const refreshing = state.load()
     expect(state.loading.value).toBe(true)
     expect(state.showInitialLoading.value).toBe(false)
-    expect(state.rows.value[0]?.name).toBe("旧榜首")
+    expect(state.rows.value[0]?.name).toBe(oldName)
 
     gate.resolve()
     await refreshing
-    expect(state.rows.value[0]?.name).toBe("新榜首")
+    expect(state.rows.value[0]?.name).toBe(newName)
     expect(state.loading.value).toBe(false)
   })
 })

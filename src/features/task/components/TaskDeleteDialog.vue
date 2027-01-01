@@ -17,7 +17,12 @@
         <p class="target-title">
           <LongText :text="task?.title ?? ''" block />
         </p>
-        <p class="target-meta">
+        <p
+          class="target-meta"
+          data-testid="task-delete-counts"
+          :data-item-count="task?.item_count ?? 0"
+          :data-target-count="task?.targets.length ?? 0"
+        >
           <span v-if="task" class="st" :class="taskStatusTone(task.status)">{{
             taskStatusText(task.status)
           }}</span>
@@ -62,7 +67,9 @@
           :placeholder="task?.title ?? ''"
         />
       </label>
-      <em v-if="confirmTitle && !matches" class="err">标题不一致，请按原文重新输入</em>
+      <em v-if="confirmTitle && !matches" class="err" data-testid="task-delete-mismatch"
+        >标题不一致，请按原文重新输入</em
+      >
     </div>
     <template #footer>
       <AppButton size="sm" :disabled="busy" data-testid="confirm-cancel" @click="requestClose"

@@ -11,7 +11,9 @@
         :disabled="submitting"
         :aria-invalid="fieldError.username ? 'true' : undefined"
       />
-      <em v-if="fieldError.username" class="note-bad">{{ fieldError.username }}</em>
+      <em v-if="fieldError.username" class="note-bad" data-testid="field-error">{{
+        fieldError.username
+      }}</em>
     </label>
 
     <label class="fld">
@@ -24,7 +26,9 @@
         :disabled="submitting"
         :aria-invalid="fieldError.password ? 'true' : undefined"
       />
-      <em v-if="fieldError.password" class="note-bad">{{ fieldError.password }}</em>
+      <em v-if="fieldError.password" class="note-bad" data-testid="field-error">{{
+        fieldError.password
+      }}</em>
     </label>
 
     <div class="remember">

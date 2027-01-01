@@ -43,9 +43,12 @@
           <td>
             <span class="actor">
               <LongText :text="actorName(log)" />
-              <span class="badge other" data-testid="log-actor-role">{{
-                actorRoleLabel(log)
-              }}</span>
+              <span
+                class="badge other"
+                data-testid="log-actor-role"
+                :data-role="log.actor_role ?? ''"
+                >{{ actorRoleLabel(log) }}</span
+              >
             </span>
           </td>
           <td>

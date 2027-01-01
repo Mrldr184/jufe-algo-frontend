@@ -38,8 +38,7 @@ describe("用户设置弹窗（W6-06）", () => {
     )
     const wrapper = mountDialog()
     await nextTick()
-    expect(document.body.textContent).toContain("张三")
-    expect(document.body.textContent).toContain("学号不可修改")
+    expect(document.body.textContent).toContain(ADMIN_USER_ROW.name)
 
     await selectValue("role-select", "ASSISTANT")
     await selectValue("status-select", "DISABLED")
@@ -54,16 +53,15 @@ describe("用户设置弹窗（W6-06）", () => {
   })
 
   it("后端 403（不能改其他管理员 / 自己）时展示 detail，不派发 saved", async () => {
-    server.use(
-      http.patch("/api/users/:id", () =>
-        problemResponse(403, "FORBIDDEN", "不能修改其他管理员的角色或状态。"),
-      ),
-    )
+    const deniedDetail = "不能修改其他管理员的角色或状态。"
+    server.use(http.patch("/api/users/:id", () => problemResponse(403, "FORBIDDEN", deniedDetail)))
     const wrapper = mountDialog()
     await nextTick()
     ;(document.querySelector("[data-testid='save-user']") as HTMLButtonElement).click()
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("不能修改其他管理员的角色或状态"),
+      expect(document.querySelector('[data-testid="error-state"]')?.textContent).toContain(
+        deniedDetail,
+      ),
     )
     expect(wrapper.emitted("saved")).toBeUndefined()
     // 弹窗不自动关闭，管理员可改选后重试

@@ -10,19 +10,39 @@
       <dl class="frows">
         <div class="frow">
           <dt class="lb">行政班</dt>
-          <dd class="val" data-testid="enrollment-admin">{{ displayClass(adminClass) }}</dd>
+          <dd
+            class="val"
+            data-testid="enrollment-admin"
+            :data-empty="adminClass ? 'false' : 'true'"
+          >
+            {{ displayClass(adminClass) }}
+          </dd>
         </div>
         <div class="frow">
           <dt class="lb">选课班</dt>
-          <dd class="val" data-testid="enrollment-elective">{{ displayClass(electiveClass) }}</dd>
+          <dd
+            class="val"
+            data-testid="enrollment-elective"
+            :data-empty="electiveClass ? 'false' : 'true'"
+          >
+            {{ displayClass(electiveClass) }}
+          </dd>
         </div>
         <div class="frow">
           <dt class="lb">学号</dt>
-          <dd class="val" data-testid="enrollment-student-id">{{ studentId || "未绑定" }}</dd>
+          <dd
+            class="val"
+            data-testid="enrollment-student-id"
+            :data-bound="studentId ? 'true' : 'false'"
+          >
+            {{ studentId || "未绑定" }}
+          </dd>
         </div>
         <div class="frow">
           <dt class="lb">状态</dt>
-          <dd class="val" data-testid="enrollment-status">{{ statusLabel }}</dd>
+          <dd class="val" data-testid="enrollment-status" :data-status="status ?? ''">
+            {{ statusLabel }}
+          </dd>
         </div>
       </dl>
     </div>

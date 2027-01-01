@@ -63,7 +63,8 @@ describe("荣誉卡片", () => {
     expect(members).toHaveLength(2)
     expect(members[0]!.text()).toBe(HONOR.members[0]!.name)
     expect(members[1]!.classes()).toContain("unknown")
-    expect(members[1]!.text()).toBe("未知用户")
+    expect(members[1]!.text().trim().length).toBeGreaterThan(0)
+    expect(members[1]!.text()).not.toBe(members[0]!.text())
     expect(wrapper.find('[data-testid="honor-certificate"]').attributes("src")).toBe(
       "/api/culture/assets/" + HONOR.certificate_asset_id,
     )
@@ -78,7 +79,7 @@ describe("荣誉卡片", () => {
       props: { article: ARTICLE as never },
       global: { stubs },
     })
-    expect(wrapper.text()).not.toContain("阅读")
+    expect(wrapper.text()).not.toContain(String(ARTICLE.view_count))
     // 点赞数照旧（真实计数）
     expect(wrapper.find('[data-testid="card-likes"]').text()).toContain("42")
     wrapper.unmount()

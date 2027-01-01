@@ -76,15 +76,17 @@ describe("首页我的提交卡", () => {
 
   it("失败：错误条可重试", async () => {
     let calls = 0
+    const failureDetail = "提交服务暂时不可用"
     server.use(
       http.get("/api/submissions", () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "提交服务暂时不可用")
+        if (calls === 1) return problemResponse(500, "INTERNAL", failureDetail)
         return json(page(items.slice(0, 1)))
       }),
     )
     const wrapper = mount(RecentSubmissionsCard, { global: { stubs } })
-    await vi.waitFor(() => expect(wrapper.text()).toContain("提交服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(failureDetail)
     const retry = wrapper.find('[data-testid="error-retry"]')
     await retry.trigger("click")
     await vi.waitFor(() =>

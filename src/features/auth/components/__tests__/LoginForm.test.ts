@@ -50,8 +50,9 @@ describe("登录表单（W2-16）", () => {
     await fill(wrapper, "s20230001", "wrong-password")
     await wrapper.find("form").trigger("submit")
     await vi.waitFor(() => {
-      expect(wrapper.text()).toContain("请先登录")
+      expect(wrapper.text()).toContain(PROBLEM_401.detail)
     })
+    expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true)
     expect(wrapper.emitted("success")).toBeUndefined()
   })
 
@@ -79,7 +80,11 @@ describe("登录表单（W2-16）", () => {
   it("校验：用户名/密码为空时不发请求、就地提示", async () => {
     const wrapper = mountForm()
     await wrapper.find("form").trigger("submit")
-    expect(wrapper.text()).toContain("请输入用户名")
-    expect(wrapper.text()).toContain("请输入密码")
+    for (const name of ["username", "password"]) {
+      expect(wrapper.get('input[name="' + name + '"]').attributes("aria-invalid")).toBe("true")
+    }
+    const errors = wrapper.findAll('[data-testid="field-error"]')
+    expect(errors).toHaveLength(2)
+    expect(errors.every((node) => node.text().trim().length > 0)).toBe(true)
   })
 })

@@ -56,7 +56,9 @@
           {{ formatMonthDayTime(row.created_at) }}
         </template>
         <template #cell-kind="{ row }">
-          {{ rosterKindText(row.kind) }}
+          <span data-testid="roster-log-kind" :data-kind="String(row.kind ?? '')">{{
+            rosterKindText(row.kind)
+          }}</span>
           <span class="cell-sub only-640">{{ String(row.file_name ?? "") }}</span>
         </template>
         <template #cell-file_name="{ row }">
@@ -75,7 +77,12 @@
           <span class="num-ish">{{ row.unchanged_rows ?? 0 }}&nbsp;</span>
         </template>
         <template #cell-status="{ row }">
-          <span class="st" :class="rosterStatusTone(row.status)" data-testid="roster-log-status">
+          <span
+            class="st"
+            :class="rosterStatusTone(row.status)"
+            data-testid="roster-log-status"
+            :data-status="String(row.status ?? '')"
+          >
             {{ rosterStatusText(row.status) }}
           </span>
         </template>

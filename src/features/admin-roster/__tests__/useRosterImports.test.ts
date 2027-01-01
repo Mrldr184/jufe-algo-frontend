@@ -98,14 +98,13 @@ describe("名单导入日志状态（useRosterImports）", () => {
   })
 
   it("403 CSRF_FAILED 不当作无权限，进错误文案", async () => {
+    const csrfFailure = "安全校验失败，请刷新页面重试。"
     server.use(
-      http.get("/api/roster-imports", () =>
-        problemResponse(403, "CSRF_FAILED", "安全校验失败，请刷新页面重试。"),
-      ),
+      http.get("/api/roster-imports", () => problemResponse(403, "CSRF_FAILED", csrfFailure)),
     )
     const state = useRosterImports()
     await state.refresh()
     expect(state.forbidden.value).toBe(false)
-    expect(state.errorText.value).toContain("安全校验失败")
+    expect(state.errorText.value).toContain(csrfFailure)
   })
 })

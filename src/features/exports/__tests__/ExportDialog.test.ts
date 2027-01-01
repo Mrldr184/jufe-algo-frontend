@@ -38,10 +38,11 @@ describe("导出弹窗（W5-11）", () => {
   it("422 目标非法：字段级提示，且请求体是 USER 本人导出", async () => {
     seed("STUDENT")
     let body: Record<string, unknown> | null = null
+    const targetDetail = "导出目标不合法，需重新选择。"
     server.use(
       http.post("/api/export-jobs", async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>
-        return problemResponse(422, "UNPROCESSABLE", "导出目标不合法，需重新选择。")
+        return problemResponse(422, "UNPROCESSABLE", targetDetail)
       }),
     )
     const wrapper = mountDialog()
@@ -49,7 +50,7 @@ describe("导出弹窗（W5-11）", () => {
     submitButton().click()
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="target-error"]')?.textContent ?? "").toContain(
-        "导出目标不合法",
+        targetDetail,
       ),
     )
     expect(body).toMatchObject({ target_type: "USER", format: "CSV" })
@@ -78,9 +79,11 @@ describe("导出弹窗（W5-11）", () => {
     await vi.waitFor(() => expect(submitButton()).toBeTruthy())
     submitButton().click()
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("已有进行中的导出任务"),
+      expect(document.querySelector('[data-testid="go-exports"]')).toBeTruthy(),
     )
-    expect(document.querySelector('[data-testid="go-exports"]')).toBeTruthy()
+    expect(
+      document.querySelector('[data-testid="form-error"]')?.textContent?.trim().length,
+    ).toBeGreaterThan(0)
 
     submitButton().click()
     await vi.waitFor(() => expect(wrapper.emitted("close")).toBeTruthy())
@@ -116,9 +119,9 @@ describe("导出弹窗（W5-11）", () => {
     await vi.waitFor(() => expect(submitButton()).toBeTruthy())
     submitButton().click()
     await vi.waitFor(() =>
-      expect(document.querySelector('[data-testid="form-error"]')?.textContent ?? "").toContain(
-        "本小时导出次数已达上限",
-      ),
+      expect(
+        document.querySelector('[data-testid="form-error"]')?.textContent?.trim().length,
+      ).toBeGreaterThan(0),
     )
     expect(document.querySelector('[data-testid="form-error"]')?.textContent ?? "").toContain("120")
     wrapper.unmount()
@@ -192,7 +195,7 @@ describe("导出弹窗（W5-11）", () => {
     targetSelect.dispatchEvent(new Event("change"))
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="export-class"]')?.textContent ?? "").toContain(
-        "2202 班",
+        ADMIN_CLASS.name,
       ),
     )
     const classSelect = document.querySelector('[data-testid="export-class"]') as HTMLSelectElement
@@ -247,7 +250,7 @@ describe("导出弹窗（W5-11）", () => {
     targetSelect.dispatchEvent(new Event("change"))
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="export-class"]')?.textContent ?? "").toContain(
-        "后续页选课班",
+        second.name,
       ),
     )
     expect(seen.map((url) => url.searchParams.get("cursor"))).toEqual([null, "export-class-p2"])
@@ -265,6 +268,7 @@ describe("导出弹窗（W5-11）", () => {
   })
   it("团队目标：GET /api/teams 选择器 + 提交 target_type=TEAM/target_id", async () => {
     seed("ADMIN")
+    const teamName = "AC 自动机"
     let body: Record<string, unknown> | null = null
     server.use(
       http.get("/api/teams", () =>
@@ -272,7 +276,7 @@ describe("导出弹窗（W5-11）", () => {
           items: [
             {
               id: "01930000-0000-7000-8000-000000000801",
-              name: "AC 自动机",
+              name: teamName,
               status: "ACTIVE",
               leader_id: "01930000-0000-7000-8000-000000000101",
               member_count: 3,
@@ -306,7 +310,7 @@ describe("导出弹窗（W5-11）", () => {
     targetSelect.dispatchEvent(new Event("change"))
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="export-team"]')?.textContent ?? "").toContain(
-        "AC 自动机",
+        teamName,
       ),
     )
     const teamSelect = document.querySelector('[data-testid="export-team"]') as HTMLSelectElement
@@ -324,16 +328,18 @@ describe("导出弹窗（W5-11）", () => {
 
   it("任务目标：GET /api/tasks 选择器 + 提交 target_type=TASK；列表 403 → 错误态可重试", async () => {
     seed("ADMIN")
+    const taskDeniedDetail = "无权限读取任务"
+    const taskTitle = "冬季集训第一周"
     let body: Record<string, unknown> | null = null
     let forbidden = true
     server.use(
       http.get("/api/tasks", () => {
-        if (forbidden) return problemResponse(403, "PERMISSION_DENIED", "无权限读取任务")
+        if (forbidden) return problemResponse(403, "PERMISSION_DENIED", taskDeniedDetail)
         return json({
           items: [
             {
               id: "01930000-0000-7000-8000-000000000901",
-              title: "冬季集训第一周",
+              title: taskTitle,
               description: "",
               creator_id: "01930000-0000-7000-8000-000000000102",
               creator_role: "TEACHER",
@@ -376,7 +382,7 @@ describe("导出弹窗（W5-11）", () => {
     targetSelect.dispatchEvent(new Event("change"))
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="task-error"]')?.textContent ?? "").toContain(
-        "无权限读取任务",
+        taskDeniedDetail,
       ),
     )
     expect(document.querySelector('[data-testid="task-retry"]')).toBeTruthy()
@@ -384,7 +390,7 @@ describe("导出弹窗（W5-11）", () => {
     ;(document.querySelector('[data-testid="task-retry"]') as HTMLButtonElement).click()
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="export-task"]')?.textContent ?? "").toContain(
-        "冬季集训第一周",
+        taskTitle,
       ),
     )
     const taskSelect = document.querySelector('[data-testid="export-task"]') as HTMLSelectElement

@@ -25,7 +25,9 @@ describe("团队归属卡", () => {
     expect(wrapper.find("[data-testid='user-team-link']").attributes("href")).toBe(
       "/teams/" + USER_TEAM.id,
     )
-    expect(wrapper.text()).toContain("组长")
+    const role = wrapper.get('[data-testid="user-team-role"]')
+    expect(role.attributes("data-role")).toBe(USER_TEAM.role)
+    expect(role.text().trim().length).toBeGreaterThan(0)
     expect(wrapper.text()).toContain("09-01 10:00")
     wrapper.unmount()
   })

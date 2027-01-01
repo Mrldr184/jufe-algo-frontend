@@ -65,14 +65,15 @@ describe("后台用户传输层", () => {
         return json(usersPage(false))
       }),
     )
-    await listUsers({ limit: 20, role: "STUDENT", status: "ACTIVE", class_id: "c1", keyword: "张" })
+    const keyword = "张"
+    await listUsers({ limit: 20, role: "STUDENT", status: "ACTIVE", class_id: "c1", keyword })
 
     const params = new URL(captured).searchParams
     expect(params.get("limit")).toBe("20")
     expect(params.get("role")).toBe("STUDENT")
     expect(params.get("status")).toBe("ACTIVE")
     expect(params.get("class_id")).toBe("c1")
-    expect(params.get("keyword")).toBe("张")
+    expect(params.get("keyword")).toBe(keyword)
   })
 })
 
@@ -86,10 +87,10 @@ describe("后台用户表格：不展示邮箱 / 学号 / 行政班", () => {
         },
       },
     })
-    const headers = wrapper.findAll('[data-testid="data-header"]').map((th) => th.text())
-    expect(headers.join("|")).not.toContain("邮箱")
-    expect(headers.join("|")).not.toContain("学号")
-    expect(headers.join("|")).not.toContain("行政班")
+    const headers = wrapper
+      .findAll('[data-testid="data-header"]')
+      .map((th) => th.attributes("data-column-key"))
+    expect(headers).toEqual(["username", "name", "role", "status", "actions"])
     expect(wrapper.text()).toContain(ADMIN_USER_ROW.name)
     expect(wrapper.text()).not.toContain(ADMIN_USER_ROW.student_id)
     wrapper.unmount()

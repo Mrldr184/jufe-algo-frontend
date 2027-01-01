@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
 import TaskProgressTable from "../TaskProgressTable.vue"
 import type { Task, TaskProgress, TaskProgressMember } from "../../api"
-import { ALL_CLASS_FILTER } from "../../progress"
+import { ALL_CLASS_FILTER, UNASSIGNED_CLASS_FILTER } from "../../progress"
 
 const taskOf = (id: string): Task => ({ id, items: [] }) as unknown as Task
 const TASK = taskOf("task-1")
@@ -53,21 +53,24 @@ const visibleNames = (wrapper: ReturnType<typeof mountTable>): string[] =>
     .findAll('[data-testid="task-progress-row"]')
     .map((row) => row.get('[data-testid="task-member-name"]').text())
 
-const chooseOption = async (
+const chooseValue = async (
   wrapper: ReturnType<typeof mountTable>,
   testId: string,
-  label: string,
+  value: string,
 ): Promise<void> => {
   const select = wrapper.get('[data-testid="' + testId + '"]')
-  const option = select.findAll("option").find((entry) => entry.text() === label)
-  expect(option, testId + " 缺少可选项：" + label).toBeTruthy()
-  await select.setValue(option!.element.value)
+  const values = select.findAll("option").map((entry) => entry.attributes("value"))
+  const missingReason = testId + " 缺少可选项：" + value
+  expect(values, missingReason).toContain(value)
+  await select.setValue(value)
 }
 
-const selectedOptionText = (wrapper: ReturnType<typeof mountTable>, testId: string): string => {
+const selectedValue = (wrapper: ReturnType<typeof mountTable>, testId: string): string => {
   const select = wrapper.get('[data-testid="' + testId + '"]').element as HTMLSelectElement
-  return select.selectedOptions[0]?.textContent?.trim() ?? ""
+  return select.value
 }
+
+const classFilterOf = (name: string): string => "class:" + name
 
 describe("成员进度卡：姓名与学号", () => {
   it("姓名右侧显示后端学号；无学号/姓名空回退用户名，不显示占位", () => {
@@ -79,9 +82,11 @@ describe("成员进度卡：姓名与学号", () => {
     const wrapper = mountTable(TASK, progressFor(TASK.id, members))
     const rows = wrapper.findAll('[data-testid="task-progress-row"]')
     expect(rows).toHaveLength(3)
-    expect(rows[0]!.get('[data-testid="task-member-name"]').text()).toBe("张三")
-    expect(rows[0]!.get('[data-testid="task-member-student-id"]').text()).toBe("2202500001")
-    expect(rows[1]!.get('[data-testid="task-member-name"]').text()).toBe("s20230002")
+    expect(rows[0]!.get('[data-testid="task-member-name"]').text()).toBe(members[0]!.name)
+    expect(rows[0]!.get('[data-testid="task-member-student-id"]').text()).toBe(
+      members[0]!.student_id,
+    )
+    expect(rows[1]!.get('[data-testid="task-member-name"]').text()).toBe(members[1]!.username)
     expect(rows[1]!.find('[data-testid="task-member-student-id"]').exists()).toBe(false)
     expect(rows[2]!.find('[data-testid="task-member-student-id"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="task-member-student-id"]')).toHaveLength(1)
@@ -91,13 +96,15 @@ describe("成员进度卡：姓名与学号", () => {
 
 describe("成员进度卡：主页入口", () => {
   it("成员头像链接到个人主页；user_id 空白时仍显示姓名但不生成链接", () => {
-    const members = [member("张三"), member("李四", { user_id: "   " })]
+    const named = member("张三")
+    const blank = member("李四", { user_id: "   " })
+    const members = [named, blank]
     const wrapper = mountTable(TASK, progressFor(TASK.id, members))
     const links = wrapper.findAll('a[href^="/users/"]')
     expect(links).toHaveLength(1)
-    expect(links[0]!.attributes("href")).toBe("/users/" + encodeURIComponent("user-张三"))
-    expect(links[0]!.attributes("aria-label")).toBe("查看 张三 的主页")
-    expect(visibleNames(wrapper)).toEqual(["张三", "李四"])
+    expect(links[0]!.attributes("href")).toBe("/users/" + encodeURIComponent(named.user_id))
+    expect(links[0]!.attributes("aria-label")).toContain(named.name)
+    expect(visibleNames(wrapper)).toEqual([named.name, blank.name])
     wrapper.unmount()
   })
 })
@@ -118,11 +125,13 @@ describe("成员进度卡：班级筛选与统计", () => {
   it("选中班级只显示该班成员，并现算人数/全部完成/完成率/平均完成度；全部班级保留 totals", async () => {
     const wrapper = mountTable(TASK, progressFor(TASK.id, members, totals))
     expect(wrapper.text()).toContain("3/6")
-    expect(visibleNames(wrapper)).toEqual(["甲", "乙", "丙", "丁", "戊", "己"])
+    expect(visibleNames(wrapper)).toEqual(members.map((entry) => entry.name))
     expect(wrapper.find('[data-testid="task-class-summary"]').exists()).toBe(false)
 
-    await chooseOption(wrapper, "task-class-filter", classA)
-    expect(visibleNames(wrapper)).toEqual(["甲", "丙", "戊"])
+    await chooseValue(wrapper, "task-class-filter", classFilterOf(classA))
+    expect(visibleNames(wrapper)).toEqual(
+      members.filter((entry) => entry.class_name === classA).map((entry) => entry.name),
+    )
     expect(wrapper.get('[data-testid="task-class-total"]').text()).toBe("3")
     expect(wrapper.get('[data-testid="task-class-completed"]').text()).toBe("1")
     expect(wrapper.get('[data-testid="task-class-incomplete"]').text()).toBe("2")
@@ -131,25 +140,30 @@ describe("成员进度卡：班级筛选与统计", () => {
     // 任务整体 totals 不受班级筛选影响
     expect(wrapper.text()).toContain("3/6")
 
-    await chooseOption(wrapper, "task-class-filter", "未分班")
-    expect(visibleNames(wrapper)).toEqual(["丁"])
+    await chooseValue(wrapper, "task-class-filter", UNASSIGNED_CLASS_FILTER)
+    expect(visibleNames(wrapper)).toEqual(
+      members.filter((entry) => entry.class_name === null).map((entry) => entry.name),
+    )
     expect(wrapper.get('[data-testid="task-class-total"]').text()).toBe("1")
     expect(wrapper.get('[data-testid="task-class-completed"]').text()).toBe("0")
     expect(wrapper.get('[data-testid="task-class-rate"]').text()).toBe("0.0%")
 
-    await chooseOption(wrapper, "task-class-filter", "全部班级")
-    expect(visibleNames(wrapper)).toEqual(["甲", "乙", "丙", "丁", "戊", "己"])
+    await chooseValue(wrapper, "task-class-filter", ALL_CLASS_FILTER)
+    expect(visibleNames(wrapper)).toEqual(members.map((entry) => entry.name))
     expect(wrapper.find('[data-testid="task-class-summary"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
   it("班级筛选与完成度排序可叠加，只在班内排序", async () => {
+    const classAMembers = members.filter((entry) => entry.class_name === classA)
+    const ascending = [...classAMembers].sort((left, right) => left.percent - right.percent)
+    const descending = [...classAMembers].sort((left, right) => right.percent - left.percent)
     const wrapper = mountTable(TASK, progressFor(TASK.id, members, totals))
-    await chooseOption(wrapper, "task-class-filter", classA)
-    await chooseOption(wrapper, "task-progress-sort", "完成度从低到高")
-    expect(visibleNames(wrapper)).toEqual(["甲", "戊", "丙"])
-    await chooseOption(wrapper, "task-progress-sort", "完成度从高到低")
-    expect(visibleNames(wrapper)).toEqual(["丙", "戊", "甲"])
+    await chooseValue(wrapper, "task-class-filter", classFilterOf(classA))
+    await chooseValue(wrapper, "task-progress-sort", "percent-asc")
+    expect(visibleNames(wrapper)).toEqual(ascending.map((entry) => entry.name))
+    await chooseValue(wrapper, "task-progress-sort", "percent-desc")
+    expect(visibleNames(wrapper)).toEqual(descending.map((entry) => entry.name))
     wrapper.unmount()
   })
 })
@@ -163,14 +177,16 @@ describe("成员进度卡：完成度排序", () => {
       member("丁", { percent: 0, done: 0, total: 4 }),
       member("戊", { percent: 100, done: 4, total: 4, completed: true }),
     ]
+    const ascending = [...members].sort((left, right) => left.percent - right.percent)
+    const descending = [...members].sort((left, right) => right.percent - left.percent)
     const wrapper = mountTable(TASK, progressFor(TASK.id, members))
-    expect(visibleNames(wrapper)).toEqual(["甲", "乙", "丙", "丁", "戊"])
-    await chooseOption(wrapper, "task-progress-sort", "完成度从低到高")
-    expect(visibleNames(wrapper)).toEqual(["乙", "丁", "丙", "甲", "戊"])
-    await chooseOption(wrapper, "task-progress-sort", "完成度从高到低")
-    expect(visibleNames(wrapper)).toEqual(["戊", "甲", "丙", "乙", "丁"])
-    await chooseOption(wrapper, "task-progress-sort", "默认顺序")
-    expect(visibleNames(wrapper)).toEqual(["甲", "乙", "丙", "丁", "戊"])
+    expect(visibleNames(wrapper)).toEqual(members.map((entry) => entry.name))
+    await chooseValue(wrapper, "task-progress-sort", "percent-asc")
+    expect(visibleNames(wrapper)).toEqual(ascending.map((entry) => entry.name))
+    await chooseValue(wrapper, "task-progress-sort", "percent-desc")
+    expect(visibleNames(wrapper)).toEqual(descending.map((entry) => entry.name))
+    await chooseValue(wrapper, "task-progress-sort", "default")
+    expect(visibleNames(wrapper)).toEqual(members.map((entry) => entry.name))
     wrapper.unmount()
   })
 })
@@ -182,45 +198,47 @@ describe("成员进度卡：切换任务与进度更新", () => {
     const classA = "计算机 2401 班"
     const classB = "软件 2402 班"
     const classC = "网络 2403 班"
-    const progressA = progressFor(taskA.id, [
+    const membersA = [
       member("甲", { class_name: classA, percent: 50 }),
       member("乙", { class_name: classB, percent: 100, completed: true }),
-    ])
-    const wrapper = mountTable(taskA, progressA)
-    await chooseOption(wrapper, "task-class-filter", classB)
-    await chooseOption(wrapper, "task-progress-sort", "完成度从低到高")
-    expect(visibleNames(wrapper)).toEqual(["乙"])
+    ]
+    const wrapper = mountTable(taskA, progressFor(taskA.id, membersA))
+    await chooseValue(wrapper, "task-class-filter", classFilterOf(classB))
+    await chooseValue(wrapper, "task-progress-sort", "percent-asc")
+    expect(visibleNames(wrapper)).toEqual([membersA[1]!.name])
 
     // 同一任务进度更新：原班级仍存在，筛选与排序保持
+    const updatedA = [
+      member("甲", { class_name: classA, percent: 100, completed: true }),
+      member("乙", { class_name: classB, percent: 50 }),
+    ]
     await wrapper.setProps({
-      progress: progressFor(taskA.id, [
-        member("甲", { class_name: classA, percent: 100, completed: true }),
-        member("乙", { class_name: classB, percent: 50 }),
-      ]),
+      progress: progressFor(taskA.id, updatedA),
     })
-    expect(visibleNames(wrapper)).toEqual(["乙"])
-    expect(selectedOptionText(wrapper, "task-class-filter")).toBe(classB)
+    expect(visibleNames(wrapper)).toEqual([updatedA[1]!.name])
+    expect(selectedValue(wrapper, "task-class-filter")).toBe(classFilterOf(classB))
     expect(wrapper.get('[data-testid="task-class-total"]').text()).toBe("1")
 
     // 切换到新任务（组件实例复用）：旧班级与排序都重置为默认
-    const progressB = progressFor(taskB.id, [
+    const membersB = [
       member("丙", { class_name: classC, percent: 80 }),
       member("丁", { class_name: classC, percent: 20 }),
-    ])
-    await wrapper.setProps({ task: taskB, progress: progressB })
-    expect(selectedOptionText(wrapper, "task-class-filter")).toBe("全部班级")
-    expect(selectedOptionText(wrapper, "task-progress-sort")).toBe("默认顺序")
-    expect(visibleNames(wrapper)).toEqual(["丙", "丁"])
+    ]
+    await wrapper.setProps({ task: taskB, progress: progressFor(taskB.id, membersB) })
+    expect(selectedValue(wrapper, "task-class-filter")).toBe(ALL_CLASS_FILTER)
+    expect(selectedValue(wrapper, "task-progress-sort")).toBe("default")
+    expect(visibleNames(wrapper)).toEqual(membersB.map((entry) => entry.name))
     expect(wrapper.find('[data-testid="task-class-summary"]').exists()).toBe(false)
 
     // 同任务 progress 变更去掉当前班级：回到全部班级，不显示空表
-    await chooseOption(wrapper, "task-class-filter", classC)
-    expect(visibleNames(wrapper)).toEqual(["丙", "丁"])
+    await chooseValue(wrapper, "task-class-filter", classFilterOf(classC))
+    expect(visibleNames(wrapper)).toEqual(membersB.map((entry) => entry.name))
+    const onlyMember = member("戊", { class_name: classA })
     await wrapper.setProps({
-      progress: progressFor(taskB.id, [member("戊", { class_name: classA })]),
+      progress: progressFor(taskB.id, [onlyMember]),
     })
-    expect(visibleNames(wrapper)).toEqual(["戊"])
-    expect(selectedOptionText(wrapper, "task-class-filter")).toBe("全部班级")
+    expect(visibleNames(wrapper)).toEqual([onlyMember.name])
+    expect(selectedValue(wrapper, "task-class-filter")).toBe(ALL_CLASS_FILTER)
     expect(wrapper.find('[data-testid="task-class-summary"]').exists()).toBe(false)
     expect(
       (wrapper.get('[data-testid="task-class-filter"]').element as HTMLSelectElement).value,
@@ -231,11 +249,12 @@ describe("成员进度卡：切换任务与进度更新", () => {
 
 describe("成员进度卡：刷新加载态", () => {
   it("已有成员时刷新保留旧内容并标 aria-busy；无旧数据才显示加载态", async () => {
-    const members = [member("甲", { student_id: "2202500001" }), member("乙")]
-    const wrapper = mountTable(TASK, progressFor(TASK.id, members))
+    const first = member("甲", { student_id: "2202500001" })
+    const second = member("乙")
+    const wrapper = mountTable(TASK, progressFor(TASK.id, [first, second]))
     await wrapper.setProps({ loading: true })
-    expect(visibleNames(wrapper)).toEqual(["甲", "乙"])
-    expect(wrapper.get('[data-testid="task-member-student-id"]').text()).toBe("2202500001")
+    expect(visibleNames(wrapper)).toEqual([first.name, second.name])
+    expect(wrapper.get('[data-testid="task-member-student-id"]').text()).toBe(first.student_id)
     expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="table-scroll"]').attributes("aria-busy")).toBe("true")
     await wrapper.setProps({ loading: false })

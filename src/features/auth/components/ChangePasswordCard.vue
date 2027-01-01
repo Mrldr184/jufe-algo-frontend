@@ -49,7 +49,9 @@
             data-testid="password-confirm"
             :disabled="submitting"
           />
-          <span v-if="fieldError.confirm" class="note-bad">{{ fieldError.confirm }}</span>
+          <span v-if="fieldError.confirm" class="note-bad" data-testid="password-confirm-error">{{
+            fieldError.confirm
+          }}</span>
         </label>
         <div class="actions">
           <AppButton variant="primary" type="submit" :disabled="submitting">

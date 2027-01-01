@@ -13,6 +13,7 @@ import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import DashboardCard from "../DashboardCard.vue"
 
 const USER_ID = "01930000-0000-7000-8000-000000000101"
+const PLATFORM_LABELS: Record<string, string> = { LEETCODE: "力扣" }
 
 const seed = (): void => {
   useAuthStore().setSession({
@@ -168,8 +169,9 @@ describe("首页我的数据统计", () => {
     expect(hintParts).toHaveLength(2)
     expect(hintParts.every((node) => node.text().trim().length > 0)).toBe(true)
     const note = wrapper.get("[data-testid='dashboard-availability-note']").text()
-    expect(note).toContain("力扣")
-    expect(note.trim().length).toBeGreaterThan("力扣".length)
+    const excludedLabel = PLATFORM_LABELS[overview().availability.excluded_platforms[0]!]!
+    expect(note).toContain(excludedLabel)
+    expect(note.trim().length).toBeGreaterThan(excludedLabel.length)
     expect(
       wrapper.get("[data-testid='dashboard-year-ac-label']").text().trim().length,
     ).toBeGreaterThan(0)
@@ -222,10 +224,8 @@ describe("首页我的数据统计", () => {
     expect(solved.attributes("aria-pressed")).toBeUndefined()
     expect(solved.attributes("data-showing")).toBeUndefined()
     expect(solved.find("[data-testid='home-stat-switch']").exists()).toBe(false)
+    expect(solved.findAll(".home-stat-switch-opt")).toHaveLength(0)
     expect(solved.findAll(".home-stat-face")).toHaveLength(1)
-    const submitToken = "提交"
-    expect(solved.attributes("aria-label") ?? "").not.toContain(submitToken)
-    expect(solved.text()).not.toContain(submitToken)
     for (const card of switchable) {
       const indicator = card.get("[data-testid='home-stat-switch']")
       expect(indicator.get("[data-on='true']").text()).toBe("AC")

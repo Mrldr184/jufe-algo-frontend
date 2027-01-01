@@ -62,10 +62,11 @@ describe("useAnnouncements", () => {
   it("失败后重试仍按首次加载显示加载态，恢复后回到正常结果", async () => {
     let calls = 0
     const gate = deferred<void>()
+    const loadFailure = "公告服务暂时不可用"
     server.use(
       http.get("/api/bulletins", async () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "公告服务暂时不可用")
+        if (calls === 1) return problemResponse(500, "INTERNAL", loadFailure)
         await gate.promise
         return json(page([bulletin("bulletin-1", "恢复后的公告", false)]))
       }),
@@ -73,7 +74,7 @@ describe("useAnnouncements", () => {
     const state = useAnnouncements()
     await state.load()
     expect(state.hasSettled.value).toBe(false)
-    expect(state.errorText.value).toContain("公告服务暂时不可用")
+    expect(state.errorText.value).toContain(loadFailure)
     expect(state.showInitialLoading.value).toBe(false)
     expect(state.isEmpty.value).toBe(false)
 
@@ -93,26 +94,28 @@ describe("useAnnouncements", () => {
   it("已有数据刷新在途保留旧数据并标为刷新，不显示首载态", async () => {
     let calls = 0
     const gate = deferred<void>()
+    const oldTitle = "旧公告"
+    const newTitle = "新公告"
     server.use(
       http.get("/api/bulletins", async () => {
         calls += 1
-        if (calls === 1) return json(page([bulletin("old", "旧公告", false)]))
+        if (calls === 1) return json(page([bulletin("old", oldTitle, false)]))
         await gate.promise
-        return json(page([bulletin("new", "新公告", false)]))
+        return json(page([bulletin("new", newTitle, false)]))
       }),
     )
     const state = useAnnouncements()
     await state.load()
-    expect(state.items.value[0]?.title).toBe("旧公告")
+    expect(state.items.value[0]?.title).toBe(oldTitle)
 
     const refreshing = state.load()
     expect(state.loading.value).toBe(true)
     expect(state.showInitialLoading.value).toBe(false)
-    expect(state.items.value[0]?.title).toBe("旧公告")
+    expect(state.items.value[0]?.title).toBe(oldTitle)
 
     gate.resolve()
     await refreshing
-    expect(state.items.value[0]?.title).toBe("新公告")
+    expect(state.items.value[0]?.title).toBe(newTitle)
     expect(state.loading.value).toBe(false)
   })
 })

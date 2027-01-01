@@ -69,7 +69,8 @@ describe("清空名单对话框", () => {
     )
 
     expect(calls[0]?.dry_run).toBe(true)
-    expect(wrapper.find('[data-testid="roster-clear-preview"]').text()).toContain("将影响 3 行")
+    const preview = wrapper.get('[data-testid="roster-clear-preview"]')
+    expect(preview.text()).toContain(String(previewOf(calls[0]!).matched_rows))
     expect(confirmButton(wrapper).attributes("disabled")).toBeDefined()
     wrapper.unmount()
   })

@@ -67,20 +67,21 @@ describe("删除确认：必须输入完全一致的标题", () => {
   })
 
   it("后端 422（标题不符兜底）：弹窗不关闭、展示错误、不派发 deleted", async () => {
+    const failureMessage = "确认标题与文章标题不一致"
     const submit = vi.fn(async () => ({
       removed: false,
       alreadyDeleted: false,
-      message: "确认标题与文章标题不一致",
+      message: failureMessage,
     }))
     const wrapper = mountDialog(submit)
 
-    await titleInput(wrapper).setValue("图论建模心得")
+    await titleInput(wrapper).setValue(ARTICLE.title)
     await confirmButton(wrapper).trigger("click")
 
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='culture-delete-confirm-title']").exists()).toBe(true),
     )
-    expect(wrapper.text()).toContain("确认标题与文章标题不一致")
+    expect(wrapper.text()).toContain(failureMessage)
     expect(wrapper.emitted("deleted")).toBeUndefined()
     wrapper.unmount()
   })

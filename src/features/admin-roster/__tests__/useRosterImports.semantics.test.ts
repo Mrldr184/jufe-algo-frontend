@@ -21,10 +21,11 @@ import { useRosterImports } from "../useRosterImports"
 describe("useRosterImports 数据语义", () => {
   it("列表出错时清掉上一页数据，不把旧行留在屏幕上", async () => {
     let failing = false
+    const logFailure = "日志服务暂时不可用"
     server.use(
       http.get("/api/roster-imports", () =>
         failing
-          ? problemResponse(500, "INTERNAL", "日志服务暂时不可用")
+          ? problemResponse(500, "INTERNAL", logFailure)
           : json(rosterImportsPage([ROSTER_IMPORT])),
       ),
     )
@@ -35,7 +36,7 @@ describe("useRosterImports 数据语义", () => {
     failing = true
     await state.refresh()
     expect(state.rows.value).toEqual([])
-    expect(state.errorText.value).toContain("日志服务暂时不可用")
+    expect(state.errorText.value).toContain(logFailure)
     expect(state.forbidden.value).toBe(false)
   })
 

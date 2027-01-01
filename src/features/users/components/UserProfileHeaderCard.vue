@@ -8,8 +8,16 @@
             <LongText :text="displayName" />
           </span>
           <span class="profile-head-username">@{{ user.username }}</span>
-          <span class="badge other">{{ roleText }}</span>
-          <span class="st" :class="statusClass">{{ statusText }}</span>
+          <span class="badge other" data-testid="profile-role" :data-role="user.role">{{
+            roleText
+          }}</span>
+          <span
+            class="st"
+            :class="statusClass"
+            data-testid="profile-status"
+            :data-status="user.status"
+            >{{ statusText }}</span
+          >
         </div>
         <dl class="profile-fields">
           <div class="profile-field">

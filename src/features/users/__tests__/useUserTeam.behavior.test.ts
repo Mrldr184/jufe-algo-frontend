@@ -48,27 +48,25 @@ describe("useUserTeam 数据语义", () => {
   })
 
   it("500：记录错误并清空 team（不把失败当空队）", async () => {
-    server.use(
-      http.get("/api/users/:id/team", () => problemResponse(500, "INTERNAL", "团队服务暂时不可用")),
-    )
+    const teamFailure = "团队服务暂时不可用"
+    server.use(http.get("/api/users/:id/team", () => problemResponse(500, "INTERNAL", teamFailure)))
     const state = useUserTeam()
     await state.load(USER_ID)
 
     expect(state.team.value).toBeNull()
-    expect(state.errorText.value).toContain("团队服务暂时不可用")
+    expect(state.errorText.value).toContain(teamFailure)
   })
 
   it("404：按错误记录（用户可能已删），不是空态", async () => {
+    const missingDetail = "用户不存在或已被删除。"
     server.use(
-      http.get("/api/users/:id/team", () =>
-        problemResponse(404, "NOT_FOUND", "用户不存在或已被删除。"),
-      ),
+      http.get("/api/users/:id/team", () => problemResponse(404, "NOT_FOUND", missingDetail)),
     )
     const state = useUserTeam()
     await state.load(USER_ID)
 
     expect(state.team.value).toBeNull()
-    expect(state.errorText.value).toContain("用户不存在或已被删除")
+    expect(state.errorText.value).toContain(missingDetail)
   })
 
   it("失败后重试成功：错误清空并显示 team", async () => {

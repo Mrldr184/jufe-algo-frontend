@@ -139,7 +139,7 @@ describe("首页统计卡交互与动效基线", () => {
     expect(compact).toMatch(/\.home-stat-switch-opt\[data-on="true"\] \{ color: var\(--ink\); \}/)
     expect(statSource).toMatch(/v-if="switchable"[\s\S]*?class="home-stat-switch"/)
     expect(statSource).toContain(">AC</span>")
-    expect(statSource).toContain(">提交</span>")
+    expect((statSource.match(/class="home-stat-switch-opt"/g) ?? []).length).toBe(2)
   })
 
   it("两面同格叠放只切 opacity / visibility，旧 testid 只挂在当前面", () => {
@@ -170,8 +170,8 @@ describe("首页统计卡交互与动效基线", () => {
     expect(compact).toMatch(
       /@media \(hover: none\) \{ \.home-stats-hint-hover \{ display: none; \} \.home-stats-hint-touch \{ display: inline; \} \}/,
     )
-    expect(dashboardSource).toContain("悬停或聚焦卡片看提交数")
-    expect(dashboardSource).toContain("点按卡片切换 AC / 提交")
+    expect(dashboardSource).toContain('class="home-stats-hint-hover"')
+    expect(dashboardSource).toContain('class="home-stats-hint-touch"')
     expect(dashboardSource).toContain('data-testid="home-stats-hint"')
     expect(dashboardSource).toContain("hasSwitchable")
   })
@@ -234,7 +234,7 @@ describe("首页排行榜窗口：安静的计分板", () => {
     expect(rankingSource).toContain('<MeBadge v-if="row.isMe" />')
     expect(rankingSource).not.toMatch(/class="me-tag"/)
     expect(rankingSource).not.toContain("my-rank-bar")
-    expect(rankingSource).not.toContain("我的排名")
+    expect(rankingSource).not.toMatch(/my-rank/)
     expect(rankingSource).toContain(':data-medal="row.medal ?? undefined"')
   })
 })

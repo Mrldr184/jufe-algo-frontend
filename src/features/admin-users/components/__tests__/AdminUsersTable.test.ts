@@ -21,8 +21,12 @@ describe("后台用户表格（W6-06）", () => {
     const wrapper = mountTable()
     expect(wrapper.text()).toContain(ADMIN_USER_ROW.username)
     expect(wrapper.text()).toContain(ADMIN_USER_ROW.name)
-    expect(wrapper.get('[data-testid="user-role"]').text()).toBe("学生")
-    expect(wrapper.get('[data-testid="user-status"]').text()).toBe("正常")
+    const role = wrapper.get('[data-testid="user-role"]')
+    expect(role.attributes("data-role")).toBe(ADMIN_USER_ROW.role)
+    expect(role.text().trim().length).toBeGreaterThan(0)
+    const status = wrapper.get('[data-testid="user-status"]')
+    expect(status.attributes("data-status")).toBe(ADMIN_USER_ROW.status)
+    expect(status.text().trim().length).toBeGreaterThan(0)
 
     const headers = wrapper.findAll('[data-testid="data-header"]')
     expect(headers.map((th) => th.attributes("data-column-key"))).toEqual([
@@ -39,7 +43,8 @@ describe("后台用户表格（W6-06）", () => {
   it("用户名旁的头像入口进入该用户主页；有 avatar_url 时显示图片", () => {
     const wrapper = mountTable()
     const link = wrapper.get('a[href="/users/' + ADMIN_USER_ROW.id + '"]')
-    expect(link.attributes("aria-label")).toBe("查看 张三 的主页")
+    expect(link.attributes("aria-label")).toContain(ADMIN_USER_ROW.name)
+    expect(link.attributes("aria-label")?.length).toBeGreaterThan(ADMIN_USER_ROW.name.length)
     expect(wrapper.text()).toContain("s20230001")
     expect(wrapper.find('a[href="' + "/users/" + ADMIN_USER_ROW.id + '"] img').exists()).toBe(false)
     wrapper.unmount()

@@ -80,25 +80,23 @@ describe("useOjSyncOverview：读取与错误态", () => {
     ])
   })
   it("403 → forbidden + problem 文案；普通 500 → errorText 且不设置 forbidden", async () => {
+    const forbiddenDetail = "教师不能绑定 OJ 账号。"
+    const overviewFailure = "总览服务暂时不可用"
     server.use(
-      http.get("/api/oj/sync-overview", () =>
-        problemResponse(403, "FORBIDDEN", "教师不能绑定 OJ 账号。"),
-      ),
+      http.get("/api/oj/sync-overview", () => problemResponse(403, "FORBIDDEN", forbiddenDetail)),
     )
     const forbiddenFlow = useOjSyncOverview()
     await forbiddenFlow.refresh()
     expect(forbiddenFlow.forbidden.value).toBe(true)
-    expect(forbiddenFlow.errorText.value).toBe("教师不能绑定 OJ 账号。")
+    expect(forbiddenFlow.errorText.value).toBe(forbiddenDetail)
     expect(forbiddenFlow.loading.value).toBe(false)
     server.use(
-      http.get("/api/oj/sync-overview", () =>
-        problemResponse(500, "INTERNAL", "总览服务暂时不可用"),
-      ),
+      http.get("/api/oj/sync-overview", () => problemResponse(500, "INTERNAL", overviewFailure)),
     )
     const errorFlow = useOjSyncOverview()
     await errorFlow.refresh()
     expect(errorFlow.forbidden.value).toBe(false)
-    expect(errorFlow.errorText.value).toBe("总览服务暂时不可用")
+    expect(errorFlow.errorText.value).toBe(overviewFailure)
     expect(errorFlow.overview.value).toBeNull()
   })
   it("已有数据刷新失败时保留旧行与计数，重新成功后再清错误", async () => {
@@ -106,13 +104,12 @@ describe("useOjSyncOverview：读取与错误态", () => {
     const flow = useOjSyncOverview()
     await flow.refresh()
     expect(flow.boundCount.value).toBe(1)
+    const retryFailure = "暂时不可用，请稍后重试"
     server.use(
-      http.get("/api/oj/sync-overview", () =>
-        problemResponse(503, "UNAVAILABLE", "暂时不可用，请稍后重试"),
-      ),
+      http.get("/api/oj/sync-overview", () => problemResponse(503, "UNAVAILABLE", retryFailure)),
     )
     await flow.refresh(true)
-    expect(flow.errorText.value).toBe("暂时不可用，请稍后重试")
+    expect(flow.errorText.value).toBe(retryFailure)
     expect(flow.boundCount.value).toBe(1)
     expect(flow.rows.value).toHaveLength(6)
     server.use(http.get("/api/oj/sync-overview", () => json(ojOverview())))
@@ -280,19 +277,18 @@ describe("useOjSyncOverview：动作命令", () => {
   })
   it("动作失败返回 problem 文案，并在失败后也静默刷新总览", async () => {
     let overviewCalls = 0
+    const boundDetail = "该用户名已被其他账号绑定。"
     server.use(
       http.get("/api/oj/sync-overview", () => {
         overviewCalls += 1
         return json(ojOverview())
       }),
-      http.post("/api/oj-accounts", () =>
-        problemResponse(409, "ALREADY_EXISTS", "该用户名已被其他账号绑定。"),
-      ),
+      http.post("/api/oj-accounts", () => problemResponse(409, "ALREADY_EXISTS", boundDetail)),
     )
     const flow = useOjSyncOverview({ intervalMs: 999_999 })
     await flow.refresh()
     const before = overviewCalls
-    expect(await flow.bindAccount("CODEFORCES", "taken")).toBe("该用户名已被其他账号绑定。")
+    expect(await flow.bindAccount("CODEFORCES", "taken")).toBe(boundDetail)
     expect(overviewCalls).toBe(before + 1)
     expect(flow.errorText.value).toBe("")
   })

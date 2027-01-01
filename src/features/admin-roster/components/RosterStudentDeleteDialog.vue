@@ -10,10 +10,10 @@
     <div class="body">
       <ErrorState v-if="errorText" title="删除失败" :message="errorText" @retry="submit" />
 
-      <p class="warn">
+      <p class="warn" data-testid="roster-delete-irreversible">
         将删除学号 <b>{{ student?.student_id }}</b> 的名单行，无法恢复。
       </p>
-      <p class="note">
+      <p class="note" data-testid="roster-delete-account-note">
         账号保留：已认领的账号可以继续登录，OJ
         绑定与提交记录都不动；这里只清掉该账号的班级归属（班级统计里不再计入）。班级与导入日志不删。
       </p>
@@ -32,7 +32,9 @@
           :placeholder="student?.student_id ?? ''"
         />
       </label>
-      <em v-if="confirmId && !matches" class="err">学号不一致，请重新输入</em>
+      <em v-if="confirmId && !matches" class="err" data-testid="roster-delete-mismatch"
+        >学号不一致，请重新输入</em
+      >
     </div>
     <template #footer>
       <AppButton size="sm" :disabled="busy" data-testid="confirm-cancel" @click="requestClose"

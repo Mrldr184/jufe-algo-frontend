@@ -16,7 +16,12 @@
         ></i>
         <span class="oj-name">{{ row.label }}</span>
         <span class="st none" data-testid="oj-channel">{{ row.channelLabel }}</span>
-        <span class="st" :class="row.stateTone" data-testid="oj-binding-state">
+        <span
+          class="st"
+          :class="row.stateTone"
+          data-testid="oj-binding-state"
+          :data-state="String(row.raw.binding_state ?? '')"
+        >
           {{ row.stateText }}
         </span>
       </div>

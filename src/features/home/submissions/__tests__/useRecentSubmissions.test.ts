@@ -69,10 +69,11 @@ describe("useRecentSubmissions", () => {
   it("失败后重试仍按首次加载显示加载态，且不保留失败前的可用性说明", async () => {
     let calls = 0
     const gate = deferred<void>()
+    const loadFailure = "提交服务暂时不可用"
     server.use(
       http.get("/api/submissions", async () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "提交服务暂时不可用")
+        if (calls === 1) return problemResponse(500, "INTERNAL", loadFailure)
         await gate.promise
         return json(page([submission(9, "AC")]))
       }),
@@ -80,7 +81,7 @@ describe("useRecentSubmissions", () => {
     const state = useRecentSubmissions()
     await state.load()
     expect(state.hasSettled.value).toBe(false)
-    expect(state.errorText.value).toContain("提交服务暂时不可用")
+    expect(state.errorText.value).toContain(loadFailure)
     expect(state.availability.value).toBeNull()
     expect(state.showInitialLoading.value).toBe(false)
     expect(state.isEmpty.value).toBe(false)

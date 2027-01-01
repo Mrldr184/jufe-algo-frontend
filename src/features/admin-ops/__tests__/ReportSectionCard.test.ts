@@ -26,43 +26,44 @@ const base = {
 
 describe("报告通用 section 渲染器", () => {
   it("METRICS：展示后端指标值/上期/变化；null→—、0→0；数据之后只渲染一条原样 comment", () => {
+    const metrics = [
+      {
+        key: "submits",
+        label: "提交次数",
+        value: 4321,
+        unit: "COUNT",
+        previous: 4000,
+        delta_absolute: 321,
+        delta_percent: 8.0,
+      },
+      {
+        key: "ac_rate",
+        label: "AC 率",
+        value: null,
+        unit: "PERCENT",
+        previous: null,
+        delta_absolute: null,
+        delta_percent: null,
+      },
+      {
+        key: "zero_metric",
+        label: "零值指标",
+        value: 0,
+        unit: "COUNT",
+        previous: 0,
+        delta_absolute: 0,
+        delta_percent: null,
+      },
+    ]
     const wrapper = mountSection({
       ...base,
-      metrics: [
-        {
-          key: "submits",
-          label: "提交次数",
-          value: 4321,
-          unit: "COUNT",
-          previous: 4000,
-          delta_absolute: 321,
-          delta_percent: 8.0,
-        },
-        {
-          key: "ac_rate",
-          label: "AC 率",
-          value: null,
-          unit: "PERCENT",
-          previous: null,
-          delta_absolute: null,
-          delta_percent: null,
-        },
-        {
-          key: "zero_metric",
-          label: "零值指标",
-          value: 0,
-          unit: "COUNT",
-          previous: 0,
-          delta_absolute: 0,
-          delta_percent: null,
-        },
-      ],
+      metrics,
     })
     const values = wrapper.findAll('[data-testid="report-metric-value"]').map((node) => node.text())
     expect(values).toEqual(["4321", "—", "0"])
     expect(
       wrapper.findAll('[data-testid="report-metric-label"]').map((node) => node.text()),
-    ).toEqual(["提交次数", "AC 率", "零值指标"])
+    ).toEqual(metrics.map((metric) => metric.label))
     const changes = wrapper
       .findAll('[data-testid="report-metric-change"]')
       .map((node) => node.text())
@@ -123,17 +124,19 @@ describe("报告通用 section 渲染器", () => {
       active_users: index + 1,
       solved_pairs: index * 3,
     }))
+    const title = "自定义每日趋势"
+    const comment = "趋势点评。"
     const wrapper = mountSection({
       ...base,
       kind: "SERIES",
-      title: "自定义每日趋势",
-      comment: "趋势点评。",
+      title,
+      comment,
       series,
     })
     const chart = wrapper.get('[data-testid="report-series-chart"]')
     expect(chart.attributes("role")).toBe("group")
     expect(chart.attributes("tabindex")).toBe("0")
-    expect(chart.attributes("aria-label")).toBe("自定义每日趋势")
+    expect(chart.attributes("aria-label")).toBe(title)
     expect(wrapper.findAll('[data-testid="report-series-point"]')).toHaveLength(7)
     expect(wrapper.findAll('[data-testid="report-series-bar"]')).toHaveLength(6)
     expect(wrapper.find("details").exists()).toBe(false)
@@ -165,7 +168,7 @@ describe("报告通用 section 渲染器", () => {
       "series-table--collapsed",
     )
     expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(7)
-    expect(wrapper.findAll('[data-testid="report-section-comment"]')[0]!.text()).toBe("趋势点评。")
+    expect(wrapper.findAll('[data-testid="report-section-comment"]')[0]!.text()).toBe(comment)
   })
 
   it("TABLE：全量 25 行常驻 DOM；屏幕折叠用行 class 标出第 21 行起，展开/收起只切该状态", async () => {
@@ -181,11 +184,12 @@ describe("报告通用 section 渲染器", () => {
         index === 1 ? null : "+" + String(index),
       ],
     }))
+    const comment = "表格点评。"
     const wrapper = mountSection({
       ...base,
       kind: "TABLE",
       title: "自定义长表",
-      comment: "表格点评。",
+      comment,
       columns,
       rows,
     })
@@ -216,7 +220,7 @@ describe("报告通用 section 渲染器", () => {
     expect(hiddenCount()).toBe(5)
     expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(25)
     expect(wrapper.findAll('[data-testid="report-section-comment"]')).toHaveLength(1)
-    expect(wrapper.get('[data-testid="report-section-comment"]').text()).toBe("表格点评。")
+    expect(wrapper.get('[data-testid="report-section-comment"]').text()).toBe(comment)
   })
 
   it("EMPTY：按 status 优先隐藏载荷；comment 作为空态描述只渲染一次，不把空态渲染成 0", () => {
