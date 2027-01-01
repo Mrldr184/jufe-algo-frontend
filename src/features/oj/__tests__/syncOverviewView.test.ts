@@ -44,6 +44,7 @@ const item = (over: Partial<OjSyncPlatform> = {}): OjSyncPlatform => ({
   bound: false,
   binding_state: "UNBOUND",
   account: null,
+  public_account: null,
   authorization: null,
   sync: baseSync(),
   failure_code: null,
@@ -117,21 +118,91 @@ describe("动作模型：完全按后端 actions 顺序映射", () => {
   })
 })
 describe("账号 / 授权 / 同步摘要", () => {
-  it("服务端账号展示用户名；插件历史账号注明不可同步", () => {
-    const server = toOjSyncRowView(item({ bound: true, binding_state: "BOUND", account }))
-    expect(server.accountLabel).toBe("tourist")
-    expect(server.accountNote).toBe("")
+  it("服务端渠道公开账号进入标题行数据；无公开账号不提示更新插件", () => {
+    const server = toOjSyncRowView(
+      item({ bound: true, binding_state: "BOUND", account, public_account: "tourist" }),
+    )
+    expect(server.publicAccount).toBe("tourist")
+    expect(server.publicAccountHint).toBe("")
+    expect(server.legacyAccountLabel).toBe("")
+    const noPublic = toOjSyncRowView(
+      item({ bound: true, binding_state: "BOUND", account, public_account: null }),
+    )
+    expect(noPublic.publicAccount).toBe("")
+    expect(noPublic.publicAccountHint).toBe("")
+    expect(noPublic.legacyAccountLabel).toBe("")
+  })
+  it("插件已绑定且记录公开账号：显示公开账号，不显示提示与历史账号", () => {
+    const plugin = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        bound: true,
+        binding_state: "BOUND",
+        account,
+        public_account: "2325422",
+        authorization: auth({ platform: "LUOGU" }),
+      }),
+    )
+    expect(plugin.publicAccount).toBe("2325422")
+    expect(plugin.publicAccountHint).toBe("")
+    expect(plugin.legacyAccountLabel).toBe("")
+  })
+  it("插件已绑定但未记录公开账号：提示更新插件并同步一次，历史账号不冒充公开账号", () => {
+    const plugin = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        bound: true,
+        binding_state: "BOUND",
+        account,
+        public_account: null,
+        authorization: auth({ platform: "LUOGU" }),
+      }),
+    )
+    expect(plugin.publicAccount).toBe("")
+    expect(plugin.publicAccountHint).toBe("主页未显示 · 更新插件并同步一次")
+    expect(plugin.legacyAccountLabel).toBe("")
+  })
+  it("插件未绑定的历史账号保留为历史账号；无账号的未绑定行不显示历史账号", () => {
     const legacy = toOjSyncRowView(
       item({
         platform: "LUOGU",
         channel: "PLUGIN",
         binding_state: "LEGACY_ACCOUNT",
         account,
+        public_account: null,
         actions: ["PLUGIN_GUIDE", "UNBIND"],
       }),
     )
-    expect(legacy.accountLabel).toBe("tourist")
-    expect(legacy.accountNote).toBe("历史账号，不可用于同步")
+    expect(legacy.publicAccount).toBe("")
+    expect(legacy.publicAccountHint).toBe("")
+    expect(legacy.legacyAccountLabel).toBe("tourist")
+    const expired = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        binding_state: "AUTH_EXPIRED",
+        account,
+        public_account: null,
+        authorization: auth({
+          platform: "LUOGU",
+          status: "ACTIVE",
+          effective_status: "EXPIRED",
+        }),
+      }),
+    )
+    expect(expired.publicAccountHint).toBe("")
+    expect(expired.legacyAccountLabel).toBe("tourist")
+    const unbound = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        binding_state: "UNBOUND",
+        public_account: null,
+      }),
+    )
+    expect(unbound.legacyAccountLabel).toBe("")
   })
   it("授权行只读 effective_status：原 status=ACTIVE 但已过期时显示已过期", () => {
     const expired = toOjSyncRowView(

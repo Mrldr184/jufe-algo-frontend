@@ -111,12 +111,21 @@ export const ojSyncPlatform = (
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> => {
   const defaults = OVERVIEW_PLATFORM_DEFAULTS[platform as keyof typeof OVERVIEW_PLATFORM_DEFAULTS]
+  const channel = (overrides.channel ?? defaults?.channel ?? "SERVER") as string
+  const account = overrides.account as { username?: unknown } | null | undefined
+  const publicAccount =
+    "public_account" in overrides
+      ? overrides.public_account
+      : channel === "SERVER" && typeof account?.username === "string"
+        ? account.username
+        : null
   return {
     platform,
-    channel: defaults?.channel ?? "SERVER",
+    channel,
     bound: false,
     binding_state: "UNBOUND",
     account: null,
+    public_account: publicAccount,
     authorization: null,
     sync: {
       status: "NEVER",

@@ -31,7 +31,7 @@ const actionIds = (wrapper: ReturnType<typeof mountRow>): string[] =>
   wrapper.findAll("[data-action]").map((node) => node.attributes("data-action") ?? "")
 
 describe("OjSyncPlatformRow（同一骨架）", () => {
-  it("AtCoder 纯插件授权：显示渠道/状态/授权摘要/同步摘要，动作按后端顺序", () => {
+  it("AtCoder 纯插件授权：显示渠道/状态/未公开提示/授权摘要/同步摘要，动作按后端顺序", () => {
     const row = rowOf("ATCODER", {
       bound: true,
       binding_state: "BOUND",
@@ -54,19 +54,24 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(wrapper.get('[data-testid="oj-channel"]').text().trim().length).toBeGreaterThan(0)
     expect(wrapper.get('[data-testid="oj-row"]').attributes("data-bound")).toBe("true")
     expect(wrapper.get('[data-testid="oj-binding-state"]').text().trim().length).toBeGreaterThan(0)
+    expect(wrapper.get('[data-testid="oj-public-hint"]').text()).toBe(
+      "主页未显示 · 更新插件并同步一次",
+    )
+    expect(wrapper.find('[data-testid="oj-public-account"]').exists()).toBe(false)
     const authorization = wrapper.get('[data-testid="oj-authorization"]').text()
     expect(authorization).toContain(row.authorizationLine)
     const syncSummary = wrapper.get('[data-testid="oj-sync-summary"]')
     expect(syncSummary.attributes("data-sync-status")).toBe("SUCCEEDED")
     expect(syncSummary.text()).toContain("12-08 10:00")
     expect(wrapper.find("[data-testid='oj-account']").exists()).toBe(false)
+    expect(wrapper.find(".oj-note").exists()).toBe(false)
     expect(actionIds(wrapper)).toEqual(["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"])
     expect(wrapper.find('[data-testid="oj-bind"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="oj-rebind"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it("洛谷老账号 + 有效授权：同骨架展示用户名与历史账号说明，不给换绑", () => {
+  it("洛谷老账号 + 有效授权：显示更新插件提示，不把历史账号当公开账号，不给换绑", () => {
     const row = rowOf("LUOGU", {
       bound: true,
       binding_state: "BOUND",
@@ -89,9 +94,11 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
       actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
     })
     const wrapper = mountRow(row)
-    const account = wrapper.get('[data-testid="oj-account"]').text()
-    expect(account).toContain(row.accountLabel)
-    expect(account).toContain(row.accountNote!)
+    expect(wrapper.get('[data-testid="oj-public-hint"]').text()).toBe(row.publicAccountHint)
+    expect(wrapper.find('[data-testid="oj-public-account"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="oj-account"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("linxiao_lg")
+    expect(wrapper.find(".oj-note").exists()).toBe(false)
     const syncSummary = wrapper.get('[data-testid="oj-sync-summary"]')
     expect(syncSummary.attributes("data-sync-status")).toBe("RUNNING")
     expect(syncSummary.text().trim().length).toBeGreaterThan(0)
@@ -99,13 +106,76 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     wrapper.unmount()
   })
 
-  it("服务端未绑定只有绑定动作；故障/换绑提示来自视图模型", () => {
+  it("已记录公开账号：插件与服务端都在标题行显示 @handle，不显示提示/历史账号/说明", () => {
+    const pluginRow = rowOf("LUOGU", {
+      bound: true,
+      binding_state: "BOUND",
+      account: {
+        id: "01930000-0000-7000-8000-000000000503",
+        username: "linxiao_lg",
+        bound_at: "2026-09-05T00:00:00Z",
+      },
+      public_account: "2325422",
+      authorization: pluginAuthorization("LUOGU", "ACTIVE", {
+        id: "01930000-0000-7000-8000-0000000006b2",
+      }),
+      actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
+    })
+    const plugin = mountRow(pluginRow)
+    expect(plugin.get('[data-testid="oj-public-account"]').text()).toBe("@2325422")
+    expect(plugin.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
+    expect(plugin.find('[data-testid="oj-account"]').exists()).toBe(false)
+    expect(plugin.text()).not.toContain("linxiao_lg")
+    expect(plugin.find(".oj-note").exists()).toBe(false)
+    plugin.unmount()
+
+    const serverRow = rowOf("CODEFORCES", {
+      bound: true,
+      binding_state: "BOUND",
+      account: {
+        id: "01930000-0000-7000-8000-000000000501",
+        username: "tourist",
+        bound_at: "2026-12-01T02:00:00Z",
+      },
+      actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
+    })
+    const server = mountRow(serverRow)
+    expect(server.get('[data-testid="oj-public-account"]').text()).toBe("@tourist")
+    expect(server.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
+    expect(server.find('[data-testid="oj-account"]').exists()).toBe(false)
+    expect(server.find(".oj-note").exists()).toBe(false)
+    server.unmount()
+  })
+
+  it("历史账号行：未绑定插件显示 @xxx 与需重新授权，不显示公开提示与平台说明", () => {
+    const row = rowOf("LUOGU", {
+      binding_state: "LEGACY_ACCOUNT",
+      account: {
+        id: "01930000-0000-7000-8000-000000000503",
+        username: "linxiao_lg",
+        bound_at: "2026-09-05T00:00:00Z",
+      },
+      actions: ["PLUGIN_GUIDE", "UNBIND"],
+    })
+    const wrapper = mountRow(row)
+    const account = wrapper.get('[data-testid="oj-account"]').text()
+    expect(account).toContain("@linxiao_lg")
+    expect(account).toContain("需重新授权")
+    expect(wrapper.find('[data-testid="oj-public-account"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
+    expect(wrapper.find(".oj-note").exists()).toBe(false)
+    expect(actionIds(wrapper)).toEqual(["PLUGIN_GUIDE", "UNBIND"])
+    wrapper.unmount()
+  })
+
+  it("服务端未绑定只有绑定动作且显示平台说明；故障/换绑提示来自视图模型", () => {
     const unboundRow = rowOf("CODEFORCES", { actions: ["BIND_ACCOUNT"] })
     const unbound = mountRow(unboundRow)
     expect(actionIds(unbound)).toEqual(["BIND_ACCOUNT"])
     expect(unbound.get('[data-testid="oj-row"]').attributes("data-bound")).toBe("false")
     expect(unbound.get('[data-testid="oj-binding-state"]').text().trim().length).toBeGreaterThan(0)
     expect(unbound.get('[data-testid="oj-binding-state"]').text()).toBe(unboundRow.stateText)
+    expect(unbound.get(".oj-note").text()).toBe(unboundRow.description)
     unbound.unmount()
 
     const failedRow = rowOf("NOWCODER", {
@@ -129,8 +199,10 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
       actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
     })
     const failed = mountRow(failedRow)
+    expect(failed.get('[data-testid="oj-public-account"]').text()).toBe("@jufe_lx_nc")
     expect(failed.get('[data-testid="oj-failure"]').text()).toBe(failedRow.failureText)
     expect(failed.find("[data-testid='oj-rebind-hint']").exists()).toBe(true)
+    expect(failed.find(".oj-note").exists()).toBe(false)
     failed.unmount()
   })
 

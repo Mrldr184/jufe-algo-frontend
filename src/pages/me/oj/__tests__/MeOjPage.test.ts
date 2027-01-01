@@ -135,6 +135,9 @@ describe("/me/oj 统一总览状态", () => {
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
     expectBoundSummary(wrapper, 2, 6)
     expect(wrapper.text()).toContain("tourist")
+    expect(row(wrapper, "CODEFORCES").get('[data-testid="oj-public-account"]').text()).toBe(
+      "@tourist",
+    )
     const failure = row(wrapper, "NOWCODER").get('[data-testid="oj-failure"]')
     expect(failure.text().trim().length).toBeGreaterThan(0)
     expect(row(wrapper, "CODEFORCES").find('[data-testid="oj-failure"]').exists()).toBe(false)
@@ -169,6 +172,7 @@ describe("/me/oj 统一总览状态", () => {
               bound: true,
               binding_state: "BOUND",
               account: account("linxiao_lg", "01930000-0000-7000-8000-000000000503"),
+              public_account: "2325422",
               authorization: luoguAuth,
               sync: sync("RUNNING"),
               actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
@@ -188,11 +192,19 @@ describe("/me/oj 统一总览状态", () => {
       "SUCCEEDED",
     )
     expect(atcoder.get('[data-testid="oj-sync-summary"]').text()).toContain("12-08 10:00")
+    expect(atcoder.get('[data-testid="oj-public-hint"]').text()).toBe(
+      "主页未显示 · 更新插件并同步一次",
+    )
+    expect(atcoder.find('[data-testid="oj-public-account"]').exists()).toBe(false)
     expect(atcoder.find('[data-testid="oj-account"]').exists()).toBe(false)
+    expect(atcoder.find(".oj-note").exists()).toBe(false)
     expect(actionIds(atcoder)).toEqual(["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"])
     expect(atcoder.find('[data-testid="oj-bind"]').exists()).toBe(false)
     const luogu = row(wrapper, "LUOGU")
-    expect(luogu.get('[data-testid="oj-account"]').text()).toContain("linxiao_lg")
+    expect(luogu.get('[data-testid="oj-public-account"]').text()).toBe("@2325422")
+    expect(luogu.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
+    expect(luogu.find('[data-testid="oj-account"]').exists()).toBe(false)
+    expect(luogu.find(".oj-note").exists()).toBe(false)
     expect(luogu.get('[data-testid="oj-authorization"]').text()).toContain("12-05 10:00")
     expect(luogu.get('[data-testid="oj-sync-summary"]').attributes("data-sync-status")).toBe(
       "RUNNING",
@@ -213,6 +225,35 @@ describe("/me/oj 统一总览状态", () => {
     expect(dialog.querySelector('[data-testid="oj-auth-install-link"]')?.getAttribute("href")).toBe(
       "/userscript",
     )
+    wrapper.unmount()
+  })
+  it("历史账号行：LEGACY_ACCOUNT 显示 @xxx 与需重新授权，不显示公开提示与平台说明", async () => {
+    seed()
+    server.use(
+      http.get("/api/oj/sync-overview", () =>
+        json(
+          ojOverview({
+            LUOGU: {
+              bound: false,
+              binding_state: "LEGACY_ACCOUNT",
+              account: account("linxiao_lg", "01930000-0000-7000-8000-000000000503"),
+              actions: ["PLUGIN_GUIDE", "UNBIND"],
+            },
+          }),
+        ),
+      ),
+    )
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
+    expectBoundSummary(wrapper, 0, 6)
+    const luogu = row(wrapper, "LUOGU")
+    const history = luogu.get('[data-testid="oj-account"]').text()
+    expect(history).toContain("@linxiao_lg")
+    expect(history).toContain("需重新授权")
+    expect(luogu.find('[data-testid="oj-public-account"]').exists()).toBe(false)
+    expect(luogu.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
+    expect(luogu.find(".oj-note").exists()).toBe(false)
+    expect(actionIds(luogu)).toEqual(["PLUGIN_GUIDE", "UNBIND"])
     wrapper.unmount()
   })
   it("过期、撤销、纯插件未绑定、server 未绑定：状态诚实，动作不越权，如何绑定跳安装页", async () => {
