@@ -83,7 +83,6 @@ const settle = async (page: Page): Promise<void> => {
     undefined,
     { timeout: 15_000 },
   )
-  await page.waitForLoadState("networkidle")
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -116,6 +115,7 @@ test("首页统计：加载骨架与数据态六卡几何一致，主列不被�
     })
     heldApis.release()
     await expect(page.getByTestId("home-dashboard-metrics")).toBeVisible()
+    await expect(page.getByTestId("home-heatmap-grid")).toBeVisible()
     await settle(page)
     const final = await page.evaluate(() => {
       const rectOf = (element: Element | null) => {

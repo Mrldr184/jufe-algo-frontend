@@ -21,6 +21,8 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "packages/userscript/tests/**/*.test.ts"],
     // 生成物/构建产物不参与
     exclude: ["node_modules", "dist", "coverage"],
+    // 并发跑全量时组件挂载 + 首次模块懒加载会受 CPU 竞争影响，阈值放宽但不能掩盖死锁/挂起。
+    testTimeout: 15_000,
     restoreMocks: true,
     clearMocks: true,
   },

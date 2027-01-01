@@ -7,7 +7,8 @@
  * - 颜色声明（color / background / border-color / box-shadow）必须引用主题变量 var(--…)，
  *   transparent / inherit / currentColor / none 豁免（透明与继承不是写死颜色）；
  * - 不 import 第三方 UI 组件库；通用按钮（class 含 btn 或 type=submit）必须用 AppButton，
- *   分段 tab / chip 移除钮这类专用小钮不强制。
+ *   分段 tab / chip 移除钮这类专用小钮不强制；
+ * - 源码与生产依赖不再引用 Font Awesome（图标统一 @lucide/vue）。
  */
 import { describe, expect, it } from "vitest"
 import { readdirSync, readFileSync } from "node:fs"
@@ -17,12 +18,23 @@ import { fileURLToPath } from "node:url"
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, "../../../..")
 const SCAN_DIRS = ["src/features", "src/shared/ui"].map((dir) => resolve(root, dir))
+const SRC_DIR = resolve(root, "src")
 
 const listVueFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return listVueFiles(path)
     return entry.name.endsWith(".vue") ? [path] : []
+  })
+
+/** 扫生产源码（跳过 __tests__ 与测试文件），用于依赖/图标库回归守卫。 */
+const listSourceFiles = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return entry.name === "__tests__" ? [] : listSourceFiles(path)
+    if (!/\.(ts|vue|css)$/.test(entry.name)) return []
+    if (entry.name.endsWith(".test.ts") || entry.name.endsWith(".spec.ts")) return []
+    return [path]
   })
 
 const toPosix = (path: string): string => relative(root, path).split("\\").join("/")
@@ -89,5 +101,19 @@ describe("主题与样式纪律（features + shared/ui glob）", () => {
         expect(source, file + MSG_APP_BUTTON).toContain("AppButton")
       }
     }
+  })
+
+  it("源码与生产依赖不再引用 Font Awesome（图标统一 @lucide/vue）", () => {
+    const legacyScope = "@fort" + "awesome"
+    const offenders = listSourceFiles(SRC_DIR)
+      .filter((path) => readFileSync(path, "utf8").includes(legacyScope))
+      .map(toPosix)
+    expect(offenders).toEqual([])
+    const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")) as {
+      dependencies: Record<string, string>
+    }
+    expect(Object.keys(pkg.dependencies).some((name) => name.startsWith(legacyScope + "/"))).toBe(
+      false,
+    )
   })
 })

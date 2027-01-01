@@ -29,9 +29,8 @@ import {
  *   beforeAll 里用**真实接口**造数据 —— 管理员 API 登录 → 写教师邀请码配置 →
  *   roster-imports 上传 CSV（即时导入）→ claim-registrations 认领学生 →
  *   teacher-registrations 邀请码注册教师。
- *   ⚠️ 自注册账号的 iam.users.password_changed_at 仍为 NULL，首次登录处于强制改密态
- *   （《用户与登录》：私有接口 403 FAILED_PRECONDITION）。所以再用真实的
- *   PATCH /api/auth/password 完成一次改密，测试里的 UI 登录用改后口令。
+ *   注册时账号已设 password_changed_at（不强制改密）；这里仍用真实的
+ *   PATCH /api/auth/password 把口令改为测试最终口令，测试里的 UI 与 API 复核共用同一口令。
  *   之后所有业务动作都走 UI。
  */
 
@@ -44,7 +43,7 @@ const STUDENT = {
   studentId: `220${String(Date.now()).slice(-2)}0${String(Date.now()).slice(-4)}`,
   name: `W5学生${SUFFIX}`,
   username: `w5_student_${RUN}`,
-  // 认领时设的口令（首次登录会被强制改密）→ 改密后的最终口令（UI 登录用）。
+  // 认领时设的初始口令 → 改密后的最终口令（UI 与 API 复核共用）。
   password: "w5StudentPass123!",
   finalPassword: "w5StudentPass456!",
 }
@@ -96,9 +95,8 @@ async function uiLogin(page: Page, username: string, password: string): Promise<
 }
 
 /**
- * 自注册账号（学生认领 / 教师邀请码）的 password_changed_at 为 NULL，首次登录必须先改密
- * （《用户与登录》：私有接口一律 403 FAILED_PRECONDITION）。这里用真实 API 完成一次改密，
- * 返回改后用 finalPassword 重新登录的 CSRF（给后续 API 复核用）。
+ * 用真实 API 把注册时的初始口令改为测试最终口令（显式测试步骤，非强制改密流程），
+ * 返回改后重新登录的 CSRF（给后续 API 复核用）。
  */
 async function settleInitialPassword(
   request: APIRequestContext,
@@ -111,7 +109,7 @@ async function settleInitialPassword(
     headers: csrfHeaders(csrf),
     data: { current_password: initial, new_password: finalPassword },
   })
-  await expectStatus(changed, 204, `PATCH /api/auth/password（${username} 首次改密）`)
+  await expectStatus(changed, 204, `PATCH /api/auth/password（${username} 改密）`)
   const logout = await request.delete("/api/auth/session", { headers: csrfHeaders(csrf) })
   await expectStatus(logout, 204, `DELETE /api/auth/session（${username} 改密后重登）`)
   return apiLogin(request, username, finalPassword)
@@ -203,7 +201,7 @@ test.beforeAll(async ({ playwright }) => {
   }
 
   // 学生 API 会话：只用于「后端事实」复核（页面断言之外的第二条证据）。
-  // 自注册账号首次登录处于强制改密态：先用真实 PATCH /api/auth/password 完成改密。
+  // 先用真实 PATCH /api/auth/password 把初始口令改为最终口令。
   const studentApi = await playwright.request.newContext({ baseURL: BACKEND })
   const studentCsrf = await settleInitialPassword(
     studentApi,
@@ -213,7 +211,7 @@ test.beforeAll(async ({ playwright }) => {
   )
   student = { id: STUDENT.id, api: studentApi, csrf: studentCsrf }
 
-  // 教师没有 API 复核，但同样要先脱离强制改密态，UI 才能进 staff 页面。
+  // 教师没有 API 复核，但同样先把初始口令改为最终口令，UI 才能用它登录 staff 页面。
   const teacherApi = await playwright.request.newContext({ baseURL: BACKEND })
   try {
     await settleInitialPassword(
@@ -330,7 +328,9 @@ test("② 导出：学生 /me/exports 创建 USER/CSV → 轮询 SUCCEEDED → �
   // ---- 段 2：页面轮询到可下载（QUEUED/RUNNING → SUCCEEDED） ----
   const downloadButton = page.getByTestId("download").first()
   await expect(downloadButton).toBeVisible({ timeout: 90_000 })
-  await expect(page.getByText("已完成").first()).toBeVisible()
+  const doneStatus = page.getByTestId("export-status").filter({ hasText: "已完成" }).first()
+  await expect(doneStatus).toBeVisible()
+  await expect(doneStatus).toHaveText("已完成")
 
   // ---- 段 3：后端事实：作业 SUCCEEDED、可下载、字节数 > 0 ----
   interface ExportJobRow {

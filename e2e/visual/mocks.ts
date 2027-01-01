@@ -10,7 +10,7 @@
  * - 路径统一用 pathname 正则匹配（不用 glob，避免误伤 /src/... 源码模块）；
  * - 未覆盖的 /api/** 返回 200 空 Page 并 console.warn，避免页面因 404 崩溃；
  * - 数据一律固定日期/固定文案，配合 openVisualRoute() 的固定时钟，截图可重复；
- * - 路由清单 VISUAL_ROUTES 放在本文件，visual.spec 与 a11y.spec 共用一份，避免漂移。
+ * - 路由清单 VISUAL_ROUTES 放在本文件（含数据就绪标记），visual.spec 与其它视觉用例共用一份，避免漂移。
  */
 import { expect, type Locator, type Page } from "@playwright/test"
 import { THEME_STORAGE_KEY } from "../../src/shared/utils/theme"
@@ -50,10 +50,13 @@ export interface VisualRoute {
   note: string
   /** 页面骨架 landmark：打开后必须可见（数据未到也应可见的页头/刷新按钮） */
   landmark: (page: Page) => Locator
+  /** 数据就绪标记：fixture 响应渲染完成后才出现的元素（替代 networkidle 空等） */
+  ready: (page: Page) => Locator | Locator[]
 }
 
 const byTestId = (id: string) => (page: Page) => page.getByTestId(id)
 const byHeading = (name: string) => (page: Page) => page.getByRole("heading", { name })
+const firstDataRow = (page: Page) => page.getByTestId("data-row").first()
 
 /** 现有全部路由（W6-02 清单；新增页面只需在此追加一行） */
 export const VISUAL_ROUTES: VisualRoute[] = [
@@ -63,6 +66,14 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "主页：六项数据统计（含上期对比）+ 年度热力图 + 我的提交 / 平台最近比赛 + 全站排行榜前 10 窗口 / 公告 + 新手引导",
     landmark: byTestId("home-dashboard"),
+    ready: (page) => [
+      page.getByTestId("dashboard-career-ac"),
+      page.getByTestId("home-heatmap-grid"),
+      page.getByTestId("home-contest-row").first(),
+      page.getByTestId("home-submission-row").first(),
+      page.getByTestId("home-ranking-row").first(),
+      page.getByTestId("home-announcement-row").first(),
+    ],
   },
   {
     name: "rank",
@@ -70,6 +81,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "排行榜 12 行 + 游标分页 + 长姓名省略",
     landmark: byTestId("rank-refresh"),
+    ready: firstDataRow,
   },
   {
     name: "rank-classes",
@@ -77,6 +89,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "班级总览（公开）：班级列表 + 班级统计 KPI + 班内榜",
     landmark: byTestId("rank-tab-classes"),
+    ready: (page) => page.getByTestId("coach-class-ranking").getByTestId("data-row").first(),
   },
   {
     name: "class-detail",
@@ -84,6 +97,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "班级成员榜 / 热力图 / 团队表（长班级名）",
     landmark: byTestId("class-refresh"),
+    ready: firstDataRow,
   },
   {
     name: "contests",
@@ -91,6 +105,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "比赛页：比赛记录 / 比赛日历两视图；记录默认全部比赛、可搜索与按平台 / 时间筛选并切换我参加的，12 张比赛卡片（长比赛名、平台、时间、题数、外部 OJ 入口、个人名次 nullable）",
     landmark: byTestId("contest-refresh"),
+    ready: (page) => page.getByTestId("contest-card").first(),
   },
   {
     name: "contest-detail",
@@ -98,6 +113,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "比赛排行榜矩阵（10 题 × 12 人）+ 官方名次不可得提示",
     landmark: byTestId("matrix-refresh"),
+    ready: firstDataRow,
   },
   {
     name: "contests-calendar",
@@ -105,6 +121,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "比赛页比赛日历视图（20 张赛程卡片、长标题、平台 / 阶段筛选、时长）",
     landmark: byTestId("calendar-platform"),
+    ready: (page) => page.getByTestId("calendar-card").first(),
   },
   {
     name: "profile",
@@ -112,6 +129,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "用户名/姓名/学籍卡 + 改密表单（无邮箱）",
     landmark: (page) => page.getByText("账号信息", { exact: true }),
+    ready: byTestId("profile-form"),
   },
   {
     name: "me-oj",
@@ -119,6 +137,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "6 平台统一同步行（渠道/绑定状态/同步摘要/后端动作）；多状态矩阵见 me-oj-states.spec.ts",
     landmark: byTestId("oj-refresh"),
+    ready: (page) => page.getByTestId("oj-row").first(),
   },
   {
     name: "admin-users-roster",
@@ -126,6 +145,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "用户与名单 · 用户管理：用户表（12 行、角色/状态）+ 筛选",
     landmark: byTestId("filter-role-select"),
+    ready: firstDataRow,
   },
   {
     name: "admin-teachers",
@@ -133,6 +153,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "教师账号表（role=TEACHER 过滤）",
     landmark: byHeading("教师账号"),
+    ready: firstDataRow,
   },
   {
     name: "admin-users-roster-import",
@@ -140,6 +161,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "用户与名单 · 导入名单：上传卡 + 导入日志表",
     landmark: byTestId("roster-log-list"),
+    ready: (page) => page.getByTestId("roster-log-list").getByTestId("data-row").first(),
   },
   {
     name: "admin-users-roster-students",
@@ -147,6 +169,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "用户与名单 · 学生名单：筛选 + 名单表",
     landmark: byTestId("roster-student-table"),
+    ready: (page) => page.getByTestId("roster-student-table").getByTestId("data-row").first(),
   },
   {
     name: "admin-classes",
@@ -154,6 +177,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "班级管理表 + 新建/合并按钮",
     landmark: byTestId("create-class"),
+    ready: firstDataRow,
   },
   {
     name: "dashboard-teams",
@@ -161,6 +185,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "后台团队管理 A07：全部团队 + 强制解散/移出成员",
     landmark: byHeading("团队治理"),
+    ready: firstDataRow,
   },
   {
     name: "admin-sync-jobs",
@@ -168,6 +193,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "同步作业表（12 行、失败原因长文本）",
     landmark: byTestId("jobs-refresh"),
+    ready: firstDataRow,
   },
   {
     name: "training",
@@ -175,6 +201,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "训练：战报 + 365 天热力图 + 按月趋势（长标题/空态）",
     landmark: byHeading("训练"),
+    ready: (page) => page.locator('[data-testid="stats-heatmap"] .heat'),
   },
   {
     name: "user-profile",
@@ -182,6 +209,10 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "本人主页：身份头 + 六平台 OJ 账号（含 64 字符长 handle）+ 统计 + 班级卡 + 团队归属",
     landmark: byTestId("user-profile-card"),
+    ready: (page) => [
+      page.getByTestId("user-oj-card"),
+      page.locator('[data-testid="stats-heatmap"] .heat'),
+    ],
   },
   {
     name: "user-profile-other",
@@ -189,6 +220,10 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "他人主页：空 OJ 账号 + 长姓名 + 无班级",
     landmark: byTestId("user-profile-card"),
+    ready: (page) => [
+      page.getByTestId("user-oj-card"),
+      page.locator('[data-testid="stats-heatmap"] .heat'),
+    ],
   },
   {
     name: "me-submissions",
@@ -196,6 +231,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "我的提交：游标列表 + 力扣无流水说明 + 长题名",
     landmark: byTestId("submissions-refresh"),
+    ready: firstDataRow,
   },
   {
     name: "me-favorites",
@@ -203,6 +239,8 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "我的收藏：本机快照空态 + 契约缺口说明",
     landmark: byHeading("我的收藏"),
+    ready: (page) =>
+      page.locator('[data-testid="favorites-empty"], [data-testid="favorites-list"]'),
   },
   {
     name: "userscript",
@@ -210,6 +248,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "插件安装说明：版本/协议 + 步骤 + 隐私边界",
     landmark: byHeading("插件安装说明"),
+    ready: byTestId("userscript-steps"),
   },
   {
     name: "task-detail",
@@ -217,6 +256,10 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "teacher",
     note: "任务详情：24 题项两列 + 80 人成员进度矩阵（限高滚动 / 表头与成员列 sticky）",
     landmark: byTestId("task-progress"),
+    ready: (page) => [
+      page.getByTestId("task-progress-row").first(),
+      page.getByTestId("task-item").first(),
+    ],
   },
   {
     name: "dashboard-home",
@@ -224,6 +267,10 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "后台首页 A01：文化待审 + 失败导入 + 快捷入口",
     landmark: byHeading("后台首页"),
+    ready: (page) => [
+      page.getByTestId("admin-home-pending-count"),
+      page.getByTestId("admin-home-failed-count"),
+    ],
   },
   {
     name: "content-reports",
@@ -231,6 +278,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "内容管理周报 / 月报（此处为月报 31 个 section，周报 30 个）：控制区 + 报告头 + 行政班表现 / 选课班表现两节 + 4 kind / EMPTY / 长表 + 导出 PDF",
     landmark: byTestId("report-summary"),
+    ready: (page) => page.getByTestId("report-section").first(),
   },
   {
     name: "dashboard-culture",
@@ -239,6 +287,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     // 后台这条复用审核台但开了 adminMode：面包屑是「文化文章管理」，与 staff 的 /culture/review 不同
     note: "后台文化文章管理 A08：状态 Tab + 任意状态删除",
     landmark: byHeading("文化文章管理"),
+    ready: (page) => page.locator('[data-testid="review-list"], [data-testid="review-empty"]'),
   },
   {
     name: "dashboard-system",
@@ -246,6 +295,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "运维与系统 A11：健康快照（GET /api/admin/system/health）+ 日志/配置分区",
     landmark: byHeading("运维与系统"),
+    ready: byTestId("system-health-status"),
   },
   {
     name: "dashboard-bulletins",
@@ -253,6 +303,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "公告管理 A10：复用公告列表（置顶/编辑/删除）",
     landmark: byHeading("公告"),
+    ready: (page) => page.getByTestId("bulletin-row").first(),
   },
   {
     name: "dashboard-tasks",
@@ -260,6 +311,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "admin",
     note: "任务管理 A09：全部任务 + 归档确认",
     landmark: byTestId("admin-task-refresh"),
+    ready: firstDataRow,
   },
   {
     name: "forbidden",
@@ -267,6 +319,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "403 五态页（两个出口按钮）",
     landmark: (page) => page.locator(".no-permission"),
+    ready: (page) => page.locator(".no-permission"),
   },
   {
     name: "login",
@@ -274,6 +327,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "anonymous",
     note: "登录卡（未登录唯一可达的公开页）",
     landmark: (page) => page.getByRole("button", { name: "登录" }),
+    ready: (page) => page.getByRole("button", { name: "登录" }),
   },
   {
     name: "register",
@@ -281,6 +335,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "anonymous",
     note: "注册双 Tab（学生认领表单）",
     landmark: (page) => page.getByRole("tab", { name: "学生认领" }),
+    ready: (page) => page.getByRole("tab", { name: "学生认领" }),
   },
   {
     name: "plugin-authorize",
@@ -288,6 +343,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     session: "student",
     note: "插件授权页（非弹窗上下文的阻断卡）",
     landmark: byHeading("插件授权"),
+    ready: byTestId("plugin-authorizations"),
   },
 ]
 
@@ -2154,14 +2210,16 @@ export async function installApiMocks(
 }
 
 /* ------------------------------------------------------------------ *
- * 页面打开与稳定等待（visual.spec / a11y.spec 共用）
+ * 页面打开与稳定等待（视觉用例共用）
  * ------------------------------------------------------------------ */
 
 /**
- * 打开指定路由：固定时钟 → 写入主题 localStorage → 装 fixture → 导航 → 等稳定。
+ * 打开指定路由：固定时钟 → 写入主题 localStorage → 装 fixture → 导航 → 等数据就绪。
  *
  * 固定时钟让热力图/赛历/相对日期不随运行日漂移；主题 key 直接复用
  * src/shared/utils/theme.ts 的 THEME_STORAGE_KEY（避免测试自己写一份键名）。
+ * 就绪等待用每路由显式的 ready 元素与 loading-state 消失，不再等 networkidle
+ * （后者每次至少白等空闲窗口，且把无关后台请求算进等待）。
  */
 export async function openVisualRoute(
   page: Page,
@@ -2178,9 +2236,13 @@ export async function openVisualRoute(
   )
   await installApiMocks(page, route.session, options)
   await page.goto(route.path)
-  await page.waitForLoadState("networkidle")
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme)
   await expect(route.landmark(page)).toBeVisible()
+  const ready = route.ready(page)
+  for (const locator of Array.isArray(ready) ? ready : [ready]) {
+    await expect(locator).toBeVisible()
+  }
+  await expect(page.getByTestId("loading-state")).toHaveCount(0)
   await page.evaluate(async () => {
     await document.fonts.ready
   })

@@ -2,10 +2,10 @@
 #
 # 依据：《测试怎么做》（e2e 归 nightly / 发布前，不进 PR 档）、《测试怎么做》、《本地跑起来》。
 # 为什么单独一个 workflow：本 job 需要 PostgreSQL service + Go 后端二进制 + Chromium，
-# 放进 ci.yml 的 PR 档会让每次推送都跑分钟级真栈；按 《测试怎么做》 归 nightly + 手动触发。
+# 放进 ci.yml 的 PR 档会让每次 PR 都跑分钟级真栈；只在 main 合并后、nightly 与手动触发跑。
 #
-# 覆盖：e2e/chain.spec.ts（W2/W3 主链路）、e2e/w4-task-team.spec.ts（W4 任务/团队）、
-#       e2e/w5-content-export.spec.ts（W5 文化 / 导出）。
+# 覆盖：e2e/chain.spec.ts（W2/W3 主链路）、e2e/w4-task-team.spec.ts（W4 任务/团队，
+#       学生账号由用例在 beforeAll 通过真实接口自建）、e2e/w5-content-export.spec.ts（W5 文化 / 导出）。
 # 这不是 mock 验收：浏览器真登录、真写 PG、真走 River 异步作业；任何一步红了就是红了。
 #
 # 后端 ref：**不写死 main**，与 ci.yml 共用同一个解析器
@@ -19,6 +19,9 @@
 name: Frontend E2E (real stack)
 
 on:
+  # main 合并后真栈验证一次，避免过期断言拖到 nightly 才发现；PR 档不跑真栈。
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       contract_ref:
@@ -96,10 +99,11 @@ jobs:
           path: _backend
           fetch-depth: 1
 
+      # 版本对齐后端 go.mod（当前 go 1.27.5），避免硬编码版本漂移。
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.26.11"
+          go-version-file: _backend/go.mod
           cache: true
           cache-dependency-path: _backend/go.sum
 
@@ -162,8 +166,23 @@ jobs:
           cat "$RUNNER_TEMP/backend.log"
           exit 1
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Chromium and system dependencies
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
 
       # 三份 spec 共用同一个栈（串行：workers=1）。前端由 playwright.config.ts 的
       # webServer 起在 127.0.0.1:4173（E2E_WEB_SERVER=1），测试结束由 Playwright 回收。

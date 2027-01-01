@@ -115,16 +115,22 @@ test("② API 上传名单 → UI 日志显示计数，后端确实写入名单"
   expect(imported.updated_rows).toBe(0)
   expect(imported.unchanged_rows).toBe(0)
 
-  // UI：导入日志里能看到刚导入的文件与计数
+  // UI：导入日志里能看到刚导入的文件与计数（按表格列语义定位「新增」列）
   await page.goto("/dashboard/roster")
   await expect(page.getByRole("heading", { name: "用户与名单" })).toBeVisible()
-  const logRow = page
+  const logTable = page.getByTestId("roster-log-list")
+  await expect(logTable.getByRole("columnheader", { name: "新增" })).toBeVisible()
+  const insertedColumn = await logTable
+    .locator('th[data-column-key="inserted_rows"]')
+    .evaluate((header) => Array.from(header.parentElement?.children ?? []).indexOf(header))
+  expect(insertedColumn, "导入日志表应有「新增」列").toBeGreaterThanOrEqual(0)
+  const logRow = logTable
     .locator('[data-testid="data-row"]')
     .filter({ hasText: imported.file_name })
     .first()
   await expect(logRow, "UI 导入日志应能看到刚导入的文件").toBeVisible({ timeout: 30_000 })
-  await expect(logRow).toContainText("成功")
-  await expect(logRow).toContainText(/新增\s*2/)
+  await expect(logRow.getByTestId("roster-log-status")).toHaveText("成功")
+  await expect(logRow.locator("td").nth(insertedColumn)).toContainText("2")
 
   // ★ 后端状态真的变了（不是只有 UI 变了）：用管理员会话查导入日志
   const list = await api.get("/api/roster-imports?kind=ADMIN")

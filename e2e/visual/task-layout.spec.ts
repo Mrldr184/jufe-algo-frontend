@@ -8,7 +8,8 @@ import {
 } from "./mocks"
 
 /**
- * 任务页布局几何回归（三主题；视口在用例内显式设置，桌面 / 移动项目执行同一组断言）。
+ * 任务页布局几何回归（三主题；该 spec 已被 mobile project testIgnore，只在 desktop 项目跑，
+ * 用例内显式切 1440 / 1024 / 390 视口做断言）。
  *
  * 只断言用户可见的几何结果：
  * - 过期任务的截止时间内容与「已过期」徽标完整落在截止时间列内，不碰到状态列徽标；
@@ -22,6 +23,7 @@ const TASKS_ROUTE: VisualRoute = {
   session: "student",
   note: "任务列表：过期截止时间列宽与工具条对齐",
   landmark: (page) => page.getByTestId("task-refresh"),
+  ready: (page) => page.getByTestId("data-row").first(),
 }
 
 const visualRoute = (name: string): VisualRoute => {

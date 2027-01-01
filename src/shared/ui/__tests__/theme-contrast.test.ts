@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const themeCss = readFileSync(resolve(here, "../../../assets/css/theme.css"), "utf8")
+const mainTs = readFileSync(resolve(here, "../../../main.ts"), "utf8")
 
 type Rgb = [number, number, number]
 
@@ -114,6 +115,57 @@ const TEXT_TOKENS = ["ink", "ink-2", "ink-3", "accent", "ok", "bad", "warn"]
 const BACKGROUND_TOKENS = ["card", "card-2", "bg-2"]
 
 describe("W6-05 三主题文字对比度 ≥4.5:1", () => {
+  it("三主题都声明基础与视觉 token（缺 token 会让 var() 失效）", () => {
+    const perTheme = [
+      "bg",
+      "card",
+      "card-2",
+      "card-3",
+      "ink",
+      "ink-2",
+      "ink-3",
+      "accent",
+      "accent-line",
+      "primary",
+      "ok",
+      "bad",
+      "warn",
+      "line",
+      "bar-track",
+      "bar-fill",
+      "medal-1",
+      "medal-2",
+      "medal-3",
+    ]
+    for (const [theme, block] of Object.entries(THEME_BLOCKS)) {
+      for (const token of perTheme) {
+        expect(block, theme + " 缺少 --" + token).toContain("--" + token + ":")
+      }
+    }
+    // 圆角与字重这类结构 token 在 :root 统一定义一次，三主题共用。
+    for (const token of ["r-card", "fw-body", "fw-medium", "fw-bold", "fw-num"]) {
+      expect(themeCss, "theme.css 缺少共享 --" + token).toContain("--" + token + ":")
+    }
+  })
+
+  it("字体栈以自托管 Inter Variable 开头并按序点名中文系统字体", () => {
+    const fontValue = /--font:\s*([^;]+);/.exec(THEME_BLOCKS.light as string)?.[1] ?? ""
+    const ordered = [
+      '"Inter Variable"',
+      '"PingFang SC"',
+      '"HarmonyOS Sans SC"',
+      '"Microsoft YaHei UI"',
+      '"Noto Sans SC"',
+    ]
+    let cursor = -1
+    for (const name of ordered) {
+      const index = fontValue.indexOf(name)
+      expect(index, name + " 缺失或顺序错误").toBeGreaterThan(cursor)
+      cursor = index
+    }
+    expect(mainTs).toContain('import "@fontsource-variable/inter/wght.css"')
+  })
+
   for (const [theme, block] of Object.entries(THEME_BLOCKS)) {
     for (const background of BACKGROUND_TOKENS) {
       for (const text of TEXT_TOKENS) {

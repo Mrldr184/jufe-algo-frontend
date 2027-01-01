@@ -14,6 +14,14 @@ import { FIXED_NOW_ISO, installApiMocks, MOCK_IDS } from "./mocks"
 
 const pathnameOf = (page: Page): string => new URL(page.url()).pathname
 
+const nextPaint = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      }),
+  )
+
 const deferred = <T>() => {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((done) => {
@@ -155,7 +163,7 @@ test("回访任务页：旧内容立即显示、无可见加载态，激活后�
 
   await page.goto("/tasks")
   await expect(page.getByTestId("data-row").filter({ hasText: oldTitle })).toBeVisible()
-  await page.waitForTimeout(350)
+  await nextPaint(page)
   expect(tasksCalls, "首访只应发出一次任务列表请求（首次激活不重复加载）").toBe(1)
 
   await clickNav(page, "/rank")
@@ -167,7 +175,7 @@ test("回访任务页：旧内容立即显示、无可见加载态，激活后�
   await expect.poll(() => tasksCalls, { message: "激活后应发出后台刷新请求" }).toBe(2)
   await expect(page.getByTestId("loading-state"), "缓存页回访不应出现加载态").toHaveCount(0)
 
-  await page.waitForTimeout(350)
+  await nextPaint(page)
   await expect(oldRow, "后台刷新未完成前应保留旧内容").toBeVisible()
   await expect(page.getByTestId("loading-state"), "后台刷新期间不应出现加载态").toHaveCount(0)
   await expect(page.getByText(newTitle)).toHaveCount(0)
@@ -203,7 +211,7 @@ test("回访首页：卡片保留旧内容、无加载态，卡片后台刷新�
 
   gate.hold()
   await clickNav(page, "/")
-  await page.waitForTimeout(400)
+  await nextPaint(page)
 
   await expect(
     page.getByTestId("home-dashboard-metrics"),
@@ -265,7 +273,7 @@ test("回访排行榜/团队/比赛/文化列表：缓存内容保留、无加�
   ]
 
   await page.goto("/")
-  await page.waitForLoadState("networkidle")
+  await expect(page.getByTestId("home-dashboard-metrics")).toBeVisible()
 
   for (const spec of specs) {
     await clickNav(page, spec.href)
@@ -283,7 +291,7 @@ test("回访排行榜/团队/比赛/文化列表：缓存内容保留、无加�
         message: spec.href + " 激活后应发出后台刷新请求",
       })
       .toBeGreaterThan(before.get(spec.endpoint) ?? 0)
-    await page.waitForTimeout(400)
+    await nextPaint(page)
     await expect(spec.content(), spec.href + " 后台刷新期间应保留旧内容").toBeVisible()
     await expect(page.getByTestId("loading-state"), spec.href + " 回访不应出现加载态").toHaveCount(
       0,
@@ -394,7 +402,7 @@ test("会话切换隔离：登出换号后旧用户缓存不出现，新用户�
   await expect
     .poll(() => bRequests, { message: "新用户应重新请求任务列表" })
     .toBeGreaterThanOrEqual(1)
-  await page.waitForTimeout(350)
+  await nextPaint(page)
   await expect(page.getByText("甲的缓存任务"), "旧用户的缓存内容不应出现").toHaveCount(0)
 
   bGate.resolve()

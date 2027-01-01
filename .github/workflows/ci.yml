@@ -2,8 +2,10 @@
 #
 # 门禁（job 名 secrets/frontend/docs 是 required checks，定死后不要改）：
 #   secrets  : gitleaks 全历史密钥扫描
-#   frontend : setup-frontend（Node 22 + npm ci）→ 生产依赖审计 → lint → format
-#              → test → build → 油猴产物 --check → 性能预算 → 后端契约类型生成物 diff
+#   quality / unit : 并行执行（quality = 审计 / lint / format / build / 油猴 / 性能预算 /
+#              契约生成物 diff；unit = vitest 两分片），缩短 PR 关键路径
+#   frontend : 聚合 job（needs: quality + unit）—— 只有两者各自成功才绿，失败即红；
+#              保留原 required check 名不变
 #   docs     : shellcheck（deploy/scripts + .github/scripts）+ 文档防回潮
 #
 # 跨仓契约：唯一实现 .github/scripts/resolve-contract.sh。
@@ -17,9 +19,9 @@
 name: Frontend CI
 
 on:
-  # main 是发布分支，dev/** 是短生命周期特性分支：两者推送与 PR 都要过门禁。
+  # main 是发布分支，push main 跑门禁；dev/** 只在 PR 阶段跑，避免推送 + PR 双跑。
   push:
-    branches: [main, "dev/**"]
+    branches: [main]
   pull_request:
     branches: [main, "dev/**"]
   workflow_dispatch:
@@ -64,8 +66,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  frontend:
-    name: frontend
+  quality:
+    name: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -87,9 +89,6 @@ jobs:
 
       - name: Check formatting
         run: npm run format:check
-
-      - name: Run unit tests
-        run: npm run test
 
       - name: Build
         run: npm run build
@@ -141,6 +140,50 @@ jobs:
           path: dist
           if-no-files-found: error
 
+  # Vitest 按文件拆两分片并行跑；--pool=threads 避免受限环境 fork 问题，--maxWorkers=4
+  # 限制单分片并发，防止共享 runner 上与其它 job 抢 CPU 造成误判超时。
+  unit:
+    name: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup frontend toolchain
+        uses: ./.github/actions/setup-frontend
+
+      - name: Run unit tests (shard ${{ matrix.shard }}/2)
+        run: npx vitest run --pool=threads --maxWorkers=4 --shard=${{ matrix.shard }}/2
+
+  # 聚合 required check：沿用原 job 名 frontend。needs 的 job 失败/取消时聚合 job
+  # 必须显式红，不能因默认 skip 被当成通过，所以用 if: always() + 逐个校验 result。
+  frontend:
+    name: frontend
+    needs: [quality, unit]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check quality and unit results
+        run: |
+          set -euo pipefail
+          failed=0
+          for entry in "quality=${{ needs.quality.result }}" "unit=${{ needs.unit.result }}"; do
+            name="${entry%%=*}"
+            result="${entry#*=}"
+            echo "$name: $result"
+            if [ "$result" != "success" ]; then
+              echo "::error::$name job did not succeed ($result)"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
   docs:
     name: docs
     runs-on: ubuntu-latest
@@ -149,8 +192,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # runner 镜像若已自带 shellcheck 则跳过 apt，未装才安装（门禁强度不变）。
       - name: Install shellcheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
+        run: |
+          set -euo pipefail
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck --version
+          else
+            sudo apt-get update && sudo apt-get install -y shellcheck
+          fi
 
       # deploy 脚本 + 仓库级 CI 脚本都过 shellcheck：新增的 resolve-contract.sh 不能被漏掉。
       - name: Lint shell scripts
