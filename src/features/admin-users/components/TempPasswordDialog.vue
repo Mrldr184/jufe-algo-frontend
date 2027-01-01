@@ -7,7 +7,9 @@
     @close="close"
   >
     <div class="body">
-      <p class="warn">该密码仅本次展示。用户首次登录后必须立即修改。</p>
+      <p class="warn" data-testid="temp-password-warning">
+        该密码仅本次展示。用户首次登录后必须立即修改。
+      </p>
       <div class="pwd-row">
         <code class="pwd" data-testid="temp-password">{{ password }}</code>
       </div>

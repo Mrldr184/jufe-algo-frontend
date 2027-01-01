@@ -30,10 +30,12 @@
         <LongText :text="String(row.name ?? '') || '—'" />
       </template>
       <template #cell-role="{ row }">
-        <span class="role">{{ userRoleLabel(row.role) }}</span>
+        <span class="role" data-testid="user-role">{{ userRoleLabel(row.role) }}</span>
       </template>
       <template #cell-status="{ row }">
-        <span class="st" :class="statusTone(row.status)">{{ statusText(row.status) }}</span>
+        <span class="st" :class="statusTone(row.status)" data-testid="user-status">{{
+          statusText(row.status)
+        }}</span>
       </template>
       <template #cell-actions="{ row }">
         <div class="acts">

@@ -62,10 +62,11 @@ describe("首页全站排行榜窗口", () => {
   it("加载中显示加载态；请求全站生涯前 10 并渲染公开字段与完整榜单入口", async () => {
     seed()
     const params: URLSearchParams[] = []
+    const data = rankings()
     server.use(
       http.get("/api/rankings", ({ request }) => {
         params.push(new URL(request.url).searchParams)
-        return json(rankings())
+        return json(data)
       }),
     )
     const wrapper = mountCard()
@@ -79,23 +80,21 @@ describe("首页全站排行榜窗口", () => {
     expect(params[0].get("limit")).toBe("10")
     const rows = wrapper.findAll("[data-testid='home-ranking-row']")
     expect(rows[0].text()).toContain("1")
-    expect(rows[0].text()).toContain("榜首同学")
+    expect(rows[0].text()).toContain(data.items[0]!.name)
     expect(rows[0].text()).toContain("1,420")
-    expect(rows[1].text()).toContain("张三")
+    expect(rows[1].text()).toContain(data.items[1]!.name)
     expect(rows[1].text()).toContain("987")
-    expect(rows[1].text()).toContain("我")
     // 本人徽标走共享 MeBadge（me-tag 胶囊），只出现在本人行
     expect(wrapper.findAllComponents(MeBadge)).toHaveLength(1)
     expect(rows[1].find(".me-tag").text()).toBe("我")
     expect(rows[0].find(".me-tag").exists()).toBe(false)
     // 首页排行窗口不渲染排行榜页的「我的排名」置顶条
     expect(wrapper.find("[data-testid='my-rank-bar']").exists()).toBe(false)
-    expect(wrapper.text()).not.toContain("我的排名")
     // 隐私字段不渲染
     expect(wrapper.text()).not.toContain("2202500001")
     expect(wrapper.text()).not.toContain("secret@example.com")
     const link = wrapper.get("[data-testid='home-ranking-all']")
-    expect(link.text()).toContain("查看完整排行榜")
+    expect(link.text().trim()).toBe("查看完整排行榜 →")
     expect(link.attributes("href")).toBe("/rank")
     expect(rows[0].attributes("href")).toBe("/users/01930000-0000-7000-8000-000000000701")
     expect(rows[1].attributes("href")).toBe("/users/" + USER_ID)
@@ -107,23 +106,25 @@ describe("首页全站排行榜窗口", () => {
     server.use(http.get("/api/rankings", () => json({ ...rankings(), items: [] })))
     const wrapper = mountCard()
     await vi.waitFor(() => expect(wrapper.find("[data-testid='empty-state']").exists()).toBe(true))
-    expect(wrapper.text()).toContain("暂无排行数据")
+    expect(wrapper.get('[data-testid="empty-state-title"]').text()).toBe("暂无排行数据")
     expect(wrapper.find("[data-testid='home-ranking-all']").exists()).toBe(false)
     wrapper.unmount()
   })
 
   it("失败给可重试错误态，重试后恢复", async () => {
     seed()
+    const failureDetail = "榜单暂时不可用"
     let calls = 0
     server.use(
       http.get("/api/rankings", () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "榜单暂时不可用")
+        if (calls === 1) return problemResponse(500, "INTERNAL", failureDetail)
         return json(rankings())
       }),
     )
     const wrapper = mountCard()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("榜单暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find("[data-testid='error-state']").exists()).toBe(true))
+    expect(wrapper.get("[data-testid='error-state']").text()).toContain(failureDetail)
     await wrapper.get("[data-testid='error-retry']").trigger("click")
     await vi.waitFor(() =>
       expect(wrapper.findAll("[data-testid='home-ranking-row']")).toHaveLength(2),

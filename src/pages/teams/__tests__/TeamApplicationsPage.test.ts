@@ -62,10 +62,14 @@ describe("入队申请页（W4-11）", () => {
     )
     signIn("STUDENT")
     const wrapper = mountPage(TeamApplicationsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("想加入二队"))
-    expect(wrapper.text()).toContain("待审批")
-    expect(wrapper.text()).toContain("已通过")
-    expect(wrapper.text()).toContain("已拒绝")
+    await vi.waitFor(() => expect(wrapper.text()).toContain(APPLICATION_MINE_APPROVED.reason))
+    const statuses = wrapper.findAll('[data-testid="application-status"]')
+    expect(statuses.map((node) => node.attributes("data-status"))).toEqual([
+      "PENDING",
+      "APPROVED",
+      "REJECTED",
+    ])
+    expect(statuses.map((node) => node.text())).toEqual(["待审批", "已通过", "已拒绝"])
 
     await vi.waitFor(() => expect(viewed).toContain(APPLICATION_MINE_APPROVED.id))
 
@@ -75,7 +79,7 @@ describe("入队申请页（W4-11）", () => {
     )
     ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
     await vi.waitFor(() => expect(deletes).toBe(1))
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("已撤回申请"))
+    await vi.waitFor(() => expect(toastMessages).toEqual(["已撤回申请"]))
     wrapper.unmount()
   })
 
@@ -96,7 +100,7 @@ describe("入队申请页（W4-11）", () => {
     mocks.route.query = { scope: "REVIEW" }
     signIn("STUDENT")
     const wrapper = mountPage(TeamApplicationsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("孙七"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(REVIEW_APPLICATIONS[0]!.user.name))
     await wrapper.find('[data-testid="approve-application"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
@@ -104,7 +108,7 @@ describe("入队申请页（W4-11）", () => {
     ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
     await vi.waitFor(() => expect(bodies.length).toBe(1))
     expect(bodies[0].decision).toBe("APPROVE")
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("已通过申请"))
+    await vi.waitFor(() => expect(toastMessages).toEqual(["已通过申请"]))
     wrapper.unmount()
   })
 
@@ -125,7 +129,7 @@ describe("入队申请页（W4-11）", () => {
     mocks.route.query = { scope: "REVIEW" }
     signIn("STUDENT")
     const wrapper = mountPage(TeamApplicationsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("孙七"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(REVIEW_APPLICATIONS[0]!.user.name))
     await wrapper.find('[data-testid="reject-application"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="reject-reason"]')).toBeTruthy(),

@@ -42,7 +42,12 @@
     </template>
     <template #cell-status="{ row }">
       <div class="status-cell">
-        <span class="st" :class="teamApplicationStatusClass(row.status)">
+        <span
+          class="st"
+          :class="teamApplicationStatusClass(row.status)"
+          data-testid="application-status"
+          :data-status="row.status"
+        >
           {{ teamApplicationStatusLabel(row.status) }}
         </span>
         <span v-if="isUnread(row)" class="st wait"> 未读 </span>

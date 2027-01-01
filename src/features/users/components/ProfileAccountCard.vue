@@ -40,7 +40,9 @@
             :disabled="saving"
             maxlength="32"
           />
-          <span v-if="usernameError" class="note-bad">{{ usernameError }}</span>
+          <span v-if="usernameError" class="note-bad" data-testid="username-error">{{
+            usernameError
+          }}</span>
         </label>
         <div class="actions">
           <AppButton

@@ -64,8 +64,8 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
 
     // 时间按 Asia/Shanghai 显示到秒（10:00Z -> 18:00）
     expect(wrapper.text()).toContain("2026-12-08 18:00:00")
-    expect(wrapper.text()).toContain("李老师")
-    expect(wrapper.text()).toContain("管理员")
+    expect(wrapper.text()).toContain(ADMIN_LOG.actor_name)
+    expect(rows[0]!.get('[data-testid="log-actor-role"]').text()).toBe("管理员")
     const targetCell = rows[0]!.find('[title*="01930000-0000-7000-8000-000000000301"]')
     expect(targetCell.exists()).toBe(true)
     expect(rows[0]!.text()).not.toContain("01930000-0000-7000-8000-000000000301")
@@ -76,7 +76,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     // 系统动作：无 actor_name/角色，target_id 与 request_id 为 null -> 显示「—」
     expect(rows[1]!.find('[title="export.job.cleanup"]').exists()).toBe(true)
     expect(rows[1]!.text()).not.toContain("export.job.cleanup")
-    expect(rows[1]!.text()).toContain("系统")
+    expect(rows[1]!.get('[data-testid="log-actor-role"]').text()).toBe("系统")
     expect(rows[1]!.text()).toContain("—")
     await rows[0]!.trigger("click")
 
@@ -85,7 +85,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     )
     const drawer = document.querySelector('[data-testid="log-detail"]') as HTMLElement
     expect(drawer.textContent ?? "").toContain("class_name")
-    expect(drawer.textContent ?? "").toContain("2202 班")
+    expect(drawer.textContent ?? "").toContain(ADMIN_LOG.detail.class_name)
     // 抽屉保留原始动作码与详情 key，动作名非空且不是原始码
     const actionNode = document.querySelector('[data-testid="log-detail-action"]')
     expect(actionNode?.textContent?.trim().length).toBeGreaterThan(0)
@@ -126,7 +126,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0))
 
     const actorInput = wrapper.find('[data-testid="filter-actor"]')
-    expect(actorInput.attributes("placeholder")).toContain("姓名或用户名")
+    expect(actorInput.attributes("placeholder")).toBe("姓名或用户名")
     await actorInput.setValue("张三")
     await wrapper.find('[data-testid="filter-action"]').setValue("admin.class.create")
     await wrapper.find('[data-testid="filter-target-type"]').setValue("class")
@@ -152,13 +152,14 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
   })
 
   it("user 目标：主显后端 target_name，完整 UUID 仅留在 title 与详情技术字段", async () => {
+    const targetName = "张三"
     const USER_LOG = {
       ...ADMIN_LOG,
       id: "01930000-0000-7000-8000-000000000a03",
       action: "admin.user.disable",
       target_type: "user",
       target_id: "01930000-0000-7000-8000-000000000002",
-      target_name: "张三",
+      target_name: targetName,
     }
     const UNKNOWN_USER_LOG = {
       ...USER_LOG,
@@ -172,12 +173,12 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
       expect(wrapper.findAll('[data-testid="operation-log-row"]')).toHaveLength(2),
     )
     const rows = wrapper.findAll('[data-testid="operation-log-row"]')
-    expect(rows[0]!.text()).toContain("张三")
+    expect(rows[0]!.text()).toContain(targetName)
     expect(rows[0]!.text()).not.toContain("01930000…")
     expect(rows[0]!.find('[title*="01930000-0000-7000-8000-000000000002"]').exists()).toBe(true)
     // 后端没解析到姓名时保留目标 ID 回退，不伪造姓名
     expect(rows[1]!.text()).toContain("01930000…")
-    expect(rows[1]!.text()).not.toContain("张三")
+    expect(rows[1]!.text()).not.toContain(targetName)
     expect(rows[1]!.find('[title*="01930000-0000-7000-8000-000000000003"]').exists()).toBe(true)
 
     await rows[0]!.trigger("click")
@@ -348,7 +349,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     expect(pluginOption).toBeTruthy()
     expect(pluginOption?.text().trim()).toBe("插件授权")
     const actionInput = wrapper.get('[data-testid="filter-action"]')
-    expect(actionInput.attributes("placeholder") ?? "").toContain("代码")
+    expect(actionInput.attributes("placeholder")).toBe("动作代码，如 admin.roster.import")
     wrapper.unmount()
   })
 })

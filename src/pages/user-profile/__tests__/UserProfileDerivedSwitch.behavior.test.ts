@@ -144,11 +144,11 @@ describe("个人主页参数切换 · 派生数据与失败清理", () => {
     )
     const router = await buildRouter(A_ID)
     const wrapper = mountPage(router)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("甲同学"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(PROFILE_A.name))
     await vi.waitFor(() => expect(started.stats && started.heatmap && started.cls).toBe(true))
 
     await router.push("/users/" + B_ID)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("乙同学"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(PROFILE_B.name))
     await vi.waitFor(() => expect(wrapper.get('[data-testid="stat-solved"]').text()).toBe("77"))
     await vi.waitFor(() =>
       expect(wrapper.get('[data-testid="stats-heatmap"]').text()).toContain("222"),
@@ -165,14 +165,14 @@ describe("个人主页参数切换 · 派生数据与失败清理", () => {
     lateClass.resolve()
     await flushPromises()
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(wrapper.text()).toContain("乙同学")
+    expect(wrapper.text()).toContain(PROFILE_B.name)
     expect(wrapper.get('[data-testid="stat-solved"]').text()).toBe("77")
     expect(wrapper.get('[data-testid="stats-heatmap"]').text()).toContain("222")
     expect(wrapper.get('[data-testid="user-class-card"]').text()).toContain("777")
     expect(wrapper.text()).not.toContain("999")
     expect(wrapper.text()).not.toContain("555")
     expect(wrapper.text()).not.toContain("111")
-    expect(wrapper.text()).not.toContain("甲同学")
+    expect(wrapper.text()).not.toContain(PROFILE_A.name)
     expect(wrapper.text()).not.toContain("a_user")
     expect(wrapper.text()).not.toContain("alice")
     expect(wrapper.find('a[href="https://codeforces.com/profile/alice"]').exists()).toBe(false)
@@ -190,7 +190,7 @@ describe("个人主页参数切换 · 派生数据与失败清理", () => {
   ]
 
   const waitForAWithDerivedData = async (wrapper: ReturnType<typeof mountPage>) => {
-    await vi.waitFor(() => expect(wrapper.text()).toContain("甲同学"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(PROFILE_A.name))
     await vi.waitFor(() => expect(wrapper.get('[data-testid="stat-solved"]').text()).toBe("888"))
     await vi.waitFor(() =>
       expect(wrapper.get('[data-testid="stats-heatmap"]').text()).toContain("555"),
@@ -202,7 +202,7 @@ describe("个人主页参数切换 · 派生数据与失败清理", () => {
   }
 
   const expectNoAEntities = (wrapper: ReturnType<typeof mountPage>) => {
-    expect(wrapper.text()).not.toContain("甲同学")
+    expect(wrapper.text()).not.toContain(PROFILE_A.name)
     expect(wrapper.text()).not.toContain("a_user")
     expect(wrapper.text()).not.toContain("alice")
     expect(wrapper.text()).not.toContain("888")
@@ -279,14 +279,14 @@ describe("个人主页参数切换 · 派生数据与失败清理", () => {
     await waitForAWithDerivedData(wrapper)
 
     await router.push("/users/" + B_ID)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("乙同学"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(PROFILE_B.name))
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="error-state"]')).toHaveLength(2))
     expect(wrapper.get('[data-testid="stats-heatmap"]').text()).toContain("222")
     expect(wrapper.find('[data-testid="stat-solved"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain("888")
     expect(wrapper.text()).not.toContain("555")
     expect(wrapper.text()).not.toContain("111")
-    expect(wrapper.text()).not.toContain("甲同学")
+    expect(wrapper.text()).not.toContain(PROFILE_A.name)
     expect(wrapper.text()).not.toContain("a_user")
     wrapper.unmount()
   })

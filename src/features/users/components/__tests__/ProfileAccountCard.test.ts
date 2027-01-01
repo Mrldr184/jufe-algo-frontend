@@ -32,30 +32,29 @@ describe("账号信息卡", () => {
   })
 
   it("409 冲突：展示“用户名已被占用”与 detail，不派发 saved", async () => {
-    server.use(
-      http.patch("/api/users/:id", () =>
-        problemResponse(409, "ALREADY_EXISTS", "该用户名已被占用，请换一个。"),
-      ),
-    )
+    const detail = "该用户名已被占用，请换一个。"
+    server.use(http.patch("/api/users/:id", () => problemResponse(409, "ALREADY_EXISTS", detail)))
     const wrapper = mountCard()
     await wrapper.find("input[name='username']").setValue("taken")
     await wrapper.find("form").trigger("submit")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("该用户名已被占用，请换一个。"))
-    expect(wrapper.text()).toContain("用户名已被占用")
+    await vi.waitFor(() => expect(wrapper.find("[data-testid='error-state']").exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.text()).toContain(detail)
+    expect(errorState.find("b").text()).toBe("用户名已被占用")
     expect(wrapper.emitted("saved")).toBeUndefined()
     wrapper.unmount()
   })
 
   it("422 非法：展示后端 detail，不派发 saved", async () => {
-    server.use(
-      http.patch("/api/users/:id", () =>
-        problemResponse(422, "UNPROCESSABLE", "用户名只能使用字母、数字或下划线。"),
-      ),
-    )
+    const detail = "用户名只能使用字母、数字或下划线。"
+    server.use(http.patch("/api/users/:id", () => problemResponse(422, "UNPROCESSABLE", detail)))
     const wrapper = mountCard()
     await wrapper.find("input[name='username']").setValue("valid_422")
     await wrapper.find("form").trigger("submit")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("用户名只能使用字母、数字或下划线。"))
+    await vi.waitFor(() => expect(wrapper.find("[data-testid='error-state']").exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.text()).toContain(detail)
+    expect(errorState.find("b").text()).toBe("用户名格式不正确")
     expect(wrapper.emitted("saved")).toBeUndefined()
     wrapper.unmount()
   })
@@ -71,24 +70,23 @@ describe("账号信息卡", () => {
     const wrapper = mountCard()
     await wrapper.find("input[name='username']").setValue("")
     await wrapper.find("form").trigger("submit")
-    expect(wrapper.text()).toContain("用户名不能为空")
+    expect(wrapper.get("[data-testid='username-error']").text()).toBe("用户名不能为空")
     expect(calls).toBe(0)
 
     await wrapper.find("input[name='username']").setValue("a")
     await wrapper.find("form").trigger("submit")
-    expect(wrapper.text()).toContain("3..32")
+    expect(wrapper.get("[data-testid='username-error']").text()).toBe(
+      "用户名需为 3..32 位字母、数字或下划线",
+    )
     expect(calls).toBe(0)
     wrapper.unmount()
   })
 
   it("姓名只读、无邮箱输入；当前用户名与 @handle 可见", async () => {
     const wrapper = mountCard()
-    expect(wrapper.text()).toContain("张三")
-    expect(wrapper.text()).toContain("只读")
-    expect(wrapper.find("input[name='name']").exists()).toBe(false)
-    expect(wrapper.find("input[name='email']").exists()).toBe(false)
-    expect(wrapper.text()).not.toContain("邮箱")
-    expect(wrapper.text()).toContain("@s20230001")
+    expect(wrapper.text()).toContain(USER_DETAIL.name)
+    expect(wrapper.findAll("input").map((input) => input.attributes("name"))).toEqual(["username"])
+    expect(wrapper.text()).toContain("@" + USER_DETAIL.username)
     wrapper.unmount()
   })
 

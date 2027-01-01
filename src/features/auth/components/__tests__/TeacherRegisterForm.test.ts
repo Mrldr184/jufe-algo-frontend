@@ -55,15 +55,19 @@ describe("教师注册表单（W2-16）", () => {
 
   it("失败：邀请码无效 → 展示 problem.detail", async () => {
     replace.mockClear()
+    const detail = "邀请码无效或已使用。"
     server.use(
       http.post("/api/auth/teacher-registrations", () =>
-        problemResponse(400, "INVALID_ARGUMENT", "邀请码无效或已使用。"),
+        problemResponse(400, "INVALID_ARGUMENT", detail),
       ),
     )
     const wrapper = mountForm()
     await fill(wrapper, VALID)
     await wrapper.find("form").trigger("submit")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("邀请码无效或已使用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.find("b").text()).toBe("邀请码无效")
+    expect(errorState.text()).toContain(detail)
     expect(replace).not.toHaveBeenCalled()
   })
 
@@ -77,10 +81,12 @@ describe("教师注册表单（W2-16）", () => {
       confirm: "nope",
     })
     await wrapper.find("form").trigger("submit")
-    expect(wrapper.text()).toContain("请输入教师邀请码")
-    expect(wrapper.text()).toContain("用户名须为 3..32 位字母、数字或下划线")
-    expect(wrapper.text()).toContain("姓名不能为空")
-    expect(wrapper.text()).toContain("密码至少 10 位")
-    expect(wrapper.text()).toContain("两次输入的密码不一致")
+    expect(wrapper.findAll('[data-testid="field-error"]').map((node) => node.text())).toEqual([
+      "请输入教师邀请码",
+      "用户名须为 3..32 位字母、数字或下划线",
+      "姓名不能为空",
+      "密码至少 10 位",
+      "两次输入的密码不一致",
+    ])
   })
 })

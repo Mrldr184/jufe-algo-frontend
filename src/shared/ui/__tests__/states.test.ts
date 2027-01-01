@@ -35,9 +35,10 @@ describe("五态组件（F05）", () => {
 
   it("LoadingState 前 300ms 不可见（透明度 0、文本仍在 DOM），到点才揭示", async () => {
     vi.useFakeTimers()
-    const wrapper = mount(LoadingState, { props: { title: "加载中", height: 120 } })
+    const title = "加载中"
+    const wrapper = mount(LoadingState, { props: { title, height: 120 } })
     const root = wrapper.get('[data-testid="loading-state"]')
-    expect(root.text()).toContain("加载中")
+    expect(root.text()).toContain(title)
     expect(opacityOf(root.element)).toBe("0")
 
     await vi.advanceTimersByTimeAsync(LOADING_REVEAL_DELAY_MS - 1)
@@ -64,8 +65,9 @@ describe("五态组件（F05）", () => {
   })
 
   it("ErrorState 点击重试派发 retry 事件", async () => {
-    const wrapper = mount(ErrorState, { props: { title: "加载失败", message: "网络错误" } })
-    expect(wrapper.text()).toContain("网络错误")
+    const message = "网络错误"
+    const wrapper = mount(ErrorState, { props: { title: "加载失败", message } })
+    expect(wrapper.text()).toContain(message)
     await wrapper.find("button").trigger("click")
     expect(wrapper.emitted("retry")).toHaveLength(1)
   })
@@ -108,33 +110,36 @@ describe("AppButton / AppPagination / AppTable（F06）", () => {
   })
 
   it("AppTable 渲染列与行", () => {
+    const columns = [
+      { key: "name", title: "姓名" },
+      { key: "ac", title: "AC", align: "right" as const },
+    ]
+    const rows = [{ name: "张三", ac: 100 }]
     const wrapper = mount(AppTable, {
-      props: {
-        columns: [
-          { key: "name", title: "姓名" },
-          { key: "ac", title: "AC", align: "right" },
-        ],
-        rows: [{ name: "张三", ac: 100 }],
-      },
+      props: { columns, rows },
     })
-    expect(wrapper.text()).toContain("姓名")
-    expect(wrapper.text()).toContain("张三")
+    expect(wrapper.findAll('[data-testid="data-header"]').map((node) => node.text())).toEqual(
+      columns.map((column) => column.title),
+    )
+    expect(wrapper.get('[data-testid="data-row"]').text()).toContain(rows[0]!.name)
   })
 
   it("AppTable 三态：loading / error / empty 都渲染在表内", () => {
     const loading = mount(AppTable, {
       props: { columns: [{ key: "a", title: "A" }], rows: [], loading: true },
     })
-    expect(loading.text()).toContain("加载中")
+    expect(loading.find('[data-testid="loading-state"]').exists()).toBe(true)
 
     const error = mount(AppTable, {
       props: { columns: [{ key: "a", title: "A" }], rows: [], error: "boom" },
     })
-    expect(error.text()).toContain("加载失败")
+    expect(error.find('[data-testid="error-state"]').exists()).toBe(true)
+    expect(error.get('[data-testid="table-error"]').text()).toContain("boom")
 
     const empty = mount(AppTable, {
       props: { columns: [{ key: "a", title: "A" }], rows: [], emptyTitle: "暂无数据" },
     })
-    expect(empty.text()).toContain("暂无数据")
+    expect(empty.find('[data-testid="table-empty"]').exists()).toBe(true)
+    expect(empty.find('[data-testid="empty-state"]').exists()).toBe(true)
   })
 })

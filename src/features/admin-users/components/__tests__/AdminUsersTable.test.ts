@@ -19,15 +19,19 @@ const mountTable = (props: Record<string, unknown> = {}) =>
 describe("后台用户表格（W6-06）", () => {
   it("渲染用户名/姓名/角色/状态，且没有学号、邮箱与行政班列", () => {
     const wrapper = mountTable()
-    expect(wrapper.text()).toContain("s20230001")
-    expect(wrapper.text()).toContain("张三")
-    expect(wrapper.text()).toContain("学生")
-    expect(wrapper.text()).toContain("正常")
+    expect(wrapper.text()).toContain(ADMIN_USER_ROW.username)
+    expect(wrapper.text()).toContain(ADMIN_USER_ROW.name)
+    expect(wrapper.get('[data-testid="user-role"]').text()).toBe("学生")
+    expect(wrapper.get('[data-testid="user-status"]').text()).toBe("正常")
 
-    const headers = wrapper.findAll('[data-testid="data-header"]').map((th) => th.text())
-    expect(headers.join("|")).not.toContain("学号")
-    expect(headers.join("|")).not.toContain("邮箱")
-    expect(headers.join("|")).not.toContain("行政班")
+    const headers = wrapper.findAll('[data-testid="data-header"]')
+    expect(headers.map((th) => th.attributes("data-column-key"))).toEqual([
+      "username",
+      "name",
+      "role",
+      "status",
+      "actions",
+    ])
     // fixture 里 student_id 有值，但 UI 不应把它渲染出来
     expect(wrapper.text()).not.toContain(ADMIN_USER_ROW.student_id)
   })
@@ -80,8 +84,9 @@ describe("后台用户表格（W6-06）", () => {
     const empty = mountTable({ rows: [] })
     expect(empty.find('[data-testid="table-empty"]').exists()).toBe(true)
 
-    const failed = mountTable({ rows: [], error: "只有管理员可以查看用户列表。" })
-    expect(failed.text()).toContain("只有管理员可以查看用户列表")
+    const failureDetail = "只有管理员可以查看用户列表。"
+    const failed = mountTable({ rows: [], error: failureDetail })
+    expect(failed.get('[data-testid="table-error"]').text()).toContain(failureDetail)
     const retry = failed.find('[data-testid="error-retry"]')
     await retry!.trigger("click")
     expect(failed.emitted("refresh")).toHaveLength(1)

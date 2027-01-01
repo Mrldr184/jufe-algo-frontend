@@ -10,7 +10,9 @@
         autocomplete="off"
         :disabled="submitting"
       />
-      <em v-if="fieldError.inviteCode" class="note-bad">{{ fieldError.inviteCode }}</em>
+      <em v-if="fieldError.inviteCode" class="note-bad" data-testid="field-error">{{
+        fieldError.inviteCode
+      }}</em>
     </label>
 
     <label class="fld">
@@ -21,13 +23,17 @@
         autocomplete="username"
         :disabled="submitting"
       />
-      <em v-if="fieldError.username" class="note-bad">{{ fieldError.username }}</em>
+      <em v-if="fieldError.username" class="note-bad" data-testid="field-error">{{
+        fieldError.username
+      }}</em>
     </label>
 
     <label class="fld">
       <span>姓名</span>
       <input v-model.trim="name" name="name" autocomplete="name" :disabled="submitting" />
-      <em v-if="fieldError.name" class="note-bad">{{ fieldError.name }}</em>
+      <em v-if="fieldError.name" class="note-bad" data-testid="field-error">{{
+        fieldError.name
+      }}</em>
     </label>
 
     <label class="fld">
@@ -39,7 +45,9 @@
         autocomplete="new-password"
         :disabled="submitting"
       />
-      <em v-if="fieldError.password" class="note-bad">{{ fieldError.password }}</em>
+      <em v-if="fieldError.password" class="note-bad" data-testid="field-error">{{
+        fieldError.password
+      }}</em>
     </label>
 
     <label class="fld">
@@ -51,7 +59,9 @@
         autocomplete="new-password"
         :disabled="submitting"
       />
-      <em v-if="fieldError.confirm" class="note-bad">{{ fieldError.confirm }}</em>
+      <em v-if="fieldError.confirm" class="note-bad" data-testid="field-error">{{
+        fieldError.confirm
+      }}</em>
     </label>
 
     <AppButton variant="primary" type="submit" block :disabled="submitting">

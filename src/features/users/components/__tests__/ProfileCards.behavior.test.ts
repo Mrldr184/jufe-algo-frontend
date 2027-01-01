@@ -47,34 +47,30 @@ describe("账号信息卡", () => {
   })
 
   it("409 占用：错误码可见，保留输入，不派发 saved", async () => {
-    server.use(
-      http.patch("/api/users/:id", () =>
-        problemResponse(409, "ALREADY_EXISTS", "该用户名已被占用。"),
-      ),
-    )
+    const detail = "该用户名已被占用。"
+    server.use(http.patch("/api/users/:id", () => problemResponse(409, "ALREADY_EXISTS", detail)))
     const wrapper = mountAccountCard()
     await submitUsername(wrapper, "taken")
 
-    await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='error-state']").text()).toContain("该用户名已被占用"),
-    )
+    await vi.waitFor(() => expect(wrapper.find("[data-testid='error-state']").exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.text()).toContain(detail)
+    expect(errorState.find("b").text()).toBe("用户名已被占用")
     expect(wrapper.emitted("saved")).toBeUndefined()
     expect((wrapper.find("input[name='username']").element as HTMLInputElement).value).toBe("taken")
     wrapper.unmount()
   })
 
   it("422 非法：错误码可见，不派发 saved", async () => {
-    server.use(
-      http.patch("/api/users/:id", () =>
-        problemResponse(422, "UNPROCESSABLE", "用户名格式不合法。"),
-      ),
-    )
+    const detail = "用户名格式不合法。"
+    server.use(http.patch("/api/users/:id", () => problemResponse(422, "UNPROCESSABLE", detail)))
     const wrapper = mountAccountCard()
     await submitUsername(wrapper, "valid_422")
 
-    await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='error-state']").text()).toContain("用户名格式不合法"),
-    )
+    await vi.waitFor(() => expect(wrapper.find("[data-testid='error-state']").exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.text()).toContain(detail)
+    expect(errorState.find("b").text()).toBe("用户名格式不正确")
     expect(wrapper.emitted("saved")).toBeUndefined()
     wrapper.unmount()
   })
@@ -117,11 +113,13 @@ describe("账号信息卡", () => {
 })
 
 describe("学籍信息卡", () => {
+  const ADMIN_CLASS = { id: "01930000-0000-7000-8000-000000000301", name: "软件工程251" }
+  const ELECTIVE_CLASS = { id: "01930000-0000-7000-8000-000000000302", name: "算法选班" }
   const mountEnrollment = (props: Record<string, unknown> = {}) =>
     mount(ProfileEnrollmentCard, {
       props: {
-        adminClass: { id: "01930000-0000-7000-8000-000000000301", name: "软件工程251" },
-        electiveClass: { id: "01930000-0000-7000-8000-000000000302", name: "算法选班" },
+        adminClass: ADMIN_CLASS,
+        electiveClass: ELECTIVE_CLASS,
         studentId: "2202506853",
         status: "ACTIVE",
         ...props,
@@ -130,23 +128,25 @@ describe("学籍信息卡", () => {
 
   it("两个班级都展示名称；学号与状态正常显示", () => {
     const wrapper = mountEnrollment()
-    expect(wrapper.text()).toContain("软件工程251")
-    expect(wrapper.text()).toContain("算法选班")
-    expect(wrapper.text()).toContain("2202506853")
-    expect(wrapper.text()).toContain("正常")
+    expect(wrapper.get('[data-testid="enrollment-admin"]').text()).toBe(ADMIN_CLASS.name)
+    expect(wrapper.get('[data-testid="enrollment-elective"]').text()).toBe(ELECTIVE_CLASS.name)
+    expect(wrapper.get('[data-testid="enrollment-student-id"]').text()).toBe("2202506853")
+    expect(wrapper.get('[data-testid="enrollment-status"]').text()).toBe("正常")
     wrapper.unmount()
   })
 
   it("班级为 null：统一「暂无信息」，不是「未绑定」", () => {
     const wrapper = mountEnrollment({ adminClass: null, electiveClass: null })
-    expect(wrapper.text().match(/暂无信息/g)?.length).toBeGreaterThanOrEqual(2)
-    expect(wrapper.text()).not.toContain("未绑定")
+    expect(wrapper.get('[data-testid="enrollment-admin"]').text()).toBe("暂无信息")
+    expect(wrapper.get('[data-testid="enrollment-elective"]').text()).toBe("暂无信息")
+    expect(wrapper.get('[data-testid="enrollment-student-id"]').text()).toBe("2202506853")
     wrapper.unmount()
   })
 
   it("学号为空是「未绑定」；状态为空用占位符", () => {
     const wrapper = mountEnrollment({ studentId: null, status: null })
-    expect(wrapper.text()).toContain("未绑定")
+    expect(wrapper.get('[data-testid="enrollment-student-id"]').text()).toBe("未绑定")
+    expect(wrapper.get('[data-testid="enrollment-status"]').text()).toBe("—")
     wrapper.unmount()
   })
 })

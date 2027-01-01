@@ -75,7 +75,7 @@ describe("我的资料页（W2-17）· P0 防锁死", () => {
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="must-change-guide"]').exists()).toBe(true),
     )
-    expect(wrapper.text()).not.toContain("学籍信息")
+    expect(wrapper.find('[data-testid="enrollment-admin"]').exists()).toBe(false)
     expect(wrapper.find('input[name="name"]').exists()).toBe(false)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false),
@@ -117,7 +117,9 @@ describe("我的资料页（W2-17）· P0 防锁死", () => {
       http.delete("/api/auth/session", () => noContent()),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("修改密码"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="change-password"]').exists()).toBe(true),
+    )
     await wrapper.find('input[name="current_password"]').setValue("old-password-123")
     await wrapper.find('input[name="new_password"]').setValue("new-password-456")
     await wrapper.find('input[name="confirm_password"]').setValue("new-password-456")
@@ -137,36 +139,43 @@ describe("我的资料页（W2-17）", () => {
   it("成功：用户名可编辑、姓名只读、无邮箱；学籍班级空值暂无信息", async () => {
     seedUser()
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
+    await vi.waitFor(() =>
+      expect(wrapper.get('[data-testid="enrollment-admin"]').text()).toBe(
+        USER_DETAIL.admin_class!.name,
+      ),
+    )
     const usernameInput = wrapper.find('input[name="username"]')
-    expect((usernameInput.element as HTMLInputElement).value).toBe("s20230001")
-    expect(wrapper.text()).toContain("张三")
+    expect((usernameInput.element as HTMLInputElement).value).toBe(USER_DETAIL.username)
+    expect(wrapper.text()).toContain(USER_DETAIL.name)
     expect(wrapper.find('input[name="name"]').exists()).toBe(false)
     expect(wrapper.find('input[name="email"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain("暂无信息")
-    expect(wrapper.text()).toContain("2202506853")
-    expect(wrapper.text()).toContain("正常")
+    expect(wrapper.get('[data-testid="enrollment-elective"]').text()).toBe("暂无信息")
+    expect(wrapper.get('[data-testid="enrollment-student-id"]').text()).toBe(USER_DETAIL.student_id)
+    expect(wrapper.get('[data-testid="enrollment-status"]').text()).toBe("正常")
     wrapper.unmount()
   })
 
   it("失败：资料加载 404 时渲染错误态并可重试", async () => {
     const auth = seedUser()
     auth.user = { ...auth.user!, id: "missing" }
+    const missingDetail = "用户不存在。"
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
-    expect(wrapper.text()).toContain("用户不存在")
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(missingDetail)
     wrapper.unmount()
   })
 
   it("校验：改密卡新密码过短就地拦截（不发请求）", async () => {
     seedUser()
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("修改密码"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="change-password"]').exists()).toBe(true),
+    )
     await wrapper.get('[data-testid="password-current"]').setValue("old-password-123")
     await wrapper.get('[data-testid="password-new"]').setValue("short")
     await wrapper.get('[data-testid="password-confirm"]').setValue("short")
     await wrapper.find('[data-testid="change-password-form"]').trigger("submit")
-    expect(wrapper.text()).toContain("密码至少 10 位")
+    expect(wrapper.get('[data-testid="password-new-error"]').text()).toBe("密码至少 10 位")
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false),
     )

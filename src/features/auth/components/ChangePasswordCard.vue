@@ -34,7 +34,9 @@
             data-testid="password-new"
             :disabled="submitting"
           />
-          <span v-if="fieldError.newPassword" class="note-bad">{{ fieldError.newPassword }}</span>
+          <span v-if="fieldError.newPassword" class="note-bad" data-testid="password-new-error">{{
+            fieldError.newPassword
+          }}</span>
         </label>
         <label class="fld">
           <span>确认新密码</span>

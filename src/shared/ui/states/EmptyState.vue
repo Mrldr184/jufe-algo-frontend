@@ -8,7 +8,7 @@
         aria-hidden="true"
       />
     </div>
-    <h3>{{ title }}</h3>
+    <h3 data-testid="empty-state-title">{{ title }}</h3>
     <p v-if="description" :data-testid="descriptionTestId || undefined">{{ description }}</p>
     <div v-if="$slots.default" class="act">
       <slot />
