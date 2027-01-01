@@ -5,8 +5,8 @@
  * AC 任一为 null 表示这项数据没拿到（不是 0），沿用原规则不进空态；提交字段为 null
  * 表示该口径不可用，不参与空态判定。只有 WA 提交、AC 全 0 的账号必须进数据态。
  */
-import { computed, ref } from "vue"
-import { problemMessage } from "@/shared/api/problem"
+import { computed } from "vue"
+import { useRequest } from "@/shared/composables/useRequest"
 import { fetchDashboardMetrics, type DashboardMetrics } from "./api"
 
 const allZero = (metrics: DashboardMetrics): boolean => {
@@ -32,11 +32,16 @@ const allZero = (metrics: DashboardMetrics): boolean => {
 }
 
 export const useDashboard = (userId: () => string | null) => {
-  const metrics = ref<DashboardMetrics | null>(null)
   // 首屏默认加载态，避免先闪一下空态
-  const loading = ref(true)
-  const errorText = ref("")
-  let requestSeq = 0
+  const {
+    data: metrics,
+    loading,
+    errorText,
+    run,
+    fail,
+  } = useRequest<DashboardMetrics>({
+    initialLoading: true,
+  })
 
   const isEmpty = computed(() => {
     if (errorText.value || !metrics.value) return false
@@ -46,24 +51,10 @@ export const useDashboard = (userId: () => string | null) => {
   const load = async (): Promise<void> => {
     const id = userId()
     if (!id) {
-      requestSeq += 1
-      metrics.value = null
-      loading.value = false
-      errorText.value = "缺少用户标识"
+      fail("缺少用户标识")
       return
     }
-    const seq = ++requestSeq
-    loading.value = true
-    errorText.value = ""
-    const result = await fetchDashboardMetrics(id)
-    if (seq !== requestSeq) return
-    loading.value = false
-    if (result.problem) {
-      metrics.value = null
-      errorText.value = problemMessage(result.problem)
-      return
-    }
-    metrics.value = result.data
+    await run(() => fetchDashboardMetrics(id))
   }
 
   return { metrics, loading, errorText, isEmpty, load }

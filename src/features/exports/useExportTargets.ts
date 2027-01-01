@@ -2,6 +2,7 @@ import { computed, ref } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import { classTypeText } from "@/shared/utils/adminLabels"
 import { problemMessage } from "@/shared/api/problem"
+import { useRequest } from "@/shared/composables/useRequest"
 import {
   listExportClasses,
   listExportTasks,
@@ -61,15 +62,18 @@ export function useExportTargets(defaults: {
   ])
   const disabledTargets = computed(() => targetOptions.value.filter((option) => !option.enabled))
 
+  // 班级分页中途失败时 API 仍返回已取到的前几页，需要把部分结果与错误一起保留，单独处理
   const classes = ref<ExportClass[]>([])
   const classesLoading = ref(false)
   const classesError = ref("")
-  const teams = ref<ExportTeam[]>([])
-  const teamsLoading = ref(false)
-  const teamsError = ref("")
-  const tasks = ref<ExportTask[]>([])
-  const tasksLoading = ref(false)
-  const tasksError = ref("")
+
+  const teamsReq = useRequest<ExportTeam[]>()
+  const { data: teamsData, loading: teamsLoading, errorText: teamsError, run: runTeams } = teamsReq
+  const teams = computed(() => teamsData.value ?? [])
+
+  const tasksReq = useRequest<ExportTask[]>()
+  const { data: tasksData, loading: tasksLoading, errorText: tasksError, run: runTasks } = tasksReq
+  const tasks = computed(() => tasksData.value ?? [])
 
   const classOptions = computed<NamedOption[]>(() => {
     const list: NamedOption[] = classes.value.map((item) => ({
@@ -112,30 +116,12 @@ export function useExportTargets(defaults: {
 
   const loadTeams = async (): Promise<void> => {
     if (teamsLoading.value) return
-    teamsLoading.value = true
-    teamsError.value = ""
-    const result = await listExportTeams(50)
-    teamsLoading.value = false
-    if (result.problem) {
-      teams.value = []
-      teamsError.value = problemMessage(result.problem)
-      return
-    }
-    teams.value = result.data ?? []
+    await runTeams(() => listExportTeams(50))
   }
 
   const loadTasks = async (): Promise<void> => {
     if (tasksLoading.value) return
-    tasksLoading.value = true
-    tasksError.value = ""
-    const result = await listExportTasks(50)
-    tasksLoading.value = false
-    if (result.problem) {
-      tasks.value = []
-      tasksError.value = problemMessage(result.problem)
-      return
-    }
-    tasks.value = result.data ?? []
+    await runTasks(() => listExportTasks(50))
   }
 
   return {

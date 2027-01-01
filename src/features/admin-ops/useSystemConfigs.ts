@@ -7,28 +7,23 @@
  * - 保存是 upsert（整值替换），成功后由调用方刷新列表（更新 updated_at/updated_by）；
  * - 422 / 400 归到字段错误（配置值下面的提示），403 归到整页提示。
  */
-import { ref } from "vue"
+import { computed, ref } from "vue"
 import {
   getSystemConfig,
   listSystemConfigs,
   patchSystemConfig,
   type SystemConfig,
   type SystemConfigKey,
+  type SystemConfigKeyList,
 } from "./api"
 import { parseConfigDraft, prettyConfigValue, validateSystemConfigValue } from "./configValue"
 import { problemMessage } from "@/shared/api/problem"
+import { useRequest } from "@/shared/composables/useRequest"
 
 export const useSystemConfigs = () => {
-  const keys = ref<SystemConfigKey[]>([])
-  const loading = ref(false)
-  const errorText = ref("")
   const forbidden = ref(false)
-
   const editorOpen = ref(false)
   const editingKey = ref("")
-  const detail = ref<SystemConfig | null>(null)
-  const detailLoading = ref(false)
-  const detailError = ref("")
   const draft = ref("")
   const fieldError = ref("")
   const saveError = ref("")
@@ -37,54 +32,56 @@ export const useSystemConfigs = () => {
   /** 通过校验、等待二次确认后提交的值（页面在 ConfirmDialog 里确认时才用它） */
   let pendingValue: Record<string, unknown> | null = null
 
+  const detailReq = useRequest<SystemConfig>({
+    onSuccess: (data) => {
+      draft.value = prettyConfigValue(data?.value ?? {})
+    },
+  })
+  const {
+    data: detail,
+    loading: detailLoading,
+    errorText: detailError,
+    run: runDetail,
+    reset: resetDetail,
+  } = detailReq
+
+  const listReq = useRequest<SystemConfigKeyList>({
+    onSuccess: () => {
+      forbidden.value = false
+    },
+    onError: (problem) => {
+      if (problem.status === 403) forbidden.value = true
+    },
+  })
+  const { data: keysData, loading, errorText, run: runList } = listReq
+  const keys = computed<SystemConfigKey[]>(() => keysData.value ?? [])
+
   /** 配置键列表（一次性返回，不分页；403 → 无权限五态） */
   const load = async (): Promise<void> => {
-    loading.value = true
-    errorText.value = ""
-    const result = await listSystemConfigs()
-    loading.value = false
-    if (result.problem) {
-      keys.value = []
-      if (result.problem.status === 403) forbidden.value = true
-      errorText.value = problemMessage(result.problem)
-      return
-    }
-    forbidden.value = false
-    keys.value = result.data ?? []
+    await runList(() => listSystemConfigs())
   }
 
   /** 打开编辑抽屉：清空旧草稿 → GET 单键（含 value）→ 填进 JSON 编辑器 */
   const openEditor = async (key: string): Promise<void> => {
     editorOpen.value = true
     editingKey.value = key
-    detail.value = null
-    detailError.value = ""
-    detailLoading.value = true
+    resetDetail()
     fieldError.value = ""
     saveError.value = ""
     draft.value = ""
     pendingValue = null
-    const result = await getSystemConfig(key)
-    if (editingKey.value !== key) return
-    detailLoading.value = false
-    if (result.problem) {
-      detailError.value = problemMessage(result.problem)
-      return
-    }
-    detail.value = result.data
-    draft.value = prettyConfigValue(result.data?.value ?? {})
+    await runDetail(() => getSystemConfig(key))
   }
 
   const retryDetail = async (): Promise<void> => {
     if (editingKey.value) await openEditor(editingKey.value)
   }
 
-  /** 关闭抽屉：清掉草稿与错误（敏感值不留在内存里） */
+  /** 关闭抽屉：作废在途响应并清掉草稿与错误（敏感值不留在内存里） */
   const closeEditor = (): void => {
     editorOpen.value = false
     editingKey.value = ""
-    detail.value = null
-    detailError.value = ""
+    resetDetail()
     draft.value = ""
     fieldError.value = ""
     saveError.value = ""

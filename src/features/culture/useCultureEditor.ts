@@ -7,6 +7,7 @@
 import { computed, reactive, ref } from "vue"
 import { useAuthStore } from "@/shared/stores/auth"
 import { problemMessage } from "@/shared/api/problem"
+import { useRequest } from "@/shared/composables/useRequest"
 import {
   createCultureArticle,
   fetchCultureArticle,
@@ -34,14 +35,41 @@ export const useCultureEditor = (articleId?: string) => {
   const form = reactive<CultureArticleForm>(emptyCultureArticleForm())
   const existing = ref<CultureArticleDetail | null>(null)
 
-  // 编辑模式挂载即 load()：初始加载态，避免先闪空表单再切加载态
-  const loading = ref(Boolean(articleId))
-  const loadError = ref("")
   const notFound = ref(false)
   const forbidden = ref(false)
   const saving = ref(false)
   const submitError = ref("")
   const fieldErrors = ref<CultureArticleFormErrors>({})
+
+  // 编辑模式挂载即 load()：初始加载态，避免先闪空表单再切加载态
+  const {
+    loading,
+    errorText: loadError,
+    run: runLoad,
+  } = useRequest<CultureArticleDetail>({
+    initialLoading: Boolean(articleId),
+    errorTextOf: (problem) => (problem.status === 404 ? "" : problemMessage(problem)),
+    onError: (problem) => {
+      if (problem.status === 404) notFound.value = true
+    },
+    onSuccess: (article) => {
+      if (!article) {
+        notFound.value = true
+        return
+      }
+      existing.value = article
+      if (!canEditCultureContent(auth.role, article.author_id, auth.user?.id)) {
+        forbidden.value = true
+        return
+      }
+      // ARCHIVED 是历史墓碑（已删除）：只读展示，不允许再改内容
+      if (article.status === "ARCHIVED") {
+        forbidden.value = true
+        return
+      }
+      applyArticle(article)
+    },
+  })
 
   const isEdit = computed(() => !!articleId)
   const canEdit = computed(() => {
@@ -61,36 +89,9 @@ export const useCultureEditor = (articleId?: string) => {
 
   const load = async (): Promise<void> => {
     if (!articleId) return
-    loading.value = true
-    loadError.value = ""
     notFound.value = false
     forbidden.value = false
-    const result = await fetchCultureArticle(articleId)
-    loading.value = false
-    if (result.problem) {
-      if (result.problem.status === 404) {
-        notFound.value = true
-        return
-      }
-      loadError.value = problemMessage(result.problem)
-      return
-    }
-    const article = result.data
-    if (!article) {
-      notFound.value = true
-      return
-    }
-    existing.value = article
-    if (!canEditCultureContent(auth.role, article.author_id, auth.user?.id)) {
-      forbidden.value = true
-      return
-    }
-    // ARCHIVED 是历史墓碑（已删除）：只读展示，不允许再改内容
-    if (article.status === "ARCHIVED") {
-      forbidden.value = true
-      return
-    }
-    applyArticle(article)
+    await runLoad(() => fetchCultureArticle(articleId))
   }
 
   const submit = async (): Promise<CultureEditorSubmitResult> => {

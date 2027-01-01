@@ -4,7 +4,7 @@
  * 游标不解析：next/prev 链接原样进 trail，取 cursor= 时复用 shared/utils/cursor.ts。
  * 班级下拉选项沿 next 收集全量 ACTIVE 班，筛选与编辑弹窗共用；未取完时明确报错。
  */
-import { ref } from "vue"
+import { computed, ref } from "vue"
 import {
   listRosterClasses,
   listRosterStudents,
@@ -12,6 +12,7 @@ import {
   type RosterStudentsQuery,
 } from "./api"
 import { useCursorList } from "@/shared/composables/useCursorList"
+import { useRequest } from "@/shared/composables/useRequest"
 import { problemMessage, type Problem } from "@/shared/api/problem"
 
 /** 403 PERMISSION_DENIED 才是无权限；CSRF_FAILED 也是 403，但要提示刷新而不是整页拒绝 */
@@ -20,9 +21,17 @@ const isPermissionDenied = (problem: Problem): boolean =>
 
 export const useRosterStudents = (initial?: Partial<RosterStudentsQuery>) => {
   const query = ref<RosterStudentsQuery>({ limit: 20, ...initial })
-  const classes = ref<RosterClassOption[]>([])
-  const classesLoading = ref(false)
-  const classesError = ref("")
+
+  const classesReq = useRequest<RosterClassOption[]>({
+    errorTextOf: problemMessage,
+  })
+  const {
+    data: classesData,
+    loading: classesLoading,
+    errorText: classesError,
+    run: runClasses,
+  } = classesReq
+  const classes = computed(() => classesData.value ?? [])
 
   const list = useCursorList({
     fetchPage: (cursor) => listRosterStudents({ ...query.value, ...(cursor ? { cursor } : {}) }),
@@ -39,15 +48,7 @@ export const useRosterStudents = (initial?: Partial<RosterStudentsQuery>) => {
   /** 班级下拉选项：只加载一次；失败不阻塞名单表格（筛选里给提示） */
   const loadClasses = async (): Promise<void> => {
     if (classesLoading.value || classes.value.length > 0) return
-    classesLoading.value = true
-    classesError.value = ""
-    const result = await listRosterClasses()
-    classesLoading.value = false
-    if (result.problem) {
-      classesError.value = problemMessage(result.problem)
-      return
-    }
-    classes.value = result.data ?? []
+    await runClasses(() => listRosterClasses())
   }
 
   return {

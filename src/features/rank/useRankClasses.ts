@@ -1,9 +1,10 @@
 import { computed, ref, watch, type Ref } from "vue"
 import type { RouteLocationNormalizedLoaded } from "vue-router"
-import { listClasses, type AdminClass } from "@/features/admin-classes"
+import { listClasses, type AdminClass, type AdminClassesPage } from "@/features/admin-classes"
 import { useRankings } from "./useRankings"
 import { fetchClassStatistics, type ClassStatistics } from "@/features/stats"
 import { problemMessage } from "@/shared/api/problem"
+import { useRequest } from "@/shared/composables/useRequest"
 import { platformLabelOf } from "@/shared/utils/platform"
 import { firstQueryValue, type QueryPatch, type RankTab } from "./useRankQuery"
 
@@ -17,21 +18,33 @@ export function useRankClasses(options: {
 }) {
   const { route, tab, initialTab, isRankRoute, replaceQuery } = options
 
-  const classes = ref<AdminClass[]>([])
-  const classesLoading = ref(initialTab === "classes")
-  const classesError = ref("")
+  const classesReq = useRequest<AdminClassesPage>({
+    initialLoading: initialTab === "classes",
+    clearOnError: false,
+    errorTextOf: (problem) => (problem.status === 403 ? "" : problemMessage(problem)),
+  })
+  const {
+    data: classesData,
+    loading: classesLoading,
+    errorText: classesError,
+    run: runClasses,
+  } = classesReq
+  const classes = computed<AdminClass[]>(() => classesData.value?.items ?? [])
+  const classesHasMore = computed(() => Boolean(classesData.value?.next))
   const classesForbidden = ref(false)
-  const classesHasMore = ref(false)
   const selectedId = ref("")
   let requestedClassId = initialTab === "classes" ? firstQueryValue(route.query?.class) : ""
   let classesStarted = false
-  let classesSeq = 0
 
-  const stats = ref<ClassStatistics | null>(null)
+  const statsReq = useRequest<ClassStatistics>()
+  const {
+    data: stats,
+    loading: statsLoading,
+    errorText: statsError,
+    run: runStats,
+    reset: resetStats,
+  } = statsReq
   const statsClassId = ref("")
-  const statsLoading = ref(false)
-  const statsError = ref("")
-  let statsSeq = 0
 
   const classBoard = useRankings()
   const {
@@ -70,31 +83,20 @@ export function useRankClasses(options: {
   })
 
   const resetClassPanels = (): void => {
-    statsSeq += 1
-    stats.value = null
+    resetStats()
     statsClassId.value = ""
-    statsError.value = ""
-    statsLoading.value = false
     clearClassBoard()
   }
 
   const loadStats = async (classId: string): Promise<void> => {
     if (!classId) return
-    const seq = ++statsSeq
-    const ticketId = classId
-    statsLoading.value = true
-    statsError.value = ""
-    const result = await fetchClassStatistics(ticketId)
-    if (seq !== statsSeq || ticketId !== selectedId.value) return
-    statsLoading.value = false
-    if (result.problem) {
-      stats.value = null
+    const outcome = await runStats(() => fetchClassStatistics(classId))
+    if (outcome.stale || classId !== selectedId.value) return
+    if (outcome.problem) {
       statsClassId.value = ""
-      statsError.value = problemMessage(result.problem)
       return
     }
-    stats.value = result.data
-    statsClassId.value = ticketId
+    statsClassId.value = classId
   }
 
   const retryStats = (): void => {
@@ -125,28 +127,19 @@ export function useRankClasses(options: {
   )
 
   const fetchClasses = async (): Promise<boolean> => {
-    const seq = ++classesSeq
-    classesLoading.value = true
-    classesError.value = ""
     classesForbidden.value = false
-    const result = await listClasses({ limit: 100, status: "ACTIVE" })
-    if (seq !== classesSeq) return false
-    classesLoading.value = false
-    if (result.problem) {
-      if (result.problem.status === 403) {
-        classes.value = []
-        classesHasMore.value = false
+    const outcome = await runClasses(() => listClasses({ limit: 100, status: "ACTIVE" }))
+    if (outcome.stale) return false
+    if (outcome.problem) {
+      if (outcome.problem.status === 403) {
+        classesReq.data.value = null
         classesForbidden.value = true
         requestedClassId = ""
         if (selectedId.value) selectedId.value = ""
         else resetClassPanels()
-        return false
       }
-      classesError.value = problemMessage(result.problem)
       return false
     }
-    classes.value = result.data?.items ?? []
-    classesHasMore.value = Boolean(result.data?.next)
     return true
   }
 

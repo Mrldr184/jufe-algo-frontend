@@ -6,37 +6,31 @@
  */
 import { ref } from "vue"
 import { problemMessage } from "@/shared/api/problem"
+import { useRequest } from "@/shared/composables/useRequest"
 import { getPeriodReport, type PeriodReport, type PeriodReportKind } from "./reportApi"
 
 export const usePeriodReport = () => {
-  const report = ref<PeriodReport | null>(null)
-  const loading = ref(true)
-  const errorText = ref("")
   const forbidden = ref(false)
-  let requestSeq = 0
+  const {
+    data: report,
+    loading,
+    errorText,
+    run,
+  } = useRequest<PeriodReport>({
+    initialLoading: true,
+    errorTextOf: (problem) => (problem.status === 403 ? "" : problemMessage(problem)),
+    onError: (problem) => {
+      if (problem.status === 403) forbidden.value = true
+    },
+  })
   let lastPeriod: PeriodReportKind = "WEEK"
   let lastAnchor: string | undefined
 
   const load = async (period: PeriodReportKind, anchor?: string): Promise<void> => {
-    const seq = ++requestSeq
     lastPeriod = period
     lastAnchor = anchor
-    loading.value = true
-    errorText.value = ""
     forbidden.value = false
-    const result = await getPeriodReport(period, anchor)
-    if (seq !== requestSeq) return
-    loading.value = false
-    if (result.problem) {
-      report.value = null
-      if (result.problem.status === 403) {
-        forbidden.value = true
-        return
-      }
-      errorText.value = problemMessage(result.problem)
-      return
-    }
-    report.value = result.data
+    await run(() => getPeriodReport(period, anchor))
   }
 
   const retry = (): Promise<void> => load(lastPeriod, lastAnchor)

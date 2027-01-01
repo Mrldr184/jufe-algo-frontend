@@ -20,6 +20,7 @@ import {
 } from "./api"
 import { BULLETIN_CONTENT_MAX, BULLETIN_TITLE_MAX } from "./format"
 import { problemMessage } from "@/shared/api/problem"
+import { useRequest } from "@/shared/composables/useRequest"
 import { hasNextPage, nextCursorOf } from "@/shared/utils/cursor"
 
 /** 公告列表：首屏 + 游标「加载更多」 */
@@ -85,38 +86,35 @@ export const useBulletinList = () => {
 
 /** 公告详情：404 → 空态文案，403 → 无权限五态 */
 export const useBulletinDetail = (id: string) => {
-  const bulletin = ref<Bulletin | null>(null)
-  const loading = ref(true)
-  const errorText = ref("")
   const forbidden = ref(false)
   const notFound = ref(false)
+  const {
+    data: bulletin,
+    loading,
+    errorText,
+    run,
+    fail,
+  } = useRequest<Bulletin>({
+    initialLoading: true,
+    errorTextOf: (problem) =>
+      problem.status === 403 || problem.status === 404 ? "" : problemMessage(problem),
+    onSuccess: () => {
+      forbidden.value = false
+    },
+    onError: (problem) => {
+      if (problem.status === 403) forbidden.value = true
+      if (problem.status === 404) notFound.value = true
+    },
+  })
 
   const load = async (): Promise<void> => {
     if (!id) {
-      loading.value = false
+      fail("")
       notFound.value = true
       return
     }
-    loading.value = true
-    errorText.value = ""
     notFound.value = false
-    const result = await getBulletin(id)
-    loading.value = false
-    if (result.problem) {
-      bulletin.value = null
-      if (result.problem.status === 403) {
-        forbidden.value = true
-        return
-      }
-      if (result.problem.status === 404) {
-        notFound.value = true
-        return
-      }
-      errorText.value = problemMessage(result.problem)
-      return
-    }
-    forbidden.value = false
-    bulletin.value = result.data
+    await run(() => getBulletin(id))
   }
 
   /** 删除：返回错误文案（空串 = 成功） */
@@ -146,38 +144,37 @@ export const useBulletinEditor = (id = "") => {
   const contentMd = ref("")
   const isPinned = ref(false)
 
-  // 编辑模式要先 GET 回填，首屏就是加载态；新建模式直接出表单
-  const loading = ref(isEdit)
   const saving = ref(false)
-  const errorText = ref("")
   const titleError = ref("")
   const contentError = ref("")
   const forbidden = ref(false)
   const notFound = ref(false)
   const savedId = ref("")
 
+  // 编辑模式要先 GET 回填，首屏就是加载态；新建模式直接出表单
+  const {
+    loading,
+    errorText,
+    run: runLoad,
+  } = useRequest<Bulletin>({
+    initialLoading: isEdit,
+    errorTextOf: (problem) =>
+      problem.status === 403 || problem.status === 404 ? "" : problemMessage(problem),
+    onError: (problem) => {
+      if (problem.status === 403) forbidden.value = true
+      if (problem.status === 404) notFound.value = true
+    },
+    onSuccess: (data) => {
+      if (!data) return
+      title.value = data.title
+      contentMd.value = data.content_md
+      isPinned.value = data.is_pinned === true
+    },
+  })
+
   const load = async (): Promise<void> => {
     if (!isEdit) return
-    loading.value = true
-    errorText.value = ""
-    const result = await getBulletin(id)
-    loading.value = false
-    if (result.problem) {
-      if (result.problem.status === 403) {
-        forbidden.value = true
-        return
-      }
-      if (result.problem.status === 404) {
-        notFound.value = true
-        return
-      }
-      errorText.value = problemMessage(result.problem)
-      return
-    }
-    if (!result.data) return
-    title.value = result.data.title
-    contentMd.value = result.data.content_md
-    isPinned.value = result.data.is_pinned === true
+    await runLoad(() => getBulletin(id))
   }
 
   /** 表单校验：返回是否通过（错误写进 titleError/contentError） */

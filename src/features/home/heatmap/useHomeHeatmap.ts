@@ -5,41 +5,32 @@
  * 失败清空数据给错误态与重试，首屏无数据时才显示加载态。
  */
 import { ref } from "vue"
-import { problemMessage } from "@/shared/api/problem"
 import type { Heatmap, HeatmapMode } from "@/features/stats"
+import { useRequest } from "@/shared/composables/useRequest"
 import { DEFAULT_HEATMAP_MODE, fetchYearHeatmap, heatmapYears } from "./api"
 
 export const useHomeHeatmap = (userId: () => string | null, now?: Date) => {
   const years = heatmapYears(now)
   const year = ref<number>(years[0])
   const mode = ref<HeatmapMode>(DEFAULT_HEATMAP_MODE)
-  const heatmap = ref<Heatmap | null>(null)
   // 首屏默认加载态，避免先闪空态
-  const loading = ref(true)
-  const errorText = ref("")
-  let requestSeq = 0
+  const {
+    data: heatmap,
+    loading,
+    errorText,
+    run,
+    fail,
+  } = useRequest<Heatmap>({
+    initialLoading: true,
+  })
 
   const load = async (): Promise<void> => {
     const id = userId()
     if (!id) {
-      requestSeq += 1
-      heatmap.value = null
-      loading.value = false
-      errorText.value = "缺少用户标识"
+      fail("缺少用户标识")
       return
     }
-    const seq = ++requestSeq
-    loading.value = true
-    errorText.value = ""
-    const result = await fetchYearHeatmap(id, { year: year.value, mode: mode.value })
-    if (seq !== requestSeq) return
-    loading.value = false
-    if (result.problem) {
-      heatmap.value = null
-      errorText.value = problemMessage(result.problem)
-      return
-    }
-    heatmap.value = result.data
+    await run(() => fetchYearHeatmap(id, { year: year.value, mode: mode.value }))
   }
 
   const setMode = (next: HeatmapMode): void => {
