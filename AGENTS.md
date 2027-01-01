@@ -23,8 +23,8 @@ npm run gen:api      # 从后端 OpenAPI 重生成 src/api/gen/types.ts
 
 - `src/app/` 路由（`router/index.ts`）、菜单（`nav.ts`，唯一菜单源）、布局、路由预热。
 - `src/pages/` 路由级编排，不做 HTTP、不 import 生成类型。
-- `src/features/` 16 个领域：api/use/composable/components。页面只 import feature 的 `index.ts`；feature 之间禁止横向 import（ESLint 拦）。
-- `src/shared/` api client/stores/ui/utils；`src/api/gen/types.ts` 是生成物，禁止手改。
+- `src/features/` 16 个领域：api/use/composable/components。页面只 import feature 的 `index.ts`；feature 之间只允许经对方桶 `@/features/<域>`，禁止深路径（ESLint 拦），跨域组合放页面；`features/home` 与 `rank` 对 `admin-classes`/`stats` 的跨域桶引用属已知遗留。
+- `src/shared/` api client/stores/ui/utils（禁止反向 import features/pages/app）；会话 store 在 `shared/stores/auth.ts`，只声明 `SessionApi` 端口、由 `main.ts` 注入 `sessionApi`，漏注入即抛错；`src/api/gen/types.ts` 是生成物，禁止手改。
 - `src/assets/css/`：`theme.css` 唯一调色板；`design-system.css` 公共类/断点；`home-heatmap.css`、`rank-self.css`、`contests*.css`、`motion-stability.css`、`report-print.css`。
 - `packages/userscript/` 独立插件包；`e2e/` Playwright 真栈 + visual；`deploy/`。
 
@@ -37,7 +37,7 @@ npm run gen:api      # 从后端 OpenAPI 重生成 src/api/gen/types.ts
 - 首页四张卡已有结果后保留内容/空态再后台刷新（`hasSettled`/`showInitialLoading`）；缓存页回访用 `useActivationRefresh`。
 - `useRankings`/`useRankClasses` 从当前响应 `my_rank` 派生 `myRank`，不额外请求；加载中与旧行一起保留，失败/缺字段归 null。
 - 动态路由参数（tasks/teams/culture/contests/users）切换时清旧实体并用请求序号丢弃晚到响应；用户主页用 `clearProfile()`/`resetUserStats()`。
-- 角色判断只用 `shared/utils/role.ts` 与 auth store，禁止手写角色数字。公开页只有 /login /register；其余路由先 `auth.ensureInitialized()`；staff/admin 守卫不满足跳 /403，最终权限以后端为准。
+- 角色判断只用 auth store（`isAdmin`/`isAssistant`/`isTeacher`/`isStaff`，字符串枚举）；`shared/utils/role.ts` 只做枚举→中文标签，未知值原样返回。公开页只有 /login /register；其余路由先 `auth.ensureInitialized()`；staff/admin 守卫不满足跳 /403，最终权限以后端为准。
 
 ## UI 与交互
 
