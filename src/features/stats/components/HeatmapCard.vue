@@ -2,16 +2,14 @@
   <div v-if="error" class="card">
     <ErrorState :title="errorTitle" :message="error" @retry="emit('retry')" />
   </div>
+  <LoadingState v-else-if="loading" title="正在读取热力图" :height="120" />
   <div v-else class="card heat-card">
     <div ref="scrollEl" class="heat-scroll" tabindex="0" role="region" aria-label="热力图">
       <div class="heat-main">
         <div class="months" aria-hidden="true">
           <span v-for="month in 12" :key="month">{{ month }}月</span>
         </div>
-        <div v-if="loading" class="heat-empty" aria-hidden="true">
-          <i v-for="index in skeletonCells" :key="index"></i>
-        </div>
-        <div v-else class="heat" role="img" :aria-label="heatmapLabel">
+        <div class="heat" role="img" :aria-label="heatmapLabel">
           <i
             v-for="(cell, index) in cells"
             :key="index"
@@ -50,6 +48,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
+import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import {
   buildYearHeatmapCells,
@@ -99,9 +98,6 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ retry: [] }>()
-
-/** 53 周 x 7 天的骨架格数（与 demo 371 格一致） */
-const skeletonCells = 53 * 7
 
 const displayYear = computed(() => {
   const year = Number(props.year)

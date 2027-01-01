@@ -21,14 +21,10 @@
       @retry="load"
     />
 
-    <div v-else class="card">
+    <div v-else class="card" :aria-busy="loading && items.length ? 'true' : undefined">
       <div class="card-h">
         <div class="card-t">全部公告</div>
         <div class="card-s">已加载 {{ items.length }} 条</div>
-        <div class="r">
-          <span v-if="loading" class="spin" aria-hidden="true"></span>
-          <span v-if="loading">加载中</span>
-        </div>
       </div>
       <div class="card-b">
         <LoadingState
