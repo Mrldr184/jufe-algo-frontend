@@ -6,7 +6,7 @@
  * - 荣誉墙写：culture.honor_write = 管理员/教师（助教/学生只读）；
  * - 内容编辑：作者本人；staff 亦允许（后端对内容字段判权限）。
  */
-import type { UserRole } from "@/features/auth"
+import type { UserRole } from "@/shared/stores/auth"
 
 export const isCultureStaff = (role: UserRole | null | undefined): boolean =>
   role === "ASSISTANT" || role === "ADMIN" || role === "TEACHER"

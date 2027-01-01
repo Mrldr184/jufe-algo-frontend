@@ -20,7 +20,7 @@ import {
   teamWithRole,
 } from "@/test/msw/teamHandlers"
 import TeamDetailPage from "@/pages/teams/TeamDetailPage.vue"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 const buildRouter = async (path: string) => {
   const router = createRouter({

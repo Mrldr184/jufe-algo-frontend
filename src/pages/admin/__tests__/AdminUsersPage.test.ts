@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import AdminUsersPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import { ADMIN_USER_ROW, SESSION_PAYLOAD, problemResponse, usersPage } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 const replace = vi.fn()
 vi.mock("vue-router", async (importOriginal) => {

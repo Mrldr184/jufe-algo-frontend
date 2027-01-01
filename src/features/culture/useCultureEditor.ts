@@ -5,7 +5,7 @@
  * 不提交 category（契约 PATCH 不接受）、也不提交 status/pinned（审核与置顶走详情页的 staff 操作）。
  */
 import { computed, reactive, ref } from "vue"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { problemMessage } from "@/shared/api/problem"
 import {
   createCultureArticle,

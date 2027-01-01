@@ -108,7 +108,7 @@ import AppButton from "@/shared/ui/AppButton.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import CursorPager from "@/shared/ui/CursorPager.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { toast } from "@/shared/utils/toast"
 import {
   TeamApplicationsTable,

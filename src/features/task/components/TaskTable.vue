@@ -75,7 +75,7 @@ import { computed } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
 import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import type { Task } from "../api"
 import {
   isTaskExpired,

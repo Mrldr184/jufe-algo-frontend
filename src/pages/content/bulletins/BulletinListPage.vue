@@ -133,7 +133,7 @@ import {
   type BulletinListItem,
 } from "@/features/content"
 import { problemMessage } from "@/shared/api/problem"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import AppButton from "@/shared/ui/AppButton.vue"
 import ConfirmDialog from "@/shared/ui/ConfirmDialog.vue"
 import LongText from "@/shared/ui/states/LongText.vue"

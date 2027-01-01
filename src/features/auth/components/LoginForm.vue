@@ -58,7 +58,7 @@
  */
 import { reactive, ref } from "vue"
 import { RouterLink } from "vue-router"
-import { useAuthStore } from "../useAuthStore"
+import { useAuthStore } from "@/shared/stores/auth"
 import { problemMessage } from "@/shared/api/problem"
 import AppButton from "@/shared/ui/AppButton.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"

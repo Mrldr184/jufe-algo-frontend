@@ -6,7 +6,7 @@
  * 进入任务页、人工确认/撤销、归档、创建任务后广播 TASK_BADGE_EVENT。
  */
 import { onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { getTaskBadgeCounts } from "./api"
 
 export const TASK_BADGE_EVENT = "jufe:task-badge-updated"

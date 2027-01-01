@@ -14,7 +14,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import ProfilePage from "@/pages/me/ProfilePage.vue"
 import { USER_DETAIL, problemResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()

@@ -9,7 +9,7 @@ import { server } from "@/test/msw/server"
 import AdminSyncJobsPage from "@/pages/admin/sync-jobs/AdminSyncJobsPage.vue"
 import ProfilePage from "@/pages/me/ProfilePage.vue"
 import { SYNC_JOB, SYNC_JOB_SUCCEEDED, USER_DETAIL, syncJobsPage } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()
@@ -39,7 +39,7 @@ describe("同步作业重试（页面级 MSW，W6-06）", () => {
   })
 
   it("点失败/终态作业的「重试」→ POST kind=REBUILD + platform，并轮询到终态", async () => {
-    const { useAuthStore: authStore } = await import("@/features/auth")
+    const { useAuthStore: authStore } = await import("@/shared/stores/auth")
     const auth = authStore()
     auth.setSession({
       user: { ...USER_DETAIL, role: "ADMIN" } as never,

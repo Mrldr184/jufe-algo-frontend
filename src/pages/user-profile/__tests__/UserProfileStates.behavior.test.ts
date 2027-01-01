@@ -17,7 +17,7 @@ import {
   problemResponse,
   userTeamResponse,
 } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({
   params: { id: "01930000-0000-7000-8000-000000000101" } as Record<string, string>,

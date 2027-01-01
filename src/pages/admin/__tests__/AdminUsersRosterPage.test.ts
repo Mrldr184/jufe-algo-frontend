@@ -9,7 +9,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import AdminUsersRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import { SESSION_PAYLOAD, rosterImportsPage, usersPage } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 interface MockRoute {
   query: Record<string, unknown>

@@ -9,7 +9,7 @@ import { server } from "@/test/msw/server"
 import AdminUsersPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import AdminTeachersPage from "@/pages/admin/teachers/AdminTeachersPage.vue"
 import { ADMIN_USER_ROW, SESSION_PAYLOAD, usersPage } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()

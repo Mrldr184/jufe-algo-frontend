@@ -44,7 +44,7 @@
  */
 import { onBeforeUnmount, onMounted, ref } from "vue"
 import { RouterLink } from "vue-router"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { problemMessage } from "@/shared/api/problem"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"

@@ -12,8 +12,8 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import TaskFormPage from "@/pages/tasks/TaskFormPage.vue"
 import { TEAMS_PAGE } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
-import { installAuthClientHooks } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
+import { installAuthClientHooks } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({ push: vi.fn() }))
 

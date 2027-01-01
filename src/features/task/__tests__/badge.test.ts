@@ -7,7 +7,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { defineComponent } from "vue"
 import { server } from "@/test/msw/server"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { TASK_BADGE_EVENT, useTaskBadge } from "../badge"
 
 const Probe = defineComponent({

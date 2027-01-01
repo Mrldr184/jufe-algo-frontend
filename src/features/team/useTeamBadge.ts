@@ -7,7 +7,7 @@
  */
 import { computed, ref } from "vue"
 import { problemMessage } from "@/shared/api/problem"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { getTeamBadgeCounts, type TeamBadgeCounts } from "./api"
 import { teamBadgeTotal } from "./format"
 

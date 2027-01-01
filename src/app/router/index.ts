@@ -22,7 +22,7 @@ import {
   landingPathFor,
   LOGIN_PATH,
   PROFILE_PATH,
-} from "@/features/auth"
+} from "@/shared/stores/auth"
 
 declare module "vue-router" {
   interface RouteMeta {

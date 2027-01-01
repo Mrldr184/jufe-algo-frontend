@@ -7,12 +7,12 @@
 import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
 import { toProblem, type Problem } from "@/shared/api/problem"
 import type { components } from "@/api/gen/types"
+import type { SessionApi, SessionPayload } from "@/shared/stores/auth"
 
 export type UserSummary = components["schemas"]["UserSummary"]
 export type ClaimRegistrationRequest = components["schemas"]["ClaimRegistrationRequest"]
 export type TeacherRegistrationRequest = components["schemas"]["TeacherRegistrationRequest"]
 export type PasswordChangeRequest = components["schemas"]["PasswordChangeRequest"]
-type Session = components["schemas"]["Session"]
 
 /** 统一的「成功数据 / problem」结果；页面据此渲染五态，不抛异常 */
 export interface ApiResult<T> {
@@ -59,8 +59,10 @@ export const changePassword = async (input: PasswordChangeRequest): Promise<ApiR
 }
 
 /*
- * 会话三件套只做传输：problem 原样交给 store 解读语义
- * （401 是「未登录」还是「凭证错误」、失败要不要提示，由调用方按场景决定）。
+ * 会话三件套是 shared/stores/auth 声明的 SessionApi 端口的实现：
+ * 只做传输，problem 原样交给 store 解读语义
+ * （401 是「未登录」还是「凭证错误」、失败要不要提示，由 store 按场景决定）。
+ * 生成的 Session 在这里落成领域类型 SessionPayload，契约漂移会在下面的 sessionApi 赋值处报编译错误。
  */
 
 /**
@@ -71,7 +73,7 @@ export const createSession = async (
   username: string,
   password: string,
   remember: boolean,
-): Promise<ApiResult<Session>> => {
+): Promise<ApiResult<SessionPayload>> => {
   const { data, response } = await client.POST("/api/auth/session", {
     body: { username, password, remember },
   })
@@ -79,7 +81,7 @@ export const createSession = async (
 }
 
 /** 探测当前会话：GET /api/auth/session；未登录/会话失效时后端返回 401 problem。 */
-export const getSession = async (): Promise<ApiResult<Session>> => {
+export const getSession = async (): Promise<ApiResult<SessionPayload>> => {
   const { data, response } = await client.GET("/api/auth/session")
   return { data: data ?? null, problem: problemOf(response, data) }
 }
@@ -89,3 +91,6 @@ export const deleteSession = async (): Promise<ApiResult<null>> => {
   const { response } = await client.DELETE("/api/auth/session")
   return { data: null, problem: problemOf(response) }
 }
+
+/** 装进 auth store 的会话实现；由组合根（src/main.ts）经 installAuthApi 注入，不经 features/auth 桶导出 */
+export const sessionApi: SessionApi = { createSession, getSession, deleteSession }

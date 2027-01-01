@@ -8,7 +8,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
 import DashboardCard from "../DashboardCard.vue"
 

@@ -11,7 +11,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import MySubmissionsPage from "@/pages/me/submissions/MySubmissionsPage.vue"
 
 vi.mock("vue-router", async (importOriginal) => {

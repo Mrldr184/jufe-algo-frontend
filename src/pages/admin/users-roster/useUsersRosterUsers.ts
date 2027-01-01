@@ -1,6 +1,6 @@
 import { computed, reactive, ref } from "vue"
 import { useAdminUsers, type AdminUser } from "@/features/admin-users"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { toast } from "@/shared/utils/toast"
 
 /** 「用户管理」页签：列表、筛选、重置密码与删除用户确认。 */

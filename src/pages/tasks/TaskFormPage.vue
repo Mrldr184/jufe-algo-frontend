@@ -163,7 +163,7 @@
  */
 import { computed, onMounted, ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { problemMessage } from "@/shared/api/problem"
 import { toast } from "@/shared/utils/toast"
 import AppButton from "@/shared/ui/AppButton.vue"

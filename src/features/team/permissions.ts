@@ -8,7 +8,7 @@
  * - 退出：仅普通成员（组长必须先转让）；
  * - 撤回申请：仅 PENDING 且本人。
  */
-import type { UserRole } from "@/features/auth"
+import type { UserRole } from "@/shared/stores/auth"
 import type { TeamApplicationStatus, TeamRole, TeamStatus } from "./api"
 
 /** 登录后的非教师角色才能建队/申请（管理员可参与普通建队/入队） */

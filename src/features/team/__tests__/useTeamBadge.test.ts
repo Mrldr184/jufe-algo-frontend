@@ -6,7 +6,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { useTeamBadge } from "@/features/team"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 const session = (role: "STUDENT" | "TEACHER") => ({
   user: {

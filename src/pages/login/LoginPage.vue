@@ -23,13 +23,8 @@
  */
 import { computed } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import {
-  LoginForm,
-  landingPathFor,
-  PROFILE_PATH,
-  safeRedirect,
-  useAuthStore,
-} from "@/features/auth"
+import { LoginForm } from "@/features/auth"
+import { landingPathFor, PROFILE_PATH, safeRedirect, useAuthStore } from "@/shared/stores/auth"
 
 const auth = useAuthStore()
 const route = useRoute()

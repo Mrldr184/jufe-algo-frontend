@@ -16,7 +16,7 @@ import {
   problemResponse,
   userTeamResponse,
 } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 const routerState = vi.hoisted(() => ({
   push: vi.fn(),

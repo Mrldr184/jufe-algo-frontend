@@ -11,7 +11,10 @@ import { createPinia } from "pinia"
 import App from "./App.vue"
 import router from "@/app/router"
 import { installRoutePrefetch } from "@/app/routePrefetch"
-import { installAuthClientHooks, useAuthStore } from "@/features/auth"
+import { installAuthApi, installAuthClientHooks, useAuthStore } from "@/shared/stores/auth"
+// 会话 store 只认 SessionApi 端口，HTTP 实现由这里装进去。直接引深路径而不走 @/features/auth 桶：
+// 桶会连带导出登录/注册表单组件，把它们拉进入口 chunk。
+import { sessionApi } from "@/features/auth/api"
 
 // 自托管 Inter Variable：仅 wght 正体（无 italic/opsz），unicode-range 让浏览器只取所需子集
 import "@fontsource-variable/inter/wght.css"
@@ -32,6 +35,9 @@ const pinia = createPinia()
 const app = createApp(App)
 
 app.use(pinia)
+
+// 会话接口注入必须早于第一次会话探测（路由守卫会发）；漏注入时 store 直接抛错，不会静默。
+installAuthApi(sessionApi)
 
 // 把 401 → /login 的行为接到 client 上（必须早于首次请求）
 installAuthClientHooks((problem) => {

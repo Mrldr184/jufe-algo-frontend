@@ -149,7 +149,7 @@ import AppTable, { type TableColumn } from "@/shared/ui/AppTable.vue"
 import CursorPager from "@/shared/ui/CursorPager.vue"
 import LongText from "@/shared/ui/states/LongText.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { toast } from "@/shared/utils/toast"
 import {
   TeamDisbandDialog,

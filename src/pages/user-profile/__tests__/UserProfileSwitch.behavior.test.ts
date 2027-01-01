@@ -9,7 +9,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import UserProfilePage from "@/pages/user-profile/UserProfilePage.vue"
 import { HEATMAP, USER_DETAIL, USER_STATISTICS, userTeamResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 const A_ID = "01930000-0000-7000-8000-000000000111"
 const B_ID = "01930000-0000-7000-8000-000000000222"

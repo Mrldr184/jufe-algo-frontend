@@ -1,9 +1,12 @@
 /**
- * 会话 store：登录状态的唯一来源，只持状态与语义，不发请求。
+ * 认证 store：会话状态的唯一来源。
  *
- * - HTTP 全部收在 ./api.ts（请求只在 features/<domain>/api.ts 的分层规则），本文件不碰 client：
- *   传输结果怎么解读是 store 的事 —— 登录失败把 problem 原样交给调用方、探测到 401 视为未登录、
- *   登出无论成败都清空本机会话。将来接入其他登录方式时，api.ts 加传输函数、这里加 action 复用 setSession。
+ * - 为什么传输层注入：store 属于 shared（底层），不能 import features；而请求只允许出现在
+ *   features/<domain>/api.ts。于是 store 只声明它需要的会话接口（SessionApi），由组合根
+ *   （src/main.ts）启动时把 features/auth/api.ts 的实现装进来。未注入就发起会话请求属于
+ *   组合根漏接线，直接抛错（与后端缺依赖即 panic 一致），不静默降级。
+ * - 传输结果怎么解读是 store 的事：登录失败把 problem 原样交给调用方、探测到 401 视为未登录、
+ *   登出无论成败都清空本机会话。
  * - 会话由后端 HttpOnly Cookie 承载（ADR-001），前端只在内存里保留用户摘要与 CSRF token。
  * - ensureInitialized() 并发去重；失败不缓存（可重试）。
  * - must_change_password=true 表示仍在使用 seed / 管理员下发的初始密码：除
@@ -15,13 +18,64 @@ import { computed, ref } from "vue"
 import { defineStore } from "pinia"
 import { configureClient } from "@/shared/api/client"
 import { problemMessage, type Problem } from "@/shared/api/problem"
-import type { components } from "@/api/gen/types"
 import { toast } from "@/shared/utils/toast"
-import { createSession, deleteSession, getSession } from "./api"
 
-export type UserRole = components["schemas"]["UserRole"]
-export type UserSummary = components["schemas"]["UserSummary"]
-export type SessionPayload = components["schemas"]["Session"]
+/** 角色字符串枚举（后端 UserRole，《权限与可见性》）；前端不做编号换算 */
+export type UserRole = "STUDENT" | "ASSISTANT" | "ADMIN" | "TEACHER"
+
+/** 当前登录用户摘要（不含邮箱/密码哈希等敏感字段） */
+export interface UserSummary {
+  id: string
+  username: string
+  name: string
+  role: UserRole
+  /** 10 位学号；管理员/教师等未绑定学号时为 null */
+  student_id?: string | null
+  /** 头像地址；空串表示未设置 */
+  avatar_url?: string
+}
+
+/** 会话载荷：用户摘要 + 不安全方法回传的 CSRF token + 是否必须先改密 */
+export interface SessionPayload {
+  user: UserSummary
+  csrf_token: string
+  must_change_password: boolean
+}
+
+/** 会话接口的统一结果：成功数据或 problem，二者互斥 */
+export interface ApiResult<T> {
+  data: T | null
+  problem: Problem | null
+}
+
+/**
+ * 会话端口：store 只依赖这三个动作，不关心背后是 HTTP 还是别的传输。
+ * 实现见 features/auth/api.ts 的 sessionApi，由组合根经 installAuthApi 注入。
+ */
+export interface SessionApi {
+  createSession(
+    username: string,
+    password: string,
+    remember: boolean,
+  ): Promise<ApiResult<SessionPayload>>
+  getSession(): Promise<ApiResult<SessionPayload>>
+  deleteSession(): Promise<ApiResult<null>>
+}
+
+let sessionApi: SessionApi | null = null
+
+/** 组合根在首次会话请求前注入实现；只锁 store 语义的测试注入内存假实现 */
+export const installAuthApi = (api: SessionApi): void => {
+  sessionApi = api
+}
+
+/** 未注入就发会话请求 = 组合根漏接线：直接抛错，不静默降级 */
+const requireSessionApi = (): SessionApi => {
+  if (!sessionApi) {
+    throw new Error("auth store：会话接口未注入，启动时必须先调用 installAuthApi()")
+  }
+  return sessionApi
+}
 
 const LOGIN_PATH = "/login"
 
@@ -68,7 +122,7 @@ export const useAuthStore = defineStore("auth", () => {
 
   /**
    * 密码登录：失败时 problem 原样返回给表单（不抛异常、不写入会话）。
-   * remember 默认 true：true 下发持久 Cookie（关浏览器再开仍登录，最长 30 天）；
+   * remember 默认 true（ADR-030）：true 下发持久 Cookie（关浏览器再开仍登录，最长 30 天）；
    * false 保持会话级 Cookie（关浏览器即失效，公用电脑用这个）。
    */
   const loginWithPassword = async (
@@ -76,9 +130,10 @@ export const useAuthStore = defineStore("auth", () => {
     password: string,
     remember = true,
   ): Promise<Problem | null> => {
+    const api = requireSessionApi()
     loading.value = true
     lastError.value = null
-    const { data, problem } = await createSession(username, password, remember)
+    const { data, problem } = await api.createSession(username, password, remember)
     loading.value = false
     if (problem || !data) {
       lastError.value = problem
@@ -90,7 +145,8 @@ export const useAuthStore = defineStore("auth", () => {
 
   /** 登出：无论成败都算本机已登出（不依赖服务端响应）；非 401 的失败只提示，不阻断 */
   const logout = async (): Promise<void> => {
-    const { problem } = await deleteSession()
+    const api = requireSessionApi()
+    const { problem } = await api.deleteSession()
     clearSession()
     initialized.value = true
     if (problem && problem.status !== 401) {
@@ -101,10 +157,11 @@ export const useAuthStore = defineStore("auth", () => {
   /** 恢复会话：并发去重；force=true 时强制重新探测 */
   const ensureInitialized = async (force = false): Promise<boolean> => {
     if (!force && initialized.value) return isLogin.value
+    const api = requireSessionApi()
     if (initPromise) return initPromise
     loading.value = true
     initPromise = (async () => {
-      const { data, problem } = await getSession()
+      const { data, problem } = await api.getSession()
       loading.value = false
       if (problem || !data) {
         // 401 = 未登录（正常态，不算错误）；其他错误记录下来供页面提示

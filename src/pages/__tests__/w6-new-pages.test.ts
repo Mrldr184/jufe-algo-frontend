@@ -19,7 +19,7 @@ import {
   HEATMAP,
   PLATFORM_STATS,
 } from "@/test/msw/handlers"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { teamsPage } from "@/test/msw/teamHandlers"
 
 const routerState = vi.hoisted(() => ({

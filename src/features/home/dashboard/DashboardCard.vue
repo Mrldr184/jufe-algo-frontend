@@ -70,7 +70,7 @@
  * 数据全部来自 /statistics/overview；缺失显示「—」，上期为 0 的对比只显示「较上期 0 次」。
  */
 import { computed, onMounted } from "vue"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"

@@ -150,7 +150,7 @@ import { nullableCountText } from "@/shared/utils/nullable"
 import { platformLabelOf } from "@/shared/utils/platform"
 import { userRoleLabel } from "@/shared/utils/role"
 import { problemMessage } from "@/shared/api/problem"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 import PageHeader from "@/shared/ui/PageHeader.vue"
 
 const crumbs = computed(() => [{ label: "排行榜", to: "/rank" }, { label: title.value }])

@@ -14,7 +14,7 @@ import { nextTick } from "vue"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import App from "@/App.vue"
-import { useAuthStore } from "@/features/auth"
+import { useAuthStore } from "@/shared/stores/auth"
 
 const badgeState = vi.hoisted(() => ({
   task: { value: 0 },
