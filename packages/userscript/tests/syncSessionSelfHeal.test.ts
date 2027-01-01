@@ -7,13 +7,14 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { webcrypto } from "node:crypto"
-import { utcDayKey } from "../../../packages/userscript/src/autosync"
-import { tokenStorageKey } from "../../../packages/userscript/src/gm"
+import { utcDayKey } from "../src/autosync"
+import { tokenStorageKey } from "../src/gm"
 import {
   PluginApiError,
   createPluginClient,
+  type PluginCreateSyncSessionInput,
   type PluginSyncSession,
-} from "../../../packages/userscript/src/protocol"
+} from "../src/protocol"
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true })
@@ -98,7 +99,7 @@ const createHarness = async (options: {
 }) => {
   ;(globalThis as Record<string, unknown>).__JUFE_API_ORIGIN__ = API_ORIGIN
   ;(globalThis as Record<string, unknown>).__JUFE_USERSCRIPT_VERSION__ = "0.4.3-test"
-  const { STORAGE_KEYS, startUserscript } = await import("../../../packages/userscript/src/index")
+  const { STORAGE_KEYS, startUserscript } = await import("../src/index")
   const memory: Record<string, unknown> = {}
   const gm = {
     getValue: (key: string) => memory[key],
@@ -366,9 +367,9 @@ describe("protocol：PluginSyncSession.status 解析", () => {
         clientVersion: "0.4.3-test",
         fetchImpl: async () => jsonResponse(200, body),
       })
-    const input = {
+    const input: PluginCreateSyncSessionInput = {
       token: "device-token",
-      platform: PLATFORM as const,
+      platform: PLATFORM,
       requestId: OLD_REQUEST_ID,
       perPage: 20,
       remoteCount: 2,

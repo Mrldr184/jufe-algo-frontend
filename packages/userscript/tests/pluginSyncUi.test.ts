@@ -3,13 +3,8 @@
  * Shadow DOM 的具体结构不在这里锁——产物形态交 build.mjs --check，真机交互交油猴验证清单。
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
-import {
-  cooldownText,
-  mountSyncPanel,
-  primaryActionFor,
-  type SyncPanelView,
-} from "../../../../packages/userscript/src/ui"
-import { createInitialProgress, type SyncProgress } from "../../../../packages/userscript/src/sync"
+import { cooldownText, mountSyncPanel, primaryActionFor, type SyncPanelView } from "../src/ui"
+import { createInitialProgress, type SyncProgress } from "../src/sync"
 
 const view = (overrides: Partial<SyncProgress> = {}, authorized = true): SyncPanelView => ({
   progress: { ...createInitialProgress("LUOGU"), ...overrides },

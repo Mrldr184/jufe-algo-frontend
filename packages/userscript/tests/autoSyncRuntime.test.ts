@@ -5,7 +5,7 @@
  * 启动脚本后检查它推给面板的视图里带了暂停原因，且没有发起同步。
  */
 import { describe, expect, it } from "vitest"
-import { utcDayKey } from "../../../packages/userscript/src/autosync"
+import { utcDayKey } from "../src/autosync"
 
 const PLATFORM = "LUOGU"
 const HOSTNAME = "www.luogu.com.cn"
@@ -50,8 +50,7 @@ const seedSession = async (count: number, lastSuccessAgoMinutes: number) => {
       delete memory[key]
     },
   }
-  const { createKeyValueStore, createTokenStore } =
-    await import("../../../packages/userscript/src/gm")
+  const { createKeyValueStore, createTokenStore } = await import("../src/gm")
   const store = createKeyValueStore(gm)
   createTokenStore(store, apiOrigin).save(PLATFORM, {
     token: "device-token",
@@ -59,7 +58,7 @@ const seedSession = async (count: number, lastSuccessAgoMinutes: number) => {
     platform: PLATFORM,
     savedAt: Date.now(),
   })
-  const { STORAGE_KEYS } = await import("../../../packages/userscript/src/index")
+  const { STORAGE_KEYS } = await import("../src/index")
   const suffix = "." + apiOrigin + "." + PLATFORM
   store.set(STORAGE_KEYS.lastSuccessAt + suffix, Date.now() - lastSuccessAgoMinutes * 60 * 1000)
   store.set(STORAGE_KEYS.autoSyncThrottle + suffix, {
@@ -72,7 +71,7 @@ const seedSession = async (count: number, lastSuccessAgoMinutes: number) => {
 
 const start = async (count: number, lastSuccessAgoMinutes = 60) => {
   const { gm, apiOrigin } = await seedSession(count, lastSuccessAgoMinutes)
-  const { startUserscript } = await import("../../../packages/userscript/src/index")
+  const { startUserscript } = await import("../src/index")
   const updates: PanelView[] = []
   const panel = {
     update(view: PanelView) {

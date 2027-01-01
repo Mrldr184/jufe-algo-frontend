@@ -15,27 +15,23 @@ import {
   isSyncRestartExceeded,
   type PluginClient,
   type PluginSyncRecord,
-} from "../../../../packages/userscript/src/protocol"
+} from "../src/protocol"
 import {
   AUTHORIZE_MESSAGE_CLAIM,
   AUTHORIZE_MESSAGE_PKCE,
   claimWithRetry,
   createAuthorizationFlow,
   evaluateAuthorizeMessage,
-} from "../../../../packages/userscript/src/auth"
-import {
-  AUTO_SYNC_MINUTE_OPTIONS,
-  normalizeAutoSyncMinutes,
-  shouldAutoSync,
-} from "../../../../packages/userscript/src/autosync"
+} from "../src/auth"
+import { AUTO_SYNC_MINUTE_OPTIONS, normalizeAutoSyncMinutes, shouldAutoSync } from "../src/autosync"
 import {
   describeSyncError,
   runSync,
   SyncRunError,
   type PluginPageSource,
   type SyncProgress,
-} from "../../../../packages/userscript/src/sync"
-import { createMemoryStore, createTokenStore } from "../../../../packages/userscript/src/gm"
+} from "../src/sync"
+import { createMemoryStore, createTokenStore } from "../src/gm"
 
 const API_ORIGIN = "https://jufe.example"
 const NOW = "2026-12-09T00:00:00.000Z"
@@ -479,6 +475,7 @@ describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
       onProgress: (progress) => phases.push(progress.phase),
     })
     expect(result.status).toBe("completed")
+    if (result.status !== "completed") return
     expect(result.state.records_received).toBe(5)
     expect(phases[0]).toBe("starting")
     expect(phases[phases.length - 1]).toBe("completed")
@@ -514,6 +511,7 @@ describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
       session: paused.continuation,
     })
     expect(resumed.status).toBe("completed")
+    if (resumed.status !== "completed") return
     expect(resumed.state.records_received).toBe(5)
   })
 

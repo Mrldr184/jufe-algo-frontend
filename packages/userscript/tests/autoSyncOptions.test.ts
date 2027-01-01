@@ -9,7 +9,7 @@
  *   4. 面板文案：说清「页面没开时不会同步」，不写「每 N 小时自动同步」。
  */
 import { describe, expect, it } from "vitest"
-import { createKeyValueStore } from "../../../packages/userscript/src/gm"
+import { createKeyValueStore } from "../src/gm"
 import {
   AUTO_SYNC_DAILY_LIMIT,
   AUTO_SYNC_MINUTE_OPTIONS,
@@ -30,8 +30,8 @@ import {
   utcDayKey,
   type AutoSyncEventTarget,
   type AutoSyncThrottleState,
-} from "../../../packages/userscript/src/autosync"
-import { autoSyncNoteText } from "../../../packages/userscript/src/ui"
+} from "../src/autosync"
+import { autoSyncNoteText } from "../src/ui"
 
 const DAY = "2026-12-14"
 const noon = Date.parse(DAY + "T12:00:00.000Z")

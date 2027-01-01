@@ -9,8 +9,8 @@ import {
   type PluginClient,
   type PluginCreateSyncSessionInput,
   type PluginSyncRecord,
-} from "../../../packages/userscript/src/protocol"
-import { runSync, type PluginPageSource } from "../../../packages/userscript/src/sync"
+} from "../src/protocol"
+import { runSync, type PluginPageSource } from "../src/sync"
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true })
@@ -23,7 +23,7 @@ const sessionBody = () => ({
   page_delay_seconds: 0,
   expires_at: "2099-01-01T00:00:00Z",
   limits: { max_pages: 500, max_records: 10000, per_page: 20 },
-  status: "ACTIVE",
+  status: "ACTIVE" as const,
 })
 
 const jsonResponse = (status: number, body: unknown): Response =>

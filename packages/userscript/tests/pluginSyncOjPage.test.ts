@@ -13,12 +13,12 @@ import {
   parseQojRecordPage,
   qojTimeToIso,
   readLuoguUidCookie,
-} from "../../../../packages/userscript/src/ojpages"
+} from "../src/ojpages"
 import {
   LUOGU_LANGUAGE_FALLBACK,
   LUOGU_LANGUAGE_NAMES,
   luoguLanguageName,
-} from "../../../../packages/userscript/src/luoguLanguages"
+} from "../src/luoguLanguages"
 
 const UID = "123456"
 

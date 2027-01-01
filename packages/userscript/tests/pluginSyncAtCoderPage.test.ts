@@ -13,9 +13,9 @@ import {
   parseAtCoderCurrentUsername,
   parseAtCoderHistoryContests,
   parseAtCoderSubmissionsPage,
-} from "../../../../packages/userscript/src/ojpages"
-import { runSync } from "../../../../packages/userscript/src/sync"
-import type { PluginClient } from "../../../../packages/userscript/src/protocol"
+} from "../src/ojpages"
+import { runSync } from "../src/sync"
+import type { PluginClient } from "../src/protocol"
 
 const errorCodeOf = (fn: () => unknown): string | undefined => {
   try {

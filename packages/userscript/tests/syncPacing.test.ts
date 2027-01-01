@@ -14,7 +14,7 @@ import {
   runSync,
   type PluginPageSlice,
   type PluginPageSource,
-} from "../../../packages/userscript/src/sync"
+} from "../src/sync"
 import type {
   PluginClaimInput,
   PluginClaimResponse,
@@ -29,7 +29,7 @@ import type {
   PluginSubmitPageInput,
   PluginTokenExchangeInput,
   PluginTokenResponse,
-} from "../../../packages/userscript/src/protocol"
+} from "../src/protocol"
 
 // happy-dom 的 window.crypto 可能没有 SubtleCrypto；digest 计算需要它。
 // 只在测试环境补 Node 的 WebCrypto，不触碰产品代码。

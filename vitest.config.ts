@@ -17,7 +17,7 @@ export default defineConfig({
     environment: "happy-dom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "packages/userscript/tests/**/*.test.ts"],
     // 生成物/构建产物不参与
     exclude: ["node_modules", "dist", "coverage"],
     restoreMocks: true,
