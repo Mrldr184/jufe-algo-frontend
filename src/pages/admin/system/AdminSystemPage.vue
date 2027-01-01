@@ -62,10 +62,16 @@
                 :data-platform="source.platform"
               >
                 <div class="source-head">
-                  <span class="source-name">{{ platformLabelOf(source.platform) }}</span>
-                  <span class="st" :class="sourceTone(source.status)">{{
-                    sourceStatusLabel(source.status)
+                  <span class="source-name" data-testid="source-name">{{
+                    platformLabelOf(source.platform)
                   }}</span>
+                  <span
+                    class="st"
+                    :class="sourceTone(source.status)"
+                    data-testid="source-status"
+                    :data-status="source.status"
+                    >{{ sourceStatusLabel(source.status) }}</span
+                  >
                 </div>
                 <dl class="source-facts">
                   <div class="fact">

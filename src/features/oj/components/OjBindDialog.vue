@@ -15,7 +15,7 @@
           data-testid="oj-username"
           @keyup.enter="submit"
         />
-        <em v-if="fieldError" class="err">{{ fieldError }}</em>
+        <em v-if="fieldError" class="err" data-testid="oj-field-error">{{ fieldError }}</em>
       </label>
 
       <p v-if="isRebind" class="warn">{{ rebindHint }}</p>

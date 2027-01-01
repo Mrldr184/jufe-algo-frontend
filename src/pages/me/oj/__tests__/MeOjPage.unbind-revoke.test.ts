@@ -108,6 +108,24 @@ const clickConfirm = (): void => {
   ;(document.querySelector('[data-testid="confirm-ok"]') as HTMLButtonElement).click()
 }
 
+const expectBoundSummary = (
+  wrapper: ReturnType<typeof mountPage>,
+  bound: number,
+  total: number,
+): void => {
+  const summary = wrapper.get('[data-testid="oj-binding-summary"]')
+  expect(summary.attributes("data-bound")).toBe(String(bound))
+  expect(summary.attributes("data-total")).toBe(String(total))
+}
+
+const rowOf = (wrapper: ReturnType<typeof mountPage>, platform: string) => {
+  const found = wrapper
+    .findAll('[data-testid="oj-row"]')
+    .find((node) => node.attributes("data-platform") === platform)
+  if (!found) throw new Error("missing row " + platform)
+  return found
+}
+
 describe("/me/oj 解绑与撤销", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -132,8 +150,11 @@ describe("/me/oj 解绑与撤销", () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="oj-unbind"]').exists()).toBe(true))
     await wrapper.find('[data-testid="oj-unbind"]').trigger("click")
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("751"))
-    expect(document.body.textContent ?? "").toContain("无法恢复")
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="confirm-message"]')?.textContent).toBe(
+        "解绑会删除CodeForces在站内的 751 条提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。\n确定解绑 tourist 吗？",
+      ),
+    )
     expect(deletes).toEqual([])
     ;(document.querySelector('[data-testid="confirm-cancel"]') as HTMLButtonElement).click()
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -146,8 +167,10 @@ describe("/me/oj 解绑与撤销", () => {
     clickConfirm()
     await vi.waitFor(() => expect(deletes).toEqual(["CODEFORCES"]))
     expect(csrf).toBe(CSRF)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("已绑定 0 / 6"))
-    expect(wrapper.text()).toContain("未绑定")
+    await vi.waitFor(() => expectBoundSummary(wrapper, 0, 6))
+    expect(rowOf(wrapper, "CODEFORCES").get('[data-testid="oj-binding-state"]').text()).toBe(
+      "未绑定",
+    )
     wrapper.unmount()
   })
 
@@ -164,23 +187,18 @@ describe("/me/oj 解绑与撤销", () => {
       }),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("已绑定 1 / 6"))
-    const atcoder = () =>
-      wrapper
-        .findAll('[data-testid="oj-row"]')
-        .find((node) => node.attributes("data-platform") === "ATCODER")!
+    await vi.waitFor(() => expectBoundSummary(wrapper, 1, 6))
+    const atcoder = () => rowOf(wrapper, "ATCODER")
     await atcoder().find('[data-testid="oj-unbind"]').trigger("click")
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("插件授权也会立即失效"),
+      expect(document.querySelector('[data-testid="confirm-message"]')?.textContent).toBe(
+        "解绑会删除AtCoder在站内的全部提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。\n该平台的插件授权也会立即失效，需要重新授权才能继续同步。\n确定解绑 AtCoder 吗？",
+      ),
     )
-    const text = document.body.textContent ?? ""
-    expect(text).toContain("全部提交记录")
-    expect(text).toContain("确定解绑 AtCoder 吗？")
-    expect(text).not.toMatch(/0 条提交记录/)
     clickConfirm()
     await vi.waitFor(() => expect(deletes).toEqual(["ATCODER"]))
-    await vi.waitFor(() => expect(wrapper.text()).toContain("已绑定 0 / 6"))
-    expect(atcoder().text()).toContain("未绑定")
+    await vi.waitFor(() => expectBoundSummary(wrapper, 0, 6))
+    expect(atcoder().get('[data-testid="oj-binding-state"]').text()).toBe("未绑定")
     expect(atcoder().find('[data-testid="oj-bind"]').exists()).toBe(false)
     expect(atcoder().find('[data-testid="oj-plugin-guide"]').exists()).toBe(true)
     wrapper.unmount()
@@ -208,8 +226,10 @@ describe("/me/oj 解绑与撤销", () => {
     )
     const dialog = (): HTMLElement =>
       document.querySelector('[data-testid="oj-auth-dialog"]') as HTMLElement
-    expect(dialog().textContent).toContain("AtCoder")
-    expect(dialog().querySelector('[data-testid="auth-detail-status"]')?.textContent).toContain(
+    expect(
+      dialog().querySelector('[data-testid="auth-detail-platform"]')?.textContent?.trim(),
+    ).toBe("AtCoder")
+    expect(dialog().querySelector('[data-testid="auth-detail-status"]')?.textContent?.trim()).toBe(
       "已生效",
     )
 
@@ -229,12 +249,14 @@ describe("/me/oj 解绑与撤销", () => {
     )
     clickConfirm()
     await vi.waitFor(() => expect(deletes).toEqual([AUTH_ID]))
-    await vi.waitFor(() => expect(wrapper.text()).toContain("授权已撤销"))
-    expect(wrapper.text()).toContain("已撤销")
+    const revokedAtCoder = rowOf(wrapper, "ATCODER")
+    await vi.waitFor(() =>
+      expect(revokedAtCoder.get('[data-testid="oj-binding-state"]').text()).toBe("授权已撤销"),
+    )
+    expect(revokedAtCoder.get('[data-testid="oj-authorization"]').text()).toBe(
+      "插件授权：已撤销 · 撤销于 12-06 10:00",
+    )
     expect(document.querySelector('[data-testid="oj-auth-dialog"]')).toBeNull()
-    const revokedAtCoder = wrapper
-      .findAll('[data-testid="oj-row"]')
-      .find((node) => node.attributes("data-platform") === "ATCODER")!
     expect(revokedAtCoder.find('[data-testid="oj-bind"]').exists()).toBe(false)
     expect(revokedAtCoder.find('[data-testid="oj-manage-auth"]').exists()).toBe(true)
     wrapper.unmount()
@@ -242,6 +264,7 @@ describe("/me/oj 解绑与撤销", () => {
 
   it("撤销失败：保留授权弹层并给出错误文案（不关闭、不刷新成成功态）", async () => {
     seed()
+    const failureDetail = "不能撤销其他用户的授权。"
     const toasts: string[] = []
     const onToast = (event: Event): void => {
       const detail = (event as CustomEvent<{ message: string }>).detail
@@ -251,7 +274,7 @@ describe("/me/oj 解绑与撤销", () => {
     server.use(
       http.get("/api/oj/sync-overview", () => json(pluginOverview(false))),
       http.delete("/api/plugin-authorizations/:id", () =>
-        problemResponse(403, "FORBIDDEN", "不能撤销其他用户的授权。"),
+        problemResponse(403, "FORBIDDEN", failureDetail),
       ),
     )
     const wrapper = mountPage()
@@ -267,7 +290,7 @@ describe("/me/oj 解绑与撤销", () => {
       expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
     )
     clickConfirm()
-    await vi.waitFor(() => expect(toasts.join(" ")).toContain("不能撤销其他用户的授权"))
+    await vi.waitFor(() => expect(toasts).toContain(failureDetail))
     expect(document.querySelector('[data-testid="oj-auth-dialog"]')).toBeTruthy()
     wrapper.unmount()
     window.removeEventListener("show-toast", onToast)

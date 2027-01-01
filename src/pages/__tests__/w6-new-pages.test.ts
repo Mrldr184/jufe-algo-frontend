@@ -176,7 +176,9 @@ describe("P05 训练页 /training", () => {
       "training-trend",
       "stats-platforms",
     ])
-    await vi.waitFor(() => expect(wrapper.text()).toContain("仅汇总"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="heatmap-aggregate-note"]').exists()).toBe(true),
+    )
     const platformCard = wrapper.find('[data-testid="stats-platforms"]')
     expect(platformCard.findAll('[data-testid="data-header"]').map((node) => node.text())).toEqual([
       "平台",
@@ -248,21 +250,26 @@ describe("P05 训练页 /training", () => {
 
   it("错误：统计 500 → ErrorState + 重试（热力图/趋势/平台不受影响）", async () => {
     seed()
+    const failureDetail = "统计服务暂时不可用"
     server.use(
-      http.get("/api/users/:id/statistics", () =>
-        problemResponse(500, "INTERNAL", "统计服务暂时不可用"),
-      ),
+      http.get("/api/users/:id/statistics", () => problemResponse(500, "INTERNAL", failureDetail)),
       http.get("/api/users/:id/statistics/heatmap", () => json(HEATMAP)),
       http.get("/api/users/:id/statistics/platforms", () => json(PLATFORM_STATS)),
     )
     const wrapper = mountPage(TrainingPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("统计服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(failureDetail)
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="training-trend"]').exists()).toBe(true),
     )
-    expect(wrapper.find('[data-testid="stats-platforms"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain("力扣")
+    const platformCard = wrapper.get('[data-testid="stats-platforms"]')
+    expect(platformCard.findAll('[data-testid="data-row"]')).toHaveLength(
+      PLATFORM_STATS.items.length,
+    )
+    expect(
+      platformCard.findAll('[data-testid="platform-solved"]').map((node) => node.text()),
+    ).toContain("120")
     wrapper.unmount()
   })
 
@@ -303,7 +310,7 @@ describe("P06 他人主页 /users/:id", () => {
     )
     const wrapper = mountPage(UserProfilePage)
     await vi.waitFor(() =>
-      expect(wrapper.get('[data-testid="crumb-current"]').text()).toContain("张三"),
+      expect(wrapper.get('[data-testid="crumb-current"]').text()).toContain(USER_DETAIL.name),
     )
     expect(wrapper.text()).toContain("@" + USER_DETAIL.username)
     expect(wrapper.find('[data-testid="user-profile-card"]').exists()).toBe(true)
@@ -349,8 +356,11 @@ describe("P10 我的提交 /me/submissions", () => {
     const wrapper = mountPage(MySubmissionsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("CF2000A"))
     expect(wrapper.find('[data-testid="submission-verdict"]').text()).toBe("WA")
-    expect(wrapper.text()).toContain("力扣没有提交流水")
-    expect(wrapper.text()).toContain("已经到底了")
+    expect(wrapper.get('[data-testid="submissions-availability"]').text()).toBe(
+      "力扣没有提交流水，已被排除在列表之外。",
+    )
+    expect(wrapper.find('[data-testid="submissions-end"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="submissions-load-more"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -450,7 +460,7 @@ describe("P30 班级总览（并入公开排行榜 /rank?tab=classes）", () => 
       ),
     )
     const wrapper = mountPage(RankPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(ADMIN_CLASS.name))
     expect(wrapper.find('[data-testid="rank-tab-classes"]').attributes("aria-selected")).toBe(
       "true",
     )
@@ -522,10 +532,13 @@ describe("A01 后台首页 /dashboard", () => {
     )
     const shortcuts = wrapper.get('[data-testid="admin-home-shortcuts"]')
     expect(shortcuts.findAll("button")).toHaveLength(9)
-    expect(shortcuts.text()).not.toContain("用户管理")
-    expect(shortcuts.text()).not.toContain("名单导入")
-    expect(shortcuts.text()).toContain("本周周报")
-    expect(shortcuts.text()).toContain("本月月报")
+    for (const testId of [
+      "admin-home-report-week",
+      "admin-home-report-month",
+      "admin-home-users-roster-link",
+    ]) {
+      expect(shortcuts.find(`[data-testid="${testId}"]`).exists()).toBe(true)
+    }
     await wrapper.get('[data-testid="admin-home-report-week"]').trigger("click")
     expect(routerState.push).toHaveBeenLastCalledWith({
       path: "/content/reports",
@@ -579,9 +592,8 @@ describe("A11 运维与系统 /dashboard/system", () => {
     )
     expect(wrapper.find('[data-testid="system-health-version"]').text()).toContain("v0.4.0")
     expect(wrapper.find('[data-testid="system-health-db"]').text()).toBe("正常")
-    const migration = wrapper.find('[data-testid="system-health-migration"]').text()
-    expect(migration).toContain("20261201000000")
-    expect(migration).toContain("已到位")
+    const migration = wrapper.find('[data-testid="system-health-migration"]')
+    expect(migration.text()).toBe("20261201000000（已到位）")
     expect(wrapper.find('[data-testid="system-health-river"]').text()).toContain("3")
     // 日志/配置分区照常可用
     expect(wrapper.find('[data-testid="system-tab-logs"]').exists()).toBe(true)
@@ -621,16 +633,31 @@ describe("A11 运维与系统 /dashboard/system", () => {
     )
     const sources = wrapper.findAll('[data-testid="system-health-source"]')
     expect(sources).toHaveLength(3)
-    const text = wrapper.find('[data-testid="system-health-sources"]').text()
-    expect(text).toContain("CodeForces")
-    expect(text).toContain("AtCoder")
-    expect(text).toContain("洛谷")
-    expect(sources[0]!.text()).toContain("正常")
-    expect(sources[0]!.text()).toContain("2026-12-08 10:15")
-    expect(sources[1]!.text()).toContain("停更")
-    expect(sources[1]!.text()).toContain("3 次")
-    expect(sources[1]!.text()).toContain("上游数据源已停更")
-    expect(sources[2]!.text()).toContain("未知")
+    expect(sources.map((source) => source.attributes("data-platform"))).toEqual([
+      "CODEFORCES",
+      "ATCODER",
+      "LUOGU",
+    ])
+    expect(sources.map((source) => source.get('[data-testid="source-name"]').text())).toEqual([
+      "CodeForces",
+      "AtCoder",
+      "洛谷",
+    ])
+    expect(
+      sources.map((source) =>
+        source.get('[data-testid="source-status"]').attributes("data-status"),
+      ),
+    ).toEqual(["ok", "stale", "unknown"])
+    expect(sources.map((source) => source.get('[data-testid="source-status"]').text())).toEqual([
+      "正常",
+      "停更",
+      "未知",
+    ])
+    expect(sources[0]!.get('[data-testid="source-last-upstream"]').text().trim()).toBe(
+      "2026-12-08 10:15",
+    )
+    expect(sources[1]!.get('[data-testid="source-consecutive-empty"]').text().trim()).toBe("3 次")
+    expect(sources[1]!.get('[data-testid="source-last-error"]').text()).toBe("上游数据源已停更。")
     // 服务状态仍是降级，不因只读展示吞掉整体状态
     expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("降级")
     wrapper.unmount()
@@ -657,8 +684,7 @@ describe("A11 运维与系统 /dashboard/system", () => {
     )
     // 降级原因具体到哪一条依赖，不笼统写「服务降级」
     const note = wrapper.find('[data-testid="system-health-note"]').text()
-    expect(note).toContain("数据库不可用")
-    expect(note).toContain("迁移版本未到位")
+    expect(note).toBe("降级：数据库不可用、迁移版本未到位。")
     expect(wrapper.find('[data-testid="system-health-version"]').text()).toContain("v0.4.0")
     expect(wrapper.find('[data-testid="system-health-db"]').text()).toBe("不可用")
     expect(wrapper.find('[data-testid="system-health-river"]').text()).toContain("12")
@@ -677,8 +703,8 @@ describe("A11 运维与系统 /dashboard/system", () => {
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("无权查看"),
     )
-    expect(wrapper.find('[data-testid="system-health-note"]').text()).toContain(
-      "当前账号无权查看服务状态",
+    expect(wrapper.find('[data-testid="system-health-note"]').text()).toBe(
+      "当前账号无权查看服务状态。",
     )
     wrapper.unmount()
   })
@@ -693,7 +719,7 @@ describe("A11 运维与系统 /dashboard/system", () => {
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("不可达"),
     )
-    expect(wrapper.find('[data-testid="system-health-note"]').text()).toContain("无法连接服务")
+    expect(wrapper.find('[data-testid="system-health-note"]').text()).toBe("无法连接服务。")
     wrapper.unmount()
   })
 })

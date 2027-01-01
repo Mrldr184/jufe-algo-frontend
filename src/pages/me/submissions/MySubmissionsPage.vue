@@ -132,7 +132,7 @@
             >
               {{ loadingMore ? "加载中…" : "加载更多" }}
             </AppButton>
-            <span v-else class="muted">已经到底了</span>
+            <span v-else class="muted" data-testid="submissions-end">已经到底了</span>
           </div>
         </div>
       </div>

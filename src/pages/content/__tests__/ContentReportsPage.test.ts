@@ -84,6 +84,10 @@ const sectionCards = (wrapper: ReturnType<typeof mountPage>) =>
 
 const countOccurrences = (text: string, needle: string): number => text.split(needle).length - 1
 
+const WEEK_FIXTURE = buildPeriodReport("WEEK")
+const fixtureRows = (key: string) =>
+  WEEK_FIXTURE.sections.find((section) => section.key === key)?.rows ?? []
+
 describe("管理员周报/月报页", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] })
@@ -110,26 +114,16 @@ describe("管理员周报/月报页", () => {
     expect(body.attributes("data-period")).toBe("WEEK")
     expect(body.attributes("data-complete")).toBe("false")
     const windowText = wrapper.get('[data-testid="report-window"]').text()
-    expect(windowText).toContain("2026-12-14")
-    expect(windowText).toContain("2026-12-19 18:05")
+    expect(windowText).toBe(
+      "周期 2026-12-14 周一 — 2026-12-20 周日 · 进行中 · 数据截至 2026-12-19 18:05",
+    )
     const comparisonText = wrapper.get('[data-testid="report-comparison"]').text()
-    expect(comparisonText).toContain("2026-12-07")
-    expect(comparisonText).toContain("2026-12-12")
+    expect(comparisonText).toBe("对比上期同期：2026-12-07 — 2026-12-12")
     const scopeText = wrapper.get('[data-testid="report-scope"]').text()
-    expect(scopeText).toContain("512")
-    expect(scopeText).toContain("310")
-    expect(scopeText).toContain("力扣")
+    expect(scopeText).toBe("可统计成员 512 人 · 活跃成员 310 人 · 不含力扣")
     const summaryText = summary.text()
-    for (const forbidden of [
-      "Asia/Shanghai",
-      "报告生成时间",
-      "比较：",
-      "00:00",
-      "24:00",
-      "时间窗统计不含力扣",
-      "不含平台：",
-    ]) {
-      expect(summaryText, "屏幕汇总卡不应出现旧小字：" + forbidden).not.toContain(forbidden)
+    for (const forbidden of ["Asia/Shanghai", "00:00", "24:00"]) {
+      expect(summaryText).not.toContain(forbidden)
     }
     expect(wrapper.find('[data-testid="report-generated"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="report-global-note"]').exists()).toBe(false)
@@ -167,15 +161,11 @@ describe("管理员周报/月报页", () => {
     expect(wrapper.get('[data-testid="report-print-period"]').text()).toBe(
       "2026-12-14 — 2026-12-20",
     )
-    const printMeta = wrapper.get('[data-testid="report-print-meta"]').text()
-    expect(printMeta.split("2026-12-19 18:05")).toHaveLength(3)
-    const printScope = wrapper.get('[data-testid="report-print-scope"]').text()
-    expect(printScope).toContain("512")
-    expect(printScope).toContain("310")
+    expect(wrapper.get('[data-testid="report-print-meta"]').text()).toBe(
+      "本期进行中 · 数据截至 2026-12-19 18:05 · 生成于 2026-12-19 18:05",
+    )
+    expect(wrapper.get('[data-testid="report-print-scope"]').text()).toBe(scopeText)
     expect(printHead.text()).not.toContain("Asia/Shanghai")
-    // 打印标题不出现比较行与星期
-    expect(printHead.text()).not.toContain("比较")
-    expect(printHead.text()).not.toContain("周一")
     const metricValues = wrapper
       .findAll('[data-testid="report-metric-value"]')
       .map((node) => node.text())
@@ -453,7 +443,7 @@ describe("管理员周报/月报页", () => {
     // 报告只展示学生训练相关段落：同步作业收尾，已删除的运维三节不出现
     expect(keys.at(-1)).toBe("sync_activity")
     for (const removed of ["export_activity", "ops_actions", "source_health"]) {
-      expect(keys, "报告不应再出现已删除段：" + removed).not.toContain(removed)
+      expect(keys).not.toContain(removed)
     }
     const admin = cards.find((card) => card.attributes("data-section-key") === "admin_classes")!
     const elective = cards.find(
@@ -476,10 +466,16 @@ describe("管理员周报/月报页", () => {
     expect(adminHeaderNodes.every((node) => node.text().trim().length > 0)).toBe(true)
     expect(admin.findAll('[data-testid="data-row"]')).toHaveLength(2)
     expect(elective.findAll('[data-testid="data-row"]')).toHaveLength(3)
-    expect(admin.text()).toContain("计算机科学与技术 2401 班")
-    expect(admin.text()).not.toContain("算法设计与分析选修班")
-    expect(elective.text()).toContain("算法设计与分析选修班")
-    expect(elective.text()).not.toContain("计算机科学与技术 2401 班")
+    const adminNames = fixtureRows("admin_classes").map((row) => String(row.cells[0]))
+    const electiveNames = fixtureRows("elective_classes").map((row) => String(row.cells[0]))
+    for (const name of adminNames) {
+      expect(admin.text()).toContain(name)
+      expect(elective.text()).not.toContain(name)
+    }
+    for (const name of electiveNames) {
+      expect(elective.text()).toContain(name)
+      expect(admin.text()).not.toContain(name)
+    }
     wrapper.unmount()
   })
 
@@ -493,10 +489,12 @@ describe("管理员周报/月报页", () => {
     const members = cards.find((card) => card.attributes("data-section-key") === "members")
     expect(members, "未找到成员一览卡").toBeTruthy()
     const memberRows = members!.findAll('[data-testid="data-row"]')
+    const memberFixtureRows = fixtureRows("members")
+    const firstMemberName = String(memberFixtureRows[0]!.cells[1])
     expect(memberRows).toHaveLength(10)
-    expect(memberRows[0]!.text()).toContain("成员 01")
-    expect(memberRows[9]!.text()).toContain("成员 10")
-    expect(members!.text()).not.toContain("成员 11")
+    expect(memberRows[0]!.text()).toContain(String(memberFixtureRows[0]!.cells[1]))
+    expect(memberRows[9]!.text()).toContain(String(memberFixtureRows[9]!.cells[1]))
+    expect(members!.text()).not.toContain(firstMemberName.replace("01", "11"))
     // 不超过 20 行不出现展开/收起入口（不再宣称周报全量列名单）
     expect(members!.find('[data-testid="report-table-toggle"]').exists()).toBe(false)
 
@@ -513,11 +511,12 @@ describe("管理员周报/月报页", () => {
     ])
     expect(inactiveHeaders.every((node) => node.text().trim().length > 0)).toBe(true)
     const inactiveRows = inactive!.findAll('[data-testid="data-row"]')
+    const inactiveFixtureRows = fixtureRows("inactive_members")
     expect(inactiveRows).toHaveLength(2)
-    expect(inactiveRows[0]!.text()).toContain("2026120001")
-    expect(inactiveRows[0]!.text()).toContain("2026-12-10 20:15:00")
+    expect(inactiveRows[0]!.text()).toContain(String(inactiveFixtureRows[0]!.cells[0]))
+    expect(inactiveRows[0]!.text()).toContain(String(inactiveFixtureRows[0]!.cells[2]))
     expect(inactiveRows[1]!.text()).toContain("—")
-    expect(inactiveRows[1]!.text()).toContain("软件工程 2402 班")
+    expect(inactiveRows[1]!.text()).toContain(String(inactiveFixtureRows[1]!.cells[1]))
     expect(inactiveRows.some((row) => row.text().includes("成员"))).toBe(false)
     wrapper.unmount()
   })
@@ -646,13 +645,11 @@ describe("管理员周报/月报页", () => {
       expect(comments).toHaveLength(count)
       expect(new Set(comments.map((node) => node.text())).size).toBe(count)
       const scopeText = wrapper.get('[data-testid="report-scope"]').text()
-      expect(scopeText).toContain("0")
-      expect(scopeText).not.toContain("不含")
+      expect(scopeText).toBe("可统计成员 0 人 · 活跃成员 0 人")
       expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(false)
       expect(wrapper.get('[data-testid="report-export"]').attributes("disabled")).toBeUndefined()
       const printScope = wrapper.get('[data-testid="report-print-scope"]').text()
       expect(printScope).toBe(scopeText)
-      expect(printScope).not.toContain("不含")
       const printMeta = wrapper.get('[data-testid="report-print-meta"]').text()
       expect(printMeta.split("2026-12-19 18:05")).toHaveLength(3)
       wrapper.unmount()
@@ -771,6 +768,8 @@ describe("管理员周报/月报页", () => {
   })
 
   it("旧字段哨兵：后端回传非空 notes/note 时页面与打印标题区 DOM 不渲染，comment 仍每段一次", async () => {
+    const legacyGlobalNote = "旧全局哨兵"
+    const legacySectionNote = "旧口径哨兵"
     let expectedComments: string[] = []
     serveReports({
       make: (call) => {
@@ -778,11 +777,11 @@ describe("管理员周报/月报页", () => {
           call.period === "MONTH" ? "MONTH" : "WEEK",
           call.anchor ?? undefined,
         )
-        report.notes = ["旧全局哨兵"]
-        report.sections[0] = { ...report.sections[0]!, note: "旧口径哨兵" }
+        report.notes = [legacyGlobalNote]
+        report.sections[0] = { ...report.sections[0]!, note: legacySectionNote }
         const emptySection = report.sections.find((section) => section.status === "EMPTY")
         expect(emptySection, "夹具应含一个 EMPTY 段用于哨兵").toBeTruthy()
-        if (emptySection) emptySection.note = "旧口径哨兵"
+        if (emptySection) emptySection.note = legacySectionNote
         expectedComments = report.sections.map((section) => section.comment)
         return json(report)
       },
@@ -795,8 +794,8 @@ describe("管理员周报/月报页", () => {
     const allText = wrapper.text()
     const printHeadText = wrapper.get('[data-testid="report-print-head"]').text()
     for (const text of [bodyText, allText, printHeadText]) {
-      expect(text).not.toContain("旧全局哨兵")
-      expect(text).not.toContain("旧口径哨兵")
+      expect(text).not.toContain(legacyGlobalNote)
+      expect(text).not.toContain(legacySectionNote)
       expect(text).not.toContain("null")
       expect(text).not.toContain("[]")
     }

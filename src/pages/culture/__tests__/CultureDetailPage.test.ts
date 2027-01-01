@@ -79,13 +79,14 @@ describe("文化详情页（W5-09）", () => {
     expect(wrapper.find('[data-testid="detail-cover"]').attributes("src")).toBe(
       "/api/culture/assets/" + ARTICLE.cover_asset_id,
     )
-    expect(wrapper.text()).toContain("图论")
-    expect(wrapper.text()).toContain("张三")
+    expect(wrapper.text()).toContain(ARTICLE.tags[0])
+    expect(wrapper.text()).toContain(ARTICLE.author_name)
     expect(wrapper.text()).toContain("2026-12-08 18:00")
     // Markdown 正文渲染在正文卡里（不是原样 # 号）
     const body = wrapper.get('[data-testid="detail-body"]')
-    expect(body.text()).toContain("建模")
-    expect(body.text()).toContain("先把问题抽象成图")
+    const [mdHeading, mdParagraph] = ARTICLE.content_md.replace(/^#\s*/, "").split("\n\n")
+    expect(body.text()).toContain(mdHeading!.trim())
+    expect(body.text()).toContain(mdParagraph!.split("，")[0]!)
     // 学生看不到审核/置顶入口；但作者本人可以编辑与删除（契约：作者或 staff 可删）
     expect(wrapper.find('[data-testid="detail-review-approve"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="detail-pin"]').exists()).toBe(false)
@@ -95,27 +96,29 @@ describe("文化详情页（W5-09）", () => {
   })
 
   it("点赞：乐观更新先 +1，失败回滚到原值并提示", async () => {
+    const failureDetail = "点赞失败，请稍后重试。"
     server.use(
       http.get("/api/culture/articles/:id", () => json(ARTICLE)),
       http.put("/api/culture/articles/:id/likes", async () => {
         await delay(80)
-        return problemResponse(500, "INTERNAL", "点赞失败，请稍后重试。")
+        return problemResponse(500, "INTERNAL", failureDetail)
       }),
     )
     const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
-    expect(wrapper.find('[data-testid="detail-like"]').text()).toContain("点赞 2")
+    const likeButton = () => wrapper.get('[data-testid="detail-like"]')
+    expect(likeButton().text().trim()).toBe("点赞 2")
+    expect(likeButton().attributes("aria-pressed")).toBe("false")
 
-    await wrapper.find('[data-testid="detail-like"]').trigger("click")
+    await likeButton().trigger("click")
     // 乐观更新：请求还没返回，UI 已经 +1
-    expect(wrapper.find('[data-testid="detail-like"]').text()).toContain("已点赞 3")
+    expect(likeButton().text().trim()).toBe("已点赞 3")
+    expect(likeButton().attributes("aria-pressed")).toBe("true")
 
     // 失败回滚 + 错误提示
-    await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="detail-like"]').text()).toContain("点赞 2"),
-    )
-    expect(wrapper.find('[data-testid="detail-action-error"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="detail-action-error"]').exists()).toBe(true)
+    await vi.waitFor(() => expect(likeButton().text().trim()).toBe("点赞 2"))
+    expect(likeButton().attributes("aria-pressed")).toBe("false")
+    expect(wrapper.get('[data-testid="detail-action-error"]').text()).toContain(failureDetail)
     wrapper.unmount()
   })
 
@@ -130,10 +133,11 @@ describe("文化详情页（W5-09）", () => {
     )
     const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
-    await wrapper.find('[data-testid="detail-favorite"]').trigger("click")
-    await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="detail-favorite"]').text()).toContain("已收藏 2"),
-    )
+    const favoriteButton = wrapper.get('[data-testid="detail-favorite"]')
+    expect(favoriteButton.attributes("aria-pressed")).toBe("false")
+    await favoriteButton.trigger("click")
+    await vi.waitFor(() => expect(favoriteButton.text().trim()).toBe("已收藏 2"))
+    expect(favoriteButton.attributes("aria-pressed")).toBe("true")
     // 等 MSW 内部清理完成再 unmount，避免 afterEach resetHandlers 与在途请求竞态
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(calls).toBe(1)
@@ -156,20 +160,22 @@ describe("文化详情页（W5-09）", () => {
   })
 
   it("驳回且本人：显示驳回理由与「修改后重新提交」", async () => {
+    const rejectReason = "缺少题目来源，请补充链接。"
     server.use(
       http.get("/api/culture/articles/:id", () =>
         json({
           ...ARTICLE,
           status: "REJECTED",
           published_at: null,
-          reject_reason: "缺少题目来源，请补充链接。",
+          reject_reason: rejectReason,
         }),
       ),
     )
     const wrapper = mountPage(CultureDetailPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("缺少题目来源"))
-    expect(wrapper.find('[data-testid="detail-reject"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="detail-reject"]').exists()).toBe(true)
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="detail-reject"]').exists()).toBe(true),
+    )
+    expect(wrapper.get('[data-testid="detail-reject"]').text()).toContain(rejectReason)
     wrapper.unmount()
   })
   it("删除：非作者的学生看不到删除入口", async () => {
@@ -221,10 +227,11 @@ describe("文化详情页（W5-09）", () => {
   })
 
   it("删除失败（422 标题不符）：留在原页并给出 problem 文案，不假装成功", async () => {
+    const failureDetail = "confirm_title 与文章标题不一致。"
     server.use(
       http.get("/api/culture/articles/:id", () => json(ARTICLE)),
       http.delete("/api/culture/articles/:id", () =>
-        problemResponse(422, "UNPROCESSABLE", "confirm_title 与文章标题不一致。"),
+        problemResponse(422, "UNPROCESSABLE", failureDetail),
       ),
     )
     const wrapper = mountPage(CultureDetailPage)
@@ -238,9 +245,7 @@ describe("文化详情页（W5-09）", () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     bodyEl<HTMLButtonElement>("culture-delete-confirm")!.click()
 
-    await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("confirm_title 与文章标题不一致"),
-    )
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain(failureDetail))
     expect(routerPush).not.toHaveBeenCalled()
     wrapper.unmount()
   })
@@ -275,7 +280,7 @@ describe("文化详情页（W5-09）", () => {
     )
     const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
-    expect(wrapper.find('[data-testid="detail-status"]').text()).toContain("已删除")
+    expect(wrapper.find('[data-testid="detail-status"]').text().trim()).toBe("已删除")
     expect(wrapper.find('[data-testid="detail-edit"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="detail-archived-note"]').exists()).toBe(true)
     // ARCHIVED 仍可删（旧归档行只能靠删除清掉）

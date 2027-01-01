@@ -76,6 +76,15 @@ const row = (wrapper: ReturnType<typeof mountPage>, platform: string) => {
 }
 const actionIds = (node: ReturnType<typeof row>): string[] =>
   node.findAll("[data-action]").map((button) => button.attributes("data-action") ?? "")
+const expectBoundSummary = (
+  wrapper: ReturnType<typeof mountPage>,
+  bound: number,
+  total: number,
+): void => {
+  const summary = wrapper.get('[data-testid="oj-binding-summary"]')
+  expect(summary.attributes("data-bound")).toBe(String(bound))
+  expect(summary.attributes("data-total")).toBe(String(total))
+}
 describe("/me/oj 统一总览状态", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -124,15 +133,16 @@ describe("/me/oj 统一总览状态", () => {
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
-    expect(wrapper.text()).toContain("已绑定 2 / 6")
+    expectBoundSummary(wrapper, 2, 6)
     expect(wrapper.text()).toContain("tourist")
-    expect(row(wrapper, "NOWCODER").text()).toContain("平台限流")
+    expect(row(wrapper, "NOWCODER").get('[data-testid="oj-failure"]').text()).toBe(
+      "平台限流，请稍后重试。",
+    )
     expect(row(wrapper, "CODEFORCES").find('[data-testid="oj-failure"]').exists()).toBe(false)
     expect(
       wrapper.findAll('[data-testid="oj-row"]').map((n) => n.attributes("data-platform")),
     ).toEqual(["CODEFORCES", "ATCODER", "NOWCODER", "LUOGU", "QOJ", "LEETCODE"])
     expect(wrapper.find('[data-testid="plugin-authorizations-section"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain("已授权插件")
     expect(legacy).toEqual({ accounts: 0, plugin: 0, stats: 0 })
     wrapper.unmount()
   })
@@ -170,28 +180,40 @@ describe("/me/oj 统一总览状态", () => {
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
-    expect(wrapper.text()).toContain("已绑定 2 / 6")
+    expectBoundSummary(wrapper, 2, 6)
     const atcoder = row(wrapper, "ATCODER")
-    expect(atcoder.text()).toContain("插件同步")
-    expect(atcoder.text()).toContain("已生效")
-    expect(atcoder.text()).toContain("上次同步")
-    expect(atcoder.text()).not.toContain("历史账号")
+    expect(atcoder.get('[data-testid="oj-channel"]').text()).toBe("插件同步")
+    expect(atcoder.get('[data-testid="oj-authorization"]').text()).toBe(
+      "插件授权：已生效 · 有效期至 12-05 10:00 · 上次使用 12-08 09:00",
+    )
+    expect(atcoder.get('[data-testid="oj-sync-summary"]').attributes("data-sync-status")).toBe(
+      "SUCCEEDED",
+    )
+    expect(atcoder.get('[data-testid="oj-sync-summary"]').text()).toBe("上次同步 12-08 10:00")
     expect(atcoder.find('[data-testid="oj-account"]').exists()).toBe(false)
     expect(actionIds(atcoder)).toEqual(["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"])
     expect(atcoder.find('[data-testid="oj-bind"]').exists()).toBe(false)
     const luogu = row(wrapper, "LUOGU")
-    expect(luogu.text()).toContain("linxiao_lg")
-    expect(luogu.text()).toContain("历史账号，不可用于同步")
-    expect(luogu.text()).toContain("已生效")
-    expect(luogu.text()).toContain("同步中")
+    expect(luogu.get('[data-testid="oj-account"]').text()).toBe(
+      "linxiao_lg · 历史账号，不可用于同步",
+    )
+    expect(luogu.get('[data-testid="oj-authorization"]').text()).toBe(
+      "插件授权：已生效 · 有效期至 12-05 10:00",
+    )
+    expect(luogu.get('[data-testid="oj-sync-summary"]').attributes("data-sync-status")).toBe(
+      "RUNNING",
+    )
+    expect(luogu.get('[data-testid="oj-sync-summary"]').text()).toBe("同步中")
     expect(actionIds(luogu)).toEqual(actionIds(atcoder))
     await atcoder.find('[data-testid="oj-manage-auth"]').trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="oj-auth-dialog"]')).toBeTruthy(),
     )
     const dialog = document.querySelector('[data-testid="oj-auth-dialog"]') as HTMLElement
-    expect(dialog.textContent).toContain("AtCoder")
-    expect(dialog.querySelector('[data-testid="auth-detail-status"]')?.textContent).toContain(
+    expect(dialog.querySelector('[data-testid="auth-detail-platform"]')?.textContent?.trim()).toBe(
+      "AtCoder",
+    )
+    expect(dialog.querySelector('[data-testid="auth-detail-status"]')?.textContent?.trim()).toBe(
       "已生效",
     )
     expect(dialog.querySelector('[data-testid="oj-auth-install-link"]')?.getAttribute("href")).toBe(
@@ -226,41 +248,44 @@ describe("/me/oj 统一总览状态", () => {
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
-    expect(wrapper.text()).toContain("已绑定 0 / 6")
+    expectBoundSummary(wrapper, 0, 6)
     const expired = row(wrapper, "ATCODER")
-    expect(expired.text()).toContain("授权已过期")
-    expect(expired.text()).toContain("已过期")
-    expect(expired.text()).not.toContain("已生效")
+    expect(expired.get('[data-testid="oj-binding-state"]').text()).toBe("授权已过期")
+    expect(expired.get('[data-testid="oj-authorization"]').text()).toBe(
+      "插件授权：已过期 · 有效期至 12-05 10:00",
+    )
     expect(expired.find('[data-testid="oj-bind"]').exists()).toBe(false)
     expect(expired.find('[data-testid="oj-rebind"]').exists()).toBe(false)
     const revoked = row(wrapper, "QOJ")
-    expect(revoked.text()).toContain("授权已撤销")
-    expect(revoked.text()).toContain("已撤销")
+    expect(revoked.get('[data-testid="oj-binding-state"]').text()).toBe("授权已撤销")
+    expect(revoked.get('[data-testid="oj-authorization"]').text()).toBe(
+      "插件授权：已撤销 · 撤销于 12-06 10:00",
+    )
     const unboundPlugin = row(wrapper, "LUOGU")
     expect(actionIds(unboundPlugin)).toEqual(["PLUGIN_GUIDE"])
     expect(unboundPlugin.find('[data-testid="oj-bind"]').exists()).toBe(false)
     await unboundPlugin.find('[data-testid="oj-plugin-guide"]').trigger("click")
     expect(router.push).toHaveBeenCalledWith("/userscript")
     const unboundServer = row(wrapper, "CODEFORCES")
-    expect(unboundServer.text()).toContain("未绑定")
+    expect(unboundServer.get('[data-testid="oj-binding-state"]').text()).toBe("未绑定")
     expect(actionIds(unboundServer)).toEqual(["BIND_ACCOUNT"])
     wrapper.unmount()
   })
   it("403 显示无权限；首次加载显示 LoadingState；刷新失败保留旧行并显示可重试错误", async () => {
     seed()
+    const forbiddenDetail = "教师不能绑定 OJ 账号。"
     server.use(
-      http.get("/api/oj/sync-overview", () =>
-        problemResponse(403, "FORBIDDEN", "教师不能绑定 OJ 账号。"),
-      ),
+      http.get("/api/oj/sync-overview", () => problemResponse(403, "FORBIDDEN", forbiddenDetail)),
     )
     const forbidden = mountPage()
     await vi.waitFor(() =>
       expect(forbidden.find('[data-testid="no-permission"]').exists()).toBe(true),
     )
-    expect(forbidden.text()).toContain("教师不能绑定 OJ 账号")
+    expect(forbidden.get('[data-testid="no-permission"]').text()).toContain(forbiddenDetail)
     expect(forbidden.find('[data-testid="oj-row"]').exists()).toBe(false)
     forbidden.unmount()
     let calls = 0
+    const refreshError = "总览服务暂时不可用"
     let release: (() => void) | null = null
     server.use(
       http.get("/api/oj/sync-overview", async () => {
@@ -281,7 +306,7 @@ describe("/me/oj 统一总览状态", () => {
             }),
           )
         }
-        return problemResponse(500, "INTERNAL", "总览服务暂时不可用")
+        return problemResponse(500, "INTERNAL", refreshError)
       }),
     )
     const wrapper = mountPage()
@@ -294,7 +319,7 @@ describe("/me/oj 统一总览状态", () => {
     expect(wrapper.text()).toContain("tourist")
     await wrapper.find('[data-testid="oj-refresh"]').trigger("click")
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
-    expect(wrapper.text()).toContain("总览服务暂时不可用")
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(refreshError)
     expect(wrapper.text()).toContain("tourist")
     wrapper.unmount()
   })
