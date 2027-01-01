@@ -328,7 +328,9 @@ test("② 导出：学生 /me/exports 创建 USER/CSV → 轮询 SUCCEEDED → �
   // ---- 段 2：页面轮询到可下载（QUEUED/RUNNING → SUCCEEDED） ----
   const downloadButton = page.getByTestId("download").first()
   await expect(downloadButton).toBeVisible({ timeout: 90_000 })
-  await expect(page.getByText("已完成").first()).toBeVisible()
+  const doneStatus = page.getByTestId("export-status").filter({ hasText: "已完成" }).first()
+  await expect(doneStatus).toBeVisible()
+  await expect(doneStatus).toHaveText("已完成")
 
   // ---- 段 3：后端事实：作业 SUCCEEDED、可下载、字节数 > 0 ----
   interface ExportJobRow {
