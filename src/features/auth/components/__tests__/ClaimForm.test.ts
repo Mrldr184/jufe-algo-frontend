@@ -121,6 +121,29 @@ describe("学生认领表单（W2-16）", () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
+  it("失败 409（学号或用户名已被占用）：引导核对已认领账号，不用名单指引", async () => {
+    const rawDetail = "学号或用户名已被占用的原始报错"
+    server.use(
+      http.post("/api/auth/claim-registrations", () =>
+        problemResponse(409, "ALREADY_EXISTS", rawDetail),
+      ),
+    )
+    const wrapper = mountForm()
+    await fill(wrapper, VALID)
+    await wrapper.find("form").trigger("submit")
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    const title = errorState.find("b").text().trim()
+    expect(errorState.attributes("data-guide-step")).toBe("check-account")
+    expect(errorState.attributes("data-guide-step")).not.toBe("check-roster")
+    expect(title.length).toBeGreaterThan(0)
+    expect(errorState.text().trim().length).toBeGreaterThan(title.length)
+    expect(errorState.text()).not.toContain(rawDetail)
+    expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain("认领成功")
+    expect(replace).not.toHaveBeenCalled()
+  })
+
   it("失败 500（未预期错误）：落到通用重试指引，不借用名单/姓名/字段分支", async () => {
     const rawDetail = "服务内部错误的原始报错"
     server.use(

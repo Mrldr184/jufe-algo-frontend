@@ -51,6 +51,9 @@ describe("文化域展示口径", () => {
 
   it("栏目/状态中文名与状态色", () => {
     expect(cultureCategoryLabel("NEWS")).toBe("新闻活动")
+    expect(cultureCategoryLabel("NOTE")).toBe("题解心得")
+    expect(cultureCategoryLabel("GALLERY")).toBe("图集照片")
+    expect(cultureCategoryLabel("CLUB")).toBe("社团介绍")
     expect(cultureCategoryLabel("HONOR")).toBe("荣誉长文")
     expect(cultureCategoryLabel("UNKNOWN")).toBe("UNKNOWN")
     expect(cultureStatusLabel("PENDING")).toBe("待审核")

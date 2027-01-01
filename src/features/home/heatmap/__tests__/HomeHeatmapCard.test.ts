@@ -78,8 +78,8 @@ describe("首页年度热力图", () => {
       "年度热力图",
     )
     const gridLabel = wrapper.get('[data-testid="home-heatmap-grid"]').attributes("aria-label")
-    expect(gridLabel).toContain(String(CURRENT_YEAR))
-    expect(gridLabel).toContain("3")
+    // 夹具 3 个不相邻活跃日：完整标签同时锁定年份、口径、活跃天数与最长连续
+    expect(gridLabel).toBe(CURRENT_YEAR + " 年提交热力图：活跃 3 天，最长连续 1 天")
     expect(
       wrapper.get("[data-testid='heatmap-year-" + CURRENT_YEAR + "']").attributes("aria-pressed"),
     ).toBe("true")
