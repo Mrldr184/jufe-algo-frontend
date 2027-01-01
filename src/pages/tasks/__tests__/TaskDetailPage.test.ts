@@ -51,11 +51,22 @@ describe("任务详情（W4-10）", () => {
     await vi.waitFor(() =>
       expect(wrapper.findAll('[data-testid="task-item-source"]').length).toBe(3),
     )
-    const text = wrapper.text()
-    expect(text).toContain("自动判定")
-    expect(text).toContain("未完成")
-    expect(wrapper.get('[data-testid="task-creator"]').text()).toBe("王助教")
-    expect(text).not.toContain("助教 · 01930000")
+    const sources = wrapper
+      .findAll('[data-testid="task-item-source"]')
+      .map((node) => node.attributes("data-source") ?? "")
+    expect(sources).toHaveLength(3)
+    expect(sources.every((source) => source.length > 0)).toBe(true)
+    expect(sources).toContain("auto")
+    expect(sources).toContain("none")
+    expect(
+      wrapper
+        .findAll('[data-testid="task-item-source"]')
+        .every((node) => node.text().trim().length > 0),
+    ).toBe(true)
+    expect(wrapper.get('[data-testid="task-creator"]').text()).toBe(TASK_ACTIVE.creator_name)
+    expect(wrapper.text()).not.toContain(
+      TASK_ACTIVE.creator_role + " · " + TASK_ACTIVE.creator_id.slice(0, 8),
+    )
     // 学生非 staff：不显示统计卡，也没有人工确认 checkbox
     expect(wrapper.find('[data-testid="task-stats"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="task-check"]').length).toBe(0)

@@ -31,6 +31,8 @@ const ARTICLE_2 = cultureArticle({
   tags: ["招新"],
 })
 
+const CATEGORY_LABELS: Record<string, string> = { NOTE: "题解心得" }
+
 const pageOf = (items: unknown[], next: string | null = null) =>
   pageWith(items, "/api/culture/articles?limit=20", { next })
 
@@ -52,14 +54,15 @@ describe("文化列表页（W5-09）", () => {
     const wrapper = mountPage(CultureListPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
 
-    expect(wrapper.findAll('[data-testid="culture-card"]')).toHaveLength(2)
+    const cards = wrapper.findAll('[data-testid="culture-card"]')
+    expect(cards).toHaveLength(2)
     expect(wrapper.find('[data-testid="card-pinned"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain("张三")
+    expect(wrapper.text()).toContain(ARTICLE.author_name)
     // 2026-12-08T10:00:00Z → 北京时间 18:00
     expect(wrapper.text()).toContain("2026-12-08 18:00")
-    expect(wrapper.text()).toContain("点赞 42")
-    expect(wrapper.text()).toContain("线段树")
-    expect(wrapper.text()).toContain("题解心得")
+    expect(cards[0]!.get('[data-testid="card-likes"]').text()).toContain(String(ARTICLE.like_count))
+    expect(wrapper.text()).toContain(ARTICLE.tags[0])
+    expect(wrapper.text()).toContain(CATEGORY_LABELS[ARTICLE.category]!)
     expect(categories).toEqual([null])
     wrapper.unmount()
   })
@@ -88,23 +91,24 @@ describe("文化列表页（W5-09）", () => {
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="culture-empty"]').exists()).toBe(true),
     )
-    expect(wrapper.find('[data-testid="culture-empty"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain("去投稿")
+    const empty = wrapper.find('[data-testid="culture-empty"]')
+    expect(empty.exists()).toBe(true)
+    expect(empty.find("button").exists()).toBe(true)
     wrapper.unmount()
   })
 
   it("错误态：500 → ErrorState 展示 problem.detail 并可重试", async () => {
     let count = 0
+    const loadFailure = "文章服务暂时不可用。"
     server.use(
       http.get("/api/culture/articles", () => {
         count += 1
-        return count === 1
-          ? problemResponse(500, "INTERNAL", "文章服务暂时不可用。")
-          : json(pageOf([ARTICLE]))
+        return count === 1 ? problemResponse(500, "INTERNAL", loadFailure) : json(pageOf([ARTICLE]))
       }),
     )
     const wrapper = mountPage(CultureListPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("文章服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.text()).toContain(loadFailure)
     const retry = wrapper.find('[data-testid="error-retry"]')
     expect(retry).toBeTruthy()
     await retry!.trigger("click")

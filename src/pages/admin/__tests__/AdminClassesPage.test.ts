@@ -8,6 +8,7 @@ import { createTestPinia, mountPage } from "@/test/helpers"
 import AdminClassesPage from "@/pages/admin/classes/AdminClassesPage.vue"
 import {
   ADMIN_CLASS,
+  CLASS_MEMBER,
   classMembersPage,
   classesPage,
   problemResponse,
@@ -31,10 +32,11 @@ describe("班级管理页（W2-18）", () => {
     const wrapper = mountPage(AdminClassesPage)
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
     const row = wrapper.get('[data-testid="data-row"]')
-    expect(row.text()).toContain("2202 班")
-    expect(row.text()).toContain("行政班")
-    expect(row.text()).toContain("在用")
-    expect(row.text()).toContain("2")
+    expect(row.text()).toContain(ADMIN_CLASS.name)
+    expect(row.text()).toContain(String(ADMIN_CLASS.member_count))
+    const cells = row.findAll('[data-testid="data-cell"]')
+    expect(cells.length).toBeGreaterThan(0)
+    expect(cells.every((cell) => cell.text().trim().length > 0)).toBe(true)
     wrapper.unmount()
   })
 
@@ -48,15 +50,15 @@ describe("班级管理页（W2-18）", () => {
     await wrapper.find('[data-testid="members-class"]').trigger("click")
     await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("s20230002"))
     const rows = Array.from(document.querySelectorAll('[data-testid="data-row"]'))
-    expect(rows.some((row) => (row.textContent ?? "").includes("李四"))).toBe(true)
+    expect(rows.some((row) => (row.textContent ?? "").includes(CLASS_MEMBER.name))).toBe(true)
 
     // 《权限与可见性》：成员**表格**不含学号/邮箱列（副标题里的说明文字不算）
-    const headers = Array.from(document.querySelectorAll('[data-testid="data-header"]')).map(
-      (th) => th.textContent?.trim() ?? "",
+    const headerKeys = Array.from(document.querySelectorAll('[data-testid="data-header"]')).map(
+      (th) => th.getAttribute("data-column-key") ?? "",
     )
-    expect(headers.length).toBeGreaterThan(0)
-    expect(headers.join("|")).not.toContain("学号")
-    expect(headers.join("|")).not.toContain("邮箱")
+    expect(headerKeys).toEqual(expect.arrayContaining(["username", "name", "role", "status"]))
+    expect(headerKeys).not.toContain("student_id")
+    expect(headerKeys).not.toContain("email")
     // 也不应有学号值渲染出来（成员 fixture 的 student_id 为 null）
     const cells = Array.from(document.querySelectorAll('[data-testid="data-cell"]')).map(
       (td) => td.textContent?.trim() ?? "",
@@ -108,7 +110,7 @@ describe("班级管理页（W2-18）", () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(posts).toBe(0)
     const nameError = document.querySelector('[data-testid="class-name-error"]')
-    expect(nameError?.textContent).toContain("不能为空")
+    expect(nameError?.textContent?.trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 

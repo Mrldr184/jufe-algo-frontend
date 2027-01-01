@@ -32,6 +32,7 @@
             class="st"
             :class="statusTone"
             data-testid="detail-status"
+            :data-status="article.status"
           >
             {{ statusLabel }}
           </span>

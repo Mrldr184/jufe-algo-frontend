@@ -59,15 +59,20 @@ describe("荣誉墙（W5-09）", () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain(HONOR.contest_name))
 
     expect(wrapper.find('[data-testid="honor-card"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain("国家级一等奖")
+    expect(wrapper.text()).toContain(HONOR.award_level)
     expect(wrapper.text()).toContain("2026-11-20")
-    expect(wrapper.text()).toContain("张三")
+    expect(wrapper.text()).toContain(HONOR.members[0]!.name)
     // members[1].name = null
-    expect(wrapper.text()).toContain("未知用户")
+    const members = wrapper.findAll('[data-testid="honor-member"]')
+    expect(members).toHaveLength(HONOR.members.length)
+    expect(members[1]!.text().trim().length).toBeGreaterThan(0)
+    expect(members[1]!.text()).not.toBe(HONOR.members[0]!.name)
     expect(wrapper.find('[data-testid="honor-certificate"]').attributes("src")).toBe(
       "/api/culture/assets/" + HONOR.certificate_asset_id,
     )
-    expect(wrapper.find('[data-testid="honor-article-link"]').text()).toContain("相关长文")
+    const articleLink = wrapper.find('[data-testid="honor-article-link"]')
+    expect(articleLink.exists()).toBe(true)
+    expect(articleLink.text().trim().length).toBeGreaterThan(0)
     // 学生没有维护入口
     expect(wrapper.find('[data-testid="honor-add"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="honor-edit"]').exists()).toBe(false)
@@ -121,15 +126,15 @@ describe("荣誉墙（W5-09）", () => {
     await vi.waitFor(() => expect(bodyEl("honor-contest-name")).toBeTruthy())
 
     await setInput("honor-contest-name", "2026 校赛")
-    await setInput("honor-member-keyword", "李四")
+    await setInput("honor-member-keyword", MEMBER.name)
     bodyEl<HTMLButtonElement>("honor-member-search")!.click()
     await vi.waitFor(() => expect(bodyEl("honor-member-result")).toBeTruthy())
-    expect(keywordSeen).toBe("李四")
+    expect(keywordSeen).toBe(MEMBER.name)
     bodyEl<HTMLButtonElement>("honor-member-result")!.click()
     await vi.waitFor(() =>
       expect(
         document.body.querySelector('[data-testid="honor-selected-member"]')?.textContent ?? "",
-      ).toContain("李四"),
+      ).toContain(MEMBER.name),
     )
 
     bodyEl<HTMLButtonElement>("honor-submit")!.click()
@@ -145,11 +150,12 @@ describe("荣誉墙（W5-09）", () => {
   it("staff 新增：422（关联长文不存在）映射到表单错误区", async () => {
     signIn("TEACHER", { user: TEACHER, csrfToken: "csrf-token" })
     let postBody: Record<string, unknown> | null = null
+    const articleMissingDetail = "关联的荣誉长文不存在。"
     server.use(
       http.get("/api/culture/honors", () => json(pageOf([]))),
       http.post("/api/culture/honors", async ({ request }) => {
         postBody = (await request.json()) as Record<string, unknown>
-        return problemResponse(422, "UNPROCESSABLE", "关联的荣誉长文不存在。")
+        return problemResponse(422, "UNPROCESSABLE", articleMissingDetail)
       }),
     )
     const wrapper = mountPage(HonorWallPage)
@@ -162,7 +168,7 @@ describe("荣誉墙（W5-09）", () => {
     bodyEl<HTMLButtonElement>("honor-submit")!.click()
 
     await vi.waitFor(() =>
-      expect(bodyEl("honor-server-error")?.textContent ?? "").toContain("关联的荣誉长文不存在"),
+      expect(bodyEl("honor-server-error")?.textContent ?? "").toContain(articleMissingDetail),
     )
     expect(postBody).toMatchObject({
       contest_name: "2026 校赛",

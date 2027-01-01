@@ -109,9 +109,11 @@ describe("任务列表（W4-10）", () => {
 
   it("错误态：500 → 错误条 + 重试", async () => {
     seed()
-    server.use(http.get("/api/tasks", () => problemResponse(500, "INTERNAL", "任务服务暂时不可用")))
+    const loadFailure = "任务服务暂时不可用"
+    server.use(http.get("/api/tasks", () => problemResponse(500, "INTERNAL", loadFailure)))
     const wrapper = mountPage(TasksPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("任务服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(loadFailure)
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     wrapper.unmount()
   })

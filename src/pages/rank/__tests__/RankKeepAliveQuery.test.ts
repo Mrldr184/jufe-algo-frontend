@@ -152,7 +152,7 @@ describe("排行榜 KeepAlive 跨页 query 隔离（真实 Router + KeepAlive）
 
   it("离开 /rank 到 /contests?tab=calendar 等目的页保留 query；回 /rank 仍能按外部 query 同步", async () => {
     const { router, wrapper } = await mountAt("/rank")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("张三"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(rankingsPage(false).items[0]!.name))
     expect(router.currentRoute.value.fullPath).toBe("/rank")
 
     await router.push("/contests?tab=calendar")

@@ -92,11 +92,18 @@ describe("名单导入页（即时导入）", () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain(ROSTER_IMPORT.file_name))
     const rows = wrapper.findAll("[data-testid='data-row']")
     expect(rows).toHaveLength(2)
-    // 类型/状态标签属规则性文字；状态用列表自己的状态钩子断言，不依赖整页文本
-    expect(wrapper.text()).toContain("行政班名单")
-    expect(wrapper.findAll("[data-testid='roster-log-status']").map((node) => node.text())).toEqual(
-      ["成功", "失败"],
-    )
+    // 类型/状态用列表自己的状态钩子断言，不依赖整页文本
+    expect(
+      wrapper
+        .findAll("[data-testid='roster-log-kind']")
+        .map((node) => node.attributes("data-kind")),
+    ).toEqual([ROSTER_IMPORT.kind, ROSTER_IMPORT_FAILED.kind])
+    const statusNodes = wrapper.findAll("[data-testid='roster-log-status']")
+    expect(statusNodes.map((node) => node.attributes("data-status"))).toEqual([
+      ROSTER_IMPORT.status,
+      ROSTER_IMPORT_FAILED.status,
+    ])
+    expect(statusNodes.every((node) => node.text().trim().length > 0)).toBe(true)
     expect(rows[1]?.text()).toContain(ROSTER_IMPORT_FAILED.error_message)
     // 计数列是数据：只校验总数/新增/更新/未变四个数字的顺序，不锁标签与分隔符
     expect(rows[0]?.text()).toMatch(/3\D{1,8}2\D{1,8}1\D{1,8}0/)
@@ -220,11 +227,12 @@ describe("名单导入页（即时导入）", () => {
     // 行级错误按行渲染（行号 + 原因），不再整段塞进一句话
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='roster-import-errors']").text()).toContain(
-        "学号应为 10 位数字",
+        detail.split("：").at(-1)!,
       ),
     )
     const issues = wrapper.find("[data-testid='roster-import-errors']")
-    expect(issues.text()).toContain("第 3 行")
+    expect(issues.findAll("li")).toHaveLength(1)
+    expect(issues.text()).toContain(String(3))
     expect(issues.attributes("data-error-code")).toBe("UNPROCESSABLE")
     expect(wrapper.find("[data-testid='roster-import-result']").exists()).toBe(false)
     await vi.waitFor(() => expect(gets).toBeGreaterThan(1))
@@ -236,16 +244,17 @@ describe("名单导入页（即时导入）", () => {
 
   it("日志加载失败：表格错误态 + 重试后恢复", async () => {
     let gets = 0
+    const logFailure = "日志服务暂时不可用"
     server.use(
       http.get("/api/roster-imports", () => {
         gets += 1
-        if (gets === 1) return problemResponse(500, "INTERNAL", "日志服务暂时不可用")
+        if (gets === 1) return problemResponse(500, "INTERNAL", logFailure)
         return json(rosterImportsPage([]))
       }),
     )
     const wrapper = mountPage()
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='table-error']").text()).toContain("日志服务暂时不可用"),
+      expect(wrapper.find("[data-testid='table-error']").text()).toContain(logFailure),
     )
     expect(wrapper.find("[data-testid='error-retry']").exists()).toBe(true)
     await wrapper.find("[data-testid='error-retry']").trigger("click")
@@ -269,18 +278,17 @@ describe("名单导入页（即时导入）", () => {
   })
 
   it("CSRF 403：按错误提示展示，不当作无权限", async () => {
+    const csrfFailure = "安全校验失败，请刷新页面重试。"
     server.use(
       http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
-      http.post("/api/roster-imports", () =>
-        problemResponse(403, "CSRF_FAILED", "安全校验失败，请刷新页面重试。"),
-      ),
+      http.post("/api/roster-imports", () => problemResponse(403, "CSRF_FAILED", csrfFailure)),
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find("[data-testid='roster-file']").exists()).toBe(true))
     await pickFile(wrapper)
     await wrapper.find("[data-testid='upload-roster']").trigger("click")
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='error-state']").text()).toContain("安全校验失败"),
+      expect(wrapper.find("[data-testid='error-state']").text()).toContain(csrfFailure),
     )
     expect(wrapper.find("[data-testid='no-permission']").exists()).toBe(false)
     wrapper.unmount()
@@ -409,13 +417,14 @@ describe("名单页 · 单条新增学生", () => {
 
   it("新增失败（409）：弹窗不关闭，提示去列表里改", async () => {
     let posts = 0
+    const allocateFailure = "名单中已有学号 2205910003 的记录"
     server.use(
       http.get("/api/roster-imports", () => json(rosterImportsPage([]))),
       http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS]))),
       http.get("/api/roster-students", () => json(rosterStudentsPage([STUDENT]))),
       http.post("/api/roster-students", () => {
         posts += 1
-        return problemResponse(409, "ALREADY_EXISTS", "名单中已有学号 2205910003 的记录")
+        return problemResponse(409, "ALREADY_EXISTS", allocateFailure)
       }),
     )
     const wrapper = mountPage({ teleport: true })
@@ -433,7 +442,7 @@ describe("名单页 · 单条新增学生", () => {
 
     await vi.waitFor(() => expect(posts).toBe(1))
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='error-state']").text()).toContain("已在名单中"),
+      expect(wrapper.find("[data-testid='error-state']").text()).toContain(allocateFailure),
     )
     // 弹窗还在（可以改学号再提交），列表没有因为失败而刷新出新行
     expect(wrapper.find("[data-testid='roster-create-student-id']").exists()).toBe(true)

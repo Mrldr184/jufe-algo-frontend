@@ -68,11 +68,12 @@ describe("团队详情页（W4-11）", () => {
 
     await vi.waitFor(() => expect(wrapper.text()).toContain(APPLICATION_PENDING.user.name))
 
-    const headers = Array.from(document.querySelectorAll('[data-testid="data-header"]')).map(
-      (th) => th.textContent?.trim() ?? "",
+    const headerKeys = Array.from(document.querySelectorAll('[data-testid="data-header"]')).map(
+      (th) => th.getAttribute("data-column-key") ?? "",
     )
-    expect(headers.join("|")).not.toContain("学号")
-    expect(headers.join("|")).not.toContain("邮箱")
+    expect(headerKeys.length).toBeGreaterThan(0)
+    expect(headerKeys).not.toContain("student_id")
+    expect(headerKeys).not.toContain("email")
     wrapper.unmount()
   })
 

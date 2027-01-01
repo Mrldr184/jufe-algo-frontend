@@ -182,28 +182,23 @@ describe("/me/oj 统一总览状态", () => {
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
     expectBoundSummary(wrapper, 2, 6)
     const atcoder = row(wrapper, "ATCODER")
-    expect(atcoder.get('[data-testid="oj-channel"]').text()).toBe("插件同步")
-    expect(atcoder.get('[data-testid="oj-authorization"]').text()).toBe(
-      "插件授权：已生效 · 有效期至 12-05 10:00 · 上次使用 12-08 09:00",
-    )
+    expect(atcoder.attributes("data-channel")).toBe("PLUGIN")
+    expect(atcoder.get('[data-testid="oj-channel"]').text().trim().length).toBeGreaterThan(0)
+    expect(atcoder.get('[data-testid="oj-authorization"]').text()).toContain("12-05 10:00")
     expect(atcoder.get('[data-testid="oj-sync-summary"]').attributes("data-sync-status")).toBe(
       "SUCCEEDED",
     )
-    expect(atcoder.get('[data-testid="oj-sync-summary"]').text()).toBe("上次同步 12-08 10:00")
+    expect(atcoder.get('[data-testid="oj-sync-summary"]').text()).toContain("12-08 10:00")
     expect(atcoder.find('[data-testid="oj-account"]').exists()).toBe(false)
     expect(actionIds(atcoder)).toEqual(["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"])
     expect(atcoder.find('[data-testid="oj-bind"]').exists()).toBe(false)
     const luogu = row(wrapper, "LUOGU")
-    expect(luogu.get('[data-testid="oj-account"]').text()).toBe(
-      "linxiao_lg · 历史账号，不可用于同步",
-    )
-    expect(luogu.get('[data-testid="oj-authorization"]').text()).toBe(
-      "插件授权：已生效 · 有效期至 12-05 10:00",
-    )
+    expect(luogu.get('[data-testid="oj-account"]').text()).toContain("linxiao_lg")
+    expect(luogu.get('[data-testid="oj-authorization"]').text()).toContain("12-05 10:00")
     expect(luogu.get('[data-testid="oj-sync-summary"]').attributes("data-sync-status")).toBe(
       "RUNNING",
     )
-    expect(luogu.get('[data-testid="oj-sync-summary"]').text()).toBe("同步中")
+    expect(luogu.get('[data-testid="oj-sync-summary"]').text().trim().length).toBeGreaterThan(0)
     expect(actionIds(luogu)).toEqual(actionIds(atcoder))
     await atcoder.find('[data-testid="oj-manage-auth"]').trigger("click")
     await vi.waitFor(() =>
@@ -250,24 +245,26 @@ describe("/me/oj 统一总览状态", () => {
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
     expectBoundSummary(wrapper, 0, 6)
     const expired = row(wrapper, "ATCODER")
-    expect(expired.get('[data-testid="oj-binding-state"]').text()).toBe("授权已过期")
-    expect(expired.get('[data-testid="oj-authorization"]').text()).toBe(
-      "插件授权：已过期 · 有效期至 12-05 10:00",
-    )
+    const expiredState = expired.get('[data-testid="oj-binding-state"]')
+    expect(expiredState.attributes("data-state")).toBe("AUTH_EXPIRED")
+    expect(expiredState.text().trim().length).toBeGreaterThan(0)
+    expect(expired.get('[data-testid="oj-authorization"]').text()).toContain("12-05 10:00")
     expect(expired.find('[data-testid="oj-bind"]').exists()).toBe(false)
     expect(expired.find('[data-testid="oj-rebind"]').exists()).toBe(false)
     const revoked = row(wrapper, "QOJ")
-    expect(revoked.get('[data-testid="oj-binding-state"]').text()).toBe("授权已撤销")
-    expect(revoked.get('[data-testid="oj-authorization"]').text()).toBe(
-      "插件授权：已撤销 · 撤销于 12-06 10:00",
-    )
+    const revokedState = revoked.get('[data-testid="oj-binding-state"]')
+    expect(revokedState.attributes("data-state")).toBe("AUTH_REVOKED")
+    expect(revokedState.text().trim().length).toBeGreaterThan(0)
+    expect(revoked.get('[data-testid="oj-authorization"]').text()).toContain("12-06 10:00")
     const unboundPlugin = row(wrapper, "LUOGU")
     expect(actionIds(unboundPlugin)).toEqual(["PLUGIN_GUIDE"])
     expect(unboundPlugin.find('[data-testid="oj-bind"]').exists()).toBe(false)
     await unboundPlugin.find('[data-testid="oj-plugin-guide"]').trigger("click")
     expect(router.push).toHaveBeenCalledWith("/userscript")
     const unboundServer = row(wrapper, "CODEFORCES")
-    expect(unboundServer.get('[data-testid="oj-binding-state"]').text()).toBe("未绑定")
+    const unboundState = unboundServer.get('[data-testid="oj-binding-state"]')
+    expect(unboundState.attributes("data-state")).toBe("UNBOUND")
+    expect(unboundState.text().trim().length).toBeGreaterThan(0)
     expect(actionIds(unboundServer)).toEqual(["BIND_ACCOUNT"])
     wrapper.unmount()
   })

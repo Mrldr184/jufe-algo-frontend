@@ -154,6 +154,7 @@
                   class="st"
                   :class="sourceTone(entry.view.source)"
                   data-testid="task-item-source"
+                  :data-source="entry.view.source"
                 >
                   {{ TASK_SOURCE_TEXT[entry.view.source] }}
                 </span>

@@ -41,8 +41,11 @@
               maxlength="200"
               data-testid="task-title"
               placeholder="例如：第 12 周训练任务"
+              :aria-invalid="fieldErrors.title ? 'true' : undefined"
             />
-            <span v-if="fieldErrors.title" class="note-bad">{{ fieldErrors.title }}</span>
+            <span v-if="fieldErrors.title" class="note-bad" data-testid="task-title-error">{{
+              fieldErrors.title
+            }}</span>
           </label>
 
           <label class="fld full">
@@ -90,7 +93,9 @@
             :can-create-team="canCreateTeam"
             :team-hint="teamHint"
           />
-          <span v-if="fieldErrors.targets" class="note-bad">{{ fieldErrors.targets }}</span>
+          <span v-if="fieldErrors.targets" class="note-bad" data-testid="task-targets-error">{{
+            fieldErrors.targets
+          }}</span>
         </div>
       </div>
 

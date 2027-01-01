@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage } from "@/test/helpers"
+import { formatUserIdentity } from "@/shared/utils/userIdentity"
 import AdminSyncJobsPage from "@/pages/admin/sync-jobs/AdminSyncJobsPage.vue"
 import {
   SYNC_JOB,
@@ -21,6 +22,8 @@ vi.mock("vue-router", async (importOriginal) => {
     currentRoute: { value: { name: "AdminSyncJobs" } },
   })
 })
+
+const USER_FILTER_NAME = "张三"
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 10; i++) await Promise.resolve()
@@ -68,7 +71,11 @@ describe("后台同步作业页（W3e-06）", () => {
     expect(wrapper.text()).toContain("@zhangsan")
     expect(wrapper.text()).not.toContain("01930000…")
     // 耗时列有真实值（40 秒 / 15 秒），未完成的才是「—」
-    expect(wrapper.text()).toMatch(/\d+ 秒/)
+    const succeededSeconds = String(
+      (Date.parse(SYNC_JOB_SUCCEEDED.finished_at) - Date.parse(SYNC_JOB_SUCCEEDED.started_at)) /
+        1000,
+    )
+    expect(wrapper.text()).toContain(succeededSeconds)
     await settle()
     wrapper.unmount()
   })
@@ -203,7 +210,8 @@ describe("后台同步作业页（W3e-06）", () => {
     server.use(http.get("/api/sync-jobs", () => json(syncJobsPage([usernameOnly, unknown]))))
     const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain("only_handle"))
-    expect(wrapper.text()).toContain("未知用户")
+    expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(2)
+    expect(wrapper.text()).toContain(formatUserIdentity("", ""))
     expect(wrapper.text()).not.toContain("01930000…")
     await settle()
     wrapper.unmount()
@@ -233,18 +241,18 @@ describe("后台同步作业页（W3e-06）", () => {
     expect(wrapper.find('[data-testid="jobs-user-error"]').exists()).toBe(true)
 
     // 含控制字符同样就地提示，不发请求
-    await wrapper.find('[data-testid="jobs-user-id"]').setValue("张三\u0007")
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue(USER_FILTER_NAME + "\u0007")
     await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
     await settle()
     expect(seen.length).toBe(baseline)
     expect(wrapper.find('[data-testid="jobs-user-error"]').text().trim().length).toBeGreaterThan(0)
 
     // 姓名或用户名（含首尾空白会 trim）→ 只带 user，不带 user_id
-    await wrapper.find('[data-testid="jobs-user-id"]').setValue("  张三  ")
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue("  " + USER_FILTER_NAME + "  ")
     await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
     await vi.waitFor(() => expect(seen.length).toBe(baseline + 1))
     await waitIdle(wrapper)
-    expect(seen.at(-1)!.searchParams.get("user")).toBe("张三")
+    expect(seen.at(-1)!.searchParams.get("user")).toBe(USER_FILTER_NAME)
     expect(seen.at(-1)!.searchParams.get("user_id")).toBeNull()
     expect(wrapper.find('[data-testid="jobs-user-error"]').exists()).toBe(false)
 
@@ -273,7 +281,7 @@ describe("后台同步作业页（W3e-06）", () => {
     expect(seen.at(-1)!.searchParams.get("status")).toBe("FAILED")
 
     // 重置同时清空输入框与状态/用户筛选
-    await wrapper.find('[data-testid="jobs-user-id"]').setValue("张三")
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue(USER_FILTER_NAME)
     await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
     await vi.waitFor(() => expect(seen.length).toBe(baseline + 5))
     await waitIdle(wrapper)
@@ -310,14 +318,14 @@ describe("后台同步作业页（W3e-06）", () => {
         const cursor = url.searchParams.get("cursor")
         if (cursor === PAGE2_CURSOR) return json(syncJobsPage([page2Job], null))
         if (
-          url.searchParams.get("user") === "张三" &&
+          url.searchParams.get("user") === USER_FILTER_NAME &&
           url.searchParams.get("status") === "FAILED"
         ) {
           const next =
             "/api/sync-jobs?cursor=" +
             PAGE2_CURSOR +
             "&limit=20&status=FAILED&user=" +
-            encodeURIComponent("张三")
+            encodeURIComponent(USER_FILTER_NAME)
           return json(syncJobsPage([page1Job], next))
         }
         return json(syncJobsPage([page1Job], null))
@@ -330,10 +338,10 @@ describe("后台同步作业页（W3e-06）", () => {
 
     await wrapper.find('[data-testid="jobs-status"]').setValue("FAILED")
     await waitIdle(wrapper)
-    await wrapper.find('[data-testid="jobs-user-id"]').setValue("张三")
+    await wrapper.find('[data-testid="jobs-user-id"]').setValue(USER_FILTER_NAME)
     await wrapper.find('[data-testid="jobs-filters"]').trigger("submit")
     await vi.waitFor(() =>
-      expect(seen.some((url) => url.searchParams.get("user") === "张三")).toBe(true),
+      expect(seen.some((url) => url.searchParams.get("user") === USER_FILTER_NAME)).toBe(true),
     )
     await waitIdle(wrapper)
 
@@ -345,7 +353,7 @@ describe("后台同步作业页（W3e-06）", () => {
     )
     await vi.waitFor(() => expect(wrapper.text()).toContain("@lisi"))
     const page2Request = seen.find((url) => url.searchParams.get("cursor") === PAGE2_CURSOR)!
-    expect(page2Request.searchParams.get("user")).toBe("张三")
+    expect(page2Request.searchParams.get("user")).toBe(USER_FILTER_NAME)
     expect(page2Request.searchParams.get("status")).toBe("FAILED")
     expect(page2Request.searchParams.get("limit")).toBe("20")
     expect(wrapper.text()).not.toContain("@zhangsan")
@@ -357,7 +365,7 @@ describe("后台同步作业页（W3e-06）", () => {
     await vi.waitFor(() => expect(seen.length).toBe(beforePrev + 1))
     await vi.waitFor(() => expect(wrapper.text()).toContain("@zhangsan"))
     expect(seen.at(-1)!.searchParams.get("cursor")).toBeNull()
-    expect(seen.at(-1)!.searchParams.get("user")).toBe("张三")
+    expect(seen.at(-1)!.searchParams.get("user")).toBe(USER_FILTER_NAME)
     expect(seen.at(-1)!.searchParams.get("status")).toBe("FAILED")
     await waitIdle(wrapper)
     expect(wrapper.get('[data-testid="cursor-next"]').attributes("disabled")).toBeUndefined()

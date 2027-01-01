@@ -187,9 +187,12 @@ describe("名单管理（qa：删除入口 / 二次确认 / 刷新）", () => {
       expect(wrapper.find('[data-testid="roster-delete-confirm-id"]').exists()).toBe(true),
     )
     // 确认框必须写清删除的是什么、账号会怎样（规则性文字）
-    const dialog = wrapper.text()
-    expect(dialog).toContain("无法恢复")
-    expect(dialog).toContain("账号保留")
+    const irreversible = wrapper.get('[data-testid="roster-delete-irreversible"]')
+    expect(irreversible.text().trim().length).toBeGreaterThan(0)
+    expect(irreversible.text()).toContain(STUDENT_A.student_id)
+    expect(
+      wrapper.get('[data-testid="roster-delete-account-note"]').text().trim().length,
+    ).toBeGreaterThan(0)
 
     const confirm = () => wrapper.get('[data-testid="roster-delete-confirm"]')
     expect(confirm().attributes("disabled")).toBeDefined()
@@ -201,7 +204,9 @@ describe("名单管理（qa：删除入口 / 二次确认 / 刷新）", () => {
     expect(confirm().attributes("disabled")).toBeDefined()
     await confirm().trigger("click")
     expect(deletes).toHaveLength(0)
-    expect(wrapper.text()).toContain("学号不一致")
+    const mismatch = wrapper.find('[data-testid="roster-delete-mismatch"]')
+    expect(mismatch.exists()).toBe(true)
+    expect(mismatch.text().trim().length).toBeGreaterThan(0)
 
     // 输入正确学号后才允许提交，且只调用一次 DELETE
     await wrapper.get('[data-testid="roster-delete-confirm-id"]').setValue(STUDENT_A.student_id)

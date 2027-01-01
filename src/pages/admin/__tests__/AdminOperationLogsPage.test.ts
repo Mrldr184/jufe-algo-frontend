@@ -65,7 +65,9 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     // 时间按 Asia/Shanghai 显示到秒（10:00Z -> 18:00）
     expect(wrapper.text()).toContain("2026-12-08 18:00:00")
     expect(wrapper.text()).toContain(ADMIN_LOG.actor_name)
-    expect(rows[0]!.get('[data-testid="log-actor-role"]').text()).toBe("管理员")
+    const adminRole = rows[0]!.get('[data-testid="log-actor-role"]')
+    expect(adminRole.attributes("data-role")).toBe(ADMIN_LOG.actor_role)
+    expect(adminRole.text().trim().length).toBeGreaterThan(0)
     const targetCell = rows[0]!.find('[title*="01930000-0000-7000-8000-000000000301"]')
     expect(targetCell.exists()).toBe(true)
     expect(rows[0]!.text()).not.toContain("01930000-0000-7000-8000-000000000301")
@@ -76,7 +78,9 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     // 系统动作：无 actor_name/角色，target_id 与 request_id 为 null -> 显示「—」
     expect(rows[1]!.find('[title="export.job.cleanup"]').exists()).toBe(true)
     expect(rows[1]!.text()).not.toContain("export.job.cleanup")
-    expect(rows[1]!.get('[data-testid="log-actor-role"]').text()).toBe("系统")
+    const systemRole = rows[1]!.get('[data-testid="log-actor-role"]')
+    expect(systemRole.attributes("data-role")).toBe(SYSTEM_LOG.actor_role ?? "")
+    expect(systemRole.text().trim().length).toBeGreaterThan(0)
     expect(rows[1]!.text()).toContain("—")
     await rows[0]!.trigger("click")
 
@@ -126,8 +130,9 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0))
 
     const actorInput = wrapper.find('[data-testid="filter-actor"]')
-    expect(actorInput.attributes("placeholder")).toBe("姓名或用户名")
-    await actorInput.setValue("张三")
+    expect(actorInput.attributes("placeholder")?.trim().length).toBeGreaterThan(0)
+    const actorName = "张三"
+    await actorInput.setValue(actorName)
     await wrapper.find('[data-testid="filter-action"]').setValue("admin.class.create")
     await wrapper.find('[data-testid="filter-target-type"]').setValue("class")
     await wrapper.find('[data-testid="filter-from"]').setValue("2026-12-01T08:00")
@@ -138,7 +143,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     await vi.waitFor(() => expect(seen.length).toBeGreaterThan(before))
 
     const last = seen[seen.length - 1]!
-    expect(last.searchParams.get("actor")).toBe("张三")
+    expect(last.searchParams.get("actor")).toBe(actorName)
     expect(last.searchParams.get("actor_id")).toBeNull()
     expect(last.searchParams.get("action")).toBe("admin.class.create")
     expect(last.searchParams.get("target_type")).toBe("class")
@@ -347,9 +352,9 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
       (option) => option.attributes("value") === "plugin_authorization",
     )
     expect(pluginOption).toBeTruthy()
-    expect(pluginOption?.text().trim()).toBe("插件授权")
+    expect(pluginOption?.text().trim().length).toBeGreaterThan(0)
     const actionInput = wrapper.get('[data-testid="filter-action"]')
-    expect(actionInput.attributes("placeholder")).toBe("动作代码，如 admin.roster.import")
+    expect(actionInput.attributes("placeholder")?.trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 })

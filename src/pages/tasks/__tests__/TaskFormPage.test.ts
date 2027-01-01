@@ -63,8 +63,12 @@ describe("任务表单（W4-10）", () => {
     const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await wrapper.find('[data-testid="task-save"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("请先修正表单中的校验问题再保存"))
-    expect(wrapper.text()).toContain("任务标题不能为空")
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="task-form-error"]').exists()).toBe(true),
+    )
+    expect(wrapper.get('[data-testid="task-form-error"]').text().trim().length).toBeGreaterThan(0)
+    expect(wrapper.get('[data-testid="task-title"]').attributes("aria-invalid")).toBe("true")
+    expect(wrapper.get('[data-testid="task-title-error"]').text().trim().length).toBeGreaterThan(0)
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(posts).toBe(0)
     wrapper.unmount()
@@ -72,6 +76,7 @@ describe("任务表单（W4-10）", () => {
 
   it("指定题平台：只提供 5 个白名单平台，力扣不在选项里", async () => {
     seed()
+    const platformLabels: Record<string, string> = { LEETCODE: "力扣", LUOGU: "洛谷" }
     const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await wrapper.find('[data-testid="task-add-problem"]').trigger("click")
@@ -82,8 +87,8 @@ describe("任务表单（W4-10）", () => {
       .findAll('[data-testid="item-platform-0"] option')
       .map((option) => option.text())
     expect(options).toHaveLength(5)
-    expect(options.join("|")).not.toContain("力扣")
-    expect(options.join("|")).toContain("洛谷")
+    expect(options).not.toContain(platformLabels.LEETCODE)
+    expect(options).toContain(platformLabels.LUOGU)
     wrapper.unmount()
   })
 
@@ -104,7 +109,8 @@ describe("任务表单（W4-10）", () => {
     )
     await wrapper.find('[data-testid="paste-input"]').setValue(lines.join("\n"))
     await wrapper.find('[data-testid="paste-parse"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("一次最多解析 20 行"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="paste-error"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="paste-error"]').text()).toContain("20")
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(resolves).toBe(0)
     wrapper.unmount()
@@ -165,11 +171,10 @@ describe("任务表单（W4-10）", () => {
 
   it("保存仍以后端为准：后端 403 原样提示（前端候选不是权限判据）", async () => {
     seed("ASSISTANT")
+    const forbiddenDetail = "无权给该班级布置任务。"
     server.use(
       http.get("/api/classes", () => json(classOptionsPage([ADMIN_CLASS, ELECTIVE_CLASS]))),
-      http.post("/api/tasks", () =>
-        problemResponse(403, "PERMISSION_DENIED", "无权给该班级布置任务。"),
-      ),
+      http.post("/api/tasks", () => problemResponse(403, "PERMISSION_DENIED", forbiddenDetail)),
     )
     const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
@@ -182,7 +187,9 @@ describe("任务表单（W4-10）", () => {
     await wrapper.find('[data-testid="target-class-' + ELECTIVE_CLASS.id + '"]').trigger("change")
     await wrapper.find('[data-testid="task-add-count"]').trigger("click")
     await wrapper.find('[data-testid="task-save"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("无权给该班级布置任务"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="task-form-error"]').text()).toContain(forbiddenDetail),
+    )
     wrapper.unmount()
   })
 

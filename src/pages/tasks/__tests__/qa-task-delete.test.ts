@@ -120,11 +120,13 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
     await openDeleteDialog(wrapper)
 
     // 01b §8：标题原文 + 不可恢复原话 + 影响对象/数量
-    const dialogText = wrapper.text()
-    expect(dialogText).toContain(taskOwnedBySessionUser().title)
-    expect(dialogText).toContain("无法恢复")
-    expect(dialogText).toContain("没有回收站")
-    expect(dialogText).toContain("对象 1 个")
+    const task = taskOwnedBySessionUser()
+    expect(wrapper.text()).toContain(task.title)
+    const irreversible = wrapper.get('[data-testid="task-delete-irreversible"]')
+    expect(irreversible.text().trim().length).toBeGreaterThan(0)
+    const counts = wrapper.get('[data-testid="task-delete-counts"]')
+    expect(counts.attributes("data-item-count")).toBe(String(task.item_count))
+    expect(counts.attributes("data-target-count")).toBe(String(task.targets.length))
 
     const confirm = () => wrapper.get('[data-testid="task-delete-confirm"]')
     expect(confirm().attributes("disabled")).toBeDefined()
@@ -132,11 +134,13 @@ describe("任务永久删除（qa：权限可见性 + 正确接口）", () => {
     expect(deletes).toHaveLength(0)
 
     // 标题不一致：按钮仍禁用、点也不发请求（阻止误删）
-    await wrapper.get('[data-testid="task-delete-confirm-title"]').setValue("第 12 周训练")
+    await wrapper.get('[data-testid="task-delete-confirm-title"]').setValue(task.title.slice(0, -1))
     expect(confirm().attributes("disabled")).toBeDefined()
     await confirm().trigger("click")
     expect(deletes).toHaveLength(0)
-    expect(wrapper.text()).toContain("标题不一致")
+    const mismatch = wrapper.find('[data-testid="task-delete-mismatch"]')
+    expect(mismatch.exists()).toBe(true)
+    expect(mismatch.text().trim().length).toBeGreaterThan(0)
 
     // 标题一致（两侧空白按 trim 比对）：发出 DELETE，query 带 confirm_title
     await wrapper

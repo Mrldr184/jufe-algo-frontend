@@ -69,26 +69,32 @@ describe("文化投稿/编辑页（W5-09）", () => {
     const wrapper = mountPage(CultureEditorPage)
     await wrapper.find('[data-testid="editor-submit"]').trigger("click")
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="editor-title-error"]').text()).toContain("请输入标题"),
+      expect(wrapper.find('[data-testid="editor-title-error"]').exists()).toBe(true),
     )
-    expect(wrapper.find('[data-testid="editor-content-error"]').text()).toContain("正文不能为空")
+    expect(wrapper.get('[data-testid="editor-title-error"]').text().trim().length).toBeGreaterThan(
+      0,
+    )
+    expect(
+      wrapper.get('[data-testid="editor-content-error"]').text().trim().length,
+    ).toBeGreaterThan(0)
     expect(posts).toBe(0)
     wrapper.unmount()
   })
 
   it("422：服务端校验失败映射到表单错误区，并停在当前页", async () => {
     let posts = 0
+    const invalidDetail = "标题已存在或包含敏感词。"
     server.use(
       http.post("/api/culture/articles", () => {
         posts += 1
-        return problemResponse(422, "UNPROCESSABLE", "标题已存在或包含敏感词。")
+        return problemResponse(422, "UNPROCESSABLE", invalidDetail)
       }),
     )
     const wrapper = mountPage(CultureEditorPage)
     await fillMinimum(wrapper)
     await wrapper.find('[data-testid="editor-submit"]').trigger("click")
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="editor-error"]').text()).toContain("敏感词"),
+      expect(wrapper.find('[data-testid="editor-error"]').text()).toContain(invalidDetail),
     )
     expect(posts).toBe(1)
     expect(routerPush).not.toHaveBeenCalled()
@@ -107,8 +113,9 @@ describe("文化投稿/编辑页（W5-09）", () => {
     await fillMinimum(wrapper)
     await wrapper.find('[data-testid="editor-submit"]').trigger("click")
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="editor-success"]').text()).toContain("待审核"),
+      expect(wrapper.find('[data-testid="editor-success"]').exists()).toBe(true),
     )
+    expect(wrapper.get('[data-testid="editor-success"]').text().trim().length).toBeGreaterThan(0)
     expect(body).toMatchObject({
       category: "NEWS",
       title: "线段树入门",

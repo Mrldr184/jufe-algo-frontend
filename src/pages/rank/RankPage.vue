@@ -47,6 +47,7 @@
       :classes-error="classesError"
       :classes-loading="classesLoading"
       :classes="classes"
+      :classes-has-more="classesHasMore"
       :selected-id="selectedId"
       :class-list-summary="classListSummary"
       :stats="stats"
@@ -181,6 +182,7 @@ const {
   statsClass,
   statsLoading,
   statsError,
+  classesHasMore,
   classListSummary,
   statsNote,
   classRankRows,

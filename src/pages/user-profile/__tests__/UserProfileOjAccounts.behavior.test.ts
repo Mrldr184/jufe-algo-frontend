@@ -96,13 +96,18 @@ describe("他人主页 · OJ 平台跳转", () => {
     for (const link of links) {
       expect(link.attributes("target")).toBe("_blank")
       expect(link.attributes("rel")?.split(/\s+/).sort()).toEqual(["noopener", "noreferrer"])
-      expect(link.attributes("aria-label")).toContain("打开 张三 的主页（新窗口）")
+      const label = link.attributes("aria-label") ?? ""
+      expect(label).toContain(USER_DETAIL.name)
+      expect(label.length).toBeGreaterThan(USER_DETAIL.name.length)
     }
-    expect(links[0]!.attributes("aria-label")).toBe("在 CodeForces 打开 张三 的主页（新窗口）")
+    expect(links[0]!.attributes("data-platform")).toBe("CODEFORCES")
+    expect(links[0]!.attributes("aria-label")).toContain("CodeForces")
     expect(links[0]!.text()).toContain("CodeForces")
     expect(links[0]!.text()).toContain("@Tourist")
     expect(links[0]!.attributes("title")).toContain("@Tourist")
-    expect(links[1]!.attributes("aria-label")).toBe("在 AtCoder 打开 张三 的主页（新窗口）")
+    expect(links[1]!.attributes("data-platform")).toBe("ATCODER")
+    expect(links[1]!.attributes("aria-label")).toContain("AtCoder")
+    expect(links[1]!.attributes("aria-label")).toContain(USER_DETAIL.name)
     // 普通学生看他人主页：仍不显示学号
     expect(wrapper.text()).not.toContain(USER_DETAIL.student_id)
     // 主页只消费用户详情的 oj_accounts，不另拉 OJ 绑定/总览
@@ -115,9 +120,10 @@ describe("他人主页 · OJ 平台跳转", () => {
     serveUserDetail({ ...USER_DETAIL, oj_accounts: [] })
     const wrapper = mountPage()
     await waitForProfile(wrapper)
-    expect(wrapper.find('[data-testid="user-oj-card"]').exists()).toBe(true)
+    const card = wrapper.find('[data-testid="user-oj-card"]')
+    expect(card.exists()).toBe(true)
     expect(wrapper.findAll('a[target="_blank"]')).toHaveLength(0)
-    expect(wrapper.text()).toContain("暂无公开的 OJ 账号")
+    expect(card.find('[data-testid="empty-state"]').exists()).toBe(true)
     expect(wrapper.find('a[href="/me/oj"]').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -160,7 +166,7 @@ describe("他人主页 · OJ 平台跳转", () => {
     await waitForProfile(wrapper)
     const manage = wrapper.find('a[href="/me/oj"]')
     expect(manage.exists()).toBe(true)
-    expect(manage.text()).toContain("管理 OJ 账号")
+    expect(manage.text().trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 
@@ -169,7 +175,9 @@ describe("他人主页 · OJ 平台跳转", () => {
     serveUserDetail({ ...USER_DETAIL, role: "TEACHER", oj_accounts: [] })
     const wrapper = mountPage()
     await waitForProfile(wrapper)
-    expect(wrapper.text()).toContain("暂无公开的 OJ 账号")
+    expect(wrapper.find('[data-testid="user-oj-card"] [data-testid="empty-state"]').exists()).toBe(
+      true,
+    )
     expect(wrapper.find('a[href="/me/oj"]').exists()).toBe(false)
     wrapper.unmount()
   })

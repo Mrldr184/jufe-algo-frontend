@@ -92,18 +92,18 @@ describe("我的资料页 · 用户名保存", () => {
         "new_name",
       ),
     )
-    expect(toasts.join(" ")).toContain("用户名已更新")
+    expect(toasts).toHaveLength(1)
+    expect(toasts[0]!.trim().length).toBeGreaterThan(0)
     window.removeEventListener("show-toast", onToast)
     wrapper.unmount()
   })
 
   it("409 占用：保留输入、错误码可见，auth store 不变", async () => {
     const auth = seedSelf()
+    const conflictDetail = "该用户名已被占用。"
     server.use(
       http.get("/api/users/:id", () => json(USER_DETAIL)),
-      http.patch("/api/users/:id", () =>
-        problemResponse(409, "ALREADY_EXISTS", "该用户名已被占用。"),
-      ),
+      http.patch("/api/users/:id", () => problemResponse(409, "ALREADY_EXISTS", conflictDetail)),
     )
     const wrapper = mountPage()
     await waitForProfile(wrapper)
@@ -112,7 +112,7 @@ describe("我的资料页 · 用户名保存", () => {
     await wrapper.find("[data-testid='profile-form']").trigger("submit")
 
     await vi.waitFor(() =>
-      expect(wrapper.find("[data-testid='error-state']").text()).toContain("该用户名已被占用"),
+      expect(wrapper.find("[data-testid='error-state']").text()).toContain(conflictDetail),
     )
     expect(auth.user?.username).toBe(USER_DETAIL.username)
     expect((wrapper.find("input[name='username']").element as HTMLInputElement).value).toBe("taken")

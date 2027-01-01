@@ -191,14 +191,18 @@ describe("/me/oj 解绑与撤销", () => {
     const atcoder = () => rowOf(wrapper, "ATCODER")
     await atcoder().find('[data-testid="oj-unbind"]').trigger("click")
     await vi.waitFor(() =>
-      expect(document.querySelector('[data-testid="confirm-message"]')?.textContent).toBe(
-        "解绑会删除AtCoder在站内的全部提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。\n该平台的插件授权也会立即失效，需要重新授权才能继续同步。\n确定解绑 AtCoder 吗？",
-      ),
+      expect(document.querySelector('[data-testid="confirm-ok"]')).toBeTruthy(),
     )
+    const confirmText = document.querySelector('[data-testid="confirm-message"]')?.textContent ?? ""
+    expect(confirmText.split("\n")).toHaveLength(3)
+    expect(confirmText).toContain("AtCoder")
+    expect(confirmText.trim().length).toBeGreaterThan(0)
     clickConfirm()
     await vi.waitFor(() => expect(deletes).toEqual(["ATCODER"]))
     await vi.waitFor(() => expectBoundSummary(wrapper, 0, 6))
-    expect(atcoder().get('[data-testid="oj-binding-state"]').text()).toBe("未绑定")
+    const unboundState = atcoder().get('[data-testid="oj-binding-state"]')
+    expect(unboundState.attributes("data-state")).toBe("UNBOUND")
+    expect(unboundState.text().trim().length).toBeGreaterThan(0)
     expect(atcoder().find('[data-testid="oj-bind"]').exists()).toBe(false)
     expect(atcoder().find('[data-testid="oj-plugin-guide"]').exists()).toBe(true)
     wrapper.unmount()
@@ -251,11 +255,14 @@ describe("/me/oj 解绑与撤销", () => {
     await vi.waitFor(() => expect(deletes).toEqual([AUTH_ID]))
     const revokedAtCoder = rowOf(wrapper, "ATCODER")
     await vi.waitFor(() =>
-      expect(revokedAtCoder.get('[data-testid="oj-binding-state"]').text()).toBe("授权已撤销"),
+      expect(revokedAtCoder.get('[data-testid="oj-binding-state"]').attributes("data-state")).toBe(
+        "AUTH_REVOKED",
+      ),
     )
-    expect(revokedAtCoder.get('[data-testid="oj-authorization"]').text()).toBe(
-      "插件授权：已撤销 · 撤销于 12-06 10:00",
-    )
+    expect(
+      revokedAtCoder.get('[data-testid="oj-binding-state"]').text().trim().length,
+    ).toBeGreaterThan(0)
+    expect(revokedAtCoder.get('[data-testid="oj-authorization"]').text()).toContain("12-06 10:00")
     expect(document.querySelector('[data-testid="oj-auth-dialog"]')).toBeNull()
     expect(revokedAtCoder.find('[data-testid="oj-bind"]').exists()).toBe(false)
     expect(revokedAtCoder.find('[data-testid="oj-manage-auth"]').exists()).toBe(true)

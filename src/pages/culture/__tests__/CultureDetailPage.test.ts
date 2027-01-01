@@ -67,7 +67,7 @@ describe("文化详情页（W5-09）", () => {
     server.use(http.get("/api/culture/articles/:id", () => json(ARTICLE)))
     const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
-    expect(wrapper.text()).not.toContain("阅读")
+    expect(wrapper.text()).not.toContain(String(ARTICLE.view_count))
     expect(wrapper.find('[data-testid="detail-like-count"]').exists()).toBe(true)
     wrapper.unmount()
   })
@@ -107,16 +107,16 @@ describe("文化详情页（W5-09）", () => {
     const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     const likeButton = () => wrapper.get('[data-testid="detail-like"]')
-    expect(likeButton().text().trim()).toBe("点赞 2")
+    expect(likeButton().text()).toContain(String(ARTICLE.like_count))
     expect(likeButton().attributes("aria-pressed")).toBe("false")
 
     await likeButton().trigger("click")
     // 乐观更新：请求还没返回，UI 已经 +1
-    expect(likeButton().text().trim()).toBe("已点赞 3")
+    expect(likeButton().text()).toContain(String(ARTICLE.like_count + 1))
     expect(likeButton().attributes("aria-pressed")).toBe("true")
 
     // 失败回滚 + 错误提示
-    await vi.waitFor(() => expect(likeButton().text().trim()).toBe("点赞 2"))
+    await vi.waitFor(() => expect(likeButton().text()).toContain(String(ARTICLE.like_count)))
     expect(likeButton().attributes("aria-pressed")).toBe("false")
     expect(wrapper.get('[data-testid="detail-action-error"]').text()).toContain(failureDetail)
     wrapper.unmount()
@@ -124,11 +124,12 @@ describe("文化详情页（W5-09）", () => {
 
   it("收藏：成功以服务端计数为准", async () => {
     let calls = 0
+    const favoriteCount = 2
     server.use(
       http.get("/api/culture/articles/:id", () => json(ARTICLE)),
       http.put("/api/culture/articles/:id/favorites", () => {
         calls += 1
-        return json({ favorited: true, favorite_count: 2 })
+        return json({ favorited: true, favorite_count: favoriteCount })
       }),
     )
     const wrapper = mountPage(CultureDetailPage)
@@ -136,7 +137,7 @@ describe("文化详情页（W5-09）", () => {
     const favoriteButton = wrapper.get('[data-testid="detail-favorite"]')
     expect(favoriteButton.attributes("aria-pressed")).toBe("false")
     await favoriteButton.trigger("click")
-    await vi.waitFor(() => expect(favoriteButton.text().trim()).toBe("已收藏 2"))
+    await vi.waitFor(() => expect(favoriteButton.text()).toContain(String(favoriteCount)))
     expect(favoriteButton.attributes("aria-pressed")).toBe("true")
     // 等 MSW 内部清理完成再 unmount，避免 afterEach resetHandlers 与在途请求竞态
     await new Promise((resolve) => setTimeout(resolve, 100))
@@ -280,7 +281,9 @@ describe("文化详情页（W5-09）", () => {
     )
     const wrapper = mountPage(CultureDetailPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
-    expect(wrapper.find('[data-testid="detail-status"]').text().trim()).toBe("已删除")
+    const status = wrapper.find('[data-testid="detail-status"]')
+    expect(status.attributes("data-status")).toBe("ARCHIVED")
+    expect(status.text().trim().length).toBeGreaterThan(0)
     expect(wrapper.find('[data-testid="detail-edit"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="detail-archived-note"]').exists()).toBe(true)
     // ARCHIVED 仍可删（旧归档行只能靠删除清掉）

@@ -24,7 +24,13 @@
     <section class="card" data-testid="coach-class-list">
       <div class="card-h">
         <div class="card-t">班级列表</div>
-        <div class="card-s">{{ classListSummary }}</div>
+        <div
+          class="card-s"
+          data-testid="coach-class-summary"
+          :data-truncated="classesHasMore ? 'true' : 'false'"
+        >
+          {{ classListSummary }}
+        </div>
       </div>
       <div class="card-b class-list" role="group" aria-label="班级列表">
         <button
@@ -147,6 +153,7 @@ defineProps<{
   classesError: string
   classesLoading: boolean
   classes: AdminClass[]
+  classesHasMore: boolean
   selectedId: string
   classListSummary: string
   stats: ClassStatistics | null

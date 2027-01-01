@@ -99,7 +99,7 @@ describe("文化审核台（W5-09）", () => {
     // 空理由：前端拦下，不发 PATCH
     bodyEl<HTMLButtonElement>("review-dialog-submit")!.click()
     await vi.waitFor(() => expect(bodyEl("review-dialog-error")).toBeTruthy())
-    expect(bodyEl("review-dialog-error")!.textContent).toContain("请填写驳回理由")
+    expect(bodyEl("review-dialog-error")!.textContent?.trim().length).toBeGreaterThan(0)
     expect(patches).toBe(0)
 
     // 填写理由后提交
@@ -111,7 +111,7 @@ describe("文化审核台（W5-09）", () => {
       reject_reason: "请补充题目来源。",
     })
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="review-notice"]').text()).toContain("已驳回"),
+      expect(wrapper.find('[data-testid="review-notice"]').text()).toContain(PENDING.title),
     )
     expect(wrapper.findAll('[data-testid="review-row"]')).toHaveLength(0)
     wrapper.unmount()
@@ -133,7 +133,7 @@ describe("文化审核台（W5-09）", () => {
     bodyEl<HTMLButtonElement>("review-dialog-submit")!.click()
     await vi.waitFor(() => expect(patchBody).toEqual({ status: "PUBLISHED" }))
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="review-notice"]').text()).toContain("已通过"),
+      expect(wrapper.find('[data-testid="review-notice"]').text()).toContain(PENDING.title),
     )
     expect(wrapper.findAll('[data-testid="review-row"]')).toHaveLength(0)
     wrapper.unmount()

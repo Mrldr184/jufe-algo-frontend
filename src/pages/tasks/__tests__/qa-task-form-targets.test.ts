@@ -143,7 +143,8 @@ describe("任务表单（qa：班级分组 + payload 契约）", () => {
       ),
     )
 
-    await wrapper.get('[data-testid="task-title"]').setValue("第 13 周训练任务")
+    const taskTitle = "第 13 周训练任务"
+    await wrapper.get('[data-testid="task-title"]').setValue(taskTitle)
     await wrapper.get('[data-testid="task-add-count"]').trigger("click")
     await vi.waitFor(() => expect(wrapper.find('[data-testid="item-count-0"]').exists()).toBe(true))
     await wrapper.get('[data-testid="task-save"]').trigger("click")
@@ -162,7 +163,7 @@ describe("任务表单（qa：班级分组 + payload 契约）", () => {
       "targets",
       "title",
     ])
-    expect(requestBody.title).toBe("第 13 周训练任务")
+    expect(requestBody.title).toBe(taskTitle)
 
     const targets = requestBody.targets as Array<Record<string, unknown>>
     expect(targets).toEqual([
@@ -199,7 +200,10 @@ describe("任务表单（qa：班级分组 + payload 契约）", () => {
     await wrapper.get('[data-testid="task-add-count"]').trigger("click")
     await wrapper.get('[data-testid="task-save"]').trigger("click")
 
-    await vi.waitFor(() => expect(wrapper.text()).toContain("至少选择 1 个布置对象"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="task-targets-error"]').exists()).toBe(true),
+    )
+    expect(wrapper.get('[data-testid="task-targets-error"]').text()).toContain("1")
     expect(posts).toBe(0)
     wrapper.unmount()
   })

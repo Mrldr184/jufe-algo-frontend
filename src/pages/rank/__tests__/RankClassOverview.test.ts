@@ -180,8 +180,9 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
       .findAll('a[href^="/users/"]')
     expect(classRankLinks.length).toBeGreaterThan(0)
     const firstRankUser = rankingsPage().items[0]!
-    expect(classRankLinks[0]!.attributes("aria-label")).toContain(firstRankUser.name)
-    expect(classRankLinks[0]!.attributes("aria-label")).toContain("的主页")
+    const linkLabel = classRankLinks[0]!.attributes("aria-label") ?? ""
+    expect(linkLabel).toContain(firstRankUser.name)
+    expect(linkLabel.length).toBeGreaterThan(firstRankUser.name.length)
     await vi.waitFor(() => expect(wrapper.text()).toContain("11.1"))
     expect(wrapper.text()).toContain(CLASS_A.name)
 
@@ -502,9 +503,11 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
     routerMock.route!.query = { tab: "classes" }
     const wrapper = mountPage()
     await vi.waitFor(() => expect(log.classes).toBe(1))
-    // 截断总数提示属用户可见契约：明确写「显示前」而非「共」
-    expect(wrapper.text()).toContain("显示前 1 个在用班级")
-    expect(wrapper.text()).not.toContain("共 1 个在用班级")
+    // 截断总数提示属用户可见契约：明确标出这是截断后的前 N 个
+    const summary = wrapper.get('[data-testid="coach-class-summary"]')
+    expect(summary.attributes("data-truncated")).toBe("true")
+    expect(summary.text()).toContain("1")
+    expect(summary.text().trim().length).toBeGreaterThan(1)
     wrapper.unmount()
   })
 

@@ -57,20 +57,28 @@ describe("用户主页身份头", () => {
 
   it("展示头像、姓名、用户名、角色状态、班级链接与加入时间", async () => {
     signIn("STUDENT", "01930000-0000-7000-8000-000000000102")
+    const electiveClass = {
+      id: "01930000-0000-7000-8000-000000000355",
+      name: "算法选课班",
+    }
     serveDetail({
       ...USER_DETAIL,
       avatar_url: "https://example.test/avatar.png",
-      elective_class: { id: "01930000-0000-7000-8000-000000000355", name: "算法选课班" },
+      elective_class: electiveClass,
     })
     const wrapper = mountPage()
     await waitForProfileText(wrapper, USER_DETAIL.name)
     const card = wrapper.get('[data-testid="user-profile-card"]')
     expect(card.text()).toContain(USER_DETAIL.name)
     expect(card.text()).toContain("@" + USER_DETAIL.username)
-    expect(card.text()).toContain("学生")
-    expect(card.text()).toContain("正常")
+    const role = card.get('[data-testid="profile-role"]')
+    expect(role.attributes("data-role")).toBe(USER_DETAIL.role)
+    expect(role.text().trim().length).toBeGreaterThan(0)
+    const status = card.get('[data-testid="profile-status"]')
+    expect(status.attributes("data-status")).toBe(USER_DETAIL.status)
+    expect(status.text().trim().length).toBeGreaterThan(0)
     expect(card.text()).toContain(USER_DETAIL.admin_class!.name)
-    expect(card.text()).toContain("算法选课班")
+    expect(card.text()).toContain(electiveClass.name)
     expect(card.text()).toContain(formatMonthDayTime(USER_DETAIL.created_at))
     expect(card.find('a[href="/classes/' + USER_DETAIL.admin_class!.id + '"]').exists()).toBe(true)
     expect(card.find('img[src="https://example.test/avatar.png"]').exists()).toBe(true)

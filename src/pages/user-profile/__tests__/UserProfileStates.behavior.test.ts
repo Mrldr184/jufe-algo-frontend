@@ -155,17 +155,18 @@ describe("个人主页 · 加载 / 权限 / 错误 / 刷新", () => {
 
   it("详情 5xx：错误态带可读原因并可重试恢复", async () => {
     let detailCalls = 0
+    const profileFailure = "资料服务暂时不可用"
     server.use(
       http.get("/api/users/:id", () => {
         detailCalls += 1
-        if (detailCalls === 1) return problemResponse(500, "INTERNAL", "资料服务暂时不可用")
+        if (detailCalls === 1) return problemResponse(500, "INTERNAL", profileFailure)
         return json(USER_DETAIL)
       }),
     )
     trackDerived()
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
-    expect(wrapper.find('[data-testid="error-state"]').text()).toContain("资料服务暂时不可用")
+    expect(wrapper.find('[data-testid="error-state"]').text()).toContain(profileFailure)
     await wrapper.get('[data-testid="error-retry"]').trigger("click")
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="user-profile-card"]').exists()).toBe(true),
@@ -178,6 +179,7 @@ describe("个人主页 · 加载 / 权限 / 错误 / 刷新", () => {
     trackDerived()
     let detailCalls = 0
     let releaseSecond!: () => void
+    const refreshedName = "刷新后的名字"
     const secondGate = new Promise<void>((resolve) => {
       releaseSecond = resolve
     })
@@ -186,7 +188,7 @@ describe("个人主页 · 加载 / 权限 / 错误 / 刷新", () => {
         detailCalls += 1
         if (detailCalls === 1) return json(USER_DETAIL)
         await secondGate
-        return json(userDetail({ name: "刷新后的名字" }))
+        return json(userDetail({ name: refreshedName }))
       }),
     )
     const wrapper = mountPage()
@@ -203,7 +205,7 @@ describe("个人主页 · 加载 / 权限 / 错误 / 刷新", () => {
     expect(detailCalls).toBe(2)
 
     releaseSecond()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("刷新后的名字"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(refreshedName))
     expect(wrapper.text()).not.toContain(USER_DETAIL.name)
     wrapper.unmount()
   })

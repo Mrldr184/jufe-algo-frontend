@@ -210,30 +210,28 @@ describe("插件授权页（W3e-02）", () => {
   })
 
   it("失败：发起授权 409（同平台已有 ACTIVE）→ 展示 problem.detail", async () => {
+    const conflictDetail = "该平台已有生效中的授权，请先撤销。"
     server.use(
       http.get("/api/plugin-authorizations", () => json(PLUGIN_AUTHORIZATIONS)),
       http.post("/api/plugin-authorizations", () =>
-        problemResponse(409, "ALREADY_EXISTS", "该平台已有生效中的授权，请先撤销。"),
+        problemResponse(409, "ALREADY_EXISTS", conflictDetail),
       ),
     )
     const wrapper = mountPage()
     await clickAuthCreate()
-    await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("该平台已有生效中的授权"),
-    )
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain(conflictDetail))
     wrapper.unmount()
   })
 
   it("权限：403 时按「无权限」五态呈现（教师无 OJ 段）", async () => {
+    const forbiddenDetail = "教师不能发起插件授权。"
     server.use(
       http.get("/api/plugin-authorizations", () =>
-        problemResponse(403, "FORBIDDEN", "教师不能发起插件授权。"),
+        problemResponse(403, "FORBIDDEN", forbiddenDetail),
       ),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("教师不能发起插件授权"),
-    )
+    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain(forbiddenDetail))
     expect(document.querySelector('[data-testid="no-permission"]')).toBeTruthy()
     wrapper.unmount()
   })

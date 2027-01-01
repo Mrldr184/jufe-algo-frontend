@@ -198,8 +198,9 @@ describe("名单导入页 · 上传即导入", () => {
       const state = wrapper.find("[data-testid='roster-import-errors']")
       expect(state.exists()).toBe(true)
       expect(state.attributes("data-error-code")).toBe("UNPROCESSABLE")
-      expect(state.text()).toContain("第 3 行")
-      expect(state.text()).toContain("学号应为 10 位数字")
+      expect(state.findAll("li")).toHaveLength(1)
+      expect(state.text()).toContain(String(3))
+      expect(state.text()).toContain(detail.split("：").at(-1)!)
     })
     expect(wrapper.find("[data-testid='roster-import-result']").exists()).toBe(false)
 

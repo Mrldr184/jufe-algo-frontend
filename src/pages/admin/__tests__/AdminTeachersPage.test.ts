@@ -56,11 +56,11 @@ describe("教师账号页（W2-18）", () => {
   })
 
   it("失败：403 时按无权限五态呈现", async () => {
-    server.use(
-      http.get("/api/users", () => problemResponse(403, "FORBIDDEN", "只有管理员可以查看。")),
-    )
+    const forbiddenDetail = "只有管理员可以查看。"
+    server.use(http.get("/api/users", () => problemResponse(403, "FORBIDDEN", forbiddenDetail)))
     const wrapper = mountPage(AdminTeachersPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("只有管理员可以查看"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(forbiddenDetail)
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     wrapper.unmount()
   })

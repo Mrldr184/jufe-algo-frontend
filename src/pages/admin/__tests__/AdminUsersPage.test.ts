@@ -56,11 +56,15 @@ describe("后台用户管理页（W2-18）", () => {
     const wrapper = renderPage()
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
     const row = wrapper.get('[data-testid="data-row"]')
-    expect(row.text()).toContain("s20230001")
-    expect(row.text()).toContain("张三")
-    const headers = wrapper.findAll('[data-testid="data-header"]').map((th) => th.text())
-    expect(headers.join("|")).not.toContain("邮箱")
-    expect(wrapper.text()).not.toContain("2202506853")
+    expect(row.text()).toContain(ADMIN_USER_ROW.username)
+    expect(row.text()).toContain(ADMIN_USER_ROW.name)
+    const headerKeys = wrapper
+      .findAll('[data-testid="data-header"]')
+      .map((th) => th.attributes("data-column-key"))
+    expect(headerKeys).toEqual(["username", "name", "role", "status", "actions"])
+    expect(headerKeys).not.toContain("email")
+    expect(headerKeys).not.toContain("student_id")
+    expect(wrapper.text()).not.toContain(ADMIN_USER_ROW.student_id)
     wrapper.unmount()
   })
 
@@ -177,7 +181,7 @@ describe("后台用户管理页（W2-18）", () => {
       expect(wrapper.find("[data-testid='delete-confirm']").exists()).toBe(true),
     )
     const message = wrapper.find("[data-testid='delete-message']").text()
-    expect(message).toContain("张三")
+    expect(message).toContain(ADMIN_USER_ROW.name)
 
     await wrapper.find("[data-testid='confirm-ok']").trigger("click")
     await vi.waitFor(() => expect(deleted).toEqual(["/api/users/" + ADMIN_USER_ROW.id]))

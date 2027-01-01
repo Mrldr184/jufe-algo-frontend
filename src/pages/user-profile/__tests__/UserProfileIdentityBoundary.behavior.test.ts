@@ -78,7 +78,7 @@ describe("个人主页身份头 · 边界与可访问性", () => {
     await img.trigger("error")
     await flushPromises()
     expect(card.find("img").exists()).toBe(false)
-    expect(card.get('[aria-hidden="true"]').text()).toBe("张")
+    expect(card.get('[aria-hidden="true"]').text()).toBe(Array.from(USER_DETAIL.name)[0])
     wrapper.unmount()
   })
 

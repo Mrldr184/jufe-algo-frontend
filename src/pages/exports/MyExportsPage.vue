@@ -106,7 +106,13 @@
 
               <template #cell-status="{ row }">
                 <div class="status-cell">
-                  <span class="st" :class="statusInfo(row).tone">{{ statusInfo(row).text }}</span>
+                  <span
+                    class="st"
+                    :class="statusInfo(row).tone"
+                    data-testid="export-status"
+                    :data-status="jobOf(row).status"
+                    >{{ statusInfo(row).text }}</span
+                  >
                   <p
                     v-if="noticeOf(row)"
                     class="row-note meta-text"

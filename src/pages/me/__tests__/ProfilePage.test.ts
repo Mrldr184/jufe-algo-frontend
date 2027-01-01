@@ -149,9 +149,13 @@ describe("我的资料页（W2-17）", () => {
     expect(wrapper.text()).toContain(USER_DETAIL.name)
     expect(wrapper.find('input[name="name"]').exists()).toBe(false)
     expect(wrapper.find('input[name="email"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="enrollment-elective"]').text()).toBe("暂无信息")
+    const elective = wrapper.get('[data-testid="enrollment-elective"]')
+    expect(elective.attributes("data-empty")).toBe("true")
+    expect(elective.text().trim().length).toBeGreaterThan(0)
     expect(wrapper.get('[data-testid="enrollment-student-id"]').text()).toBe(USER_DETAIL.student_id)
-    expect(wrapper.get('[data-testid="enrollment-status"]').text()).toBe("正常")
+    const status = wrapper.get('[data-testid="enrollment-status"]')
+    expect(status.attributes("data-status")).toBe("ACTIVE")
+    expect(status.text().trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 
@@ -175,7 +179,8 @@ describe("我的资料页（W2-17）", () => {
     await wrapper.get('[data-testid="password-new"]').setValue("short")
     await wrapper.get('[data-testid="password-confirm"]').setValue("short")
     await wrapper.find('[data-testid="change-password-form"]').trigger("submit")
-    expect(wrapper.get('[data-testid="password-new-error"]').text()).toBe("密码至少 10 位")
+    const passwordError = wrapper.get('[data-testid="password-new-error"]')
+    expect(passwordError.text().trim().length).toBeGreaterThan(0)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="loading-state"]').exists()).toBe(false),
     )

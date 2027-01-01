@@ -152,9 +152,10 @@ describe("团队列表页（W4-11）", () => {
     signIn("STUDENT")
     const wrapper = mountPage(TeamsPage)
     await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
-    await wrapper.find('[data-testid="team-keyword"]').setValue("算法")
+    const keyword = "算法"
+    await wrapper.find('[data-testid="team-keyword"]').setValue(keyword)
     await wrapper.find('[data-testid="search-teams"]').trigger("click")
-    await vi.waitFor(() => expect(seenKeyword).toBe("算法"))
+    await vi.waitFor(() => expect(seenKeyword).toBe(keyword))
     wrapper.unmount()
   })
 

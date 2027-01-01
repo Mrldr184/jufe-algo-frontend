@@ -121,23 +121,23 @@ describe("我的收藏 /me/favorites（W7-R35 服务端列表）", () => {
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="favorites-load-more"]').exists()).toBe(false),
     )
-    expect(wrapper.text()).toContain("已经到底了")
+    expect(wrapper.find('[data-testid="favorites-end"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
   it("错误态：500 展示 problem.detail，重试成功后恢复列表", async () => {
     seed()
     let count = 0
+    const loadFailure = "收藏服务暂时不可用。"
     server.use(
       http.get("/api/culture/articles", () => {
         count += 1
-        return count === 1
-          ? problemResponse(500, "INTERNAL", "收藏服务暂时不可用。")
-          : json(pageOf([ARTICLE]))
+        return count === 1 ? problemResponse(500, "INTERNAL", loadFailure) : json(pageOf([ARTICLE]))
       }),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("收藏服务暂时不可用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(loadFailure)
     await wrapper.get('[data-testid="error-retry"]').trigger("click")
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE.title))
     expect(count).toBe(2)
@@ -153,7 +153,9 @@ describe("我的收藏 /me/favorites（W7-R35 服务端列表）", () => {
       }),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("登录后才能查看自己的收藏"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="no-permission"]').exists()).toBe(true),
+    )
     expect(seen).toHaveLength(0)
     wrapper.unmount()
   })

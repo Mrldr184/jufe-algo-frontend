@@ -81,13 +81,14 @@ describe("文化详情：同路由参数切换", () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE_A.title))
     expect(wrapper.text()).not.toContain(ARTICLE_B.title)
 
+    const bodyOf = (markdown: string): string => markdown.split("\n\n").at(-1)!
     await router.push("/culture/" + ARTICLE_B.id)
     await nextTick()
     expect(wrapper.text()).not.toContain(ARTICLE_A.title)
-    expect(wrapper.text()).not.toContain("先把问题抽象成图")
+    expect(wrapper.text()).not.toContain(bodyOf(ARTICLE_A.content_md))
 
     await vi.waitFor(() => expect(wrapper.text()).toContain(ARTICLE_B.title))
-    expect(wrapper.text()).toContain("先找状态与转移")
+    expect(wrapper.text()).toContain(bodyOf(ARTICLE_B.content_md))
     expect(wrapper.text()).not.toContain(ARTICLE_A.title)
     await new Promise((resolve) => setTimeout(resolve, 120))
     expect(wrapper.text()).toContain(ARTICLE_B.title)

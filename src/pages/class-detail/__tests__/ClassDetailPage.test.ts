@@ -88,9 +88,11 @@ describe("班级详情（W3e-04）", () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain(CLASS_STATS.members[0]!.name))
     expect(wrapper.findAll('[data-testid="message-classmate"]').length).toBe(0)
-    expect(wrapper.findAll('[data-testid="data-header"]').map((th) => th.text())).not.toContain(
-      "操作",
-    )
+    const headerKeys = wrapper
+      .findAll('[data-testid="data-header"]')
+      .map((th) => th.attributes("data-column-key"))
+    expect(headerKeys.length).toBeGreaterThan(0)
+    expect(headerKeys).not.toContain("actions")
     await settle()
     wrapper.unmount()
 
@@ -100,9 +102,11 @@ describe("班级详情（W3e-04）", () => {
     const teacherWrapper = mountPage()
     await vi.waitFor(() => expect(teacherWrapper.text()).toContain(CLASS_STATS.members[0]!.name))
     expect(teacherWrapper.findAll('[data-testid="message-classmate"]').length).toBe(0)
-    expect(
-      teacherWrapper.findAll('[data-testid="data-header"]').map((th) => th.text()),
-    ).not.toContain("操作")
+    const teacherHeaderKeys = teacherWrapper
+      .findAll('[data-testid="data-header"]')
+      .map((th) => th.attributes("data-column-key"))
+    expect(teacherHeaderKeys.length).toBeGreaterThan(0)
+    expect(teacherHeaderKeys).not.toContain("actions")
     await settle()
     teacherWrapper.unmount()
   })

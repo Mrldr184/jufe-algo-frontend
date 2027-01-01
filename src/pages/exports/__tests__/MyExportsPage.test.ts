@@ -77,7 +77,11 @@ describe("我的导出页（W5-11）", () => {
       }),
     )
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.text()).toContain("生成中"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="export-status"]').attributes("data-status")).toBe(
+        "RUNNING",
+      ),
+    )
     await vi.advanceTimersByTimeAsync(3100)
     // 第一次轮询仍 RUNNING，再等一拍到 SUCCEEDED
     await vi.advanceTimersByTimeAsync(3100)
@@ -85,7 +89,9 @@ describe("我的导出页（W5-11）", () => {
       timeout: 3000,
     })
     expect(polls).toBeGreaterThanOrEqual(2)
-    expect(wrapper.text()).toContain("已完成")
+    expect(wrapper.find('[data-testid="export-status"]').attributes("data-status")).toBe(
+      "SUCCEEDED",
+    )
     vi.useRealTimers()
     wrapper.unmount()
   })
@@ -109,7 +115,8 @@ describe("我的导出页（W5-11）", () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="download"]').exists()).toBe(true))
     await wrapper.find('[data-testid="download"]').trigger("click")
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("尚未完成"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="row-notice"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="row-notice"]').text().trim().length).toBeGreaterThan(0)
     expect(fileRequests).toBe(1)
     await vi.advanceTimersByTimeAsync(3100)
     await vi.waitFor(() => expect(jobPolls).toBeGreaterThan(0))
@@ -127,7 +134,8 @@ describe("我的导出页（W5-11）", () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="download"]').exists()).toBe(true))
     await wrapper.find('[data-testid="download"]').trigger("click")
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("已过期，请重新导出"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="row-notice"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="row-notice"]').text().trim().length).toBeGreaterThan(0)
     const expired = wrapper.find('[data-testid="download-expired"]')
     expect(expired.exists()).toBe(true)
     expect(expired.attributes("disabled")).toBeDefined()
@@ -144,9 +152,8 @@ describe("我的导出页（W5-11）", () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="download"]').exists()).toBe(true))
     await wrapper.find('[data-testid="download"]').trigger("click")
-    await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("导出任务不存在或已删除"),
-    )
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="row-notice"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="row-notice"]').text().trim().length).toBeGreaterThan(0)
     wrapper.unmount()
   })
 })

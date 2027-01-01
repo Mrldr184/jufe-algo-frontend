@@ -266,7 +266,7 @@ describe("排行榜页", () => {
       )
       const wrapper = mountPage(RankPage)
       await vi.waitFor(() => expect(myRankOf(wrapper)).toBe("65"))
-      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("张三")
+      expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain(me.name)
       expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("420")
       expect(wrapper.get('[data-testid="my-rank-bar"]').text()).toContain("12")
       let rows = wrapper.findAll('[data-testid="data-row"]')

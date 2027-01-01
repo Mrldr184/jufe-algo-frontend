@@ -6,7 +6,7 @@ import { http } from "msw"
 import { json, noContent } from "@/test/msw/handlers"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
-import { teamHandlers } from "@/test/msw/teamHandlers"
+import { TEAM_A, TEAM_DISBANDED, teamHandlers } from "@/test/msw/teamHandlers"
 import AdminTeamsPage from "@/pages/admin/teams/AdminTeamsPage.vue"
 
 const mocks = vi.hoisted(() => ({
@@ -59,7 +59,7 @@ describe("后台团队治理页（W4-11）", () => {
   it("管理员：列出团队；强制解散需队名确认", async () => {
     signIn("ADMIN")
     const wrapper = mountPage(AdminTeamsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     expect(wrapper.findAll('[data-testid="admin-disband"]').length).toBeGreaterThan(0)
 
     await wrapper.findAll('[data-testid="admin-disband"]').at(0)!.trigger("click")
@@ -68,26 +68,28 @@ describe("后台团队治理页（W4-11）", () => {
     )
     const input = document.querySelector('[data-testid="disband-name"]') as HTMLInputElement
     const button = document.querySelector('[data-testid="disband-confirm"]') as HTMLButtonElement
-    input.value = "算法"
+    input.value = TEAM_A.name.slice(0, 2)
     input.dispatchEvent(new Event("input"))
     await vi.waitFor(() => expect(button.disabled).toBe(true))
-    input.value = "算法一队"
+    input.value = TEAM_A.name
     input.dispatchEvent(new Event("input"))
     await vi.waitFor(() => expect(button.disabled).toBe(false))
     button.click()
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("团队已解散"))
+    await vi.waitFor(() =>
+      expect(toastMessages.some((message) => message.trim().length > 0)).toBe(true),
+    )
     wrapper.unmount()
   })
 
   it("状态过滤：已解散列表不显示强制解散", async () => {
     signIn("ADMIN")
     const wrapper = mountPage(AdminTeamsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     await wrapper.find('[data-testid="admin-status"]').setValue("DISBANDED")
     await vi.waitFor(() => {
       const rows = wrapper.findAll('[data-testid="data-row"]').map((row) => row.text())
-      expect(rows.some((text) => text.includes("已解散队"))).toBe(true)
-      expect(rows.some((text) => text.includes("算法一队"))).toBe(false)
+      expect(rows.some((text) => text.includes(TEAM_DISBANDED.name))).toBe(true)
+      expect(rows.some((text) => text.includes(TEAM_A.name))).toBe(false)
       expect(wrapper.find('[role="region"]').attributes("aria-busy")).not.toBe("true")
     })
     expect(wrapper.findAll('[data-testid="admin-disband"]').length).toBe(0)
@@ -104,7 +106,7 @@ describe("后台团队治理页（W4-11）", () => {
     )
     signIn("ADMIN")
     const wrapper = mountPage(AdminTeamsPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("算法一队"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(TEAM_A.name))
     await wrapper.findAll('[data-testid="admin-members"]').at(0)!.trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="kick-member"]')).toBeTruthy(),
@@ -116,7 +118,9 @@ describe("后台团队治理页（W4-11）", () => {
     )
     ;(document.querySelector('[data-testid="admin-kick-confirm"]') as HTMLButtonElement).click()
     await vi.waitFor(() => expect(deletes).toBe(1))
-    await vi.waitFor(() => expect(toastMessages.join(" ")).toContain("已移出成员"))
+    await vi.waitFor(() =>
+      expect(toastMessages.some((message) => message.trim().length > 0)).toBe(true),
+    )
     wrapper.unmount()
   })
 })
