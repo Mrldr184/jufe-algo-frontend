@@ -1,6 +1,12 @@
 <template>
   <form class="form" novalidate @submit.prevent="submit">
-    <ErrorState v-if="errorText" :title="errorTitle" :message="errorText" @retry="submit" />
+    <ErrorState
+      v-if="errorText"
+      :title="errorTitle"
+      :message="errorText"
+      :data-guide-step="errorGuideStep"
+      @retry="submit"
+    />
     <p v-if="successText" class="note tone-ok">{{ successText }}</p>
 
     <label class="fld">
@@ -125,6 +131,7 @@ const confirm = ref("")
 const submitting = ref(false)
 const errorText = ref("")
 const errorTitle = ref("认领失败")
+const errorGuideStep = ref("")
 const successText = ref("")
 const normalized = computed(() => normalizeStudentId10(studentNo.value).studentId10)
 const fieldError = reactive({
@@ -160,27 +167,45 @@ const validate = (): boolean => {
  * 统一按「学号不存在」提示会让姓名填错的学生无从判断。
  * 不转述后端 detail：名单匹配细节不对外展示，也不把内部措辞当用户指引。
  */
-const claimFailure = (problem: Problem): { title: string; message: string } => {
+const claimFailure = (problem: Problem): { title: string; message: string; guideStep: string } => {
   switch (problem.status) {
     case 404:
-      return { title: "学号不在名单", message: "请确认班级与批次已导入，或联系班助核对学号。" }
+      return {
+        title: "学号不在名单",
+        message: "请确认班级与批次已导入，或联系班助核对学号。",
+        guideStep: "check-roster",
+      }
     case 422:
-      return { title: "姓名与名单不一致", message: "请核对姓名写法，须与教务名单完全一致。" }
+      return {
+        title: "姓名与名单不一致",
+        message: "请核对姓名写法，须与教务名单完全一致。",
+        guideStep: "check-name",
+      }
     case 400:
-      return { title: "输入不符合要求", message: "请按各输入框下方的提示修改后再提交。" }
+      return {
+        title: "输入不符合要求",
+        message: "请按各输入框下方的提示修改后再提交。",
+        guideStep: "fix-fields",
+      }
     case 409:
       return {
         title: "学号或用户名已被占用",
         message: "若已认领过请直接登录，否则联系管理员核对。",
+        guideStep: "check-account",
       }
     default:
-      return { title: "认领失败", message: "请稍后重试；若多次失败，请联系管理员。" }
+      return {
+        title: "认领失败",
+        message: "请稍后重试；若多次失败，请联系管理员。",
+        guideStep: "retry",
+      }
   }
 }
 
 const submit = async (): Promise<void> => {
   if (submitting.value) return
   errorText.value = ""
+  errorGuideStep.value = ""
   successText.value = ""
   if (!validate()) return
   submitting.value = true
@@ -195,6 +220,7 @@ const submit = async (): Promise<void> => {
     const failure = claimFailure(result.problem)
     errorTitle.value = failure.title
     errorText.value = failure.message
+    errorGuideStep.value = failure.guideStep
     return
   }
   successText.value = "认领成功，即将前往登录…"

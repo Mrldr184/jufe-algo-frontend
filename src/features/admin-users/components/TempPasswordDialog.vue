@@ -13,7 +13,9 @@
       <div class="pwd-row">
         <code class="pwd" data-testid="temp-password">{{ password }}</code>
       </div>
-      <p v-if="copyHint" class="hint" data-testid="copy-hint">{{ copyHint }}</p>
+      <p v-if="copyHint" class="hint" data-testid="copy-hint" :data-copy-status="copyStatus">
+        {{ copyHint }}
+      </p>
     </div>
     <template #footer>
       <AppButton size="sm" data-testid="copy-password" @click="copy">复制密码</AppButton>
@@ -39,9 +41,11 @@ const props = defineProps<{ open: boolean; password: string }>()
 const emit = defineEmits<{ close: [] }>()
 
 const copyHint = ref("")
+const copyStatus = ref<"" | "ok" | "failed">("")
 
 const close = (): void => {
   copyHint.value = ""
+  copyStatus.value = ""
   emit("close")
 }
 
@@ -51,12 +55,14 @@ const copy = async (): Promise<void> => {
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(props.password)
       copyHint.value = "已复制到剪贴板"
+      copyStatus.value = "ok"
       return
     }
   } catch {
     // 忽略：降级到下面的提示
   }
   copyHint.value = "复制失败，请手动选中密码复制"
+  copyStatus.value = "failed"
 }
 </script>
 

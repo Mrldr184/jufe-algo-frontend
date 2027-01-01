@@ -84,5 +84,11 @@ describe("教师注册表单（W2-16）", () => {
     const errors = wrapper.findAll('[data-testid="field-error"]')
     expect(errors).toHaveLength(5)
     expect(errors.every((node) => node.text().trim().length > 0)).toBe(true)
+    for (const field of ["invite_code", "username", "name", "password", "confirm"]) {
+      const input = wrapper.get('input[name="' + field + '"]')
+      const error = wrapper.get('[data-testid="field-error"][data-field="' + field + '"]')
+      expect(error.text().trim().length).toBeGreaterThan(0)
+      expect(input.element.closest("label")?.contains(error.element)).toBe(true)
+    }
   })
 })

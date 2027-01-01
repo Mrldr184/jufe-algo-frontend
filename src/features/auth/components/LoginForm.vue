@@ -1,6 +1,12 @@
 <template>
   <form class="form" novalidate @submit.prevent="submit">
-    <ErrorState v-if="errorText" :title="errorTitle" :message="errorText" @retry="submit" />
+    <ErrorState
+      v-if="errorText"
+      :title="errorTitle"
+      :message="errorText"
+      :data-error-kind="errorKind"
+      @retry="submit"
+    />
 
     <label class="fld">
       <span>用户名</span>
@@ -11,9 +17,13 @@
         :disabled="submitting"
         :aria-invalid="fieldError.username ? 'true' : undefined"
       />
-      <em v-if="fieldError.username" class="note-bad" data-testid="field-error">{{
-        fieldError.username
-      }}</em>
+      <em
+        v-if="fieldError.username"
+        class="note-bad"
+        data-testid="field-error"
+        data-field="username"
+        >{{ fieldError.username }}</em
+      >
     </label>
 
     <label class="fld">
@@ -26,9 +36,13 @@
         :disabled="submitting"
         :aria-invalid="fieldError.password ? 'true' : undefined"
       />
-      <em v-if="fieldError.password" class="note-bad" data-testid="field-error">{{
-        fieldError.password
-      }}</em>
+      <em
+        v-if="fieldError.password"
+        class="note-bad"
+        data-testid="field-error"
+        data-field="password"
+        >{{ fieldError.password }}</em
+      >
     </label>
 
     <div class="remember">
@@ -77,6 +91,7 @@ const remember = ref(true)
 const submitting = ref(false)
 const errorText = ref("")
 const errorTitle = ref("登录失败")
+const errorKind = ref<"login-failed" | "rate-limited">("login-failed")
 const fieldError = reactive<{ username: string; password: string }>({ username: "", password: "" })
 
 const validate = (): boolean => {
@@ -93,7 +108,9 @@ const submit = async (): Promise<void> => {
   const problem = await auth.loginWithPassword(username.value, password.value, remember.value)
   submitting.value = false
   if (problem) {
-    errorTitle.value = problem.code === "RATE_LIMITED" ? "登录过于频繁" : "登录失败"
+    const rateLimited = problem.code === "RATE_LIMITED"
+    errorKind.value = rateLimited ? "rate-limited" : "login-failed"
+    errorTitle.value = rateLimited ? "登录过于频繁" : "登录失败"
     errorText.value = problemMessage(problem)
     return
   }

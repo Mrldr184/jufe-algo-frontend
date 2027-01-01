@@ -35,6 +35,7 @@ import {
   userDetail,
 } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
+import { platformLabelOf } from "@/shared/utils/platform"
 import { teamsPage } from "@/test/msw/teamHandlers"
 
 const routerState = vi.hoisted(() => ({
@@ -357,7 +358,7 @@ describe("P10 我的提交 /me/submissions", () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain("CF2000A"))
     expect(wrapper.find('[data-testid="submission-verdict"]').text()).toBe("WA")
     const availability = wrapper.get('[data-testid="submissions-availability"]')
-    const leetcodeLabel = "力扣"
+    const leetcodeLabel = platformLabelOf("LEETCODE")
     expect(availability.text()).toContain(leetcodeLabel)
     expect(availability.text().trim().length).toBeGreaterThan(leetcodeLabel.length)
     expect(wrapper.find('[data-testid="submissions-end"]').exists()).toBe(true)
@@ -612,7 +613,7 @@ describe("A11 运维与系统 /dashboard/system", () => {
   it("健康接口带 sources：显示平台名、状态、最近上游数据时间、连续空窗与最近异常", async () => {
     seed("ADMIN")
     const upstreamError = "上游数据源已停更。"
-    const platformNames = ["CodeForces", "AtCoder", "洛谷"]
+    const platformNames = ["CODEFORCES", "ATCODER", "LUOGU"].map(platformLabelOf)
     server.use(
       http.get("/api/admin/system/health", () =>
         json(

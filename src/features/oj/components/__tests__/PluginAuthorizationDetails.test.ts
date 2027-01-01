@@ -5,12 +5,11 @@ import { describe, expect, it } from "vitest"
 import { mount } from "@vue/test-utils"
 import PluginAuthorizationDetails from "../PluginAuthorizationDetails.vue"
 import { pluginAuthorization } from "@/test/msw/handlers"
+import { platformLabelOf } from "@/shared/utils/platform"
 import type { PluginAuthorization } from "../../api"
 
 const auth = (over: Record<string, unknown> = {}): PluginAuthorization =>
   pluginAuthorization("LUOGU", "ACTIVE", over) as unknown as PluginAuthorization
-
-const PLATFORM_LABELS: Record<string, string> = { LUOGU: "洛谷" }
 
 describe("PluginAuthorizationDetails", () => {
   it("展示平台、范围、时间与 effective_status；原 status=ACTIVE 但已过期不显示已生效", () => {
@@ -24,7 +23,9 @@ describe("PluginAuthorizationDetails", () => {
         }),
       },
     })
-    expect(wrapper.get('[data-testid="auth-detail-platform"]').text()).toBe(PLATFORM_LABELS.LUOGU)
+    expect(wrapper.get('[data-testid="auth-detail-platform"]').text()).toBe(
+      platformLabelOf("LUOGU"),
+    )
     const status = wrapper.get('[data-testid="auth-detail-status"]')
     expect(status.attributes("data-status")).toBe("EXPIRED")
     expect(status.text().trim().length).toBeGreaterThan(0)

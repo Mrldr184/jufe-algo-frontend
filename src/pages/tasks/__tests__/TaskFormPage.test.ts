@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage, signIn } from "@/test/helpers"
+import { platformLabelOf } from "@/shared/utils/platform"
 import TaskFormPage from "@/pages/tasks/TaskFormPage.vue"
 import {
   ADMIN_CLASS,
@@ -76,7 +77,6 @@ describe("任务表单（W4-10）", () => {
 
   it("指定题平台：只提供 5 个白名单平台，力扣不在选项里", async () => {
     seed()
-    const platformLabels: Record<string, string> = { LEETCODE: "力扣", LUOGU: "洛谷" }
     const wrapper = mountPage(TaskFormPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="task-title"]').exists()).toBe(true))
     await wrapper.find('[data-testid="task-add-problem"]').trigger("click")
@@ -87,8 +87,8 @@ describe("任务表单（W4-10）", () => {
       .findAll('[data-testid="item-platform-0"] option')
       .map((option) => option.text())
     expect(options).toHaveLength(5)
-    expect(options).not.toContain(platformLabels.LEETCODE)
-    expect(options).toContain(platformLabels.LUOGU)
+    expect(options).not.toContain(platformLabelOf("LEETCODE"))
+    expect(options).toContain(platformLabelOf("LUOGU"))
     wrapper.unmount()
   })
 

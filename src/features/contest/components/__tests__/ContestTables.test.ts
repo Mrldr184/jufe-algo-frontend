@@ -12,12 +12,11 @@ import {
   contestCalendarPage,
   contestsPage,
 } from "@/test/msw/handlers"
+import { platformLabelOf } from "@/shared/utils/platform"
 
 const stubs = {
   RouterLink: { props: ["to"], template: '<a :href="String(to)"><slot /></a>' },
 }
-
-const PLATFORM_LABELS: Record<string, string> = { LEETCODE: "力扣" }
 
 describe("比赛列表（W6-06）", () => {
   it("平台显示中文名、阶段显示中文；官方名次/AC 为 null 时是「—」不是 0", () => {
@@ -34,7 +33,7 @@ describe("比赛列表（W6-06）", () => {
     expect(rows[0]!.text()).toContain("12")
 
     const lcCells = rows[1]!.findAll('[data-testid="data-cell"]').map((cell) => cell.text())
-    expect(lcCells[1]).toBe(PLATFORM_LABELS.LEETCODE)
+    expect(lcCells[1]).toBe(platformLabelOf("LEETCODE"))
     // 官方名次、AC 题数两列都是「—」（不渲染成 0）
     const [rankCell, acCell] = lcCells.slice(-2)
     expect(rankCell).toBe("—")

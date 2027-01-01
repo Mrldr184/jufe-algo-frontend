@@ -17,10 +17,10 @@ import {
   buildPeriodReport,
 } from "@/test/msw/periodReportFixture"
 import type { PeriodReport } from "@/features/admin-ops"
+import { platformLabelOf } from "@/shared/utils/platform"
 
 const TODAY_ISO = "2026-12-19T10:00:00Z"
-const DEFAULT_DOCUMENT_TITLE = "周报与月报 · JUFE Algo"
-const PLATFORM_LABELS: Record<string, string> = { LEETCODE: "力扣" }
+const INITIAL_DOCUMENT_TITLE = "initial-document-title"
 
 const buildRouter = async (path = "/content/reports"): Promise<Router> => {
   const router = createRouter({
@@ -125,7 +125,7 @@ describe("管理员周报/月报页", () => {
     const scopeText = wrapper.get('[data-testid="report-scope"]').text()
     expect(scopeText).toContain(String(WEEK_FIXTURE.scope.eligible_members))
     expect(scopeText).toContain(String(WEEK_FIXTURE.scope.active_members))
-    expect(scopeText).toContain(PLATFORM_LABELS[WEEK_FIXTURE.scope.excluded_platforms[0]!])
+    expect(scopeText).toContain(platformLabelOf(WEEK_FIXTURE.scope.excluded_platforms[0]!))
     const summaryText = summary.text()
     for (const forbidden of ["Asia/Shanghai", "00:00", "24:00"]) {
       expect(summaryText).not.toContain(forbidden)
@@ -685,7 +685,7 @@ describe("管理员周报/月报页", () => {
   it("导出 PDF：点击临时换文件名并调用 window.print，afterprint 恢复；Ctrl+P 同样换名并恢复", async () => {
     serveReports()
     const router = await buildRouter("/content/reports?period=WEEK")
-    document.title = DEFAULT_DOCUMENT_TITLE
+    document.title = INITIAL_DOCUMENT_TITLE
     const printSpy = vi.fn()
     const originalPrint = window.print
     Object.defineProperty(window, "print", { configurable: true, writable: true, value: printSpy })
@@ -701,20 +701,20 @@ describe("管理员周报/月报页", () => {
       await vi.waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1))
       expect(document.title).toContain("2026-12-14")
       expect(document.title).toContain("2026-12-20")
-      expect(document.title).not.toBe(DEFAULT_DOCUMENT_TITLE)
+      expect(document.title).not.toBe(INITIAL_DOCUMENT_TITLE)
       window.dispatchEvent(new Event("afterprint"))
-      expect(document.title).toBe(DEFAULT_DOCUMENT_TITLE)
+      expect(document.title).toBe(INITIAL_DOCUMENT_TITLE)
       // Ctrl+P：未点按钮也临时换名，afterprint 恢复
       window.dispatchEvent(new Event("beforeprint"))
       expect(document.title).toContain("2026-12-14")
-      expect(document.title).not.toBe(DEFAULT_DOCUMENT_TITLE)
+      expect(document.title).not.toBe(INITIAL_DOCUMENT_TITLE)
       window.dispatchEvent(new Event("afterprint"))
-      expect(document.title).toBe(DEFAULT_DOCUMENT_TITLE)
+      expect(document.title).toBe(INITIAL_DOCUMENT_TITLE)
       expect(printSpy).toHaveBeenCalledTimes(1)
       wrapper.unmount()
       // 卸载后移除监听：不再改标题
       window.dispatchEvent(new Event("beforeprint"))
-      expect(document.title).toBe(DEFAULT_DOCUMENT_TITLE)
+      expect(document.title).toBe(INITIAL_DOCUMENT_TITLE)
     } finally {
       Object.defineProperty(window, "print", {
         configurable: true,
@@ -727,7 +727,7 @@ describe("管理员周报/月报页", () => {
   it("月报导出：默认文件名到月份；打印标题区是纯日期周期 + 生成于，不含星期", async () => {
     serveReports()
     const router = await buildRouter("/content/reports?period=MONTH&anchor=2026-12-16")
-    document.title = DEFAULT_DOCUMENT_TITLE
+    document.title = INITIAL_DOCUMENT_TITLE
     const printSpy = vi.fn()
     const originalPrint = window.print
     Object.defineProperty(window, "print", { configurable: true, writable: true, value: printSpy })
@@ -745,9 +745,9 @@ describe("管理员周报/月报页", () => {
       await wrapper.get('[data-testid="report-export"]').trigger("click")
       await vi.waitFor(() => expect(printSpy).toHaveBeenCalledTimes(1))
       expect(document.title).toContain("2026-12")
-      expect(document.title).not.toBe(DEFAULT_DOCUMENT_TITLE)
+      expect(document.title).not.toBe(INITIAL_DOCUMENT_TITLE)
       window.dispatchEvent(new Event("afterprint"))
-      expect(document.title).toBe(DEFAULT_DOCUMENT_TITLE)
+      expect(document.title).toBe(INITIAL_DOCUMENT_TITLE)
       wrapper.unmount()
     } finally {
       Object.defineProperty(window, "print", {

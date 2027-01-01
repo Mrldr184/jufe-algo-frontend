@@ -9,11 +9,11 @@ import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
+import { platformLabelOf } from "@/shared/utils/platform"
 import { mountWithKeepAlive } from "@/test/keepAliveHost"
 import DashboardCard from "../DashboardCard.vue"
 
 const USER_ID = "01930000-0000-7000-8000-000000000101"
-const PLATFORM_LABELS: Record<string, string> = { LEETCODE: "力扣" }
 
 const seed = (): void => {
   useAuthStore().setSession({
@@ -169,7 +169,7 @@ describe("首页我的数据统计", () => {
     expect(hintParts).toHaveLength(2)
     expect(hintParts.every((node) => node.text().trim().length > 0)).toBe(true)
     const note = wrapper.get("[data-testid='dashboard-availability-note']").text()
-    const excludedLabel = PLATFORM_LABELS[overview().availability.excluded_platforms[0]!]!
+    const excludedLabel = platformLabelOf(overview().availability.excluded_platforms[0]!)
     expect(note).toContain(excludedLabel)
     expect(note.trim().length).toBeGreaterThan(excludedLabel.length)
     expect(

@@ -74,9 +74,12 @@ describe("首页年度热力图", () => {
     expect(queries[0].get("from")).toBe(CURRENT_YEAR + "-01-01")
     expect(queries[0].get("to")).toBe(CURRENT_YEAR + "-12-31")
     expect(queries[0].get("mode")).toBe("SUBMIT")
-    expect(
-      wrapper.get('[data-testid="home-heatmap-scroll"]').attributes("aria-label")?.trim().length,
-    ).toBeGreaterThan(0)
+    expect(wrapper.get('[data-testid="home-heatmap-scroll"]').attributes("aria-label")).toBe(
+      "年度热力图",
+    )
+    const gridLabel = wrapper.get('[data-testid="home-heatmap-grid"]').attributes("aria-label")
+    expect(gridLabel).toContain(String(CURRENT_YEAR))
+    expect(gridLabel).toContain("3")
     expect(
       wrapper.get("[data-testid='heatmap-year-" + CURRENT_YEAR + "']").attributes("aria-pressed"),
     ).toBe("true")

@@ -7,8 +7,7 @@ import StatsSummaryCard from "../StatsSummaryCard.vue"
 import PlatformStatsCard from "../PlatformStatsCard.vue"
 import StatsHeatmapCard from "../StatsHeatmapCard.vue"
 import { HEATMAP, PLATFORM_STATS, USER_STATISTICS } from "@/test/msw/handlers"
-
-const PLATFORM_LABELS: Record<string, string> = { LEETCODE: "力扣", LUOGU: "洛谷" }
+import { platformLabelOf } from "@/shared/utils/platform"
 
 describe("统计战报卡（W6-06）", () => {
   it("CAREER：三数直出（已解决题数 / AC 次数 / 提交次数），并说明力扣缺席的范围", () => {
@@ -22,9 +21,10 @@ describe("统计战报卡（W6-06）", () => {
     expect(labels.every((label) => label.trim().length > 0)).toBe(true)
     expect(new Set(labels).size).toBe(labels.length)
     const excludedCode = USER_STATISTICS.availability.excluded_platforms[0]!
+    const excludedLabel = platformLabelOf(excludedCode)
     const note = wrapper.find("[data-testid='availability-note']").text()
-    expect(note).toContain(PLATFORM_LABELS[excludedCode])
-    expect(note.trim().length).toBeGreaterThan(PLATFORM_LABELS[excludedCode]!.length)
+    expect(note).toContain(excludedLabel)
+    expect(note.trim().length).toBeGreaterThan(excludedLabel.length)
     wrapper.unmount()
   })
 
@@ -80,11 +80,12 @@ describe("平台维度卡（W6-06）", () => {
     expect(wrapper.findAll('[data-testid="data-header"]')).toHaveLength(5)
     const rows = wrapper.findAll('[data-testid="data-row"]')
     const lcItem = PLATFORM_STATS.items.find((item) => item.platform === "LEETCODE")!
-    const lc = rows.find((row) => row.text().includes(PLATFORM_LABELS.LEETCODE))
+    const lcLabel = platformLabelOf(lcItem.platform)
+    const lc = rows.find((row) => row.text().includes(lcLabel))
     expect(lc).toBeTruthy()
     const cells = lc!.findAll('[data-testid="data-cell"]').map((cell) => cell.text())
     // 力扣三数来自平台快照：正常显示数字（不再「仅汇总」）
-    expect(cells[0]).toBe(PLATFORM_LABELS[lcItem.platform])
+    expect(cells[0]).toBe(lcLabel)
     expect(cells[1]!.trim().length).toBeGreaterThan(0)
     expect(cells.slice(2)).toEqual(
       [lcItem.solved, lcItem.submits, lcItem.ac_submits].map((value) => String(value)),
@@ -101,7 +102,7 @@ describe("平台维度卡（W6-06）", () => {
       .findAll('[data-testid="data-row"]')[0]!
       .findAll('[data-testid="data-cell"]')
       .map((cell) => cell.text())
-    expect(cells[0]).toBe(PLATFORM_LABELS[luoguItem.platform])
+    expect(cells[0]).toBe(platformLabelOf(luoguItem.platform))
     expect(cells[1]!.trim().length).toBeGreaterThan(0)
     expect(cells.slice(2)).toEqual(["—", "—", "—"])
     expect(cells).not.toContain("0")

@@ -7,7 +7,7 @@ import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountWithPinia } from "@/test/helpers"
 import LoginForm from "../LoginForm.vue"
-import { PROBLEM_401, SESSION_PAYLOAD, json } from "@/test/msw/handlers"
+import { PROBLEM_401, SESSION_PAYLOAD, json, problemResponse } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {
   const { mockRouterModule } = await import("@/test/helpers")
@@ -52,7 +52,37 @@ describe("登录表单（W2-16）", () => {
     await vi.waitFor(() => {
       expect(wrapper.text()).toContain(PROBLEM_401.detail)
     })
-    expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true)
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.attributes("data-error-kind")).toBe("login-failed")
+    expect(errorState.find("b").text().trim().length).toBeGreaterThan(0)
+    expect(errorState.find('[data-testid="error-retry"]').exists()).toBe(true)
+    expect(wrapper.emitted("success")).toBeUndefined()
+  })
+
+  it("失败：429 限流错误标题与结构区分普通登录失败", async () => {
+    const limitedDetail = "尝试次数过多，请 5 分钟后再试。"
+    let limited = false
+    server.use(
+      http.post("/api/auth/session", () =>
+        limited
+          ? problemResponse(429, "RATE_LIMITED", limitedDetail)
+          : problemResponse(401, "UNAUTHENTICATED", PROBLEM_401.detail),
+      ),
+    )
+    const wrapper = mountForm()
+    await fill(wrapper, "s20230001", "wrong-password")
+    await wrapper.find("form").trigger("submit")
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    const errorState = () => wrapper.get('[data-testid="error-state"]')
+    const ordinaryTitle = errorState().find("b").text().trim()
+    expect(errorState().attributes("data-error-kind")).toBe("login-failed")
+    limited = true
+    await wrapper.find("form").trigger("submit")
+    await vi.waitFor(() => expect(errorState().text()).toContain(limitedDetail))
+    expect(errorState().attributes("data-error-kind")).toBe("rate-limited")
+    expect(errorState().attributes("data-error-kind")).not.toBe("login-failed")
+    expect(errorState().find("b").text().trim()).not.toBe(ordinaryTitle)
+    expect(errorState().find('[data-testid="error-retry"]').exists()).toBe(true)
     expect(wrapper.emitted("success")).toBeUndefined()
   })
 
@@ -81,7 +111,11 @@ describe("登录表单（W2-16）", () => {
     const wrapper = mountForm()
     await wrapper.find("form").trigger("submit")
     for (const name of ["username", "password"]) {
-      expect(wrapper.get('input[name="' + name + '"]').attributes("aria-invalid")).toBe("true")
+      const input = wrapper.get('input[name="' + name + '"]')
+      expect(input.attributes("aria-invalid")).toBe("true")
+      const error = wrapper.get('[data-testid="field-error"][data-field="' + name + '"]')
+      expect(error.text().trim().length).toBeGreaterThan(0)
+      expect(input.element.closest("label")?.contains(error.element)).toBe(true)
     }
     const errors = wrapper.findAll('[data-testid="field-error"]')
     expect(errors).toHaveLength(2)

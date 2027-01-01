@@ -13,6 +13,7 @@ import {
   STUDENT_USER as STUDENT,
 } from "@/test/msw/handlers"
 import CultureListPage from "@/pages/culture/CultureListPage.vue"
+import { cultureCategoryLabel } from "@/features/culture"
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
 
@@ -30,8 +31,6 @@ const ARTICLE_2 = cultureArticle({
   like_count: 7,
   tags: ["招新"],
 })
-
-const CATEGORY_LABELS: Record<string, string> = { NOTE: "题解心得" }
 
 const pageOf = (items: unknown[], next: string | null = null) =>
   pageWith(items, "/api/culture/articles?limit=20", { next })
@@ -62,7 +61,7 @@ describe("文化列表页（W5-09）", () => {
     expect(wrapper.text()).toContain("2026-12-08 18:00")
     expect(cards[0]!.get('[data-testid="card-likes"]').text()).toContain(String(ARTICLE.like_count))
     expect(wrapper.text()).toContain(ARTICLE.tags[0])
-    expect(wrapper.text()).toContain(CATEGORY_LABELS[ARTICLE.category]!)
+    expect(wrapper.text()).toContain(cultureCategoryLabel(ARTICLE.category))
     expect(categories).toEqual([null])
     wrapper.unmount()
   })

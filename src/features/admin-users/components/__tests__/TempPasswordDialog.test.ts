@@ -46,8 +46,10 @@ describe("临时密码弹窗（W6-06）", () => {
     const wrapper = mountDialog()
     await nextTick()
     clickButton("copy-password")
-    const hint = () => document.querySelector("[data-testid='copy-hint']")?.textContent ?? ""
-    await vi.waitFor(() => expect(hint().trim().length).toBeGreaterThan(0))
+    const hintNode = () => document.querySelector("[data-testid='copy-hint']")
+    const hint = () => hintNode()?.textContent ?? ""
+    await vi.waitFor(() => expect(hintNode()?.getAttribute("data-copy-status")).toBe("failed"))
+    expect(hint().trim().length).toBeGreaterThan(0)
     expect(hint()).not.toContain("changeme")
     wrapper.unmount()
   })
@@ -61,9 +63,11 @@ describe("临时密码弹窗（W6-06）", () => {
     const wrapper = mountDialog("temp-pass-456")
     await nextTick()
     clickButton("copy-password")
-    const hint = () => document.querySelector("[data-testid='copy-hint']")?.textContent ?? ""
-    await vi.waitFor(() => expect(hint().trim().length).toBeGreaterThan(0))
+    const hintNode = () => document.querySelector("[data-testid='copy-hint']")
+    const hint = () => hintNode()?.textContent ?? ""
+    await vi.waitFor(() => expect(hintNode()?.getAttribute("data-copy-status")).toBe("failed"))
     expect(writeText).toHaveBeenCalledWith("temp-pass-456")
+    expect(hint().trim().length).toBeGreaterThan(0)
     expect(hint()).not.toContain("temp-pass-456")
     wrapper.unmount()
   })
@@ -77,9 +81,11 @@ describe("临时密码弹窗（W6-06）", () => {
     const wrapper = mountDialog("temp-pass-123")
     await nextTick()
     clickButton("copy-password")
-    const hint = () => document.querySelector("[data-testid='copy-hint']")?.textContent ?? ""
-    await vi.waitFor(() => expect(hint().trim().length).toBeGreaterThan(0))
+    const hintNode = () => document.querySelector("[data-testid='copy-hint']")
+    const hint = () => hintNode()?.textContent ?? ""
+    await vi.waitFor(() => expect(hintNode()?.getAttribute("data-copy-status")).toBe("ok"))
     expect(writeText).toHaveBeenCalledWith("temp-pass-123")
+    expect(hint().trim().length).toBeGreaterThan(0)
     expect(hint()).not.toContain("temp-pass-123")
     wrapper.unmount()
   })
