@@ -4,10 +4,10 @@
  * 响应由后端一次聚合完成；前端只做格式化与渲染，不做二次统计/重算。
  * 403 由调用方转为 NoPermission；401 由全局 client 处理跳登录。
  */
-import { client, problemOf } from "@/shared/api/client"
+import { client } from "@/shared/api/client"
+import { call, fail, type ApiResult } from "@/shared/api/call"
 import { toProblem } from "@/shared/api/problem"
 import type { components } from "@/api/gen/types"
-import type { ApiResult } from "./api"
 
 export type PeriodReport = components["schemas"]["PeriodReport"]
 export type PeriodReportKind = components["schemas"]["PeriodReportKind"]
@@ -31,15 +31,12 @@ export const getPeriodReport = async (
   anchor?: string,
 ): Promise<ApiResult<PeriodReport>> => {
   try {
-    const { data, response } = await client.GET("/api/admin/period-reports", {
-      params: { query: anchor ? { period, anchor } : { period } },
-    })
-    const problem = problemOf(response, data)
-    if (problem || !data) {
-      return { data: null, problem: problem ?? toProblem(data, response.status) }
-    }
-    return { data, problem: null }
+    return call(
+      await client.GET("/api/admin/period-reports", {
+        params: { query: anchor ? { period, anchor } : { period } },
+      }),
+    )
   } catch {
-    return { data: null, problem: toProblem({ detail: "无法连接服务，请稍后重试。" }, 0) }
+    return fail(toProblem({ detail: "无法连接服务，请稍后重试。" }, 0))
   }
 }

@@ -11,8 +11,9 @@
  *
  * 本文件只做「调用生成客户端 + 归一成 {data, problem}」；不写展示文案、不解析 JSON 语义。
  */
-import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
-import { toProblem, type Problem } from "@/shared/api/problem"
+import { client, csrfHeaders } from "@/shared/api/client"
+import { call, fail, type ApiResult } from "@/shared/api/call"
+import { toProblem } from "@/shared/api/problem"
 import type { components, operations } from "@/api/gen/types"
 
 export type OperationLog = components["schemas"]["OperationLog"]
@@ -24,55 +25,33 @@ export type SystemConfig = components["schemas"]["SystemConfig"]
 export type SystemConfigWriteResult = components["schemas"]["SystemConfigWriteResult"]
 export type SystemHealth = components["schemas"]["AdminSystemHealth"]
 
-export interface ApiResult<T> {
-  data: T | null
-  problem: Problem | null
-}
-
-const ok = <T>(data: T): ApiResult<T> => ({ data, problem: null })
-const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
+export type { ApiResult }
 
 /** 操作日志页（keyset 游标；不返回 total，下一页游标从 next 链接原样取用） */
 export const listOperationLogs = async (
   query: OperationLogsQuery,
-): Promise<ApiResult<OperationLogsPage>> => {
-  const { data, response } = await client.GET("/api/operation-logs", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<OperationLogsPage>> =>
+  call(await client.GET("/api/operation-logs", { params: { query } }))
 
 /** 配置键摘要列表（一次性返回、不分页；响应里没有 value） */
-export const listSystemConfigs = async (): Promise<ApiResult<SystemConfigKeyList>> => {
-  const { data, response } = await client.GET("/api/system-configs")
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+export const listSystemConfigs = async (): Promise<ApiResult<SystemConfigKeyList>> =>
+  call(await client.GET("/api/system-configs"))
 
 /** 单键读取（含 value；键不存在 404，403 时后端不暴露键存在性） */
-export const getSystemConfig = async (key: string): Promise<ApiResult<SystemConfig>> => {
-  const { data, response } = await client.GET("/api/system-configs/{key}", {
-    params: { path: { key } },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+export const getSystemConfig = async (key: string): Promise<ApiResult<SystemConfig>> =>
+  call(await client.GET("/api/system-configs/{key}", { params: { path: { key } } }))
 
 /** upsert 写入（整值替换，不合并）；CSRF 双提交；已知键结构非法 → 422 */
 export const patchSystemConfig = async (
   key: string,
   value: Record<string, unknown>,
-): Promise<ApiResult<SystemConfigWriteResult>> => {
-  const { data, response } = await client.PATCH("/api/system-configs/{key}", {
-    params: { path: { key }, header: { "X-CSRF-Token": currentCsrfToken() } },
-    body: { value },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<SystemConfigWriteResult>> =>
+  call(
+    await client.PATCH("/api/system-configs/{key}", {
+      params: { path: { key }, ...csrfHeaders() },
+      body: { value },
+    }),
+  )
 /**
  * 系统健康快照：GET /api/admin/system/health（仅 ADMIN）。
  *
@@ -85,10 +64,7 @@ export const patchSystemConfig = async (
  */
 export const getSystemHealth = async (): Promise<ApiResult<SystemHealth>> => {
   try {
-    const { data, response } = await client.GET("/api/admin/system/health")
-    const problem = problemOf(response, data)
-    if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-    return ok(data)
+    return call(await client.GET("/api/admin/system/health"))
   } catch {
     return fail(toProblem({ detail: "无法连接服务。" }, 0))
   }

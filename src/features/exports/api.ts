@@ -11,7 +11,8 @@
  * 下载走生成客户端（parseAs: "blob"）→ a[download]；文件名优先取 Content-Disposition
  * 的 RFC 5987 filename*，解析失败回落 export-<id>.csv|txt|zip。
  */
-import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
+import { client, csrfHeaders } from "@/shared/api/client"
+import { call, ok, type ApiResult } from "@/shared/api/call"
 import { toProblem, type Problem } from "@/shared/api/problem"
 import { saveBlob } from "@/shared/utils/download"
 import { nextCursorOf } from "@/shared/utils/cursor"
@@ -41,10 +42,7 @@ export interface ExportDialogDefaults {
 }
 export type ExportJobsQuery = NonNullable<operations["getExportJobs"]["parameters"]["query"]>
 
-export interface ApiResult<T> {
-  data: T | null
-  problem: Problem | null
-}
+export type { ApiResult }
 
 export interface CreateExportResult extends ApiResult<ExportJob> {
   /** 建议轮询间隔（秒，取自响应头 Retry-After；缺失为 0） */
@@ -63,9 +61,6 @@ export interface DownloadExportResult {
   problem: Problem | null
 }
 
-const ok = <T>(data: T): ApiResult<T> => ({ data, problem: null })
-const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
-
 const retryAfterOf = (response: Response): number => {
   const parsed = Number(response.headers.get("retry-after"))
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0
@@ -74,22 +69,12 @@ const retryAfterOf = (response: Response): number => {
 /** 我的导出任务（只有本人；游标分页） */
 export const listExportJobs = async (
   query: ExportJobsQuery = {},
-): Promise<ApiResult<ExportJobsPage>> => {
-  const { data, response } = await client.GET("/api/export-jobs", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<ExportJobsPage>> =>
+  call(await client.GET("/api/export-jobs", { params: { query } }))
 
 /** 导出作业详情（轮询 / 按 id 刷新单行） */
-export const getExportJob = async (id: string): Promise<ApiResult<ExportJob>> => {
-  const { data, response } = await client.GET("/api/export-jobs/{id}", {
-    params: { path: { id } },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+export const getExportJob = async (id: string): Promise<ApiResult<ExportJob>> =>
+  call(await client.GET("/api/export-jobs/{id}", { params: { path: { id } } }))
 
 /**
  * 创建导出作业（202）。
@@ -99,27 +84,15 @@ export const createExportJob = async (
   body: ExportJobCreateRequest,
   idempotencyKey: string,
 ): Promise<CreateExportResult> => {
-  const { data, response } = await client.POST("/api/export-jobs", {
+  const result = await client.POST("/api/export-jobs", {
     params: {
-      header: {
-        "X-CSRF-Token": currentCsrfToken(),
-        "Idempotency-Key": idempotencyKey,
-      },
+      header: { ...csrfHeaders().header, "Idempotency-Key": idempotencyKey },
     },
     body,
   })
-  const problem = problemOf(response, data)
-  const retryAfter = retryAfterOf(response)
-  const location = response.headers.get("location") || ""
-  if (problem || !data) {
-    return {
-      data: null,
-      problem: problem ?? toProblem(data, response.status),
-      retryAfter,
-      location,
-    }
-  }
-  return { data, problem: null, retryAfter, location }
+  const retryAfter = retryAfterOf(result.response)
+  const location = result.response.headers.get("location") || ""
+  return { ...call(result), retryAfter, location }
 }
 
 export const EXPORT_CLASS_PAGE_SIZE = 100
@@ -152,13 +125,12 @@ export const listExportClasses = async (
       }
       seenCursors.add(cursor)
     }
-    const { data, response } = await client.GET("/api/classes", {
-      params: { query: { limit: pageSize, ...(cursor ? { cursor } : {}) } },
-    })
-    const problem = problemOf(response, data)
-    if (problem || !data) {
-      return { data: classes, problem: problem ?? toProblem(data, response.status) }
-    }
+    const { data, problem } = call(
+      await client.GET("/api/classes", {
+        params: { query: { limit: pageSize, ...(cursor ? { cursor } : {}) } },
+      }),
+    )
+    if (!data) return { data: classes, problem }
     for (const item of data.items ?? []) {
       if (seenIds.has(item.id)) continue
       seenIds.add(item.id)
@@ -235,23 +207,15 @@ export const downloadExportJobFile = async (job: ExportJob): Promise<DownloadExp
     return { saved: false, skipped: true, filename: fallback, problem: null }
   }
 
-  const { data, response } = await client.GET("/api/export-jobs/{id}/file", {
+  const result = await client.GET("/api/export-jobs/{id}/file", {
     params: { path: { id: job.id } },
     parseAs: "blob",
   })
-  const problem = problemOf(response, data)
-  if (problem) return { saved: false, skipped: false, filename: fallback, problem }
-  if (!data) {
-    return {
-      saved: false,
-      skipped: false,
-      filename: fallback,
-      problem: toProblem(null, response.status),
-    }
-  }
+  const { data, problem } = call(result)
+  if (!data) return { saved: false, skipped: false, filename: fallback, problem }
 
   const filename = exportFilenameFromDisposition(
-    response.headers.get("content-disposition"),
+    result.response.headers.get("content-disposition"),
     fallback,
   )
   const saved = saveBlob(data as unknown as Blob, filename)
@@ -276,20 +240,16 @@ export const createIdempotencyKey = (): string => {
 }
 /** 导出目标为团队时的可选项（GET /api/teams?status=ACTIVE；只有 staff 能创建团队导出） */
 export const listExportTeams = async (limit = 50): Promise<ApiResult<ExportTeam[]>> => {
-  const { data, response } = await client.GET("/api/teams", {
-    params: { query: { limit, status: "ACTIVE" } },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data.items ?? [])
+  const { data, problem } = call(
+    await client.GET("/api/teams", { params: { query: { limit, status: "ACTIVE" } } }),
+  )
+  return data ? ok(data.items ?? []) : { data: null, problem }
 }
 
 /** 导出目标为任务时的可选项（GET /api/tasks?status=ALL；管理员/教师/助教可导出） */
 export const listExportTasks = async (limit = 50): Promise<ApiResult<ExportTask[]>> => {
-  const { data, response } = await client.GET("/api/tasks", {
-    params: { query: { limit, status: "ALL" } },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data.items ?? [])
+  const { data, problem } = call(
+    await client.GET("/api/tasks", { params: { query: { limit, status: "ALL" } } }),
+  )
+  return data ? ok(data.items ?? []) : { data: null, problem }
 }

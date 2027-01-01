@@ -6,8 +6,8 @@
  *   **官方名次 nullable**：official_rank_available=false 时 official_rank 为 null 而非 0
  * - GET /api/contest-calendar：平台赛历（区间/平台/phase + keyset cursor）
  */
-import { client, problemOf } from "@/shared/api/client"
-import { toProblem, type Problem } from "@/shared/api/problem"
+import { client } from "@/shared/api/client"
+import { call, type ApiResult } from "@/shared/api/call"
 import type { components, operations } from "@/api/gen/types"
 
 export type Contest = components["schemas"]["Contest"]
@@ -21,35 +21,15 @@ export type ContestCalendarPage = components["schemas"]["ContestCalendarPage"]
 export type ContestsQuery = NonNullable<operations["getContests"]["parameters"]["query"]>
 export type CalendarQuery = NonNullable<operations["getContestCalendar"]["parameters"]["query"]>
 
-export interface ApiResult<T> {
-  data: T | null
-  problem: Problem | null
-}
+export type { ApiResult }
 
-const ok = <T>(data: T): ApiResult<T> => ({ data, problem: null })
-const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
+export const fetchContests = async (query: ContestsQuery): Promise<ApiResult<ContestsPage>> =>
+  call(await client.GET("/api/contests", { params: { query } }))
 
-export const fetchContests = async (query: ContestsQuery): Promise<ApiResult<ContestsPage>> => {
-  const { data, response } = await client.GET("/api/contests", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
-
-export const fetchContestMatrix = async (id: string): Promise<ApiResult<ContestMatrix>> => {
-  const { data, response } = await client.GET("/api/contests/{id}/matrix", {
-    params: { path: { id } },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+export const fetchContestMatrix = async (id: string): Promise<ApiResult<ContestMatrix>> =>
+  call(await client.GET("/api/contests/{id}/matrix", { params: { path: { id } } }))
 
 export const fetchContestCalendar = async (
   query: CalendarQuery,
-): Promise<ApiResult<ContestCalendarPage>> => {
-  const { data, response } = await client.GET("/api/contest-calendar", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<ContestCalendarPage>> =>
+  call(await client.GET("/api/contest-calendar", { params: { query } }))

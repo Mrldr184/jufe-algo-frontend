@@ -17,6 +17,7 @@
 import { computed, ref } from "vue"
 import { defineStore } from "pinia"
 import { configureClient } from "@/shared/api/client"
+import type { ApiResult } from "@/shared/api/call"
 import { problemMessage, type Problem } from "@/shared/api/problem"
 import { toast } from "@/shared/utils/toast"
 
@@ -42,11 +43,8 @@ export interface SessionPayload {
   must_change_password: boolean
 }
 
-/** 会话接口的统一结果：成功数据或 problem，二者互斥 */
-export interface ApiResult<T> {
-  data: T | null
-  problem: Problem | null
-}
+/** 会话接口的统一结果：沿用 shared/api 的 ApiResult（成功数据或 problem，二者互斥） */
+export type { ApiResult }
 
 /**
  * 会话端口：store 只依赖这三个动作，不关心背后是 HTTP 还是别的传输。

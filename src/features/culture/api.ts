@@ -10,8 +10,8 @@
  * 本文件只做「调用生成客户端 + 归一成 {data, problem}」，不写展示文案。
  * 文章/荣誉 ID 都是 UUIDv7 字符串，页面不得自行拼 URL 查询。
  */
-import { client, currentCsrfToken, problemOf } from "@/shared/api/client"
-import { toProblem, type Problem } from "@/shared/api/problem"
+import { client, csrfHeaders } from "@/shared/api/client"
+import { call, callNoContent, ok, type ApiResult } from "@/shared/api/call"
 import type { components, operations } from "@/api/gen/types"
 
 export type CultureArticleCategory = components["schemas"]["CultureArticleCategory"]
@@ -41,18 +41,7 @@ export type CultureArticlesQuery = NonNullable<
 export type CultureHonorsQuery = NonNullable<operations["getCultureHonors"]["parameters"]["query"]>
 export type CultureAssetsQuery = NonNullable<operations["getCultureAssets"]["parameters"]["query"]>
 
-export interface ApiResult<T> {
-  data: T | null
-  problem: Problem | null
-}
-
-const ok = <T>(data: T): ApiResult<T> => ({ data, problem: null })
-const fail = <T>(problem: Problem): ApiResult<T> => ({ data: null, problem })
-
-/** 生成契约把 X-CSRF-Token 声明为必填 header；真实值由 shared/api/client 的中间件覆盖 */
-const csrf = (): { header: { "X-CSRF-Token": string } } => ({
-  header: { "X-CSRF-Token": currentCsrfToken() },
-})
+export type { ApiResult }
 
 /**
  * 文章列表（游标分页；学生只可见 PUBLISHED；category=HONOR 一律 400）。
@@ -62,49 +51,30 @@ const csrf = (): { header: { "X-CSRF-Token": string } } => ({
  */
 export const fetchCultureArticles = async (
   query: CultureArticlesQuery,
-): Promise<ApiResult<CultureArticlesPage>> => {
-  const { data, response } = await client.GET("/api/culture/articles", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<CultureArticlesPage>> =>
+  call(await client.GET("/api/culture/articles", { params: { query } }))
 
 /** 文章详情（含正文与当前用户 liked/favorited；不可见文章按 404 处理） */
-export const fetchCultureArticle = async (id: string): Promise<ApiResult<CultureArticleDetail>> => {
-  const { data, response } = await client.GET("/api/culture/articles/{id}", {
-    params: { path: { id } },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+export const fetchCultureArticle = async (id: string): Promise<ApiResult<CultureArticleDetail>> =>
+  call(await client.GET("/api/culture/articles/{id}", { params: { path: { id } } }))
 
 /** 投稿：学生落 PENDING；拥 culture.publish_direct 的 staff 直接 PUBLISHED */
 export const createCultureArticle = async (
   body: CultureArticleCreateRequest,
-): Promise<ApiResult<CultureArticleDetail>> => {
-  const { data, response } = await client.POST("/api/culture/articles", {
-    params: csrf(),
-    body,
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<CultureArticleDetail>> =>
+  call(await client.POST("/api/culture/articles", { params: csrfHeaders(), body }))
 
 /** 更新：内容字段（作者改后回 PENDING）/ status+reject_reason（staff 审核）/ pinned（置顶） */
 export const updateCultureArticle = async (
   id: string,
   body: CultureArticlePatchRequest,
-): Promise<ApiResult<CultureArticleDetail>> => {
-  const { data, response } = await client.PATCH("/api/culture/articles/{id}", {
-    params: { path: { id }, ...csrf() },
-    body,
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<CultureArticleDetail>> =>
+  call(
+    await client.PATCH("/api/culture/articles/{id}", {
+      params: { path: { id }, ...csrfHeaders() },
+      body,
+    }),
+  )
 
 /**
  * 删除文章（硬删除，204 无响应体；**不可恢复**，没有回收站）。
@@ -118,28 +88,23 @@ export const updateCultureArticle = async (
 export const deleteCultureArticle = async (
   id: string,
   confirmTitle: string,
-): Promise<ApiResult<true>> => {
-  const { data, response } = await client.DELETE("/api/culture/articles/{id}", {
-    params: { path: { id }, query: { confirm_title: confirmTitle }, ...csrf() },
-  })
-  const problem = problemOf(response, data)
-  if (problem) return fail(problem)
-  if (response.status !== 204) return fail(toProblem(data, response.status))
-  return ok(true)
-}
+): Promise<ApiResult<true>> =>
+  callNoContent(
+    await client.DELETE("/api/culture/articles/{id}", {
+      params: { path: { id }, query: { confirm_title: confirmTitle }, ...csrfHeaders() },
+    }),
+  )
 
 /** 点赞 / 取消点赞（幂等；仅 PUBLISHED 可互动） */
 export const setCultureArticleLike = async (
   id: string,
   liked: boolean,
 ): Promise<ApiResult<CultureLikeState>> => {
-  const path = { path: { id }, ...csrf() }
-  const { data, response } = liked
+  const path = { path: { id }, ...csrfHeaders() }
+  const result = liked
     ? await client.PUT("/api/culture/articles/{id}/likes", { params: path })
     : await client.DELETE("/api/culture/articles/{id}/likes", { params: path })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
+  return call(result)
 }
 
 /** 收藏 / 取消收藏（幂等；仅 PUBLISHED 可互动） */
@@ -147,13 +112,11 @@ export const setCultureArticleFavorite = async (
   id: string,
   favorited: boolean,
 ): Promise<ApiResult<CultureFavoriteState>> => {
-  const path = { path: { id }, ...csrf() }
-  const { data, response } = favorited
+  const path = { path: { id }, ...csrfHeaders() }
+  const result = favorited
     ? await client.PUT("/api/culture/articles/{id}/favorites", { params: path })
     : await client.DELETE("/api/culture/articles/{id}/favorites", { params: path })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
+  return call(result)
 }
 
 /**
@@ -166,83 +129,54 @@ export const setCultureArticleFavorite = async (
 export const uploadCultureAsset = async (file: File): Promise<ApiResult<CultureAsset>> => {
   const form = new FormData()
   form.append("file", file, file.name || "image")
-  const { data, response } = await client.POST("/api/culture/assets", {
-    body: form as unknown as components["schemas"]["CultureAssetUploadRequest"],
-    bodySerializer: () => form,
-    params: csrf(),
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
+  return call(
+    await client.POST("/api/culture/assets", {
+      body: form as unknown as components["schemas"]["CultureAssetUploadRequest"],
+      bodySerializer: () => form,
+      params: csrfHeaders(),
+    }),
+  )
 }
 
 /** 我上传的图片资产（封面选择器可选；当前默认按 id 预览） */
 export const fetchCultureAssets = async (
   query: CultureAssetsQuery,
-): Promise<ApiResult<CultureAssetsPage>> => {
-  const { data, response } = await client.GET("/api/culture/assets", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<CultureAssetsPage>> =>
+  call(await client.GET("/api/culture/assets", { params: { query } }))
 
 /** 荣誉墙列表（游标分页；成员删号时 members[].name 为 null） */
 export const fetchCultureHonors = async (
   query: CultureHonorsQuery,
-): Promise<ApiResult<CultureHonorsPage>> => {
-  const { data, response } = await client.GET("/api/culture/honors", { params: { query } })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<CultureHonorsPage>> =>
+  call(await client.GET("/api/culture/honors", { params: { query } }))
 
 /** 荣誉条目详情（所有登录用户可读） */
-export const fetchCultureHonor = async (id: string): Promise<ApiResult<CultureHonor>> => {
-  const { data, response } = await client.GET("/api/culture/honors/{id}", {
-    params: { path: { id } },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+export const fetchCultureHonor = async (id: string): Promise<ApiResult<CultureHonor>> =>
+  call(await client.GET("/api/culture/honors/{id}", { params: { path: { id } } }))
 
 /** 新增荣誉（仅 culture.honor_write：管理员/教师；引用目标不存在 422） */
 export const createCultureHonor = async (
   body: CultureHonorCreateRequest,
-): Promise<ApiResult<CultureHonor>> => {
-  const { data, response } = await client.POST("/api/culture/honors", {
-    params: csrf(),
-    body,
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<CultureHonor>> =>
+  call(await client.POST("/api/culture/honors", { params: csrfHeaders(), body }))
 
 /** 更新荣誉（字段全可选；member_user_ids 出现即整体替换） */
 export const updateCultureHonor = async (
   id: string,
   body: CultureHonorPatchRequest,
-): Promise<ApiResult<CultureHonor>> => {
-  const { data, response } = await client.PATCH("/api/culture/honors/{id}", {
-    params: { path: { id }, ...csrf() },
-    body,
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data)
-}
+): Promise<ApiResult<CultureHonor>> =>
+  call(
+    await client.PATCH("/api/culture/honors/{id}", {
+      params: { path: { id }, ...csrfHeaders() },
+      body,
+    }),
+  )
 
 /** 删除荣誉（204；物理删除，不可恢复） */
-export const deleteCultureHonor = async (id: string): Promise<ApiResult<true>> => {
-  const { data, response } = await client.DELETE("/api/culture/honors/{id}", {
-    params: { path: { id }, ...csrf() },
-  })
-  const problem = problemOf(response, data)
-  if (problem) return fail(problem)
-  if (response.status !== 204) return fail(toProblem(data, response.status))
-  return ok(true)
-}
+export const deleteCultureHonor = async (id: string): Promise<ApiResult<true>> =>
+  callNoContent(
+    await client.DELETE("/api/culture/honors/{id}", { params: { path: { id }, ...csrfHeaders() } }),
+  )
 
 /**
  * 搜索荣誉成员（GET /api/users?keyword=，仅 staff 可用；学生 403）。
@@ -254,10 +188,10 @@ export const searchCultureUsers = async (
   keyword: string,
   limit = 20,
 ): Promise<ApiResult<CultureUser[]>> => {
-  const { data, response } = await client.GET("/api/users", {
-    params: { query: { keyword: keyword.trim(), limit } },
-  })
-  const problem = problemOf(response, data)
-  if (problem || !data) return fail(problem ?? toProblem(data, response.status))
-  return ok(data.items ?? [])
+  const { data, problem } = call(
+    await client.GET("/api/users", {
+      params: { query: { keyword: keyword.trim(), limit } },
+    }),
+  )
+  return data ? ok(data.items ?? []) : { data: null, problem }
 }
