@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { teamHandlers } from "@/test/msw/teamHandlers"
 import AdminTeamsPage from "@/pages/admin/teams/AdminTeamsPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),

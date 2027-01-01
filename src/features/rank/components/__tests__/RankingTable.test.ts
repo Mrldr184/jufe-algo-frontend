@@ -7,7 +7,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import RankingTable from "../RankingTable.vue"
 import { rankingsPage } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import type { RankingRow } from "../../api"
 
 const routerStubs = {

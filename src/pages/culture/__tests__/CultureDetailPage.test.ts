@@ -8,7 +8,7 @@ import { delay, http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
 import CultureDetailPage from "@/pages/culture/CultureDetailPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
 

@@ -14,8 +14,8 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import AdminRosterPage from "@/pages/admin/users-roster/AdminUsersRosterPage.vue"
 import { problemResponse, rosterImportsPage } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
-import { installAuthClientHooks } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
+import { installAuthClientHooks } from "@/features/auth"
 
 const routerState = vi.hoisted(() => ({
   replace: vi.fn(),

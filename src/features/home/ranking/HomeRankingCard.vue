@@ -61,7 +61,7 @@
  */
 import { computed, onMounted } from "vue"
 import { RouterLink } from "vue-router"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import { nullableCountText } from "@/shared/utils/nullable"
 import MeBadge from "@/shared/ui/MeBadge.vue"

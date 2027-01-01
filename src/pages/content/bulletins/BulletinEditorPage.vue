@@ -97,7 +97,7 @@
 import { computed, onMounted } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useBulletinEditor } from "@/features/content"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import AppButton from "@/shared/ui/AppButton.vue"
 import MarkdownEditor from "@/shared/ui/markdown/MarkdownEditor.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"

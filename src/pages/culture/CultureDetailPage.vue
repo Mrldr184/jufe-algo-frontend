@@ -188,7 +188,7 @@
  */
 import { computed, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import AppButton from "@/shared/ui/AppButton.vue"
 import MarkdownView from "@/shared/ui/markdown/MarkdownView.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"

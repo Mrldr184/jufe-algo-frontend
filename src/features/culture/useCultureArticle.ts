@@ -4,7 +4,7 @@
  * 五态由页面消费：loading / notFound（可不见文章按 404）/ forbidden / error / content。
  */
 import { computed, ref, type Ref } from "vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { problemMessage } from "@/shared/api/problem"
 import {
   deleteCultureArticle,

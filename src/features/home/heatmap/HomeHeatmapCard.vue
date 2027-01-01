@@ -92,7 +92,7 @@ import {
   nullableCountText,
   type HeatmapMode,
 } from "@/features/stats"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import HomeHeatmapGrid from "./HomeHeatmapGrid.vue"
 import { buildHomeHeatmapCells } from "./grid"

@@ -268,7 +268,7 @@ import EmptyState from "@/shared/ui/states/EmptyState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { toast } from "@/shared/utils/toast"
 import {
   TeamApplicationsTable,

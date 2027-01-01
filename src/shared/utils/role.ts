@@ -1,49 +1,10 @@
 /**
- * 角色编号唯一真相源。
+ * 角色与用户状态的中文展示名。
  *
- * 0 = 学生、1 = 助教（原「教练」改称呼，仍有 OJ）、
- * 2 = 管理员、3 = 教师（真老师、无 OJ、不进后台）。
- * 前端禁止再手写数字，一律走本文件的判断函数或 Pinia store 的 isAdmin/isCoach/isTeacher。
+ * 角色是后端字符串枚举 UserRole（STUDENT/ASSISTANT/ADMIN/TEACHER，《权限与可见性》），
+ * 前端不做编号换算：权限判断走 auth store 的 isAdmin/isAssistant/isTeacher/isStaff，
+ * 本文件只负责「枚举 → 中文」，未知枚举原样返回（不吞掉服务端新增值）。
  */
-export const ROLE_IDS = {
-  user: 0,
-  coach: 1,
-  admin: 2,
-  teacher: 3,
-} as const
-
-export type RoleId = (typeof ROLE_IDS)[keyof typeof ROLE_IDS]
-
-const normalizeRoleId = (roleId: unknown): number => Number(roleId ?? 0)
-
-/** 是否管理员（roleId === 2） */
-export const isAdminRole = (roleId: unknown): boolean => normalizeRoleId(roleId) === ROLE_IDS.admin
-
-/** 是否助教（roleId === 1；历史命名保留 coach，语义已从「教练」改为「助教」） */
-export const isCoachRole = (roleId: unknown): boolean => normalizeRoleId(roleId) === ROLE_IDS.coach
-
-/** 是否教师（roleId === 3，真老师、无 OJ；教师/助教/管理员可进全组状态） */
-export const isTeacherRole = (roleId: unknown): boolean =>
-  normalizeRoleId(roleId) === ROLE_IDS.teacher
-
-/** 登录后默认落地页：教师/助教 → 全组状态；管理员 → 后台首页；学生 → 首页 */
-export const roleLandingPath = (roleId: unknown): string => {
-  const normalized = normalizeRoleId(roleId)
-  if (isAdminRole(normalized)) return "/dashboard"
-  if (isCoachRole(normalized) || isTeacherRole(normalized)) return "/coach/overview"
-  return "/"
-}
-
-/** 角色 ID → 中文展示名；未知/历史脏值按学生展示 */
-export const roleLabel = (roleId: unknown): string => {
-  const normalized = normalizeRoleId(roleId)
-  if (isTeacherRole(normalized)) return "教师"
-  if (isAdminRole(normalized)) return "管理员"
-  if (isCoachRole(normalized)) return "助教"
-  return "学生"
-}
-
-/* ---------------- 新架构：后端字符串角色（UserRole，《权限与可见性》） ---------------- */
 
 /** 字符串角色 → 中文展示名（学生/助教/管理员/教师） */
 export const ROLE_LABELS: Record<string, string> = {

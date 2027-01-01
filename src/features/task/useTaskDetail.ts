@@ -8,7 +8,7 @@
  * - 人工确认：仅 staff 且 ACTIVE，只对 MANUAL 题项；撤销后回自动判定。
  */
 import { computed, ref, type Ref } from "vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { problemMessage } from "@/shared/api/problem"
 import {
   archiveTask,

@@ -147,7 +147,7 @@
  */
 import { computed, onMounted, ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { toast } from "@/shared/utils/toast"
 import AppButton from "@/shared/ui/AppButton.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"

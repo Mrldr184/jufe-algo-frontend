@@ -7,7 +7,14 @@ export { default as LoginForm } from "./components/LoginForm.vue"
 export { default as ClaimForm } from "./components/ClaimForm.vue"
 export { default as TeacherRegisterForm } from "./components/TeacherRegisterForm.vue"
 export { default as ChangePasswordCard } from "./components/ChangePasswordCard.vue"
-export { claimRegister, teacherRegister, changePassword } from "./api"
+export {
+  claimRegister,
+  teacherRegister,
+  changePassword,
+  createSession,
+  getSession,
+  deleteSession,
+} from "./api"
 export type { UserSummary, ApiResult } from "./api"
 export {
   useAuthStore,
@@ -17,4 +24,4 @@ export {
   LOGIN_PATH,
   PROFILE_PATH,
   type UserRole,
-} from "@/shared/stores/auth"
+} from "./useAuthStore"

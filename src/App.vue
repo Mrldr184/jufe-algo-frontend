@@ -84,7 +84,7 @@
 import { KeepAlive } from "vue"
 import { RouterView } from "vue-router"
 import { Menu, X } from "@lucide/vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import {
   CACHED_PAGE_COMPONENT_NAMES,
   PAGE_CACHE_MAX,

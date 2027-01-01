@@ -105,7 +105,7 @@
  */
 import { computed, onMounted } from "vue"
 import { useRouter } from "vue-router"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import AppButton from "@/shared/ui/AppButton.vue"
 import CursorPager from "@/shared/ui/CursorPager.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"

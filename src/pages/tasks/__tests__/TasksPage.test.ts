@@ -14,7 +14,7 @@ import {
   problemResponse,
   tasksPage,
 } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()

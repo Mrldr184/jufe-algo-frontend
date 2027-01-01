@@ -9,7 +9,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
 import { ojOverview, pluginAuthorization, problemResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()

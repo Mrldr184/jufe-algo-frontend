@@ -22,7 +22,7 @@ import {
   problemResponse,
   userTeamResponse,
 } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 
 const routerState = vi.hoisted(() => ({

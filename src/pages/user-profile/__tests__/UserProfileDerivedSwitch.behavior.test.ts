@@ -17,7 +17,7 @@ import {
   problemResponse,
   userTeamResponse,
 } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const A_ID = "01930000-0000-7000-8000-000000000111"
 const B_ID = "01930000-0000-7000-8000-000000000222"

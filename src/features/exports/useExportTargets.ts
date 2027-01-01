@@ -1,5 +1,5 @@
 import { computed, ref } from "vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { classTypeText } from "@/shared/utils/adminLabels"
 import { problemMessage } from "@/shared/api/problem"
 import {

@@ -12,7 +12,7 @@
  * - 我队：GET /api/teams 过滤 my_role !== null（一人一队）。
  */
 import { ref } from "vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { problemMessage, type Problem } from "@/shared/api/problem"
 import { nextCursorOf } from "@/shared/utils/cursor"
 import { useCursorList } from "@/shared/composables/useCursorList"

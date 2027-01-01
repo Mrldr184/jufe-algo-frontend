@@ -11,7 +11,7 @@ import { delay, http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
 import CultureDetailPage from "@/pages/culture/CultureDetailPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const STUDENT_ID = "01930000-0000-7000-8000-000000000001"
 

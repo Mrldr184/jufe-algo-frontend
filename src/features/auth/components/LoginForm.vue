@@ -58,7 +58,7 @@
  */
 import { reactive, ref } from "vue"
 import { RouterLink } from "vue-router"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "../useAuthStore"
 import { problemMessage } from "@/shared/api/problem"
 import AppButton from "@/shared/ui/AppButton.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"
@@ -86,7 +86,7 @@ const submit = async (): Promise<void> => {
   errorText.value = ""
   if (!validate()) return
   submitting.value = true
-  const problem = await auth.login(username.value, password.value, remember.value)
+  const problem = await auth.loginWithPassword(username.value, password.value, remember.value)
   submitting.value = false
   if (problem) {
     errorTitle.value = problem.code === "RATE_LIMITED" ? "登录过于频繁" : "登录失败"

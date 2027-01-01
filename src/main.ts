@@ -11,7 +11,7 @@ import { createPinia } from "pinia"
 import App from "./App.vue"
 import router from "@/app/router"
 import { installRoutePrefetch } from "@/app/routePrefetch"
-import { installAuthClientHooks, useAuthStore } from "@/shared/stores/auth"
+import { installAuthClientHooks, useAuthStore } from "@/features/auth"
 
 // 自托管 Inter Variable：仅 wght 正体（无 italic/opsz），unicode-range 让浏览器只取所需子集
 import "@fontsource-variable/inter/wght.css"

@@ -9,7 +9,7 @@ import { server } from "@/test/msw/server"
 import RankPage from "@/pages/rank/RankPage.vue"
 import { USER_DETAIL, problemResponse, rankingsPage } from "@/test/msw/handlers"
 import { TEAM_A, teamsPage } from "@/test/msw/teamHandlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 vi.mock("vue-router", async (importOriginal) => {
   const actual = await importOriginal<typeof import("vue-router")>()

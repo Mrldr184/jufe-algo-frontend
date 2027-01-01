@@ -14,7 +14,7 @@ import {
   teamApplicationsPage,
 } from "@/test/msw/teamHandlers"
 import TeamApplicationsPage from "@/pages/teams/TeamApplicationsPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),

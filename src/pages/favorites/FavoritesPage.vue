@@ -76,7 +76,7 @@
  */
 import { onMounted } from "vue"
 import { useRouter } from "vue-router"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { CultureArticleCard, useFavoriteArticles } from "@/features/culture"
 import AppButton from "@/shared/ui/AppButton.vue"
 import EmptyState from "@/shared/ui/states/EmptyState.vue"

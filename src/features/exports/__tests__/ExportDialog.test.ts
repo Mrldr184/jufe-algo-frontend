@@ -7,7 +7,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { ADMIN_CLASS, classesPage, problemResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import ExportDialog from "../ExportDialog.vue"
 import type { ExportJob } from "../api"
 

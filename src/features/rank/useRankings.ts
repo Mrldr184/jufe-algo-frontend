@@ -8,7 +8,7 @@
  *   不摆一个选了必然报错的壳。
  */
 import { computed, ref } from "vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import {
   fetchMyClassScope,
   fetchRankings,

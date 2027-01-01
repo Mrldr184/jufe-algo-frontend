@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
 import CultureEditorPage from "@/pages/culture/CultureEditorPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const { routeParams, routerPush } = vi.hoisted(() => ({
   routeParams: { id: "" as string },

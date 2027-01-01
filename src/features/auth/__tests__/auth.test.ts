@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
-import { useAuthStore, safeRedirect, landingPathFor } from "@/shared/stores/auth"
+import { useAuthStore, safeRedirect, landingPathFor } from "../useAuthStore"
 import type { Problem } from "@/shared/api/problem"
 
 const SESSION_OK = {
@@ -21,7 +21,7 @@ const SESSION_OK = {
   csrf_token: "c".repeat(64),
 }
 
-describe("shared/stores/auth", () => {
+describe("features/auth/useAuthStore", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
   })
@@ -37,7 +37,7 @@ describe("shared/stores/auth", () => {
   it("登录成功后写入 user 与 csrf_token，角色 getter 正确", async () => {
     server.use(http.post("/api/auth/session", () => HttpResponse.json(SESSION_OK)))
     const store = useAuthStore()
-    const problem = await store.login("stu", "secret")
+    const problem = await store.loginWithPassword("stu", "secret")
 
     expect(problem).toBeNull()
     expect(store.isLogin).toBe(true)
@@ -56,8 +56,8 @@ describe("shared/stores/auth", () => {
       }),
     )
     const store = useAuthStore()
-    expect(await store.login("stu", "secret")).toBeNull()
-    expect(await store.login("stu", "secret", false)).toBeNull()
+    expect(await store.loginWithPassword("stu", "secret")).toBeNull()
+    expect(await store.loginWithPassword("stu", "secret", false)).toBeNull()
     expect(bodies).toHaveLength(2)
     expect(bodies[0]).toMatchObject({ username: "stu", remember: true })
     expect(bodies[1]).toMatchObject({ username: "stu", remember: false })
@@ -97,7 +97,7 @@ describe("shared/stores/auth", () => {
       ),
     )
     const store = useAuthStore()
-    const problem = await store.login("stu", "bad")
+    const problem = await store.loginWithPassword("stu", "bad")
 
     expect(problem?.status).toBe(401)
     expect(store.isLogin).toBe(false)

@@ -9,7 +9,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse, SESSION_PAYLOAD } from "@/test/msw/handlers"
-import { installAuthClientHooks, useAuthStore } from "../auth"
+import { installAuthClientHooks, useAuthStore } from "../useAuthStore"
 
 interface LoginBody {
   username?: string
@@ -38,7 +38,7 @@ describe("登录提交参数（remember）", () => {
     const bodies = captureLogin()
     const store = useAuthStore()
 
-    const problem = await store.login("dev_user", "fixture-password")
+    const problem = await store.loginWithPassword("dev_user", "fixture-password")
 
     expect(problem).toBeNull()
     expect(bodies).toHaveLength(1)
@@ -56,7 +56,7 @@ describe("登录提交参数（remember）", () => {
     const bodies = captureLogin()
     const store = useAuthStore()
 
-    await store.login("dev_user", "fixture-password", false)
+    await store.loginWithPassword("dev_user", "fixture-password", false)
 
     expect(bodies[0]?.remember).toBe(false)
   })
@@ -64,12 +64,12 @@ describe("登录提交参数（remember）", () => {
   it("成功登录清除上一次失败的 lastError", async () => {
     const bodies = captureLogin()
     const store = useAuthStore()
-    await store.login("dev_user", "fixture-password")
+    await store.loginWithPassword("dev_user", "fixture-password")
     expect(store.lastError).toBeNull()
 
     // 同一会话里再次登录成功不应留下旧错误（本次场景：此前探测失败）。
     store.lastError = { status: 500, code: "INTERNAL", detail: "旧的错误" } as never
-    await store.login("dev_user", "fixture-password")
+    await store.loginWithPassword("dev_user", "fixture-password")
     expect(bodies.length).toBe(2)
     expect(store.lastError).toBeNull()
   })
@@ -91,7 +91,7 @@ describe("登录 401 之后", () => {
     )
     const store = useAuthStore()
 
-    const problem = await store.login("dev_user", "wrong-password", false)
+    const problem = await store.loginWithPassword("dev_user", "wrong-password", false)
 
     expect(problem?.status).toBe(401)
     expect(problem?.code).toBe("UNAUTHENTICATED")
@@ -103,7 +103,7 @@ describe("登录 401 之后", () => {
     expect(navigate).not.toHaveBeenCalled()
     // 失败不缓存：下一次仍会真正发起请求（可重试）。
     const retried = captureLogin()
-    const success = await store.login("dev_user", "fixture-password")
+    const success = await store.loginWithPassword("dev_user", "fixture-password")
     expect(success).toBeNull()
     expect(retried).toHaveLength(1)
     expect(store.isLogin).toBe(true)

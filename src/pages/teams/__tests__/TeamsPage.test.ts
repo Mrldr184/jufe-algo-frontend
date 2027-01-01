@@ -19,7 +19,7 @@ import {
   teamsPage,
 } from "@/test/msw/teamHandlers"
 import TeamsPage from "@/pages/teams/TeamsPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),

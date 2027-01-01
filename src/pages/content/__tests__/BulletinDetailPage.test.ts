@@ -11,7 +11,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { SESSION_PAYLOAD, problemResponse } from "@/test/msw/handlers"
 import BulletinDetailPage from "@/pages/content/bulletins/BulletinDetailPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { BULLETIN_DETAIL_XSS, BULLETIN_ROW } from "./fixtures"
 
 const push = vi.fn()

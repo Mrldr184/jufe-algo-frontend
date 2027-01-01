@@ -10,7 +10,7 @@ import RankPage from "@/pages/rank/RankPage.vue"
 import ContestsPage from "@/pages/contests/ContestsPage.vue"
 import { contestCalendarPage, rankingsPage } from "@/test/msw/handlers"
 import { TEAM_A, teamWithRole, teamsPage } from "@/test/msw/teamHandlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),

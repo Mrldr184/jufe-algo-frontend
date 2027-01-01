@@ -18,7 +18,7 @@ import {
 } from "@/app/routePageCache"
 import { CLASS_STATS, USER_DETAIL, rankingsPage } from "@/test/msw/handlers"
 import { teamsPage } from "@/test/msw/teamHandlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const CLASS_A = {
   id: "cls-a",

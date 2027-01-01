@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
 import { ojOverview, problemResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { configureClient } from "@/shared/api/client"
 
 const CSRF = "b".repeat(64)

@@ -8,7 +8,7 @@
  * - 学生不显示班级/团队候选（后端仍会 403 兜底）。
  */
 import { computed, ref } from "vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { problemMessage } from "@/shared/api/problem"
 import { findMyTeams, listTaskClasses } from "./api"
 import type { TaskClass, TaskTarget, TaskTeam } from "./api"

@@ -12,7 +12,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse } from "@/test/msw/handlers"
-import { installAuthClientHooks, useAuthStore, type UserRole } from "@/shared/stores/auth"
+import { installAuthClientHooks, useAuthStore, type UserRole } from "@/features/auth"
 import { useCultureArticle } from "../useCultureArticle"
 import type { CultureArticleDetail, CultureArticleStatus } from "../api"
 

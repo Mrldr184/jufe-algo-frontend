@@ -16,7 +16,7 @@ import {
   TASK_SESSION_USER_ID,
   problemResponse,
 } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const TASK_A = {
   ...TASK_ACTIVE,

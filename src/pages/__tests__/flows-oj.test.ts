@@ -7,7 +7,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import MeOjPage from "@/pages/me/oj/MeOjPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { ojOverview, SESSION_PAYLOAD } from "@/test/msw/handlers"
 
 vi.mock("vue-router", async (importOriginal) => {

@@ -85,7 +85,7 @@
  */
 import { computed, onMounted } from "vue"
 import { useRouter } from "vue-router"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import AppButton from "@/shared/ui/AppButton.vue"
 import LoadingState from "@/shared/ui/states/LoadingState.vue"
 import ErrorState from "@/shared/ui/states/ErrorState.vue"

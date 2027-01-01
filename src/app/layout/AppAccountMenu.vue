@@ -74,7 +74,7 @@
 
 <script setup lang="ts">
 import { RouterLink } from "vue-router"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 defineProps<{
   accountOpen: boolean

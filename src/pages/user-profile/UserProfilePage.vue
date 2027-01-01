@@ -118,7 +118,7 @@
  */
 import { computed, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { useUserStats } from "@/features/stats"
 import {
   fetchClassStatistics,

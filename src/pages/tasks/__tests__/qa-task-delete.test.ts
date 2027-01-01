@@ -14,8 +14,8 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import TaskDetailPage from "@/pages/tasks/TaskDetailPage.vue"
 import { TASK_ACTIVE, TASK_SESSION_USER_ID, problemResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
-import { installAuthClientHooks } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
+import { installAuthClientHooks } from "@/features/auth"
 
 const routerState = vi.hoisted(() => ({ push: vi.fn() }))
 const routeState = vi.hoisted(() => ({ id: "" }))

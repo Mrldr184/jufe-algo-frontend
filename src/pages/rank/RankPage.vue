@@ -95,7 +95,7 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { ExportDialog } from "@/features/exports"
 import { useRankings, type RankingPeriod, type RankingScope } from "@/features/rank"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import { useActivationRefresh } from "@/shared/utils/activationRefresh"
 import AppButton from "@/shared/ui/AppButton.vue"

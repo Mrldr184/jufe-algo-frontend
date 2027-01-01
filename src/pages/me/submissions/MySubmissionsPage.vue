@@ -172,7 +172,7 @@ import {
   type Platform,
   type Verdict,
 } from "@/features/stats"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 import { platformLabelOf } from "@/shared/utils/platform"
 import { formatMonthDayTime } from "@/shared/utils/datetime"
 import AppButton from "@/shared/ui/AppButton.vue"

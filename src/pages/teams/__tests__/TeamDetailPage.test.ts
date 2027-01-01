@@ -19,7 +19,7 @@ import {
   teamWithRole,
 } from "@/test/msw/teamHandlers"
 import TeamDetailPage from "@/pages/teams/TeamDetailPage.vue"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),

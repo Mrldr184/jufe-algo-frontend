@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
 import ClassDetailPage from "@/pages/class-detail/ClassDetailPage.vue"
 import { ADMIN_CLASS, CLASS_STATS, problemResponse } from "@/test/msw/handlers"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 const routerState = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 

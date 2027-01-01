@@ -6,7 +6,7 @@
  */
 import { computed, ref } from "vue"
 import { useOjSyncOverview } from "@/features/oj"
-import { useAuthStore } from "@/shared/stores/auth"
+import { useAuthStore } from "@/features/auth"
 
 export const ONBOARDING_DISMISSED_KEY = "home:onboarding:oj-dismissed"
 

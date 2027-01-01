@@ -1,6 +1,9 @@
 /**
- * 认证 store：会话状态的唯一来源。
+ * 会话 store：登录状态的唯一来源，只持状态与语义，不发请求。
  *
+ * - HTTP 全部收在 ./api.ts（请求只在 features/<domain>/api.ts 的分层规则），本文件不碰 client：
+ *   传输结果怎么解读是 store 的事 —— 登录失败把 problem 原样交给调用方、探测到 401 视为未登录、
+ *   登出无论成败都清空本机会话。将来接入其他登录方式时，api.ts 加传输函数、这里加 action 复用 setSession。
  * - 会话由后端 HttpOnly Cookie 承载（ADR-001），前端只在内存里保留用户摘要与 CSRF token。
  * - ensureInitialized() 并发去重；失败不缓存（可重试）。
  * - must_change_password=true 表示仍在使用 seed / 管理员下发的初始密码：除
@@ -10,10 +13,11 @@
  */
 import { computed, ref } from "vue"
 import { defineStore } from "pinia"
-import { client, configureClient, problemOf } from "@/shared/api/client"
+import { configureClient } from "@/shared/api/client"
 import { problemMessage, type Problem } from "@/shared/api/problem"
 import type { components } from "@/api/gen/types"
 import { toast } from "@/shared/utils/toast"
+import { createSession, deleteSession, getSession } from "./api"
 
 export type UserRole = components["schemas"]["UserRole"]
 export type UserSummary = components["schemas"]["UserSummary"]
@@ -63,22 +67,19 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   /**
-   * 登录：POST /api/auth/session（用户名/密码明文走 TLS，无客户端预哈希 —— ADR-017）。
-   * remember（ADR-030，默认 true）：true 下发持久 Cookie（关浏览器再开仍登录，最长 30 天）；
+   * 密码登录：失败时 problem 原样返回给表单（不抛异常、不写入会话）。
+   * remember 默认 true：true 下发持久 Cookie（关浏览器再开仍登录，最长 30 天）；
    * false 保持会话级 Cookie（关浏览器即失效，公用电脑用这个）。
    */
-  const login = async (
+  const loginWithPassword = async (
     username: string,
     password: string,
     remember = true,
   ): Promise<Problem | null> => {
     loading.value = true
     lastError.value = null
-    const { data, response } = await client.POST("/api/auth/session", {
-      body: { username, password, remember },
-    })
+    const { data, problem } = await createSession(username, password, remember)
     loading.value = false
-    const problem = problemOf(response, data)
     if (problem || !data) {
       lastError.value = problem
       return problem
@@ -87,10 +88,9 @@ export const useAuthStore = defineStore("auth", () => {
     return null
   }
 
-  /** 登出：DELETE /api/auth/session（幂等；成功/未登录都可） */
+  /** 登出：无论成败都算本机已登出（不依赖服务端响应）；非 401 的失败只提示，不阻断 */
   const logout = async (): Promise<void> => {
-    const { response, data } = await client.DELETE("/api/auth/session")
-    const problem = problemOf(response, data)
+    const { problem } = await deleteSession()
     clearSession()
     initialized.value = true
     if (problem && problem.status !== 401) {
@@ -104,9 +104,8 @@ export const useAuthStore = defineStore("auth", () => {
     if (initPromise) return initPromise
     loading.value = true
     initPromise = (async () => {
-      const { data, response } = await client.GET("/api/auth/session")
+      const { data, problem } = await getSession()
       loading.value = false
-      const problem = problemOf(response, data)
       if (problem || !data) {
         // 401 = 未登录（正常态，不算错误）；其他错误记录下来供页面提示
         if (problem && problem.status !== 401) lastError.value = problem
@@ -152,7 +151,7 @@ export const useAuthStore = defineStore("auth", () => {
     // actions
     setSession,
     clearSession,
-    login,
+    loginWithPassword,
     logout,
     ensureInitialized,
     markPasswordChanged,
