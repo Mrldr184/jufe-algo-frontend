@@ -8,6 +8,21 @@
 #      同一路由一次开页内同时做溢出/5xx/pageerror 与 axe 可访问性扫描（serious/critical 阈值）。
 #      只锁行为，不做像素截图比对，也不生成截图基线。
 #
+# 执行拓扑（目标总时长 ≤3.5~4 分钟）：
+#   - visual-shard (1/4..4/4)：通用池（desktop + mobile 项目）按 --shard 拆 4 片并行，
+#     每片独立 runner 4 workers；保留 poppler-utils + fonts-noto-cjk 供 report-pdf 使用。
+#   - visual-timing：计时/动画阈值敏感 spec（timing-desktop + timing-mobile 项目）单独
+#     job，固定 --workers=1，避免与通用池争抢 vCPU 造成 300ms/rAF 断言抖动。
+#   - visual：聚合 required check（沿用原对外 check 名），只校验两个上游结果并合并产物，
+#     不跑 setup/测试。各片把 test-results 以 playwright-visual-results-* 上传，聚合 job
+#     合并后按原名重新上传 acceptance-screenshots / report-pdf-outputs /
+#     playwright-visual-results；HTML 报告按片保留为 playwright-visual-report-<i> 与
+#     playwright-visual-report-timing（不合并 index.html）。
+#
+# workflow_dispatch 的 grep 排障：只由 visual-shard 的 shard 1 以单路（不加 --shard）
+# 跑通用池匹配用例、visual-timing 跑 timing 池匹配用例，其余 shard 跳过测试步骤；
+# 两边都带 --pass-with-no-tests，另在 shard 1 先用 --list 确认 grep 全局至少命中一条。
+#
 # 与后端契约的关系：**无**。页面 API 由 e2e/visual/mocks.ts 在浏览器层拦截
 # （playwright.visual.config.ts:10-11），不 checkout 后端、不生成类型；契约与生成
 # 类型门禁在 ci.yml 的 quality job（frontend 只是聚合 required check）。不要为了
@@ -39,10 +54,94 @@ permissions:
   contents: read
 
 jobs:
-  visual:
-    name: visual
+  visual-shard:
+    name: visual-shard (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # grep 排障模式只用 shard 1 单路覆盖通用池，其余分片跳过安装与测试（只需上传步骤安全空跑）。
+      - name: Setup frontend toolchain
+        if: github.event_name != 'workflow_dispatch' || inputs.grep == '' || matrix.shard == 1
+        uses: ./.github/actions/setup-frontend
+
+      # 浏览器下载缓存：命中时跳过 Chromium 下载，但仍补系统依赖（apt 包不在缓存里）。
+      - name: Cache Playwright browsers
+        if: github.event_name != 'workflow_dispatch' || inputs.grep == '' || matrix.shard == 1
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Chromium and system dependencies
+        if: github.event_name != 'workflow_dispatch' || inputs.grep == '' || matrix.shard == 1
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+
+      # 报告导出 PDF 用 Playwright page.pdf() 出真文件，再由 poppler 的 pdfinfo/pdftotext/
+      # pdffonts/pdfimages 断言；fonts-noto-cjk 保证中文可搜索且字体嵌入。缺工具即失败，不 skip。
+      # report-pdf 可能落在任一分片，因此每个分片都装。
+      - name: Install PDF inspection tools and CJK fonts
+        if: github.event_name != 'workflow_dispatch' || inputs.grep == '' || matrix.shard == 1
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils fonts-noto-cjk
+
+      # W6-05：AXE_STRICT=1 把 color-contrast 纳入 serious/critical 阻断；
+      # token 已按 WCAG AA 调整，并由 src/shared/ui/__tests__/theme-contrast.test.ts 兜底。
+      - name: Run visual + a11y regression (shard ${{ matrix.shard }}/4)
+        if: github.event_name != 'workflow_dispatch' || inputs.grep == '' || matrix.shard == 1
+        env:
+          AXE_STRICT: "1"
+          PW_GREP: ${{ inputs.grep }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PW_GREP" ]; then
+            # 先确认 grep 全局至少命中一条（含 timing 项目）；无命中时 --list 返回非 0 直接红。
+            npx playwright test -c playwright.visual.config.ts --list --grep "$PW_GREP" > /dev/null
+            npx playwright test -c playwright.visual.config.ts \
+              --project=desktop --project=mobile \
+              --grep "$PW_GREP" --pass-with-no-tests
+          else
+            npx playwright test -c playwright.visual.config.ts \
+              --project=desktop --project=mobile \
+              --shard=${{ matrix.shard }}/4
+          fi
+
+      - name: Upload shard test results
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.grep == '' || matrix.shard == 1)
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-visual-results-shard-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload shard HTML report
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.grep == '' || matrix.shard == 1)
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-visual-report-${{ matrix.shard }}
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  visual-timing:
+    name: visual-timing
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -51,7 +150,6 @@ jobs:
       - name: Setup frontend toolchain
         uses: ./.github/actions/setup-frontend
 
-      # 浏览器下载缓存：命中时跳过 Chromium 下载，但仍补系统依赖（apt 包不在缓存里）。
       - name: Cache Playwright browsers
         id: playwright-cache
         uses: actions/cache@v4
@@ -70,22 +168,77 @@ jobs:
             npx playwright install --with-deps chromium
           fi
 
-      # 报告导出 PDF 用 Playwright page.pdf() 出真文件，再由 poppler 的 pdfinfo/pdftotext/
-      # pdffonts/pdfimages 断言；fonts-noto-cjk 保证中文可搜索且字体嵌入。缺工具即失败，不 skip。
-      - name: Install PDF inspection tools and CJK fonts
-        run: sudo apt-get update && sudo apt-get install -y poppler-utils fonts-noto-cjk
-
-      # W6-05：AXE_STRICT=1 把 color-contrast 纳入 serious/critical 阻断；
-      # token 已按 WCAG AA 调整，并由 src/shared/ui/__tests__/theme-contrast.test.ts 兜底。
-      - name: Run visual + a11y regression
+      # 计时/动画断言依赖真实 300ms 揭示与 rAF 采样：独立 job + 单 worker 执行。
+      # timing spec 不产 PDF/验收截图，不需要 poppler 与 CJK 字体。
+      - name: Run timing-sensitive visual regression
         env:
           AXE_STRICT: "1"
           PW_GREP: ${{ inputs.grep }}
         run: |
+          set -euo pipefail
           if [ -n "$PW_GREP" ]; then
-            npx playwright test -c playwright.visual.config.ts --grep "$PW_GREP"
+            npx playwright test -c playwright.visual.config.ts \
+              --project=timing-desktop --project=timing-mobile \
+              --workers=1 --grep "$PW_GREP" --pass-with-no-tests
           else
-            npx playwright test -c playwright.visual.config.ts
+            npx playwright test -c playwright.visual.config.ts \
+              --project=timing-desktop --project=timing-mobile \
+              --workers=1
+          fi
+
+      - name: Upload timing test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-visual-results-timing
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload timing HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-visual-report-timing
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # 聚合 required check：沿用原对外 job 名 visual。只做上游结果校验 + 产物合并，
+  # 不重复 setup / 测试；任一上游失败或取消都必须红，所以用 if: always() 显式校验 result。
+  visual:
+    name: visual
+    needs: [visual-shard, visual-timing]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # 各片 test-results 目录内文件互不重叠（用例 disjoint，axe 报告按 route-theme-project 唯一），
+      # merge-multiple 合并到工作区 test-results/ 后按原 artifact 名重新上传。
+      - name: Download shard and timing test results
+        if: always()
+        uses: actions/download-artifact@v4
+        with:
+          pattern: playwright-visual-results-*
+          path: test-results
+          merge-multiple: true
+
+      # 全量跑时确认三类关键产物都在；grep 排障模式只跑匹配子集，跳过完整性检查。
+      - name: Verify merged test artifacts
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.grep == '')
+        run: |
+          set -euo pipefail
+          if [ -z "$(find test-results/axe -name '*.json' -type f -print -quit 2>/dev/null)" ]; then
+            echo "缺少合并后的 axe 报告：test-results/axe/*.json" >&2
+            exit 1
+          fi
+          if [ -z "$(find test-results/acceptance-screens -type f -print -quit 2>/dev/null)" ]; then
+            echo "缺少合并后的验收截图：test-results/acceptance-screens/" >&2
+            exit 1
+          fi
+          if [ -z "$(find test-results -name 'report-pdf-*.pdf' -type f -print -quit 2>/dev/null)" ]; then
+            echo "缺少合并后的 report-pdf 产物：test-results/**/report-pdf-*" >&2
+            exit 1
           fi
 
       # 验收截图：首页 / 训练页深色 + /me/oj 多状态矩阵（三主题 × 1440/390）成功路径也产出并上传。
@@ -95,7 +248,7 @@ jobs:
         with:
           name: acceptance-screenshots
           path: test-results/acceptance-screens/
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
 
       # 真 PDF 与 pdftotext/pdffonts/pdfimages 检查结果：供验收人直接打开核对，不靠截图猜。
@@ -117,11 +270,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Upload HTML report
+      - name: Check shard and timing results
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-visual-report
-          path: playwright-report/
-          if-no-files-found: ignore
-          retention-days: 14
+        run: |
+          set -euo pipefail
+          failed=0
+          for entry in "visual-shard=${{ needs.visual-shard.result }}" "visual-timing=${{ needs.visual-timing.result }}"; do
+            name="${entry%%=*}"
+            result="${entry#*=}"
+            echo "$name: $result"
+            if [ "$result" != "success" ]; then
+              echo "::error::$name job did not succeed ($result)"
+              failed=1
+            fi
+          done
+          exit "$failed"
