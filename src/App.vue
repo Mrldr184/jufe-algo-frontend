@@ -169,7 +169,6 @@ const { themeLabel, cycleTheme } = useAppTheme()
   flex-direction: column;
   height: 100%;
   overflow-y: auto;
-  scrollbar-gutter: stable;
 }
 .content {
   flex: 1 0 auto;

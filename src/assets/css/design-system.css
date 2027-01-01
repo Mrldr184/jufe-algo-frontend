@@ -1031,12 +1031,6 @@ select {
 [aria-busy="true"] [aria-busy="true"] {
   opacity: 1;
 }
-/* reduce 下逐帧断言 loading-state 子树无 running 动画；只在正常动态偏好声明过渡，避免 0.001ms 过渡被采到一帧。 */
-@media (prefers-reduced-motion: no-preference) {
-  .loading-state {
-    transition: opacity var(--ds-dur) var(--ds-ease);
-  }
-}
 .empty {
   padding: 32px 24px;
   text-align: center;
