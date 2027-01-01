@@ -6,7 +6,6 @@ import { h } from "vue"
 import { flushPromises } from "@vue/test-utils"
 import { ROUTER_LINK_STUB, createTestPinia, mountWithPinia, signIn } from "@/test/helpers"
 import RankingTable from "../RankingTable.vue"
-import { RANK_SCORE_TITLE } from "../../constants"
 import { rankingsPage } from "@/test/msw/handlers"
 import type { RankingRow } from "../../api"
 
@@ -86,7 +85,7 @@ describe("排行榜表格（W6-06）", () => {
   it("榜单列名按新口径：已解决题数（score 字段语义不变）", () => {
     const wrapper = mountWithPinia(RankingTable, { props: { rows: [] } })
     const headers = wrapper.findAll('[data-testid="data-header"]').map((node) => node.text())
-    expect(headers).toContain(RANK_SCORE_TITLE)
+    expect(headers).toContain("已解决题数")
     wrapper.unmount()
   })
 
@@ -162,7 +161,7 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
     expect(bar.text()).toContain("65")
     expect(bar.text()).toContain("张三")
     expect(bar.find('[data-testid="me-badge"]').exists()).toBe(true)
-    expect(bar.text()).toContain(RANK_SCORE_TITLE)
+    expect(bar.text()).toContain("已解决题数")
     expect(bar.text()).toContain("420")
     expect(bar.text()).toContain("12")
     const link = bar.get('a[href="/users/' + SELF_ID + '"]')
@@ -189,7 +188,7 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
       props: { rows: [], errorText: "rank-service-down" },
     })
     expect(failed.find('[data-testid="my-rank-bar"]').exists()).toBe(false)
-    expect(failed.find('[data-testid="error-state"]').exists()).toBe(true)
+    expect(failed.get('[data-testid="error-state"]').text()).toContain("rank-service-down")
     failed.unmount()
   })
 
@@ -267,6 +266,9 @@ describe("排行榜表格 · 我的排名与本人标记", () => {
         stubs,
       })
       const locate = wrapper.get('[data-testid="my-rank-locate"]')
+      expect(locate.text().trim()).toBe("定位到我")
+      expect(locate.attributes("aria-hidden")).toBeUndefined()
+      expect(locate.attributes("disabled")).toBeUndefined()
       vi.useFakeTimers()
       await locate.trigger("click")
       await flushPromises()

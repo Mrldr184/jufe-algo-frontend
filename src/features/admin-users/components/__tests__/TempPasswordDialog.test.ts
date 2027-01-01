@@ -28,6 +28,9 @@ describe("临时密码弹窗（W6-06）", () => {
     const wrapper = mountDialog()
     await nextTick()
     expect(document.querySelector("[data-testid='copy-hint']")).toBeNull()
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.getAttribute("aria-label")).toContain("只显示一次")
+    expect(dialog?.textContent ?? "").toContain("仅本次展示")
     const code = document.querySelector("[data-testid='temp-password']")
     expect(code?.textContent?.trim()).toBe("changeme")
     expect(document.querySelector("[data-testid='temp-password-close']")).toBeTruthy()
@@ -41,12 +44,11 @@ describe("临时密码弹窗（W6-06）", () => {
     const wrapper = mountDialog()
     await nextTick()
     clickButton("copy-password")
-    await vi.waitFor(() =>
-      expect(document.querySelector("[data-testid='copy-hint']")?.textContent?.trim()).toBeTruthy(),
-    )
-    expect(document.querySelector("[data-testid='copy-hint']")?.textContent).not.toContain(
-      "changeme",
-    )
+    const hint = () => document.querySelector("[data-testid='copy-hint']")?.textContent ?? ""
+    await vi.waitFor(() => expect(hint()).toContain("失败"))
+    expect(hint()).toContain("手动")
+    expect(hint()).not.toContain("已复制")
+    expect(hint()).not.toContain("changeme")
     wrapper.unmount()
   })
 
@@ -59,13 +61,11 @@ describe("临时密码弹窗（W6-06）", () => {
     const wrapper = mountDialog("temp-pass-123")
     await nextTick()
     clickButton("copy-password")
-    await vi.waitFor(() =>
-      expect(document.querySelector("[data-testid='copy-hint']")?.textContent?.trim()).toBeTruthy(),
-    )
+    const hint = () => document.querySelector("[data-testid='copy-hint']")?.textContent ?? ""
+    await vi.waitFor(() => expect(hint()).toContain("已复制"))
+    expect(hint()).not.toContain("失败")
     expect(writeText).toHaveBeenCalledWith("temp-pass-123")
-    expect(document.querySelector("[data-testid='copy-hint']")?.textContent).not.toContain(
-      "temp-pass-123",
-    )
+    expect(hint()).not.toContain("temp-pass-123")
     wrapper.unmount()
   })
 })

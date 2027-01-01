@@ -135,7 +135,15 @@ describe("报告通用 section 渲染器", () => {
     expect(wrapper.findAll('[data-testid="report-series-bar"]')).toHaveLength(6)
     expect(wrapper.find("details").exists()).toBe(false)
     const details = wrapper.get('[data-testid="report-series-details"]')
-    expect(details.findAll('[data-testid="data-header"]')).toHaveLength(5)
+    const headers = details.findAll('[data-testid="data-header"]')
+    expect(headers.map((node) => node.attributes("data-column-key"))).toEqual([
+      "date",
+      "submits",
+      "ac_submits",
+      "active_users",
+      "solved_pairs",
+    ])
+    expect(headers.every((node) => node.text().trim().length > 0)).toBe(true)
     // 未点开也在 DOM：打印/无脚本场景不吃屏幕折叠状态
     const dataRows = details.findAll('[data-testid="data-row"]')
     expect(dataRows).toHaveLength(7)

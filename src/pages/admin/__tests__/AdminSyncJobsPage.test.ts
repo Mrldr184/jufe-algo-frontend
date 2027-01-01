@@ -37,6 +37,13 @@ const waitIdle = async (wrapper: ReturnType<typeof mountPage>): Promise<void> =>
   await settle()
 }
 
+/** 失败原因的人类可读文本：排除单独展示的机器码节点 */
+const failureTextOf = (root: Element): string => {
+  const clone = root.cloneNode(true) as Element
+  clone.querySelectorAll('[data-testid="job-error-code"]').forEach((node) => node.remove())
+  return (clone.textContent ?? "").trim()
+}
+
 describe("后台同步作业页（W3e-06）", () => {
   beforeEach(() => {
     createTestPinia()
@@ -52,8 +59,10 @@ describe("后台同步作业页（W3e-06）", () => {
       .map((node) => node.attributes("data-status"))
     expect(statuses).toEqual(["SUCCEEDED", "FAILED"])
     // 失败原因可读且保留原始机器码，便于对照日志
+    const failedReason = SYNC_JOB_FAILED.error_message.split("，")[0]!
     const errorBox = wrapper.get('[data-testid="job-error-code"]').element.parentElement
-    expect(errorBox?.textContent?.trim().length).toBeGreaterThan(0)
+    expect(errorBox).toBeTruthy()
+    expect(failureTextOf(errorBox!)).toContain(failedReason)
     expect(wrapper.get('[data-testid="job-error-code"]').text()).toBe("PLATFORM_ERROR")
     // 用户列以姓名和用户名为主，不再把短 UUID 当身份展示
     expect(wrapper.text()).toContain("@zhangsan")
@@ -83,11 +92,12 @@ describe("后台同步作业页（W3e-06）", () => {
 
   it("校验/失败：触发返回 409（已有活跃作业）→ 展示 problem.detail", async () => {
     let posts = 0
+    const conflictDetail = "该账号已有排队中或执行中的同步作业。"
     server.use(
       http.get("/api/sync-jobs", () => json(syncJobsPage())),
       http.post("/api/sync-jobs", () => {
         posts += 1
-        return problemResponse(409, "ALREADY_EXISTS", "该账号已有排队中或执行中的同步作业。")
+        return problemResponse(409, "ALREADY_EXISTS", conflictDetail)
       }),
     )
     const wrapper = mountPage(AdminSyncJobsPage)
@@ -96,7 +106,7 @@ describe("后台同步作业页（W3e-06）", () => {
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="trigger-error"]').exists()).toBe(true),
     )
-    expect(wrapper.get('[data-testid="trigger-error"]').text().trim().length).toBeGreaterThan(0)
+    expect(wrapper.get('[data-testid="trigger-error"]').text()).toContain(conflictDetail)
     expect(posts).toBe(1)
     await settle()
     wrapper.unmount()
@@ -165,9 +175,9 @@ describe("后台同步作业页（W3e-06）", () => {
     ).toBe("FAILED")
     expect(text).toContain("CodeForces")
     // 失败原因同时保留中文说明与机器码
-    expect(
-      document.querySelector('[data-testid="job-error"]')?.textContent?.trim().length,
-    ).toBeGreaterThan(0)
+    const detailError = document.querySelector('[data-testid="job-error"]')
+    expect(detailError).toBeTruthy()
+    expect(failureTextOf(detailError!)).toContain(SYNC_JOB_FAILED.error_message.split("，")[0]!)
     expect(
       document.querySelector('[data-testid="job-error"] [data-testid="job-error-code"]')
         ?.textContent,
@@ -366,14 +376,19 @@ describe("后台同步作业页（W3e-06）", () => {
       http.get("/api/sync-jobs", () => json(syncJobsPage([staleJob]))),
       http.get("/api/sync-jobs/:id", () => json(staleJob)),
     )
+    const staleReason = staleJob.error_message.replace(/。$/, "")
     const wrapper = mountPage(AdminSyncJobsPage)
     await vi.waitFor(() =>
       expect(wrapper.find('[data-testid="job-error-code"]').text()).toContain("SOURCE_STALE"),
     )
+    const listErrorBox = wrapper.get('[data-testid="job-error-code"]').element.parentElement
+    expect(listErrorBox).toBeTruthy()
+    expect(failureTextOf(listErrorBox!)).toContain(staleReason)
     await wrapper.find('[data-testid="job-detail"]').trigger("click")
     await vi.waitFor(() => expect(document.querySelector('[data-testid="job-error"]')).toBeTruthy())
-    const errorBox = document.querySelector('[data-testid="job-error"]')?.textContent ?? ""
-    expect(errorBox.trim().length).toBeGreaterThan(0)
+    const errorBox = document.querySelector('[data-testid="job-error"]')
+    expect(errorBox).toBeTruthy()
+    expect(failureTextOf(errorBox!)).toContain(staleReason)
     expect(
       document.querySelector('[data-testid="job-error"] [data-testid="job-error-code"]')
         ?.textContent,

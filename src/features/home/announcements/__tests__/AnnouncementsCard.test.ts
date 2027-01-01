@@ -79,6 +79,7 @@ describe("首页公告卡", () => {
     )
     const wrapper = mount(AnnouncementsCard, { global: { stubs } })
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain("ERR_ANNOUNCEMENTS_DOWN")
     const retry = wrapper.find('[data-testid="error-retry"]')
     await retry.trigger("click")
     await vi.waitFor(() =>

@@ -19,6 +19,7 @@
             ]"
             :style="col.width ? { width: col.width } : undefined"
             scope="col"
+            :data-column-key="col.key"
             data-testid="data-header"
           >
             {{ col.title }}

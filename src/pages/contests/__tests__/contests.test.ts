@@ -281,15 +281,17 @@ describe("比赛记录（默认全部比赛）", () => {
 
   it("失败：500 → 错误态 + 重试重新请求", async () => {
     let calls = 0
+    const failureDetail = "比赛服务暂时不可用"
     server.use(
       http.get("/api/contests", () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "比赛服务暂时不可用")
+        if (calls === 1) return problemResponse(500, "INTERNAL", failureDetail)
         return json(contestsPage())
       }),
     )
     const wrapper = mountWith(ContestsPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(failureDetail)
     await wrapper.get('[data-testid="error-retry"]').trigger("click")
     await vi.waitFor(() =>
       expect(wrapper.findAll('[data-testid="contest-card"]').length).toBeGreaterThan(0),
@@ -636,11 +638,13 @@ describe("比赛日历 tab", () => {
   })
 
   it("失败：500 → 错误态 + 重试", async () => {
+    const failureDetail = "赛历服务不可用"
     server.use(
-      http.get("/api/contest-calendar", () => problemResponse(500, "INTERNAL", "赛历服务不可用")),
+      http.get("/api/contest-calendar", () => problemResponse(500, "INTERNAL", failureDetail)),
     )
     const wrapper = mountWith(ContestsPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(failureDetail)
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     await settle()
     wrapper.unmount()
@@ -701,11 +705,13 @@ describe("比赛排行榜（官方名次 null）", () => {
   })
 
   it("失败：404 → 错误态 + 重试", async () => {
+    const failureDetail = "比赛不存在"
     server.use(
-      http.get("/api/contests/:id/matrix", () => problemResponse(404, "NOT_FOUND", "比赛不存在")),
+      http.get("/api/contests/:id/matrix", () => problemResponse(404, "NOT_FOUND", failureDetail)),
     )
     const wrapper = mountWith(ContestDetailPage)
     await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(failureDetail)
     expect(wrapper.find('[data-testid="error-retry"]').exists()).toBe(true)
     await settle()
     wrapper.unmount()

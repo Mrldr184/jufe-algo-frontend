@@ -126,7 +126,7 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
     await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0))
 
     const actorInput = wrapper.find('[data-testid="filter-actor"]')
-    expect(actorInput.attributes("placeholder")).toBeTruthy()
+    expect(actorInput.attributes("placeholder")).toContain("姓名或用户名")
     await actorInput.setValue("张三")
     await wrapper.find('[data-testid="filter-action"]').setValue("admin.class.create")
     await wrapper.find('[data-testid="filter-target-type"]').setValue("class")
@@ -346,8 +346,9 @@ describe("后台操作日志页（W5 ADM/OPS）", () => {
       (option) => option.attributes("value") === "plugin_authorization",
     )
     expect(pluginOption).toBeTruthy()
+    expect(pluginOption?.text().trim()).toBe("插件授权")
     const actionInput = wrapper.get('[data-testid="filter-action"]')
-    expect(actionInput.attributes("placeholder")).toBeTruthy()
+    expect(actionInput.attributes("placeholder") ?? "").toContain("代码")
     wrapper.unmount()
   })
 })

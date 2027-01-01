@@ -82,6 +82,8 @@ const waitForReport = async (
 const sectionCards = (wrapper: ReturnType<typeof mountPage>) =>
   wrapper.findAll('[data-testid="report-section"]')
 
+const countOccurrences = (text: string, needle: string): number => text.split(needle).length - 1
+
 describe("管理员周报/月报页", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] })
@@ -146,6 +148,10 @@ describe("管理员周报/月报页", () => {
     expect(comments).toHaveLength(WEEK_SECTION_COUNT)
     expect(comments.every((node) => node.text().trim().length > 0)).toBe(true)
     expect(new Set(comments.map((node) => node.text())).size).toBe(WEEK_SECTION_COUNT)
+    for (const card of sectionCards(wrapper)) {
+      const comment = card.get('[data-testid="report-section-comment"]').text()
+      expect(countOccurrences(card.text(), comment)).toBe(1)
+    }
     // 正常夹具的 notes:[] / note:null 不渲染成字面量
     expect(wrapper.text()).not.toContain("null")
     expect(wrapper.text()).not.toContain("[]")
@@ -153,6 +159,7 @@ describe("管理员周报/月报页", () => {
       (card) => card.attributes("data-section-key") === "ranking_movement",
     )
     expect(ranking).toBeTruthy()
+    expect(ranking!.attributes("data-status")).toBe("EMPTY")
     expect(ranking!.findAll('[data-testid="report-section-comment"]')).toHaveLength(1)
     // 打印标题区（屏幕隐藏）：纯日期周期、进行中时间、scope；不含时区/比较/星期
     const printHead = wrapper.get('[data-testid="report-print-head"]')
@@ -452,12 +459,21 @@ describe("管理员周报/月报页", () => {
     const elective = cards.find(
       (card) => card.attributes("data-section-key") === "elective_classes",
     )!
-    const adminHeaders = admin.findAll('[data-testid="data-header"]').map((node) => node.text())
-    const electiveHeaders = elective
-      .findAll('[data-testid="data-header"]')
-      .map((node) => node.text())
-    expect(adminHeaders).toHaveLength(3)
-    expect(adminHeaders).toEqual(electiveHeaders)
+    const adminHeaderNodes = admin.findAll('[data-testid="data-header"]')
+    const electiveHeaderNodes = elective.findAll('[data-testid="data-header"]')
+    expect(adminHeaderNodes).toHaveLength(3)
+    expect(adminHeaderNodes.map((node) => node.attributes("data-column-key"))).toEqual([
+      "name",
+      "active_rate",
+      "solved_pairs",
+    ])
+    expect(electiveHeaderNodes.map((node) => node.attributes("data-column-key"))).toEqual(
+      adminHeaderNodes.map((node) => node.attributes("data-column-key")),
+    )
+    expect(adminHeaderNodes.map((node) => node.text())).toEqual(
+      electiveHeaderNodes.map((node) => node.text()),
+    )
+    expect(adminHeaderNodes.every((node) => node.text().trim().length > 0)).toBe(true)
     expect(admin.findAll('[data-testid="data-row"]')).toHaveLength(2)
     expect(elective.findAll('[data-testid="data-row"]')).toHaveLength(3)
     expect(admin.text()).toContain("计算机科学与技术 2401 班")
@@ -488,7 +504,14 @@ describe("管理员周报/月报页", () => {
       (card) => card.attributes("data-section-key") === "inactive_members",
     )
     expect(inactive, "未找到零活跃成员卡").toBeTruthy()
-    expect(inactive!.findAll('[data-testid="data-header"]')).toHaveLength(3)
+    const inactiveHeaders = inactive!.findAll('[data-testid="data-header"]')
+    expect(inactiveHeaders).toHaveLength(3)
+    expect(inactiveHeaders.map((node) => node.attributes("data-column-key"))).toEqual([
+      "student_id",
+      "admin_class",
+      "last_submit",
+    ])
+    expect(inactiveHeaders.every((node) => node.text().trim().length > 0)).toBe(true)
     const inactiveRows = inactive!.findAll('[data-testid="data-row"]')
     expect(inactiveRows).toHaveLength(2)
     expect(inactiveRows[0]!.text()).toContain("2026120001")

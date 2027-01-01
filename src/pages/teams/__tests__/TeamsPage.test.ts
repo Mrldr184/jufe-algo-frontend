@@ -159,6 +159,7 @@ describe("团队列表页（W4-11）", () => {
   })
 
   it("申请 409 FAILED_PRECONDITION：提示一人一队/满员（detail 为空时兜底映射）", async () => {
+    const fallbackMessage = "你已加入其他团队，或该团队已满员/已解散"
     server.use(
       listHandler([TEAM_A]),
       http.get("/api/team-applications", () => json(teamApplicationsPage([]))),
@@ -175,7 +176,9 @@ describe("团队列表页（W4-11）", () => {
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="error-state"]')).toBeTruthy(),
     )
-    expect(document.querySelector('[data-testid="error-state"]')?.textContent?.trim()).toBeTruthy()
+    const errorState = document.querySelector('[data-testid="error-state"]')!
+    expect(errorState.textContent).toContain(fallbackMessage)
+    expect(document.querySelector('[data-testid="apply-submit"]')).toBeTruthy()
     wrapper.unmount()
   })
 

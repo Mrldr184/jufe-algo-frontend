@@ -32,6 +32,11 @@ describe("班级成员弹窗（W6-06）", () => {
     expect(headers).toHaveLength(4)
     expect(headers.join("|")).not.toContain("学号")
     expect(headers.join("|")).not.toContain("邮箱")
+    const cells = Array.from(document.querySelectorAll('[data-testid="data-cell"]')).map((td) =>
+      (td.textContent ?? "").trim(),
+    )
+    expect(cells).toContain("学生")
+    expect(cells).toContain("正常")
     wrapper.unmount()
   })
 

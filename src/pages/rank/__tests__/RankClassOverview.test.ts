@@ -179,7 +179,9 @@ describe("排行榜 · 班级总览页签（公开只读）", () => {
       .get('[data-testid="coach-class-ranking"]')
       .findAll('a[href^="/users/"]')
     expect(classRankLinks.length).toBeGreaterThan(0)
-    expect(classRankLinks[0]!.attributes("aria-label")).toBeTruthy()
+    const firstRankUser = rankingsPage().items[0]!
+    expect(classRankLinks[0]!.attributes("aria-label")).toContain(firstRankUser.name)
+    expect(classRankLinks[0]!.attributes("aria-label")).toContain("的主页")
     await vi.waitFor(() => expect(wrapper.text()).toContain("11.1"))
     expect(wrapper.text()).toContain(CLASS_A.name)
 

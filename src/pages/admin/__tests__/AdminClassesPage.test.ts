@@ -67,11 +67,12 @@ describe("班级管理页（W2-18）", () => {
 
   it("失败：归档有成员的班 409 → 展示 problem.detail（提示先转班/合并）", async () => {
     let deletes = 0
+    const conflictDetail = "班级仍有成员，请先转班或合并。"
     server.use(
       http.get("/api/classes", () => json(classesPage())),
       http.delete("/api/classes/:id", () => {
         deletes += 1
-        return problemResponse(409, "FAILED_PRECONDITION", "班级仍有成员，请先转班或合并。")
+        return problemResponse(409, "FAILED_PRECONDITION", conflictDetail)
       }),
     )
     const toasts: string[] = []
@@ -83,8 +84,8 @@ describe("班级管理页（W2-18）", () => {
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
     await wrapper.find('[data-testid="archive-class"]').trigger("click")
     await vi.waitFor(() => expect(deletes).toBe(1))
-    await vi.waitFor(() => expect(toasts.length).toBeGreaterThan(0))
-    expect(toasts.join(" ").trim().length).toBeGreaterThan(0)
+    await vi.waitFor(() => expect(toasts).toContain(conflictDetail))
+    expect(toasts).toEqual([conflictDetail])
     wrapper.unmount()
   })
 
@@ -107,7 +108,7 @@ describe("班级管理页（W2-18）", () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(posts).toBe(0)
     const nameError = document.querySelector('[data-testid="class-name-error"]')
-    expect(nameError?.textContent?.trim().length).toBeGreaterThan(0)
+    expect(nameError?.textContent).toContain("不能为空")
     wrapper.unmount()
   })
 

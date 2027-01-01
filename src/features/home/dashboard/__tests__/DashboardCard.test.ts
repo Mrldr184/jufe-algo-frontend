@@ -220,7 +220,12 @@ describe("首页我的数据统计", () => {
     expect(solved.attributes("tabindex")).toBeUndefined()
     expect(solved.attributes("role")).toBeUndefined()
     expect(solved.attributes("aria-pressed")).toBeUndefined()
+    expect(solved.attributes("data-showing")).toBeUndefined()
     expect(solved.find("[data-testid='home-stat-switch']").exists()).toBe(false)
+    expect(solved.findAll(".home-stat-face")).toHaveLength(1)
+    const submitToken = "提交"
+    expect(solved.attributes("aria-label") ?? "").not.toContain(submitToken)
+    expect(solved.text()).not.toContain(submitToken)
     for (const card of switchable) {
       const indicator = card.get("[data-testid='home-stat-switch']")
       expect(indicator.get("[data-on='true']").text()).toBe("AC")
@@ -417,16 +422,17 @@ describe("首页我的数据统计", () => {
   it("失败给可重试错误态，重试后恢复数据", async () => {
     seed()
     let calls = 0
+    const failureDetail = "统计服务暂时不可用"
     server.use(
       http.get("/api/users/:id/statistics/overview", () => {
         calls += 1
-        if (calls === 1) return problemResponse(500, "INTERNAL", "统计服务暂时不可用")
+        if (calls === 1) return problemResponse(500, "INTERNAL", failureDetail)
         return json(overview())
       }),
     )
     const wrapper = mount(DashboardCard)
     await vi.waitFor(() => expect(wrapper.find("[data-testid='error-state']").exists()).toBe(true))
-    expect(wrapper.get("[data-testid='error-state']").text().trim().length).toBeGreaterThan(0)
+    expect(wrapper.get("[data-testid='error-state']").text()).toContain(failureDetail)
     await wrapper.get("[data-testid='error-retry']").trigger("click")
     await vi.waitFor(() =>
       expect(wrapper.find("[data-testid='dashboard-today-ac']").exists()).toBe(true),

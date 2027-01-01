@@ -9,7 +9,6 @@ import { server } from "@/test/msw/server"
 import ClassDetailPage from "@/pages/class-detail/ClassDetailPage.vue"
 import { ADMIN_CLASS, CLASS_STATS, problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
-import { platformLabelOf } from "@/shared/utils/platform"
 
 const routerState = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 
@@ -116,8 +115,9 @@ describe("班级详情（W3e-04）", () => {
       expect(wrapper.find('[data-testid="class-availability"]').exists()).toBe(true),
     )
     const note = wrapper.get('[data-testid="class-availability"]').text()
-    expect(note).toContain(platformLabelOf("LEETCODE"))
-    expect(note.trim().length).toBeGreaterThan(platformLabelOf("LEETCODE").length)
+    expect(note).toContain("力扣")
+    expect(note).toContain("不含")
+    expect(note.trim().length).toBeGreaterThan("力扣".length)
     await settle()
     wrapper.unmount()
   })
