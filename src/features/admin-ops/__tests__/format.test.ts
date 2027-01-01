@@ -29,15 +29,18 @@ const baseLog = (over: Partial<OperationLog>): OperationLog => ({
 
 describe("后台操作日志展示口径", () => {
   it("已知动作码显示中文，未知动作原样返回不吞", () => {
-    expect(actionLabel("admin.class.create")).toContain("新建班级")
-    expect(actionLabel("admin.roster.import")).toContain("导入名单")
-    expect(actionLabel("admin.system_config.update")).toContain("修改配置")
-    expect(actionLabel("oj.plugin.authorization.create")).toContain("发起授权")
-    expect(actionLabel("oj.plugin.authorization.revoke")).toContain("撤销授权")
-    expect(actionLabel("oj.binding.unbind")).toContain("解绑")
-    expect(actionLabel("oj.binding.rebind")).toContain("换绑")
-    expect(actionLabel("auth.claim-register")).toContain("认领")
-    expect(actionLabel("export.job.create")).toContain("创建导出作业")
+    const expected: Array<[string, string]> = [
+      ["admin.class.create", "班级 · 新建班级"],
+      ["admin.roster.import", "名单 · 导入名单"],
+      ["admin.system_config.update", "系统配置 · 修改配置"],
+      ["oj.plugin.authorization.create", "插件授权 · 发起授权"],
+      ["oj.plugin.authorization.revoke", "插件授权 · 撤销授权"],
+      ["oj.binding.unbind", "OJ 绑定 · 解绑"],
+      ["oj.binding.rebind", "OJ 绑定 · 换绑"],
+      ["auth.claim-register", "账号 · 学生认领注册"],
+      ["export.job.create", "导出 · 创建导出作业"],
+    ]
+    for (const [code, label] of expected) expect(actionLabel(code)).toBe(label)
     expect(actionLabel("admin.class.create")).not.toBe("admin.class.create")
     expect(actionLabel("future.unknown.action")).toBe("future.unknown.action")
     expect(actionLabel("")).toBe("")
@@ -82,9 +85,9 @@ describe("后台操作日志展示口径", () => {
     })
     expect(targetText(log)).toBe("插件授权 · 洛谷")
     expect(targetText(log)).not.toContain("01a297e4")
-    expect(targetTitle(log)).toContain("插件授权 · 洛谷")
-    expect(targetTitle(log)).toContain("plugin_authorization")
-    expect(targetTitle(log)).toContain("01a297e4-1111-7000-8000-000000000999")
+    expect(targetTitle(log)).toBe(
+      "插件授权 · 洛谷（plugin_authorization · 01a297e4-1111-7000-8000-000000000999）",
+    )
   })
 
   it("插件授权缺平台/未知平台时回退为类型 · 短 ID，不丢目标", () => {
@@ -94,8 +97,9 @@ describe("后台操作日志展示口径", () => {
       detail: {},
     })
     expect(targetText(noPlatform)).toBe("插件授权 · 01a297e4…")
-    expect(targetTitle(noPlatform)).toContain("plugin_authorization")
-    expect(targetTitle(noPlatform)).toContain("01a297e4-1111-7000-8000-000000000999")
+    expect(targetTitle(noPlatform)).toBe(
+      "插件授权 · 01a297e4-1111-7000-8000-000000000999（plugin_authorization）",
+    )
 
     const qoj = baseLog({
       target_type: "plugin_authorization",
@@ -156,8 +160,8 @@ describe("后台操作日志展示口径", () => {
     expect(detailKeyLabel("old_handle")).toBe("原用户名")
     expect(detailKeyLabel("new_handle")).toBe("新用户名")
     expect(detailKeyLabel("status")).toBe("状态")
-    expect(detailKeyLabel("deleted_submissions")).toContain("提交")
-    expect(detailKeyLabel("deleted_plugin_authorizations")).toContain("插件授权")
+    expect(detailKeyLabel("deleted_submissions")).toBe("删除的提交数")
+    expect(detailKeyLabel("deleted_plugin_authorizations")).toBe("删除的插件授权数")
     expect(detailKeyLabel("future_key")).toBe("future_key")
     expect(detailKeyLabel("")).toBe("")
   })

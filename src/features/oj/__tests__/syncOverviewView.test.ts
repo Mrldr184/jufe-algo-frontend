@@ -147,9 +147,7 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
       }),
     )
-    expect(expired.authorizationLine).toContain("已过期")
-    expect(expired.authorizationLine).toContain("有效期至 12-01 08:00")
-    expect(expired.authorizationLine).not.toContain("已生效")
+    expect(expired.authorizationLine).toBe("已过期 · 有效期至 12-01 08:00")
     const active = authorizationSummaryLine(auth({ last_used_at: "2026-12-08T01:00:00Z" }))
     expect(active).toBe("已生效 · 有效期至 12-05 10:00 · 上次使用 12-08 09:00")
     const revoked = authorizationSummaryLine(
@@ -186,7 +184,7 @@ describe("账号 / 授权 / 同步摘要", () => {
         failure_message: "平台限流",
       }),
     )
-    expect(known.failureText).toContain("限流")
+    expect(known.failureText).toBe("平台限流，请稍后重试。")
     expect(known.failureCode).toBe("FETCH_RATE_LIMITED")
     const unknown = toOjSyncRowView(
       item({
@@ -203,8 +201,7 @@ describe("账号 / 授权 / 同步摘要", () => {
         failure_message: "平台返回人机验证，已停止自动重试。",
       }),
     )
-    expect(messageOnly.failureText).toContain("人机验证")
-    expect(messageOnly.failureText).not.toContain("自动重试")
+    expect(messageOnly.failureText).toBe("平台返回人机验证。")
     expect(messageOnly.failureCode).toBe("")
     const noReason = toOjSyncRowView(item({ sync: baseSync({ status: "FAILED" }) }))
     expect(noReason.failureText).toBe("同步失败，请稍后重试。")
@@ -224,8 +221,8 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
       }),
     )
-    expect(view.needsRebindHint).toContain("换绑")
-    expect(view.failureText).toContain("不存在或已改名")
+    expect(view.needsRebindHint).toBe("账号可能已改名或失效，建议换绑后再同步。")
+    expect(view.failureText).toBe("平台账号不存在或已改名，请检查绑定的用户名。")
     expect(view.pendingFullSync).toBe(true)
     expect(
       toOjSyncRowView(
@@ -247,9 +244,9 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
       }),
     )
-    expect(server.unbindMessage).toContain("12 条提交记录")
-    expect(server.unbindMessage).toContain("确定解绑 tourist 吗？")
-    expect(server.unbindMessage).not.toContain("插件授权")
+    expect(server.unbindMessage).toBe(
+      "解绑会删除CodeForces在站内的 12 条提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。\n确定解绑 tourist 吗？",
+    )
     const plugin = toOjSyncRowView(
       item({
         platform: "ATCODER",
@@ -261,9 +258,9 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
       }),
     )
-    expect(plugin.unbindMessage).toContain("全部提交记录")
-    expect(plugin.unbindMessage).toContain("插件授权也会立即失效")
-    expect(plugin.unbindMessage).toContain("确定解绑 AtCoder 吗？")
+    expect(plugin.unbindMessage).toBe(
+      "解绑会删除AtCoder在站内的全部提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。\n该平台的插件授权也会立即失效，需要重新授权才能继续同步。\n确定解绑 AtCoder 吗？",
+    )
     const legacy = toOjSyncRowView(
       item({
         platform: "LUOGU",
@@ -274,9 +271,9 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["PLUGIN_GUIDE", "UNBIND"],
       }),
     )
-    expect(legacy.unbindMessage).toContain("7 条提交记录")
-    expect(legacy.unbindMessage).toContain("插件授权也会立即失效")
-    expect(legacy.unbindMessage).toContain("确定解绑 tourist 吗？")
+    expect(legacy.unbindMessage).toBe(
+      "解绑会删除洛谷在站内的 7 条提交记录（以及 AC、平台统计等其它数据），删除后无法恢复。\n该平台的插件授权也会立即失效，需要重新授权才能继续同步。\n确定解绑 tourist 吗？",
+    )
   })
   it("行视图保留平台展示目录与原始事实", () => {
     const raw = item({ platform: "LEETCODE", channel: "SERVER", actions: ["BIND_ACCOUNT"] })

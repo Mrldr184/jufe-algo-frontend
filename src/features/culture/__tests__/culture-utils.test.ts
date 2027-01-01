@@ -75,10 +75,12 @@ describe("文化表单校验", () => {
       content: "",
       tags: Array.from({ length: 11 }, (_, i) => "tag" + i),
     })
-    expect(errors.title).toContain("请输入标题")
-    expect(errors.summary).toContain("500")
-    expect(errors.content).toContain("正文不能为空")
-    expect(errors.tags).toContain("最多 10 个")
+    expect(errors).toEqual({
+      title: "请输入标题",
+      summary: "摘要不能超过 500 字",
+      content: "正文不能为空",
+      tags: "标签最多 10 个",
+    })
   })
 
   it("标签归一：去空白/去重/保序", () => {
@@ -102,8 +104,12 @@ describe("文化表单校验", () => {
 
 describe("错误映射", () => {
   it("上传 413/415/422 各自给可执行提示", () => {
-    expect(cultureUploadErrorText(problem(413, "PAYLOAD_TOO_LARGE"))).toContain("2MB")
-    expect(cultureUploadErrorText(problem(415, "UNSUPPORTED_MEDIA_TYPE"))).toContain("JPG")
+    expect(cultureUploadErrorText(problem(413, "PAYLOAD_TOO_LARGE"))).toBe(
+      "图片超过 2MB，上传被拒绝；请压缩后再试。",
+    )
+    expect(cultureUploadErrorText(problem(415, "UNSUPPORTED_MEDIA_TYPE"))).toBe(
+      "图片格式不支持：仅接受 JPG / PNG / WebP。",
+    )
     expect(cultureUploadErrorText(problem(422, "UNPROCESSABLE", "图片解码失败"))).toBe(
       "图片解码失败",
     )
@@ -113,7 +119,9 @@ describe("错误映射", () => {
     expect(cultureHonorErrorText(problem(422, "UNPROCESSABLE", "关联长文不存在。"))).toBe(
       "关联长文不存在。",
     )
-    expect(cultureHonorErrorText(problem(403, "PERMISSION_DENIED"))).toContain("管理员与教师")
+    expect(cultureHonorErrorText(problem(403, "PERMISSION_DENIED"))).toBe(
+      "只有管理员与教师可以维护荣誉墙。",
+    )
   })
 })
 

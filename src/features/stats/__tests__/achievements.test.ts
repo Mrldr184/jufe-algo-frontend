@@ -169,13 +169,11 @@ describe("combineAchievements 防泄露", () => {
     opaque(result)
     opaque(other)
 
-    // 占位卡有可显示的标题与描述，但都不是后端那一条的原文。
-    expect(result.title.trim()).not.toBe("")
-    expect(result.description.trim()).not.toBe("")
-    expect(result.title).not.toContain("一发入魂")
-    expect(result.description).not.toContain("同一道题首提交即通过")
-    expect(other.title).not.toContain("零的传说")
-    expect(other.description).not.toContain("另一个隐藏条件")
+    // 占位卡只给通用占位，不透出后端那一条的原文。
+    expect(result.title).toBe("???")
+    expect(result.description).toBe("解锁后揭晓")
+    expect(other.title).toBe("???")
+    expect(other.description).toBe("解锁后揭晓")
 
     // 两条不同的隐藏成就拿到同一张卡：文案不随条目变化，无法据此区分。
     expect(other.title).toBe(result.title)

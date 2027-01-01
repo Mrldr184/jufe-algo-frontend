@@ -45,37 +45,43 @@ describe("任务表单校验（W4-10 / R-W4-12）", () => {
   })
 
   it("标题：空 / 超 200 都拦截", () => {
-    expect(validateTaskDraft(base({ title: "   " })).fieldErrors.title).toContain("不能为空")
-    expect(validateTaskDraft(base({ title: "a".repeat(201) })).fieldErrors.title).toContain("200")
+    expect(validateTaskDraft(base({ title: "   " })).fieldErrors.title).toBe("任务标题不能为空")
+    expect(validateTaskDraft(base({ title: "a".repeat(201) })).fieldErrors.title).toBe(
+      "任务标题不能超过 200 个字符",
+    )
   })
 
   it("时间窗：due 必须晚于 start 且跨度 ≤366 天", () => {
     const reversed = validateTaskDraft(base({ dueAt: "2026-11-30T08:00" }))
     expect(reversed.valid).toBe(false)
-    expect(reversed.fieldErrors.dueAt).toContain("晚于")
+    expect(reversed.fieldErrors.dueAt).toBe("截止时间必须晚于开始时间")
 
     const tooLong = validateTaskDraft(base({ dueAt: "2027-12-03T08:00" }))
     expect(tooLong.valid).toBe(false)
-    expect(tooLong.fieldErrors.dueAt).toContain("366")
+    expect(tooLong.fieldErrors.dueAt).toBe("起止时间跨度不能超过 366 天")
   })
 
   it("targets：至少 1 个、不能重复、最多 50 个", () => {
-    expect(validateTaskDraft(base({ targets: [] })).fieldErrors.targets).toContain("至少")
+    expect(validateTaskDraft(base({ targets: [] })).fieldErrors.targets).toBe(
+      "至少选择 1 个布置对象",
+    )
     const target = { type: "USER" as const, target_id: "u1" }
-    expect(validateTaskDraft(base({ targets: [target, target] })).fieldErrors.targets).toContain(
-      "重复",
+    expect(validateTaskDraft(base({ targets: [target, target] })).fieldErrors.targets).toBe(
+      "布置对象不能重复选择",
     )
     const many = Array.from({ length: 51 }, (_, i) => ({
       type: "USER" as const,
       target_id: "u" + i,
     }))
-    expect(validateTaskDraft(base({ targets: many })).fieldErrors.targets).toContain("50")
+    expect(validateTaskDraft(base({ targets: many })).fieldErrors.targets).toBe(
+      "布置对象不能超过 50 个",
+    )
   })
 
   it("items：至少 1 个、最多 50 个", () => {
-    expect(validateTaskDraft(base({ items: [] })).fieldErrors.items).toContain("至少")
+    expect(validateTaskDraft(base({ items: [] })).fieldErrors.items).toBe("至少添加 1 个题项")
     const many = Array.from({ length: 51 }, () => ({ type: "COUNT" as const, target_count: 1 }))
-    expect(validateTaskDraft(base({ items: many })).fieldErrors.items).toContain("50")
+    expect(validateTaskDraft(base({ items: many })).fieldErrors.items).toBe("题项不能超过 50 个")
   })
 
   it("指定题：平台白名单（力扣禁选）+ key 必填", () => {
@@ -83,13 +89,15 @@ describe("任务表单校验（W4-10 / R-W4-12）", () => {
       base({ items: [{ type: "PROBLEM", platform: "LEETCODE", problem_key: "two-sum" }] }),
     )
     expect(leetcode.valid).toBe(false)
-    expect(leetcode.itemErrors[0]).toContain("力扣不能指定题")
+    expect(leetcode.itemErrors[0]).toBe(
+      "第 1 题：指定题平台必须是 CodeForces/AtCoder/牛客/洛谷/QOJ 之一（力扣不能指定题）",
+    )
 
     const noKey = validateTaskDraft(
       base({ items: [{ type: "PROBLEM", platform: "LUOGU", problem_key: " " }] }),
     )
     expect(noKey.valid).toBe(false)
-    expect(noKey.itemErrors[0]).toContain("题目 key")
+    expect(noKey.itemErrors[0]).toBe("第 1 题：题目 key 不能为空")
 
     const ok = validateTaskDraft(
       base({ items: [{ type: "PROBLEM", platform: "LUOGU", problem_key: "P1001" }] }),
@@ -100,12 +108,12 @@ describe("任务表单校验（W4-10 / R-W4-12）", () => {
   it("计题数 1..10000；人工题标题必填", () => {
     expect(
       validateTaskDraft(base({ items: [{ type: "COUNT", target_count: 0 }] })).itemErrors[0],
-    ).toContain("1..10000")
+    ).toBe("第 1 题：计题数必须是 1..10000 的整数")
     expect(
       validateTaskDraft(base({ items: [{ type: "COUNT", target_count: 10001 }] })).itemErrors[0],
-    ).toContain("1..10000")
+    ).toBe("第 1 题：计题数必须是 1..10000 的整数")
     expect(
       validateTaskDraft(base({ items: [{ type: "MANUAL", manual_title: " " }] })).itemErrors[0],
-    ).toContain("人工题标题")
+    ).toBe("第 1 题：人工题标题不能为空")
   })
 })

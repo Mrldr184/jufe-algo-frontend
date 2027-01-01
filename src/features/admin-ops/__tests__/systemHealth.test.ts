@@ -83,6 +83,6 @@ describe("系统健康快照（GET /api/admin/system/health）", () => {
 
     expect(result.data).toBeNull()
     expect(result.problem?.status).toBe(0)
-    expect(result.problem?.detail).toContain("无法连接服务")
+    expect(result.problem?.detail).toBe("无法连接服务。")
   })
 })

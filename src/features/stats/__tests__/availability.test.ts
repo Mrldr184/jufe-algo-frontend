@@ -56,11 +56,9 @@ describe("力扣三数正常、缺席只在流水/热力图", () => {
     const labelOf = (key: string) => (key === "LEETCODE" ? "力扣" : key)
     expect(excludedPlatformLabels(USER_STATISTICS.availability, labelOf)).toEqual(["力扣"])
 
-    const note = availabilityNote(USER_STATISTICS.availability, labelOf)
-    expect(note).toContain("力扣")
-    expect(note).toContain("没有提交流水")
-    expect(note).toContain("今日/本周的统计与每日明细不含这些平台")
-    expect(note).not.toContain("仅生涯汇总")
+    expect(availabilityNote(USER_STATISTICS.availability, labelOf)).toBe(
+      "力扣没有提交流水：今日/本周的统计与每日明细不含这些平台。",
+    )
 
     // 没有排除平台时不硬塞提示
     expect(

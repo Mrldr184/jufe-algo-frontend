@@ -51,7 +51,7 @@ describe("comparisonViewOf", () => {
       caption: "较上期 0 次",
       tone: "neutral",
     })
-    expect(ac.detail).toContain("上期 AC 0 次")
+    expect(ac.detail).toBe("上期 AC 0 次，未计算变化百分比")
     const submit = comparisonViewOf(comparison(10, 0, 10, null, "UP"), "提交")
     expect(submit).toMatchObject({
       hasDelta: false,
@@ -61,7 +61,7 @@ describe("comparisonViewOf", () => {
       caption: "较上期 0 次",
       tone: "neutral",
     })
-    expect(submit.detail).toContain("上期提交 0 次")
+    expect(submit.detail).toBe("上期提交 0 次，未计算变化百分比")
     // 0 基准上后端即使给出 0% / FLAT 也不能当成有效变化率
     expect(comparisonViewOf(comparison(0, 0, 0, 0, "FLAT"))).toMatchObject({
       hasDelta: false,
@@ -346,26 +346,17 @@ describe("dashboardAriaLabel", () => {
   it("可切换卡同时给出 AC 与提交数值、当前状态随切换改变", () => {
     const career = card("career-ac")
     const ac = dashboardAriaLabel(career)
-    expect(ac).toContain("累计 AC 次数 373")
-    expect(ac).toContain("累计提交次数 622")
-    expect(ac).toContain("当前显示累计 AC 次数")
     const submit = dashboardAriaLabel(career, true)
-    expect(submit).toContain("累计 AC 次数 373")
-    expect(submit).toContain("累计提交次数 622")
-    expect(submit).toContain("当前显示累计提交次数")
+    expect(ac).toBe("生涯：累计 AC 次数 373；累计提交次数 622。当前显示累计 AC 次数")
+    expect(submit).toBe("生涯：累计 AC 次数 373；累计提交次数 622。当前显示累计提交次数")
     expect(submit).not.toBe(ac)
   })
 
   it("周期卡的 AC / 提交对比各用自己方向与百分比", () => {
     const year = card("year-ac")
-    const ac = dashboardAriaLabel(year)
-    expect(ac).toContain("本年 AC 273")
-    expect(ac).toContain("+355.0%")
-    expect(ac).toContain("当前显示本年 AC")
-    const submit = dashboardAriaLabel(year, true)
-    expect(submit).toContain("本年提交 528")
-    expect(submit).toContain("+461.7%")
-    expect(submit).toContain("当前显示本年提交")
+    const expectedPrefix = "本年：本年 AC 273，较上期 +355.0%；本年提交 528，较上期 +461.7%。"
+    expect(dashboardAriaLabel(year)).toBe(expectedPrefix + "当前显示本年 AC")
+    expect(dashboardAriaLabel(year, true)).toBe(expectedPrefix + "当前显示本年提交")
   })
 
   it("上期为 0 或缺失的可访问名称不念占位破折号或箭头", () => {
@@ -375,11 +366,12 @@ describe("dashboardAriaLabel", () => {
     })
     const week = card("week-ac", zero)
     const acLabel = dashboardAriaLabel(week)
-    expect(acLabel).toContain("本周 AC 5，较上期 0 次")
+    const submitLabel = dashboardAriaLabel(week, true)
+    const zeroPrefix = "本周：本周 AC 5，较上期 0 次；本周提交 30，较上期 0 次。"
+    expect(acLabel).toBe(zeroPrefix + "当前显示本周 AC")
     expect(acLabel).not.toContain("↑")
     expect(acLabel).not.toContain("—")
-    const submitLabel = dashboardAriaLabel(week, true)
-    expect(submitLabel).toContain("本周提交 30，较上期 0 次")
+    expect(submitLabel).toBe(zeroPrefix + "当前显示本周提交")
     expect(submitLabel).not.toContain("↑")
     expect(submitLabel).not.toContain("—")
 
@@ -390,31 +382,31 @@ describe("dashboardAriaLabel", () => {
         submits: { ...metrics().submits!, year: comparison(12, null, null, null, "UP") },
       }),
     )
-    expect(dashboardAriaLabel(noPrevious)).toContain("本年 AC 10，上期数据不可用")
+    expect(dashboardAriaLabel(noPrevious)).toBe(
+      "本年：本年 AC 10，上期数据不可用；本年提交 12，上期数据不可用。当前显示本年 AC",
+    )
     expect(dashboardAriaLabel(noPrevious)).not.toContain("—")
-    expect(dashboardAriaLabel(noPrevious, true)).toContain("本年提交 12，上期数据不可用")
+    expect(dashboardAriaLabel(noPrevious, true)).toBe(
+      "本年：本年 AC 10，上期数据不可用；本年提交 12，上期数据不可用。当前显示本年提交",
+    )
     expect(dashboardAriaLabel(noPrevious, true)).not.toContain("—")
   })
 
   it("总题数卡与旧后端卡的可访问名称里没有提交口径", () => {
     const solved = card("career-solved")
     expect(dashboardAriaLabel(solved)).toBe("总题数：累计通过题 301")
-    expect(dashboardAriaLabel(solved, true)).not.toContain("提交")
+    expect(dashboardAriaLabel(solved, true)).toBe("总题数：累计通过题 301")
     const legacy = metrics({ submits: null })
     expect(dashboardAriaLabel(card("career-ac", legacy))).toBe("生涯：累计 AC 次数 373")
-    expect(dashboardAriaLabel(card("career-ac", legacy), true)).not.toContain("提交")
+    expect(dashboardAriaLabel(card("career-ac", legacy), true)).toBe("生涯：累计 AC 次数 373")
   })
 })
 
 describe("availabilityNoteOf", () => {
   it("说明同时覆盖 AC 次数、提交次数与窗口排除口径", () => {
-    const note = availabilityNoteOf(metrics())
-    expect(note).toContain("力扣")
-    expect(note).toContain("没有提交流水")
-    expect(note).toContain("AC 次数")
-    expect(note).toContain("提交次数")
-    expect(note).toContain("较上期对比")
-    expect(note).toContain("汇总快照")
+    expect(availabilityNoteOf(metrics())).toBe(
+      "力扣 没有提交流水：今日、本年、本月、本周的 AC 次数、提交次数及较上期对比不含这些平台；生涯累计按其汇总快照计入。",
+    )
     expect(availabilityNoteOf(metrics({ excludedPlatforms: [] }))).toBe("")
   })
 })

@@ -29,11 +29,11 @@ describe("文化文章卡片", () => {
     expect(wrapper.find('[data-testid="card-pinned"]').exists()).toBe(true)
     expect(wrapper.text()).toContain(ARTICLE.title)
     expect(wrapper.text()).toContain(ARTICLE.summary)
-    expect(wrapper.text()).toContain("张三")
+    expect(wrapper.text()).toContain(ARTICLE.author_name)
     // 2026-12-08T10:00:00Z → 北京时间 18:00
     expect(wrapper.text()).toContain("2026-12-08 18:00")
     expect(wrapper.get('[data-testid="card-likes"]').text()).toContain("42")
-    expect(wrapper.text()).toContain("线段树")
+    expect(wrapper.text()).toContain(ARTICLE.tags[0])
     expect(wrapper.find("img").attributes("src")).toBe(
       "/api/culture/assets/" + ARTICLE.cover_asset_id,
     )
@@ -57,10 +57,13 @@ describe("荣誉卡片", () => {
       global: { stubs },
     })
     expect(wrapper.text()).toContain(HONOR.contest_name)
-    expect(wrapper.text()).toContain("国家级一等奖")
+    expect(wrapper.get('[data-testid="honor-award"]').text()).toContain(HONOR.award_level)
     expect(wrapper.text()).toContain("2026-11-20")
-    expect(wrapper.text()).toContain("张三")
-    expect(wrapper.text()).toContain("未知用户")
+    const members = wrapper.findAll('[data-testid="honor-member"]')
+    expect(members).toHaveLength(2)
+    expect(members[0]!.text()).toBe(HONOR.members[0]!.name)
+    expect(members[1]!.classes()).toContain("unknown")
+    expect(members[1]!.text()).toBe("未知用户")
     expect(wrapper.find('[data-testid="honor-certificate"]').attributes("src")).toBe(
       "/api/culture/assets/" + HONOR.certificate_asset_id,
     )
