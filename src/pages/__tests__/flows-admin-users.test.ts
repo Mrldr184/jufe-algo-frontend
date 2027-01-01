@@ -90,8 +90,10 @@ describe("后台用户改状态（页面级 MSW，W6-06）", () => {
     click("save-user")
 
     await vi.waitFor(() => expect(body).toEqual({ role: "ASSISTANT", status: "DISABLED" }))
-    await vi.waitFor(() => expect(wrapper.text()).toContain("助教"))
-    expect(wrapper.text()).toContain("已禁用")
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="user-role"]').attributes("data-role")).toBe("ASSISTANT"),
+    )
+    expect(wrapper.find('[data-testid="user-status"]').attributes("data-status")).toBe("DISABLED")
     wrapper.unmount()
   })
 })
@@ -134,7 +136,11 @@ describe("教师禁用/启用（页面级 MSW，W6-06）", () => {
     await vi.waitFor(() => expect(document.querySelector("[data-testid='save-user']")).toBeTruthy())
     await pick("status-select", "DISABLED")
     click("save-user")
-    await vi.waitFor(() => expect(wrapper.text()).toContain("已禁用"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="user-status"]').attributes("data-status")).toBe(
+        "DISABLED",
+      ),
+    )
     // 等弹窗离场动画结束（避免第二次打开时抓到正在移除的旧节点）
     await vi.waitFor(() => expect(document.querySelector("[data-testid='save-user']")).toBeNull())
 
@@ -146,7 +152,9 @@ describe("教师禁用/启用（页面级 MSW，W6-06）", () => {
     await pick("status-select", "ACTIVE")
     click("save-user")
     await vi.waitFor(() => expect(bodies).toHaveLength(2))
-    await vi.waitFor(() => expect(wrapper.text()).toContain("正常"))
+    await vi.waitFor(() =>
+      expect(wrapper.find('[data-testid="user-status"]').attributes("data-status")).toBe("ACTIVE"),
+    )
 
     expect(bodies).toEqual([
       { role: "TEACHER", status: "DISABLED" },

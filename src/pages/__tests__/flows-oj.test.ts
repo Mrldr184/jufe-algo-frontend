@@ -61,6 +61,16 @@ const boundItem = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
+const expectBoundSummary = (
+  wrapper: ReturnType<typeof mountPage>,
+  bound: number,
+  total: number,
+): void => {
+  const summary = wrapper.get('[data-testid="oj-binding-summary"]')
+  expect(summary.attributes("data-bound")).toBe(String(bound))
+  expect(summary.attributes("data-total")).toBe(String(total))
+}
+
 describe("OJ 绑定/解绑流程（页面级 MSW）", () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -93,7 +103,7 @@ describe("OJ 绑定/解绑流程（页面级 MSW）", () => {
     await vi.waitFor(() =>
       expect(wrapper.findAll("[data-testid='oj-bind']").length).toBeGreaterThan(0),
     )
-    expect(wrapper.text()).toContain("已绑定 0 / 6")
+    expectBoundSummary(wrapper, 0, 6)
     await wrapper.findAll("[data-testid='oj-bind']")[0]!.trigger("click")
     await vi.waitFor(() =>
       expect(document.querySelector("[data-testid='oj-username']")).toBeTruthy(),
@@ -105,7 +115,7 @@ describe("OJ 绑定/解绑流程（页面级 MSW）", () => {
     ;(document.querySelector("[data-testid='oj-submit']") as HTMLButtonElement).click()
 
     await vi.waitFor(() => expect(wrapper.text()).toContain("new_handle"))
-    expect(wrapper.text()).toContain("已绑定 1 / 6")
+    expectBoundSummary(wrapper, 1, 6)
     expect(body).toEqual({ platform: "CODEFORCES", username: "new_handle" })
     wrapper.unmount()
   })
@@ -126,21 +136,25 @@ describe("OJ 绑定/解绑流程（页面级 MSW）", () => {
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.text()).toContain("tourist"))
-    expect(wrapper.text()).toContain("已绑定 1 / 6")
+    expectBoundSummary(wrapper, 1, 6)
 
     await wrapper.find("[data-testid='oj-unbind']").trigger("click")
-    await vi.waitFor(() => expect(document.body.textContent ?? "").toContain("12 条提交记录"))
     await vi.waitFor(() =>
       expect(document.querySelector("[data-testid='confirm-ok']")).toBeTruthy(),
     )
+    const confirmText = document.querySelector("[data-testid='confirm-message']")?.textContent ?? ""
+    expect(confirmText).toContain(String(boundItem().submission_count))
+    expect(confirmText).toContain("CodeForces")
     ;(document.querySelector("[data-testid='confirm-ok']") as HTMLButtonElement).dispatchEvent(
       new MouseEvent("click", { bubbles: true }),
     )
 
     await vi.waitFor(() => expect(deleted).toEqual(["CODEFORCES"]))
     await vi.waitFor(() => expect(wrapper.text()).not.toContain("tourist"))
-    expect(wrapper.text()).toContain("已绑定 0 / 6")
-    expect(wrapper.text()).toContain("未绑定")
+    expectBoundSummary(wrapper, 0, 6)
+    const rows = wrapper.findAll("[data-testid='oj-row']")
+    expect(rows).toHaveLength(6)
+    expect(rows.every((row) => row.attributes("data-bound") === "false")).toBe(true)
     wrapper.unmount()
   })
 })

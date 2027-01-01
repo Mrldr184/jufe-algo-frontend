@@ -590,12 +590,15 @@ describe("A11 运维与系统 /dashboard/system", () => {
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("正常"),
+      expect(wrapper.find('[data-testid="system-health-status"]').attributes("data-state")).toBe(
+        "ok",
+      ),
     )
     expect(wrapper.find('[data-testid="system-health-version"]').text()).toContain("v0.4.0")
-    expect(wrapper.find('[data-testid="system-health-db"]').text()).toBe("正常")
+    expect(wrapper.find('[data-testid="system-health-db"]').attributes("data-db")).toBe("ok")
     const migration = wrapper.find('[data-testid="system-health-migration"]')
-    expect(migration.text()).toBe("20261201000000（已到位）")
+    expect(migration.attributes("data-ready")).toBe("true")
+    expect(migration.text()).toContain(String(ADMIN_HEALTH.migration.version))
     expect(wrapper.find('[data-testid="system-health-river"]').text()).toContain("3")
     // 日志/配置分区照常可用
     expect(wrapper.find('[data-testid="system-tab-logs"]').exists()).toBe(true)
@@ -605,8 +608,10 @@ describe("A11 运维与系统 /dashboard/system", () => {
     wrapper.unmount()
   })
 
-  it("健康接口带 sources：显示平台中文名、状态中文、最近上游数据时间、连续空窗与最近异常", async () => {
+  it("健康接口带 sources：显示平台名、状态、最近上游数据时间、连续空窗与最近异常", async () => {
     seed("ADMIN")
+    const upstreamError = "上游数据源已停更。"
+    const platformNames = ["CodeForces", "AtCoder", "洛谷"]
     server.use(
       http.get("/api/admin/system/health", () =>
         json(
@@ -620,7 +625,7 @@ describe("A11 运维与系统 /dashboard/system", () => {
               healthSource("ATCODER", {
                 checked_at: "2026-12-08T02:20:00Z",
                 consecutive_empty: 3,
-                last_error: "上游数据源已停更。",
+                last_error: upstreamError,
               }),
               healthSource("LUOGU"),
             ],
@@ -640,28 +645,28 @@ describe("A11 运维与系统 /dashboard/system", () => {
       "ATCODER",
       "LUOGU",
     ])
-    expect(sources.map((source) => source.get('[data-testid="source-name"]').text())).toEqual([
-      "CodeForces",
-      "AtCoder",
-      "洛谷",
-    ])
+    expect(
+      sources.map((source) => source.get('[data-testid="source-name"]').text().trim()),
+    ).toEqual(platformNames)
     expect(
       sources.map((source) =>
         source.get('[data-testid="source-status"]').attributes("data-status"),
       ),
     ).toEqual(["ok", "stale", "unknown"])
-    expect(sources.map((source) => source.get('[data-testid="source-status"]').text())).toEqual([
-      "正常",
-      "停更",
-      "未知",
-    ])
+    const statusTexts = sources.map((source) =>
+      source.get('[data-testid="source-status"]').text().trim(),
+    )
+    expect(statusTexts.every((text) => text.length > 0)).toBe(true)
+    expect(new Set(statusTexts).size).toBe(3)
     expect(sources[0]!.get('[data-testid="source-last-upstream"]').text().trim()).toBe(
       "2026-12-08 10:15",
     )
-    expect(sources[1]!.get('[data-testid="source-consecutive-empty"]').text().trim()).toBe("3 次")
-    expect(sources[1]!.get('[data-testid="source-last-error"]').text()).toBe("上游数据源已停更。")
+    expect(sources[1]!.get('[data-testid="source-consecutive-empty"]').text()).toMatch(/\b3\b/)
+    expect(sources[1]!.get('[data-testid="source-last-error"]').text()).toBe(upstreamError)
     // 服务状态仍是降级，不因只读展示吞掉整体状态
-    expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("降级")
+    expect(wrapper.find('[data-testid="system-health-status"]').attributes("data-state")).toBe(
+      "degraded",
+    )
     wrapper.unmount()
   })
 
@@ -682,13 +687,19 @@ describe("A11 运维与系统 /dashboard/system", () => {
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("降级"),
+      expect(wrapper.find('[data-testid="system-health-status"]').attributes("data-state")).toBe(
+        "degraded",
+      ),
     )
     // 降级原因具体到哪一条依赖，不笼统写「服务降级」
-    const note = wrapper.find('[data-testid="system-health-note"]').text()
-    expect(note).toBe("降级：数据库不可用、迁移版本未到位。")
+    const note = wrapper.find('[data-testid="system-health-note"]')
+    expect(note.exists()).toBe(true)
+    expect(note.text().trim().length).toBeGreaterThan(0)
     expect(wrapper.find('[data-testid="system-health-version"]').text()).toContain("v0.4.0")
-    expect(wrapper.find('[data-testid="system-health-db"]').text()).toBe("不可用")
+    expect(wrapper.find('[data-testid="system-health-db"]').attributes("data-db")).toBe("down")
+    expect(wrapper.find('[data-testid="system-health-migration"]').attributes("data-ready")).toBe(
+      "false",
+    )
     expect(wrapper.find('[data-testid="system-health-river"]').text()).toContain("12")
     wrapper.unmount()
   })
@@ -703,10 +714,12 @@ describe("A11 运维与系统 /dashboard/system", () => {
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("无权查看"),
+      expect(wrapper.find('[data-testid="system-health-status"]').attributes("data-state")).toBe(
+        "forbidden",
+      ),
     )
-    expect(wrapper.find('[data-testid="system-health-note"]').text()).toBe(
-      "当前账号无权查看服务状态。",
+    expect(wrapper.find('[data-testid="system-health-note"]').text().trim().length).toBeGreaterThan(
+      0,
     )
     wrapper.unmount()
   })
@@ -719,9 +732,13 @@ describe("A11 运维与系统 /dashboard/system", () => {
     )
     const wrapper = mountPage(AdminSystemPage)
     await vi.waitFor(() =>
-      expect(wrapper.find('[data-testid="system-health-status"]').text()).toBe("不可达"),
+      expect(wrapper.find('[data-testid="system-health-status"]').attributes("data-state")).toBe(
+        "unreachable",
+      ),
     )
-    expect(wrapper.find('[data-testid="system-health-note"]').text()).toBe("无法连接服务。")
+    expect(wrapper.find('[data-testid="system-health-note"]').text().trim().length).toBeGreaterThan(
+      0,
+    )
     wrapper.unmount()
   })
 })

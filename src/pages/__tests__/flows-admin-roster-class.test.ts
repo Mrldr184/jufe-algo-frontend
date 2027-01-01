@@ -95,6 +95,7 @@ describe("班级合并（页面级 MSW，W6-06）", () => {
   it("选源班/目标班后提交：POST 带两个 ID，成功提示迁移人数并刷新列表", async () => {
     let gets = 0
     let body: Record<string, unknown> | null = null
+    const movedMembers = 2
     server.use(
       http.get("/api/classes", () => {
         gets += 1
@@ -108,12 +109,12 @@ describe("班级合并（页面级 MSW，W6-06）", () => {
         return json({
           source_class: ADMIN_CLASS,
           target_class: TARGET_CLASS,
-          moved_members: 2,
+          moved_members: movedMembers,
         })
       }),
     )
     const wrapper = mountPage(AdminClassesPage)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("2202 班"))
+    await vi.waitFor(() => expect(wrapper.text()).toContain(ADMIN_CLASS.name))
     const before = gets
 
     await wrapper.find("[data-testid='merge-class']").trigger("click")
@@ -139,7 +140,10 @@ describe("班级合并（页面级 MSW，W6-06）", () => {
       }),
     )
     await vi.waitFor(() =>
-      expect(document.body.textContent ?? "").toContain("已合并，迁移 2 名成员"),
+      expect(document.querySelector('[data-testid="merge-done"]')).toBeTruthy(),
+    )
+    expect(document.querySelector('[data-testid="merge-done"]')?.textContent).toContain(
+      String(movedMembers),
     )
     await vi.waitFor(() => expect(gets).toBeGreaterThan(before))
     wrapper.unmount()

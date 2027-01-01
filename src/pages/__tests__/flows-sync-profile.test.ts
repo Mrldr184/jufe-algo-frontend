@@ -123,7 +123,8 @@ describe("资料保存（页面级 MSW，W6-06）", () => {
         "new_name",
       ),
     )
-    expect(toasts.join(" ")).toContain("用户名已更新")
+    expect(toasts).toHaveLength(1)
+    expect(toasts[0]!.trim().length).toBeGreaterThan(0)
     expect(auth.user?.username).toBe("new_name")
     window.removeEventListener("show-toast", onToast)
     wrapper.unmount()

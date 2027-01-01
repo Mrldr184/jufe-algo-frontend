@@ -19,7 +19,12 @@
         <LoadingState v-if="healthLoading" title="正在检查" subtitle="" :height="60" />
         <template v-else>
           <p class="health-line">
-            <span class="st" :class="healthTone" data-testid="system-health-status">
+            <span
+              class="st"
+              :class="healthTone"
+              data-testid="system-health-status"
+              :data-state="healthState"
+            >
               {{ healthLabel }}
             </span>
             <span class="health-ver" data-testid="system-health-version">
@@ -31,13 +36,21 @@
           <dl v-if="health" class="facts">
             <div class="fact">
               <dt>数据库</dt>
-              <dd :class="health.db === 'ok' ? 'ok' : 'bad'" data-testid="system-health-db">
+              <dd
+                :class="health.db === 'ok' ? 'ok' : 'bad'"
+                data-testid="system-health-db"
+                :data-db="health.db"
+              >
                 {{ health.db === "ok" ? "正常" : "不可用" }}
               </dd>
             </div>
             <div class="fact">
               <dt>迁移版本</dt>
-              <dd :class="health.migration.ok ? 'ok' : 'bad'" data-testid="system-health-migration">
+              <dd
+                :class="health.migration.ok ? 'ok' : 'bad'"
+                data-testid="system-health-migration"
+                :data-ready="health.migration.ok ? 'true' : 'false'"
+              >
                 {{ health.migration.version }}（{{ health.migration.ok ? "已到位" : "未到位" }}）
               </dd>
             </div>

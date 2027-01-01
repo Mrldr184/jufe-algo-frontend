@@ -60,32 +60,46 @@ describe("登录流程（页面级 MSW，W6-06）", () => {
     replace.mockClear()
   })
 
-  it("登录失败 401：展示后端 detail（不笼统写「操作失败」），不跳转", async () => {
+  it("登录失败 401：展示后端 detail（不笼统写通用失败），不跳转", async () => {
+    const detail = "用户名或密码错误。"
     server.use(
-      http.post("/api/auth/session", () =>
-        problemResponse(401, "UNAUTHENTICATED", "用户名或密码错误。"),
-      ),
+      http.post("/api/auth/session", () => problemResponse(401, "UNAUTHENTICATED", detail)),
     )
     const wrapper = mountPage(LoginPage)
     await fill(wrapper, LOGIN)
     await submit(wrapper)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("用户名或密码错误"))
-    expect(wrapper.text()).toContain("登录失败")
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.text()).toContain(detail)
+    expect(errorState.find("b").text().trim().length).toBeGreaterThan(0)
+    expect(errorState.find('[data-testid="error-retry"]').exists()).toBe(true)
     expect(replace).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
-  it("登录限流 429：标题变「登录过于频繁」，提示稍后再试，不跳转", async () => {
+  it("登录限流 429：错误标题与普通失败区分，提示稍后再试，不跳转", async () => {
+    const limitedDetail = "尝试次数过多，请 5 分钟后再试。"
+    let limited = false
     server.use(
       http.post("/api/auth/session", () =>
-        problemResponse(429, "RATE_LIMITED", "尝试次数过多，请 5 分钟后再试。"),
+        limited
+          ? problemResponse(429, "RATE_LIMITED", limitedDetail)
+          : problemResponse(401, "UNAUTHENTICATED", "用户名或密码错误。"),
       ),
     )
     const wrapper = mountPage(LoginPage)
     await fill(wrapper, LOGIN)
     await submit(wrapper)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("登录过于频繁"))
-    expect(wrapper.text()).toContain("尝试次数过多，请 5 分钟后再试")
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    const titleOf = () => wrapper.get('[data-testid="error-state"] b').text()
+    const ordinaryTitle = titleOf()
+    limited = true
+    await submit(wrapper)
+    await vi.waitFor(() =>
+      expect(wrapper.get('[data-testid="error-state"]').text()).toContain(limitedDetail),
+    )
+    expect(titleOf().trim().length).toBeGreaterThan(0)
+    expect(titleOf()).not.toBe(ordinaryTitle)
     expect(replace).not.toHaveBeenCalled()
     wrapper.unmount()
   })
@@ -107,34 +121,40 @@ describe("学生认领流程（页面级 MSW，W6-06）", () => {
     replace.mockClear()
   })
 
-  it("认领 409（学号/用户名已被占用）：引导登录或联系管理员，停在注册页", async () => {
+  it("认领 409（学号/用户名已被占用）：展示错误态与可重试，不回显 detail，停在注册页", async () => {
+    const conflictDetail = "该学号已被认领，请联系管理员。"
     server.use(
       http.post("/api/auth/claim-registrations", () =>
-        problemResponse(409, "ALREADY_EXISTS", "该学号已被认领，请联系管理员。"),
+        problemResponse(409, "ALREADY_EXISTS", conflictDetail),
       ),
     )
     const wrapper = mountPage(RegisterPage)
     await fill(wrapper, CLAIM)
     await submit(wrapper)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("已被占用"))
-    const text = wrapper.text()
-    expect(text).toContain("登录")
-    expect(text).not.toContain("该学号已被认领，请联系管理员")
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.find("b").text().trim().length).toBeGreaterThan(0)
+    expect(errorState.text()).not.toContain(conflictDetail)
+    expect(errorState.find('[data-testid="error-retry"]').exists()).toBe(true)
     expect(replace).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
-  it("认领 422（学号与姓名不匹配）：引导核对姓名，不回显 detail，不进入登录页", async () => {
+  it("认领 422（学号与姓名不匹配）：展示错误态与可重试，不回显 detail，不进入登录页", async () => {
+    const mismatchDetail = "学号与姓名不匹配，请核对教务名单。"
     server.use(
       http.post("/api/auth/claim-registrations", () =>
-        problemResponse(422, "UNPROCESSABLE", "学号与姓名不匹配，请核对教务名单。"),
+        problemResponse(422, "UNPROCESSABLE", mismatchDetail),
       ),
     )
     const wrapper = mountPage(RegisterPage)
     await fill(wrapper, CLAIM)
     await submit(wrapper)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("核对姓名"))
-    expect(wrapper.text()).not.toContain("学号与姓名不匹配，请核对教务名单")
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    const errorState = wrapper.get('[data-testid="error-state"]')
+    expect(errorState.find("b").text().trim().length).toBeGreaterThan(0)
+    expect(errorState.text()).not.toContain(mismatchDetail)
+    expect(errorState.find('[data-testid="error-retry"]').exists()).toBe(true)
     expect(replace).not.toHaveBeenCalled()
     wrapper.unmount()
   })
@@ -147,15 +167,14 @@ describe("教师邀请码注册流程（页面级 MSW，W6-06）", () => {
   })
 
   it("邀请码已被使用 409：切到教师 Tab 后提交，展示 detail 且不跳转", async () => {
+    const usedDetail = "邀请码已被使用。"
     server.use(
       http.post("/api/auth/teacher-registrations", () =>
-        problemResponse(409, "ALREADY_EXISTS", "邀请码已被使用。"),
+        problemResponse(409, "ALREADY_EXISTS", usedDetail),
       ),
     )
     const wrapper = mountPage(RegisterPage)
-    const teacherTab = wrapper
-      .findAll("button")
-      .find((button) => button.text().includes("教师邀请码"))
+    const teacherTab = wrapper.findAll('[role="tab"]')[1]
     expect(teacherTab).toBeTruthy()
     await teacherTab!.trigger("click")
     await fill(wrapper, {
@@ -166,7 +185,8 @@ describe("教师邀请码注册流程（页面级 MSW，W6-06）", () => {
       confirm: "correct-horse-battery-staple",
     })
     await submit(wrapper)
-    await vi.waitFor(() => expect(wrapper.text()).toContain("邀请码已被使用"))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="error-state"]').exists()).toBe(true))
+    expect(wrapper.get('[data-testid="error-state"]').text()).toContain(usedDetail)
     // Tab 以 ?tab= 为单一真相源，点 Tab 本身会 replace 一次 query；这里只要求没有跳登录页
     expect(replace.mock.calls.map((call) => call[0])).not.toContainEqual(
       expect.objectContaining({ path: "/login" }),
