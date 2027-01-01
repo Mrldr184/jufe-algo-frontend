@@ -8,7 +8,7 @@ import { mount } from "@vue/test-utils"
 import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { bulletinRow, json, pageOf, problemResponse } from "@/test/msw/handlers"
-import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
+import { mountWithKeepAlive } from "@/test/keepAliveHost"
 import AnnouncementsCard from "../AnnouncementsCard.vue"
 
 const PINNED_ID = "01930000-0000-7000-8000-000000000901"

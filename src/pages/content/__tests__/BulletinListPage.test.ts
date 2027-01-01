@@ -9,7 +9,7 @@ import { server } from "@/test/msw/server"
 import { SESSION_PAYLOAD, problemResponse, json, noContent } from "@/test/msw/handlers"
 import BulletinListPage from "@/pages/content/bulletins/BulletinListPage.vue"
 import { useAuthStore } from "@/shared/stores/auth"
-import { BULLETIN_ROW, BULLETIN_ROW_OLD, bulletinsPage } from "./fixtures"
+import { BULLETIN_ROW, BULLETIN_ROW_OLD, bulletinsPage } from "../testing/bulletinFixtures"
 
 const push = vi.fn()
 vi.mock("vue-router", async (importOriginal) => {

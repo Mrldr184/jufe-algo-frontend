@@ -13,7 +13,7 @@ import {
   recentSubmission as submission,
   submissionsPage,
 } from "@/test/msw/handlers"
-import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
+import { mountWithKeepAlive } from "@/test/keepAliveHost"
 import RecentSubmissionsCard from "../RecentSubmissionsCard.vue"
 
 const page = (items: Parameters<typeof submissionsPage>[0], excluded: string[] = []) =>

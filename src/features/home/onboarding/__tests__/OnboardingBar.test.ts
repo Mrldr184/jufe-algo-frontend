@@ -7,7 +7,7 @@ import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountWithPinia, signIn } from "@/test/helpers"
 import { ojOverview, pluginAuthorization, problemResponse, json } from "@/test/msw/handlers"
-import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
+import { mountWithKeepAlive } from "@/test/keepAliveHost"
 import OnboardingBar from "../OnboardingBar.vue"
 import { ONBOARDING_DISMISSED_KEY } from "../useOnboarding"
 

@@ -9,7 +9,7 @@ import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { problemResponse, json } from "@/test/msw/handlers"
 import { useAuthStore } from "@/shared/stores/auth"
-import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
+import { mountWithKeepAlive } from "@/test/keepAliveHost"
 import DashboardCard from "../DashboardCard.vue"
 
 const USER_ID = "01930000-0000-7000-8000-000000000101"

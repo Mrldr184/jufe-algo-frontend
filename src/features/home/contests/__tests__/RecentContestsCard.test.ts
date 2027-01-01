@@ -8,7 +8,7 @@ import { mount } from "@vue/test-utils"
 import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { homeContestEntry as entry, json, pageOf, problemResponse } from "@/test/msw/handlers"
-import { mountWithKeepAlive } from "../../__tests__/keepAliveHost"
+import { mountWithKeepAlive } from "@/test/keepAliveHost"
 import RecentContestsCard from "../RecentContestsCard.vue"
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))

@@ -24,7 +24,7 @@ const OtherProbe: Component = defineComponent({
 
 export const mountWithKeepAlive = (
   cached: Component,
-  options: { initial?: ActivationKey; stubs?: Record<string, unknown> } = {},
+  options: { initial?: ActivationKey; stubs?: Record<string, boolean | Component> } = {},
 ) => {
   const show = ref<ActivationKey>(options.initial ?? "cached")
   const Host = defineComponent({

@@ -9,7 +9,7 @@ import { server } from "@/test/msw/server"
 import { SESSION_PAYLOAD, problemResponse, json } from "@/test/msw/handlers"
 import BulletinEditorPage from "@/pages/content/bulletins/BulletinEditorPage.vue"
 import { useAuthStore } from "@/shared/stores/auth"
-import { BULLETIN_DETAIL_XSS, BULLETIN_ROW } from "./fixtures"
+import { BULLETIN_DETAIL_XSS, BULLETIN_ROW } from "../testing/bulletinFixtures"
 
 const push = vi.fn()
 let routeParams: Record<string, string> = {}
