@@ -323,10 +323,11 @@ export function describeSyncError(error: unknown, nowMs: number = Date.now()): S
       )
     }
     if (error.kind === "conflict" && (code === "SYNC_COOLDOWN" || code === "SYNC_IN_PROGRESS")) {
-      return errorCopyInfo(copy.errors.busy, code, {
-        retryAt: nowMs + COOLDOWN_DEFAULT_SECONDS * 1000,
-        cooldown: true,
-      })
+      return errorCopyInfo(
+        { reason: copy.errors.busy.reason, nextStep: copy.errors.rateLimited.nextStep },
+        code,
+        { retryAt: nowMs + COOLDOWN_DEFAULT_SECONDS * 1000, cooldown: true },
+      )
     }
     if (
       error.kind === "conflict" &&

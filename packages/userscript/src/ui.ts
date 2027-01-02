@@ -3,13 +3,15 @@
 //
 // 职责：把 SyncProgress + 授权状态渲染成贴边胶囊 + 展开卡片；把用户点击转成 SyncPanelAction
 //       交给 index.ts。首次未连接展示三步引导与隐私说明；已连接展示进度/主按钮/自动同步设置。
-// 不负责：联网、读存储、碰凭据、状态机判定（index/auth/sync 负责）、文案内容（copy.ts 唯一来源）。
-// 依赖：autosync 的间隔档位与标签、sync 的 SyncProgress 类型、copy.ts 文案。
+// 不负责：联网、读存储、碰凭据、状态机判定（index/auth/sync 负责）、底层错误分类。
+// 依赖：autosync 的间隔档位/上限与标签、sync 的 SyncProgress 类型、copy.ts 的面板主流程文案
+//       （协议/抓取层细节错误消息由对应模块返回）。
 // 约束：胶囊/卡片全部在 Shadow DOM 内；错误态用颜色+原因+下一步；同步中提示保持本页打开；
 //       未连接时隐藏并禁用自动同步设置；文案不写「凭据有效至」或设备凭据有效期。
 // =============================================================================
 
 import {
+  AUTO_SYNC_DAILY_LIMIT,
   AUTO_SYNC_MINUTE_OPTIONS,
   DEFAULT_AUTO_SYNC_MINUTES,
   autoSyncIntervalLabel,
@@ -24,7 +26,7 @@ import type { SyncProgress } from "./sync"
  */
 export function autoSyncNoteText(minutes: number): string {
   if (minutes === 0) return copy.settings.noteOff
-  return copy.settings.noteOn(autoSyncIntervalLabel(minutes))
+  return copy.settings.noteOn(autoSyncIntervalLabel(minutes), AUTO_SYNC_DAILY_LIMIT)
 }
 
 /** 面板动作：index.ts 负责执行（面板只发意图）。 */
@@ -140,7 +142,10 @@ function createElement<T extends HTMLElement>(
 }
 
 /** 依据状态给主按钮（面板只表达意图，实际执行在 index）。 */
-export function primaryActionFor(view: SyncPanelView): {
+export function primaryActionFor(
+  view: SyncPanelView,
+  nowMs: number = Date.now(),
+): {
   action: SyncPanelAction
   label: string
   disabled: boolean
@@ -158,8 +163,13 @@ export function primaryActionFor(view: SyncPanelView): {
         label: authorized ? copy.buttons.resume : copy.buttons.connect,
         disabled: false,
       }
-    case "cooldown":
-      return { action: "retry", label: copy.buttons.cooldown, disabled: true }
+    case "cooldown": {
+      // 冷却倒计时期间按钮禁用并显示「稍后重试」；倒计时结束后恢复「重试」可点。
+      const cooling = progress.retryAt === undefined || progress.retryAt > nowMs
+      return cooling
+        ? { action: "retry", label: copy.buttons.cooldown, disabled: true }
+        : { action: "retry", label: copy.buttons.retry, disabled: false }
+    }
     case "error":
       return {
         action: authorized ? "retry" : "connect",
@@ -661,7 +671,7 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
     const view = lastView
     if (!view) return
     const { progress: state } = view
-    const action = primaryActionFor(view)
+    const action = primaryActionFor(view, now())
     const tone = statusToneFor(state.phase)
     capsuleStatus.dataset.state = state.phase
     capsule.dataset.state = state.phase

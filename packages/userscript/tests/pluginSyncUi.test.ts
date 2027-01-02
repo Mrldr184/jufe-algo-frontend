@@ -177,7 +177,7 @@ describe("ui：首次未连接引导与已连接未同步", () => {
     expect(guideText).toContain("在当前页面登录")
     expect(guideText).toContain("连接 JUFE Algo")
     expect(guideText).toContain("发起授权")
-    expect(guideText).toContain("回到本页会自动开始同步")
+    expect(guideText).toContain("回到本页会立即开始同步")
     const trust = byTestId(panel, "trust-note")
     expect(trust.textContent).toContain("只读取提交记录（题号/结果/语言/时间）")
     expect(trust.textContent).toContain("不上传代码")
@@ -214,6 +214,8 @@ describe("ui：首次未连接引导与已连接未同步", () => {
     expect((select.closest(".settings") as HTMLElement).hidden).toBe(false)
     expect(select.disabled).toBe(false)
     expect(byTestId(panel, "sync-status").textContent).toBe(copy.status.connectedIdle)
+    expect(byTestId(panel, "sync-status").textContent).toContain("开启自动同步后")
+    expect(byTestId(panel, "sync-status").textContent).not.toContain("以后打开页面会自动同步")
     expect(byTestId(panel, "sync-meta").textContent).not.toContain("凭据有效至")
     expect(byTestId(panel, "sync-meta").textContent).not.toContain("凭据")
     expect(panel.host.shadowRoot?.textContent).not.toContain("90 天")
@@ -284,6 +286,9 @@ describe("ui：同步中 / 完成 / 中断 / 错误", () => {
       expect(byTestId(panel, "sync-status").textContent).toContain("2 页")
       expect(byTestId(panel, "sync-status").dataset.tone).toBe("success")
       expect(byTestId(panel, "sync-meta").textContent).toContain("已上传 2 页 / 5 条")
+      const primary = byAction(panel, "primary") as HTMLButtonElement
+      expect(primary.textContent).toBe("再次同步")
+      expect(primary.dataset.intent).toBe("sync")
 
       vi.advanceTimersByTime(2499)
       expect(panel.isOpen()).toBe(true)
@@ -291,6 +296,10 @@ describe("ui：同步中 / 完成 / 中断 / 错误", () => {
       expect(panel.isOpen()).toBe(false)
       vi.advanceTimersByTime(180)
       expect((panel.host.shadowRoot?.querySelector(".card") as HTMLElement).hidden).toBe(true)
+      // 2.5s 只是收起面板，不改变同步状态：再次展开仍是已完成 +「再次同步」
+      panel.toggle(true)
+      expect(byAction(panel, "primary").textContent).toBe("再次同步")
+      expect(byTestId(panel, "sync-status").dataset.tone).toBe("success")
     } finally {
       vi.useRealTimers()
     }
@@ -315,9 +324,10 @@ describe("ui：同步中 / 完成 / 中断 / 错误", () => {
     panel.toggle(true)
 
     const status = byTestId(panel, "sync-status")
-    expect(status.textContent).toBe(
-      "上次同步未完成（离开页面或超过 30 分钟），不影响授权；下次打开页面会自动继续。",
-    )
+    expect(status.textContent).toBe(copy.sync.interrupted)
+    expect(status.textContent).toContain("开启自动同步时")
+    expect(status.textContent).toContain("也可点「继续同步」")
+    expect(status.textContent).not.toContain("下次打开页面会自动继续")
     expect(status.textContent).not.toContain("重新授权")
     expect(status.dataset.tone).toBe("neutral")
     expect(
@@ -363,6 +373,63 @@ describe("ui：同步中 / 完成 / 中断 / 错误", () => {
     const updateButton = byAction(panel, "check-update") as HTMLButtonElement
     expect(updateButton.hidden).toBe(false)
     expect(updateButton.disabled).toBe(false)
+  })
+
+  it("冷却：倒计时中显示禁用的「稍后重试」，结束后恢复可点的「重试」", () => {
+    let now = 1_000_000
+    const panel = mountSyncPanel({
+      document,
+      countdown: false,
+      onAction: vi.fn(),
+      now: () => now,
+    })
+    panels.push(panel)
+    const cooling = view(
+      { phase: "cooldown", retryAt: now + 5_000, pagesReceived: 1, recordsReceived: 3 },
+      true,
+    )
+    panel.update(cooling)
+    panel.toggle(true)
+    let primary = byAction(panel, "primary") as HTMLButtonElement
+    expect(primary.textContent).toBe("稍后重试")
+    expect(primary.disabled).toBe(true)
+    expect(primary.dataset.intent).toBe("retry")
+    expect(byTestId(panel, "sync-meta").textContent).toContain("秒后可重试")
+
+    now += 6_000
+    panel.update(cooling)
+    primary = byAction(panel, "primary") as HTMLButtonElement
+    expect(primary.textContent).toBe("重试")
+    expect(primary.disabled).toBe(false)
+    expect(primary.dataset.intent).toBe("retry")
+    expect(byTestId(panel, "sync-meta").textContent).not.toContain("秒后可重试")
+  })
+
+  it("错误下一步的按钮名与当前状态主按钮一致", () => {
+    expect(copy.errors.accountMismatch.nextStep).toContain("「重试」")
+    expect(copy.errors.accountMismatch.nextStep).toContain("清除本机连接")
+    expect(copy.errors.accountConflict.nextStep).toContain("清除本机连接")
+    expect(copy.errors.riskVersion.nextStep).toContain("清除本机连接")
+    expect(copy.errors.notFound.nextStep).toContain("「重试」")
+    expect(copy.errors.notFound.nextStep).not.toContain("继续同步")
+    expect(copy.errors.noSession.nextStep).toContain("「重试」")
+    expect(copy.errors.noSession.nextStep).not.toContain("立即同步")
+    expect(copy.errors.rateLimited.nextStep).toContain("稍后重试")
+    expect(copy.errors.rateLimited.nextStep).toContain("「重试」")
+
+    const panel = mountSyncPanel({ document, countdown: false, onAction: vi.fn() })
+    panels.push(panel)
+    panel.update(
+      view(
+        {
+          phase: "error",
+          message: copy.errors.notFound.reason,
+          nextStep: copy.errors.notFound.nextStep,
+        },
+        true,
+      ),
+    )
+    expect((byAction(panel, "primary") as HTMLButtonElement).textContent).toBe("重试")
   })
 
   it("授权失效/撤销：回到未连接引导，下一步是重新连接而不是重新授权", () => {

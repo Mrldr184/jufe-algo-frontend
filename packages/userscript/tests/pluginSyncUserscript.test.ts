@@ -447,6 +447,8 @@ describe("auth：授权页消息与 claim 轮询", () => {
     const result = await flow.submitClaimCode(CLAIM_CODE)
     expect(result.ok).toBe(true)
     expect(result.message).toContain("已连接")
+    expect(result.message).toContain("开启自动同步")
+    expect(result.message).not.toContain("以后打开页面会自动同步")
     expect(claim).toHaveBeenCalledWith({ claimCode: CLAIM_CODE })
     expect(exchangeToken).toHaveBeenCalledWith(
       expect.objectContaining({ code: "code-1", codeVerifier: VERIFIER }),
@@ -952,5 +954,37 @@ describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
     check(new SyncRunError("RESTART_EXCEEDED", "重启超限"), "restartExceeded")
     check(new SyncRunError("PAGE_LIMIT", "记录数超过单次上限"), "limitExceeded")
     check(new SyncRunError("SOURCE_INVALID", "解析失败"), "sourceInvalid")
+  })
+
+  it("冷却与阻塞错误区分：SYNC_COOLDOWN 带 retryAt，SYNC_SESSION_BUSY 不带", () => {
+    const cooldown = describeSyncError(
+      new PluginApiError({
+        kind: "conflict",
+        status: 409,
+        code: "SYNC_COOLDOWN",
+        message: "稍后再试",
+      }),
+      1_000,
+    )
+    expect(cooldown.cooldown).toBe(true)
+    expect(cooldown.retryAt).toBe(1_000 + 5 * 60 * 1000)
+    expect(cooldown.reason).toBe(copy.errors.busy.reason)
+    expect(cooldown.nextStep).toBe(copy.errors.rateLimited.nextStep)
+    expect(cooldown.nextStep).toContain("稍后重试")
+
+    const busy = describeSyncError(
+      new PluginApiError({
+        kind: "conflict",
+        status: 409,
+        code: "SYNC_SESSION_BUSY",
+        detail: "已有同步在进行，请稍后再试。",
+        message: "创建同步会话失败：已有同步在进行，请稍后再试。",
+      }),
+      1_000,
+    )
+    expect(busy.cooldown).toBe(false)
+    expect(busy.retryAt).toBeUndefined()
+    expect(busy.nextStep).toBe(copy.errors.busy.nextStep)
+    expect(busy.nextStep).not.toContain("稍后重试")
   })
 })

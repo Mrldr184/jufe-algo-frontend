@@ -85,11 +85,11 @@
       ariaLabel: "连接步骤",
       stepLogin: (platformLabel) => "在当前页面登录" + (platformLabel ? platformLabel : "平台"),
       stepConnect: "点下方「连接 JUFE Algo」，在弹出页点「发起授权」",
-      stepBack: "回到本页会自动开始同步",
+      stepBack: "回到本页会立即开始同步",
       trust: "只读取提交记录（题号/结果/语言/时间），不上传代码、不读取密码。"
     },
     status: {
-      connectedIdle: "已连接。点「立即同步」开始同步；以后打开页面会自动同步。",
+      connectedIdle: "已连接。点「立即同步」开始同步；开启自动同步后，打开页面会按所选间隔检查（最短 30 分钟一次，每天最多 24 次）。",
       keepOpen: "同步时请保持本页打开。"
     },
     meta: {
@@ -108,9 +108,9 @@
     settings: {
       label: "自动同步",
       ariaLabel: "自动同步间隔",
-      noteOff: "已关闭自动同步：只在你点「立即同步」时上传。",
-      noteOn: (intervalLabel) => "页面开着时每 " + intervalLabel + " 检查一次，关闭页面前会补一次；页面没开时不会同步。",
-      dailyLimit: (limit) => "今天已自动同步 " + limit + " 次，达到每日上限：自动同步暂停到明天；现在想同步请手动点「立即同步」。",
+      noteOff: "已关闭自动同步：只在你手动点面板里的同步按钮时上传。",
+      noteOn: (intervalLabel, dailyLimit) => "页面开着时按所选间隔（当前 " + intervalLabel + "，最短 30 分钟一次）检查，关闭页面前会补一次，每天最多自动同步 " + dailyLimit + " 次；页面没开时不会同步。",
+      dailyLimit: (limit) => "今天已自动同步 " + limit + " 次，达到每日上限：自动同步暂停到明天；现在想同步请手动点面板里的同步按钮。",
       forgetNote: "只清除本机保存的连接；要彻底撤销授权，请到网页「管理授权」页撤销该设备。"
     },
     update: {
@@ -126,17 +126,17 @@
       hidden: "页面切到后台，补一次同步…",
       visible: "页面回到前台，检查是否需要同步…",
       pageHide: "页面即将关闭，补一次同步…",
-      afterAuth: "授权成功，正在自动同步…"
+      afterAuth: "授权成功，正在开始同步…"
     },
     auth: {
       idle: "未连接：点「连接 JUFE Algo」打开授权页。",
       opening: "正在打开授权页…",
-      opened: "已打开授权页：在网页上点「发起授权」，完成后面板会自动同步。",
+      opened: "已打开授权页：在网页上点「发起授权」，完成后面板会立即开始同步。",
       awaitingVerifier: "已收到授权页的校验参数，正在等待授权页完成领取…",
       receivingClaim: "已收到授权页的领取信息，正在完成连接…",
       claiming: "正在领取授权码…",
       exchanging: "正在完成连接…",
-      connected: "已连接：以后打开页面会自动同步。",
+      connected: "已连接：开启自动同步后，打开页面会按间隔检查；也可随时手动同步。",
       connectedStored: "已连接：本机已保存同步凭据。",
       forgot: "已清除本机连接。要彻底撤销授权，请到网页「管理授权」页撤销该设备。",
       errors: {
@@ -164,7 +164,7 @@
       completed: (pages, records) => "同步完成：已上传 " + records + " 条记录（" + pages + " 页）。",
       paused: (page) => "已暂停：点「继续同步」从第 " + page + " 页接着上传。",
       cancelled: "已取消同步：下次点「继续同步」会从服务端断点继续。",
-      interrupted: "上次同步未完成（离开页面或超过 30 分钟），不影响授权；下次打开页面会自动继续。",
+      interrupted: "上次同步未完成（离开页面或超过 30 分钟），不影响授权；开启自动同步时，下次打开页面会按间隔检查并继续，也可点「继续同步」。",
       restartingSession: "上次同步会话已结束，正在重新开始同步…"
     },
     errors: {
@@ -178,11 +178,11 @@
       },
       accountMismatch: {
         reason: "当前登录的 OJ 账号与授权账号不一致。",
-        nextStep: "请换回已授权的账号；或到网页撤销该平台授权后点「连接 JUFE Algo」重新连接。"
+        nextStep: "请换回已授权的账号后点「重试」；或先点「清除本机连接」，到网页撤销该平台授权后再点「连接 JUFE Algo」重新连接。"
       },
       accountConflict: {
         reason: "该授权已记录另一个 OJ 账号。",
-        nextStep: "请到网页撤销或解除该平台授权后，点「连接 JUFE Algo」用当前账号重新连接。"
+        nextStep: "请先点「清除本机连接」，到网页撤销或解除该平台授权后再点「连接 JUFE Algo」，用当前账号重新连接。"
       },
       layoutChanged: {
         reason: "OJ 页面结构发生变化，插件无法解析。",
@@ -210,7 +210,7 @@
       },
       sessionInvalid: {
         reason: "同步会话已结束。",
-        nextStep: "请点「继续同步」重新开始；下次打开页面也会自动继续。"
+        nextStep: "请点「继续同步」重新开始；开启自动同步时，下次打开页面也会按间隔检查并继续。"
       },
       restartExceeded: {
         reason: "页面内容变化过于频繁，同步重启次数已达上限。",
@@ -230,11 +230,11 @@
       },
       riskVersion: {
         reason: "授权规则已更新。",
-        nextStep: "请到网页重新确认授权后，再点「连接 JUFE Algo」重新连接。"
+        nextStep: "请先点「清除本机连接」，到网页重新确认授权后再点「连接 JUFE Algo」重新连接。"
       },
       rateLimited: {
         reason: "操作过于频繁，服务器要求稍后再试。",
-        nextStep: "请等待冷却结束后再点「重试」。"
+        nextStep: "请等待冷却倒计时结束，期间主按钮为「稍后重试」且不可点；结束后再点「重试」。"
       },
       busy: {
         reason: "已有同步正在进行。",
@@ -258,11 +258,11 @@
       },
       notFound: {
         reason: "同步会话不存在或已过期。",
-        nextStep: "请点「继续同步」重新开始同步。"
+        nextStep: "请点「重试」重新开始同步。"
       },
       noSession: {
         reason: "没有可继续的同步会话。",
-        nextStep: "请点「立即同步」重新开始。"
+        nextStep: "请点「重试」重新开始同步。"
       },
       pageUnavailable: {
         reason: "OJ 页面暂时不可用。",
@@ -3532,10 +3532,11 @@
         );
       }
       if (error.kind === "conflict" && (code === "SYNC_COOLDOWN" || code === "SYNC_IN_PROGRESS")) {
-        return errorCopyInfo(copy.errors.busy, code, {
-          retryAt: nowMs + COOLDOWN_DEFAULT_SECONDS * 1e3,
-          cooldown: true
-        });
+        return errorCopyInfo(
+          { reason: copy.errors.busy.reason, nextStep: copy.errors.rateLimited.nextStep },
+          code,
+          { retryAt: nowMs + COOLDOWN_DEFAULT_SECONDS * 1e3, cooldown: true }
+        );
       }
       if (error.kind === "conflict" && (code === "SYNC_SESSION_BUSY" || code === "SYNC_STATE_CONFLICT" || detail.includes("已有同步") || detail.includes("状态已变化"))) {
         return errorCopyInfo(
@@ -3908,7 +3909,7 @@
   // packages/userscript/src/ui.ts
   function autoSyncNoteText(minutes) {
     if (minutes === 0) return copy.settings.noteOff;
-    return copy.settings.noteOn(autoSyncIntervalLabel(minutes));
+    return copy.settings.noteOn(autoSyncIntervalLabel(minutes), AUTO_SYNC_DAILY_LIMIT);
   }
   var PANEL_STYLES = [
     ":host{all:initial;color-scheme:light dark}",
@@ -3964,7 +3965,7 @@
     if (text !== void 0) element.textContent = text;
     return element;
   }
-  function primaryActionFor(view) {
+  function primaryActionFor(view, nowMs = Date.now()) {
     const { progress, authorized } = view;
     switch (progress.phase) {
       case "starting":
@@ -3978,8 +3979,10 @@
           label: authorized ? copy.buttons.resume : copy.buttons.connect,
           disabled: false
         };
-      case "cooldown":
-        return { action: "retry", label: copy.buttons.cooldown, disabled: true };
+      case "cooldown": {
+        const cooling = progress.retryAt === void 0 || progress.retryAt > nowMs;
+        return cooling ? { action: "retry", label: copy.buttons.cooldown, disabled: true } : { action: "retry", label: copy.buttons.retry, disabled: false };
+      }
       case "error":
         return {
           action: authorized ? "retry" : "connect",
@@ -4406,7 +4409,7 @@
       const view = lastView;
       if (!view) return;
       const { progress: state } = view;
-      const action = primaryActionFor(view);
+      const action = primaryActionFor(view, now());
       const tone = statusToneFor(state.phase);
       capsuleStatus.dataset.state = state.phase;
       capsule.dataset.state = state.phase;

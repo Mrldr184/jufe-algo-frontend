@@ -299,7 +299,7 @@ export function toUserMessage(error: unknown): string {
   return copy.errors.unknown.reason + " " + copy.errors.unknown.nextStep
 }
 
-/** fetch 注入点（下一块的 GM_xmlhttpRequest 适配器实现同一签名）。 */
+/** fetch 注入点（gm.ts 的 GM_xmlhttpRequest 适配器实现同一签名）。 */
 export type PluginFetch = (url: string, init: RequestInit) => Promise<Response>
 
 /** 客户端选项。 */
@@ -308,7 +308,7 @@ export interface PluginClientOptions {
   baseUrl: string
   /** 协议版本，默认 PLUGIN_PROTOCOL_VERSION；测试/灰度可覆盖。 */
   protocolVersion?: number
-  /** 自定义 fetch（默认取 globalThis.fetch；GM 环境由下一块注入）。 */
+  /** 自定义 fetch（默认取 globalThis.fetch；GM 环境由 index.ts 注入 gm.ts 适配器）。 */
   fetchImpl?: PluginFetch
   /** 单请求超时，默认 15000ms。 */
   timeoutMs?: number
@@ -897,8 +897,8 @@ export function createRequestId(): string {
 /**
  * 创建协议客户端。
  *
- * 只接收配置，不发请求；fetch 默认取 globalThis.fetch（GM 环境由下一块注入
- * GM_xmlhttpRequest 适配器），因此本层在 Node / 浏览器 / Tampermonkey 下行为一致。
+ * 只接收配置，不发请求；fetch 默认取 globalThis.fetch（GM 环境由 index.ts 注入
+ * gm.ts 的 GM_xmlhttpRequest 适配器），因此本层在 Node / 浏览器 / Tampermonkey 下行为一致。
  */
 export function createPluginClient(options: PluginClientOptions): PluginClient {
   const baseUrl = normalizeBaseUrl(options.baseUrl)
