@@ -127,12 +127,11 @@ describe("文件名兜底（《代码怎么组织》）", () => {
 })
 
 describe("状态文案（《代码怎么组织》）", () => {
-  it("排队中/生成中/已完成/失败 + 过期优先", () => {
+  it("排队中/生成中/已完成/失败 + 未知兜底", () => {
     expect(formatExportStatus("queued")).toEqual({ label: "排队中", tone: "wait" })
     expect(formatExportStatus("running")).toEqual({ label: "生成中", tone: "wait" })
     expect(formatExportStatus("success")).toEqual({ label: "已完成", tone: "ok" })
     expect(formatExportStatus("failed")).toEqual({ label: "失败", tone: "bad" })
-    expect(formatExportStatus("success", true)).toEqual({ label: "已过期", tone: "none" })
     expect(formatExportStatus("unknown-status")).toEqual({ label: "未知", tone: "none" })
   })
 })

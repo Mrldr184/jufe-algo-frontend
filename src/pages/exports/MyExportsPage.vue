@@ -41,7 +41,7 @@
         <div class="card-h">
           <div class="card-t">导出任务</div>
           <div class="card-s">
-            异步生成：同一时间只允许 1 个进行中任务；文件生成后保留 24 小时，过期需重新导出
+            异步生成：同一时间只允许 1 个进行中任务；导出记录与文件保留 24 小时，到期自动清理
           </div>
         </div>
         <div class="card-b">
@@ -59,7 +59,7 @@
           <EmptyState
             v-else-if="!rows.length"
             title="还没有导出任务"
-            description="在班级详情或排行榜点「导出」，也可以在这里新建一次导出"
+            description="仅显示最近 24 小时内的导出记录；可在班级详情或排行榜点「导出」，或在这里新建一次导出"
             icon="inbox"
           >
             <AppButton size="sm" data-testid="empty-new" @click="dialogOpen = true">
@@ -144,10 +144,6 @@
                 <span class="muted">{{ formatExportTime(row.finished_at) }}</span>
               </template>
 
-              <template #cell-expires="{ row }">
-                <span class="muted">{{ formatExportTime(row.expires_at) }}</span>
-              </template>
-
               <template #cell-actions="{ row }">
                 <div class="row-acts">
                   <AppButton
@@ -159,14 +155,6 @@
                     @click="runDownload(jobOf(row))"
                   >
                     {{ downloading[String(row.id)] ? "下载中…" : "下载" }}
-                  </AppButton>
-                  <AppButton
-                    v-else-if="expiredOf(jobOf(row))"
-                    size="sm"
-                    disabled
-                    data-testid="download-expired"
-                  >
-                    已过期
                   </AppButton>
                   <AppButton v-else-if="blockedOf(jobOf(row))" size="sm" disabled>
                     不可下载
@@ -209,7 +197,7 @@
  *
  * - 列表：我的导出任务（游标「加载更多」），目标/格式/状态/行数/学生数/字节/时间
  * - 轮询：QUEUED/RUNNING 自动刷新（3s，页面隐藏暂停，2 分钟超时提示）
- * - 下载：仅 downloadable；409=尚未完成继续轮询、410=已过期禁用、404=行级错误
+ * - 下载：仅 downloadable；409=尚未完成继续轮询、404=记录不存在或已清理行级提示
  */
 import { computed, onMounted, ref } from "vue"
 import { useRouter } from "vue-router"
@@ -257,7 +245,6 @@ const {
   refresh,
   loadMore,
   download,
-  expiredOf,
   blockedOf,
   canDownload,
 } = useExportJobs()
@@ -275,14 +262,12 @@ const columns: TableColumn[] = [
   { key: "bytes", title: "字节", align: "right", width: "88px", hide: "640" },
   { key: "created", title: "创建时间", width: "132px", hide: "640" },
   { key: "finished", title: "完成时间", width: "132px", hide: "640" },
-  { key: "expires", title: "过期时间", width: "132px", hide: "640" },
   { key: "actions", title: "操作", align: "right", width: "72px" },
 ]
 
 const jobOf = (row: Record<string, unknown>): ExportJob => row as unknown as ExportJob
 
-const statusInfo = (row: Record<string, unknown>) =>
-  exportStatusDisplay(jobOf(row), expiredOf(jobOf(row)))
+const statusInfo = (row: Record<string, unknown>) => exportStatusDisplay(jobOf(row))
 
 const noticeOf = (row: Record<string, unknown>): ExportNotice | null =>
   notices.value[jobOf(row).id] ?? null
@@ -333,7 +318,6 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-top: 12px;
 }
 .target {
   display: flex;

@@ -2,7 +2,7 @@
  * 导出任务展示口径。
  *
  * 后端时间字段是 RFC 3339 字符串；页面统一按 Asia/Shanghai 显示。
- * 状态：「过期」不是后端状态值，由 expires_at / 下载 410 推导。
+ * 记录与文件只保留 24 小时，到期后由服务端清理；前端只展示后端返回的状态。
  */
 import { shanghaiDateParts } from "@/shared/utils/date"
 import { formatBytes, toEpochSeconds } from "@/shared/utils/exportQuery"
@@ -42,28 +42,13 @@ const STATUS_DISPLAY: Record<ExportJobStatus, ExportStatusDisplay> = {
   FAILED: { text: "失败", tone: "bad" },
 }
 
-/** 作业状态徽标文案 + 色调；expired=true 时展示「已过期」 */
-export const exportStatusDisplay = (
-  job: Pick<ExportJob, "status">,
-  expired = false,
-): ExportStatusDisplay => {
-  if (expired) return { text: "已过期", tone: "none" }
-  return STATUS_DISPLAY[job.status] ?? { text: job.status || "未知", tone: "none" }
-}
+/** 作业状态徽标文案 + 色调 */
+export const exportStatusDisplay = (job: Pick<ExportJob, "status">): ExportStatusDisplay =>
+  STATUS_DISPLAY[job.status] ?? { text: job.status || "未知", tone: "none" }
 
 /** QUEUED/RUNNING：需要自动轮询的状态 */
 export const isActiveExportJob = (job: Pick<ExportJob, "status">): boolean =>
   job.status === "QUEUED" || job.status === "RUNNING"
-
-/** 文件是否已过期（仅 SUCCEEDED 且 expires_at 已过；没有 expires_at 视为未知） */
-export const isJobExpired = (
-  job: Pick<ExportJob, "status" | "expires_at">,
-  now: number = Date.now(),
-): boolean => {
-  if (job.status !== "SUCCEEDED") return false
-  const expiresAt = toEpochSeconds(job.expires_at)
-  return expiresAt > 0 && expiresAt * 1000 <= now
-}
 
 const padTwo = (value: number): string => (value < 10 ? "0" + value : String(value))
 

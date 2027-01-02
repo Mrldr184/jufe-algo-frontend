@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest"
 import { http, HttpResponse } from "msw"
 import { server } from "@/test/msw/server"
+import { exportJob } from "@/test/msw/handlers"
 import {
   createIdempotencyKey,
   downloadExportJobFile,
@@ -12,22 +13,18 @@ import {
   type ExportJob,
 } from "../api"
 
-const JOB_SUCCEEDED: ExportJob = {
+const JOB_SUCCEEDED: ExportJob = exportJob({
   id: "01930000-0000-7000-8000-00000000e001",
   target_type: "CLASS",
   target_id: "01930000-0000-7000-8000-000000000301",
-  format: "CSV",
   package_format: "ZIP",
   status: "SUCCEEDED",
   rows: 128,
   students: 3,
   bytes: 2048,
-  error_code: null,
-  created_at: "2026-12-08T03:00:00Z",
   finished_at: "2026-12-08T03:00:10Z",
-  expires_at: "2026-12-09T03:00:10Z",
   downloadable: true,
-}
+})
 
 const JOB_RUNNING: ExportJob = {
   ...JOB_SUCCEEDED,
@@ -36,7 +33,6 @@ const JOB_RUNNING: ExportJob = {
   students: 0,
   bytes: 0,
   finished_at: null,
-  expires_at: null,
   downloadable: false,
 }
 

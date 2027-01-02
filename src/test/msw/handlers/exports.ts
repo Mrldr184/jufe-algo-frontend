@@ -16,6 +16,7 @@ export const EXPORT_JOB: ExportJob = {
   error_code: null,
   created_at: "2026-12-08T03:00:00Z",
   finished_at: null,
+  // 契约保留的 deprecated 只读兼容字段（required nullable）；业务与断言不读取。
   expires_at: null,
   downloadable: false,
 }

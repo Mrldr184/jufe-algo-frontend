@@ -1,5 +1,5 @@
 /**
- * 我的导出页（空态 / 轮询 RUNNING→SUCCEEDED 出下载 / 下载 409 继续轮询 / 410 禁用）。
+ * 我的导出页（空态 / 轮询 RUNNING→SUCCEEDED 出下载 / 下载 409 继续轮询 / 404 行级提示与 24 小时说明）。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mount } from "@vue/test-utils"
@@ -38,7 +38,6 @@ const succeededJob: ExportJob = {
   students: 3,
   bytes: 2048,
   finished_at: "2026-12-08T03:00:10Z",
-  expires_at: "2099-12-09T03:00:10Z",
   downloadable: true,
 }
 
@@ -63,6 +62,28 @@ describe("我的导出页（W5-11）", () => {
     await vi.waitFor(() => expect(wrapper.find('[data-testid="empty-new"]').exists()).toBe(true))
     expect(wrapper.find('[data-testid="exports-new"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="empty-new"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain("仅显示最近 24 小时")
+    wrapper.unmount()
+  })
+
+  it("界面只展示 24 小时内记录：不展示到期列，副标题说明保留 24 小时与自动清理", async () => {
+    server.use(http.get("/api/export-jobs", () => json(exportJobsPage([succeededJob]))))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="download"]').exists()).toBe(true))
+    const headers = wrapper.findAll('[data-testid="data-header"]').map((node) => node.text().trim())
+    expect(headers).toEqual([
+      "目标",
+      "格式",
+      "状态",
+      "行数",
+      "学生数",
+      "字节",
+      "创建时间",
+      "完成时间",
+      "操作",
+    ])
+    expect(wrapper.text()).toContain("导出记录与文件保留 24 小时")
+    expect(wrapper.text()).toContain("到期自动清理")
     wrapper.unmount()
   })
 
@@ -124,36 +145,22 @@ describe("我的导出页（W5-11）", () => {
     wrapper.unmount()
   })
 
-  it("下载 410：提示已过期并禁用下载", async () => {
+  it("下载 404：行级提示记录不存在或已清理并移除下载按钮", async () => {
     server.use(
       http.get("/api/export-jobs", () => json(exportJobsPage([succeededJob]))),
       http.get("/api/export-jobs/:id/file", () =>
-        problemResponse(410, "GONE", "导出文件已过期或已被清理，请重新创建导出。"),
+        problemResponse(404, "NOT_FOUND", "导出记录不存在或已清理。"),
       ),
     )
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="download"]').exists()).toBe(true))
     await wrapper.find('[data-testid="download"]').trigger("click")
     await vi.waitFor(() => expect(wrapper.find('[data-testid="row-notice"]').exists()).toBe(true))
-    expect(wrapper.get('[data-testid="row-notice"]').text().trim().length).toBeGreaterThan(0)
-    const expired = wrapper.find('[data-testid="download-expired"]')
-    expect(expired.exists()).toBe(true)
-    expect(expired.attributes("disabled")).toBeDefined()
-    wrapper.unmount()
-  })
-
-  it("下载 404：行级错误提示（任务不存在）", async () => {
-    server.use(
-      http.get("/api/export-jobs", () => json(exportJobsPage([succeededJob]))),
-      http.get("/api/export-jobs/:id/file", () =>
-        problemResponse(404, "NOT_FOUND", "导出任务不存在。"),
-      ),
-    )
-    const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="download"]').exists()).toBe(true))
-    await wrapper.find('[data-testid="download"]').trigger("click")
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="row-notice"]').exists()).toBe(true))
-    expect(wrapper.get('[data-testid="row-notice"]').text().trim().length).toBeGreaterThan(0)
+    const notice = wrapper.get('[data-testid="row-notice"]').text().trim()
+    expect(notice).toContain("不存在或已清理")
+    expect(notice).toContain("保留 24 小时")
+    expect(wrapper.find('[data-testid="download"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain("不可下载")
     wrapper.unmount()
   })
 })
