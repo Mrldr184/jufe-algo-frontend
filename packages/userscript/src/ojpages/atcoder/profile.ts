@@ -1,3 +1,12 @@
+// =============================================================================
+// packages/userscript/src/ojpages/atcoder/profile.ts — AtCoder 当前用户与历史页解析
+//
+// 职责：从当前页导航/菜单识别 /users/<name> 当前账号；解析 /users/{account}/history 的参赛列表。
+// 不负责：提交页解析、分页数据源（source.ts）、网络请求。
+// 依赖：html、atcoder/page、OjPageError。
+// 约束：按出现顺序去重提取 /contests/<contest> 并跳过 archive；账号不符/登录页/挑战页抛明确错误；
+//       不把题面里的其他用户链接当当前登录账号。
+// =============================================================================
 import { decodeHtmlEntities } from "../html"
 import {
   atCoderAnchors,

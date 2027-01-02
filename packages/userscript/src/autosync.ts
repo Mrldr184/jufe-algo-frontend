@@ -1,17 +1,17 @@
 // =============================================================================
 // packages/userscript/src/autosync.ts — 自动同步的间隔、节流与页面生命周期
 //
-// 为什么单独一个文件：间隔/节流/触发时机要能脱离 DOM 与网络单测（假时钟），
-// index.ts 只负责把 GM 存储、授权与 startSync 接上来。
-//
-// 口径（《数据从哪里来》）：服务端不存 OJ 密码，没有「定时帮学生抓」的能力——自动同步
-// 只可能发生在洛谷/QOJ/AtCoder 页面开着（或关闭前）的时候。所以触发点有三个：
-//   1. 页面打开时判一次（首次/刷新后）；
-//   2. 页面可见期间每 30 分钟复查一次（学生一天只开半小时，靠这一条覆盖「交完题还在页面上」）；
-//   3. 页面隐藏/关闭前补一次（学生通常交完就走，这是最常见的漏同步时机）。
-// 客户端节流：同一平台 ≥30 分钟一次、每天 ≤24 次、正在同步时不重入——把
-// 「服务端没有按小时配额」这件事在客户端自己兜住，避免把用户自己的令牌打到限流。
+// 职责：把「什么时候该自动同步」做成可假时钟单测的纯函数与页面调度器（间隔/节流/生命周期触发）。
+// 不负责：是否已授权、正在同步的重入判定、发请求与状态渲染（由 index.ts 的 autoSyncNow 统一判断）。
+// 依赖：copy.ts 的文案（提示语/停摆原因）。
+// 约束：
+//   · 服务端不存 OJ 密码，没有后台定时抓取——自动同步只发生在 OJ 页面开着（或关闭前）的时候；
+//   · 触发点三个：打开页面判一次 / 可见期间每 30 分钟复查 / 隐藏、关闭前补一次；
+//   · 客户端节流：同一平台 ≥30 分钟一次、每天 ≤24 次（0=关闭）；手动同步不经过这里；
+//   · 隐藏期间停表，不在后台空转。
 // =============================================================================
+
+import { copy } from "./copy"
 
 export const MINUTE_MS = 60 * 1000
 
@@ -139,11 +139,7 @@ export function decideAutoSync(input: {
 /** 面板上「自动同步为什么停了」的原因：只在需要解释时返回非空。 */
 export function autoSyncPausedNotice(decision: AutoSyncDecision): string {
   if (decision !== "daily-limit") return ""
-  return (
-    "今天已自动同步 " +
-    AUTO_SYNC_DAILY_LIMIT +
-    " 次，达到每日上限：自动同步暂停到明天；现在想同步请手动点「开始同步」。"
-  )
+  return copy.settings.dailyLimit(AUTO_SYNC_DAILY_LIMIT)
 }
 
 /**
@@ -216,7 +212,7 @@ export function createAutoSyncScheduler(options: AutoSyncSchedulerOptions): Auto
 
   const tick = (): void => {
     if (disposed || options.document.hidden === true) return
-    options.trigger("开始自动同步…")
+    options.trigger(copy.triggers.periodic)
   }
   const start = (): void => {
     if (disposed || handle !== undefined || options.document.hidden === true) return
@@ -231,16 +227,16 @@ export function createAutoSyncScheduler(options: AutoSyncSchedulerOptions): Auto
     if (disposed) return
     if (options.document.hidden === true) {
       stop()
-      options.trigger("页面切到后台，补一次同步…")
+      options.trigger(copy.triggers.hidden)
       return
     }
-    options.trigger("页面回到前台，检查是否需要同步…")
+    options.trigger(copy.triggers.visible)
     start()
   }
   const onPageHide = (): void => {
     if (disposed) return
     stop()
-    options.trigger("页面即将关闭，补一次同步…")
+    options.trigger(copy.triggers.pageHide)
   }
   const onPageShow = (): void => {
     if (disposed || options.document.hidden === true) return

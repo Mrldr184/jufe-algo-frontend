@@ -1,3 +1,13 @@
+// =============================================================================
+// packages/userscript/src/ojpages/source.ts — 洛谷 / QOJ 分页数据源（PluginPageSource）
+//
+// 职责：洛谷 / QOJ 分页数据源（ATCODER 委托给 atcoder/source.ts）：remoteCount 只读第 1 页
+//       估算总数；按页缓存/预取抓取；单页瞬时错误退避重试；restart 时丢弃旧缓存。
+// 不负责：AtCoder 逻辑分页细节（atcoder/source.ts）、账号发现（discover.ts）、同步状态机（sync.ts）。
+// 依赖：protocol 的每页上限、urls、luogu/qoj parser、source-options、atcoder/source。
+// 约束：任意时刻在途抓取 ≤1（加串行上报后总在途 ≤2）；reset 后旧代次结果不写缓存；
+//       URL 由固定模板 + 已校验账号/页码构造；只读提交元数据。
+// =============================================================================
 import { PLUGIN_LIMITS } from "../../../oj-protocol/src"
 import { PLUGIN_PER_PAGE_LIMITS } from "../protocol"
 import type { PluginPageSlice, PluginPageSource } from "../sync"

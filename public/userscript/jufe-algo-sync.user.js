@@ -3,8 +3,8 @@
 // @name:zh-CN   JUFE Algo 同步插件
 // @name:en      JUFE Algo Sync Plugin
 // @namespace    https://47.98.117.254
-// @version      0.4.5
-// @description  在当前洛谷、QOJ 或 AtCoder 登录态下手动同步提交记录到 JUFE Algo
+// @version      0.5.0
+// @description  在当前洛谷、QOJ 或 AtCoder 登录态下同步提交记录到 JUFE Algo（只读取提交元数据）
 // @match        https://www.luogu.com.cn/*
 // @match        https://luogu.com.cn/*
 // @match        https://qoj.ac/*
@@ -50,14 +50,320 @@
 
   // packages/userscript/src/config.ts
   var DEFAULT_API_ORIGIN = "https://47.98.117.254";
-  var USERSCRIPT_VERSION = "0.4.5";
+  var USERSCRIPT_VERSION = "0.5.0";
+
+  // packages/userscript/src/copy.ts
+  var PLATFORM_LABELS = {
+    LUOGU: "洛谷",
+    QOJ: "QOJ",
+    ATCODER: "AtCoder"
+  };
+  function joinErrorCopy(info) {
+    return info.reason + " " + info.nextStep;
+  }
+  var copy = {
+    panel: {
+      title: "JUFE Algo 同步插件",
+      capsuleLabel: "JUFE 同步",
+      version: (version) => "脚本版本 v" + version,
+      progressAria: "同步进度"
+    },
+    buttons: {
+      connect: "连接 JUFE Algo",
+      sync: "立即同步",
+      syncAgain: "再次同步",
+      pause: "暂停",
+      resume: "继续同步",
+      retry: "重试",
+      cooldown: "稍后重试",
+      checkUpdate: "检查更新",
+      checkingUpdate: "检查中…",
+      forget: "清除本机连接",
+      close: "收起"
+    },
+    guide: {
+      ariaLabel: "连接步骤",
+      stepLogin: (platformLabel) => "在当前页面登录" + (platformLabel ? platformLabel : "平台"),
+      stepConnect: "点下方「连接 JUFE Algo」，在弹出页点「发起授权」",
+      stepBack: "回到本页会立即开始同步",
+      trust: "只读取提交记录（题号/结果/语言/时间），不上传代码、不读取密码。"
+    },
+    status: {
+      connectedIdle: "已连接。点「立即同步」开始同步；开启自动同步后，打开页面会按所选间隔检查（最短 30 分钟一次，每天最多 24 次）。",
+      keepOpen: "同步时请保持本页打开。"
+    },
+    meta: {
+      platform: (label) => "平台：" + label,
+      page: (nextPage, totalPages) => totalPages > 0 ? "第 " + nextPage + "/" + totalPages + " 页" : "第 " + nextPage + " 页",
+      uploaded: (pages, records) => "已上传 " + pages + " 页 / " + records + " 条",
+      restarts: (count) => "重扫 " + count + " 次",
+      lastSync: (relative) => "上次同步 " + relative,
+      cooldownSeconds: (seconds) => "约 " + seconds + " 秒后可重试",
+      cooldownMinutes: (minutes) => "约 " + minutes + " 分钟后可重试",
+      justNow: "刚刚",
+      minutesAgo: (minutes) => minutes + " 分钟前",
+      hoursAgo: (hours) => hours + " 小时前",
+      daysAgo: (days) => days + " 天前"
+    },
+    settings: {
+      label: "自动同步",
+      ariaLabel: "自动同步间隔",
+      noteOff: "已关闭自动同步：只在你手动点面板里的同步按钮时上传。",
+      noteOn: (intervalLabel, dailyLimit) => "页面开着时按所选间隔（当前 " + intervalLabel + "，最短 30 分钟一次）检查，关闭页面前会补一次，每天最多自动同步 " + dailyLimit + " 次；页面没开时不会同步。",
+      dailyLimit: (limit) => "今天已自动同步 " + limit + " 次，达到每日上限：自动同步暂停到明天；现在想同步请手动点面板里的同步按钮。",
+      forgetNote: "只清除本机保存的连接；要彻底撤销授权，请到网页「管理授权」页撤销该设备。"
+    },
+    update: {
+      availableOpened: (version) => "发现新版本 v" + version + "，已打开安装页",
+      availableBlocked: (version) => "发现新版本 v" + version + "，请允许弹窗后再检查",
+      latest: (version) => "当前已是最新版本 v" + version,
+      failure: "检查更新失败，请稍后重试",
+      checking: "正在检查最新版本…"
+    },
+    triggers: {
+      pageOpen: "页面打开，检查是否需要自动同步…",
+      periodic: "定时检查是否需要自动同步…",
+      hidden: "页面切到后台，补一次同步…",
+      visible: "页面回到前台，检查是否需要同步…",
+      pageHide: "页面即将关闭，补一次同步…",
+      afterAuth: "授权成功，正在开始同步…"
+    },
+    auth: {
+      idle: "未连接：点「连接 JUFE Algo」打开授权页。",
+      opening: "正在打开授权页…",
+      opened: "已打开授权页：在网页上点「发起授权」，完成后面板会立即开始同步。",
+      awaitingVerifier: "已收到授权页的校验参数，正在等待授权页完成领取…",
+      receivingClaim: "已收到授权页的领取信息，正在完成连接…",
+      claiming: "正在领取授权码…",
+      exchanging: "正在完成连接…",
+      connected: "已连接：开启自动同步后，打开页面会按间隔检查；也可随时手动同步。",
+      connectedStored: "已连接：本机已保存同步凭据。",
+      forgot: "已清除本机连接。要彻底撤销授权，请到网页「管理授权」页撤销该设备。",
+      errors: {
+        noPending: "没有进行中的授权，请先点「连接 JUFE Algo」。",
+        verifierMissing: "没收到授权页的校验参数：请允许弹出窗口后重新点「连接 JUFE Algo」。",
+        claimMissing: "没收到授权页的领取信息：请回到授权页重新点「发起授权」，或关闭弹窗后重新连接。",
+        invalidClaimCode: "授权信息格式不对：请回到授权页重新点「发起授权」。",
+        noPendingForClaim: "没有进行中的授权：请先点「连接 JUFE Algo」完成连接。",
+        riskVersion: "授权规则已更新，请重新点「连接 JUFE Algo」并重新确认授权。",
+        codeInvalid: "授权码无效或已使用，请重新点「连接 JUFE Algo」。",
+        claimUsed: "领取码已被使用，请重新点「连接 JUFE Algo」。"
+      }
+    },
+    sync: {
+      initial: "尚未开始同步。",
+      counting: "正在统计提交记录…",
+      creating: "正在创建同步会话…",
+      replayed: (page) => "已恢复上次同步，从第 " + page + " 页继续。",
+      starting: "开始同步…",
+      resuming: (page) => "继续上次同步，从第 " + page + " 页接着上传。",
+      waiting: (seconds, page) => "限速等待 " + seconds + " 秒后继续（第 " + page + " 页）…",
+      reading: (page) => "正在读取第 " + page + " 页…",
+      uploaded: (pages, nextPage) => "已上传 " + pages + " 页，继续第 " + nextPage + " 页…",
+      restarting: (restarts, max) => "远端记录发生变化，从第 1 页重扫（第 " + restarts + "/" + max + " 次）。",
+      completed: (pages, records) => "同步完成：已上传 " + records + " 条记录（" + pages + " 页）。",
+      paused: (page) => "已暂停：点「继续同步」从第 " + page + " 页接着上传。",
+      cancelled: "已取消同步：下次点「继续同步」会从服务端断点继续。",
+      interrupted: "上次同步未完成（离开页面或超过 30 分钟），不影响授权；开启自动同步时，下次打开页面会按间隔检查并继续，也可点「继续同步」。",
+      restartingSession: "上次同步会话已结束，正在重新开始同步…"
+    },
+    errors: {
+      loginRequired: {
+        reason: "当前 OJ 页面未登录或登录已失效。",
+        nextStep: "请在当前页面登录后点「重试」。"
+      },
+      challenge: {
+        reason: "平台要求完成人机验证。",
+        nextStep: "请先在平台页面手动完成验证，再点「重试」；插件不会自动重试。"
+      },
+      accountMismatch: {
+        reason: "当前登录的 OJ 账号与授权账号不一致。",
+        nextStep: "请换回已授权的账号后点「重试」；或先点「清除本机连接」，到网页撤销该平台授权后再点「连接 JUFE Algo」重新连接。"
+      },
+      accountConflict: {
+        reason: "该授权已记录另一个 OJ 账号。",
+        nextStep: "请先点「清除本机连接」，到网页撤销或解除该平台授权后再点「连接 JUFE Algo」，用当前账号重新连接。"
+      },
+      layoutChanged: {
+        reason: "OJ 页面结构发生变化，插件无法解析。",
+        nextStep: "请点「检查更新」升级脚本；仍失败请稍后再试。"
+      },
+      sourceInvalid: {
+        reason: "OJ 页面解析结果异常。",
+        nextStep: "请点「重试」；仍失败请点「检查更新」升级脚本。"
+      },
+      network: {
+        reason: "无法连接 JUFE Algo 服务器（网络异常或被浏览器拦截）。",
+        nextStep: "请检查网络后点「重试」。"
+      },
+      timeout: {
+        reason: "请求超时，服务器没有及时响应。",
+        nextStep: "请检查网络后点「重试」。"
+      },
+      upgradeRequired: {
+        reason: "当前脚本版本过旧，服务端已不再支持。",
+        nextStep: "请点「检查更新」升级脚本后再试。"
+      },
+      authorizationInvalid: {
+        reason: "本机连接已失效（授权被撤销或设备已解绑）。",
+        nextStep: "请点「连接 JUFE Algo」重新连接。"
+      },
+      sessionInvalid: {
+        reason: "同步会话已结束。",
+        nextStep: "请点「继续同步」重新开始；开启自动同步时，下次打开页面也会按间隔检查并继续。"
+      },
+      restartExceeded: {
+        reason: "页面内容变化过于频繁，同步重启次数已达上限。",
+        nextStep: "请稍后再点「重试」；已同步的数据不会丢失。"
+      },
+      limitExceeded: {
+        reason: "同步数据量超过单次上限。",
+        nextStep: "请稍后再试或联系管理员。"
+      },
+      pageOrder: {
+        reason: "同步页顺序异常，已停止本次同步。",
+        nextStep: "请点「重试」重新开始同步。"
+      },
+      digestMismatch: {
+        reason: "同步数据校验不一致，已停止本次同步。",
+        nextStep: "请点「重试」；仍失败请点「检查更新」升级脚本。"
+      },
+      riskVersion: {
+        reason: "授权规则已更新。",
+        nextStep: "请先点「清除本机连接」，到网页重新确认授权后再点「连接 JUFE Algo」重新连接。"
+      },
+      rateLimited: {
+        reason: "操作过于频繁，服务器要求稍后再试。",
+        nextStep: "请等待冷却倒计时结束，期间主按钮为「稍后重试」且不可点；结束后再点「重试」。"
+      },
+      busy: {
+        reason: "已有同步正在进行。",
+        nextStep: "请稍等片刻再点「重试」。"
+      },
+      server: {
+        reason: "服务器暂时不可用。",
+        nextStep: "请稍后点「重试」。"
+      },
+      requestRejected: {
+        reason: "请求未通过服务端校验。",
+        nextStep: "请点「重试」；仍失败请点「检查更新」升级脚本。"
+      },
+      protocol: {
+        reason: "服务端响应格式不符合预期。",
+        nextStep: "请点「检查更新」升级脚本；仍失败请稍后再试。"
+      },
+      invalidInput: {
+        reason: "请求参数不符合插件要求。",
+        nextStep: "请点「检查更新」升级脚本；仍失败请稍后再试。"
+      },
+      notFound: {
+        reason: "同步会话不存在或已过期。",
+        nextStep: "请点「重试」重新开始同步。"
+      },
+      noSession: {
+        reason: "没有可继续的同步会话。",
+        nextStep: "请点「重试」重新开始同步。"
+      },
+      pageUnavailable: {
+        reason: "OJ 页面暂时不可用。",
+        nextStep: "请稍后点「重试」。"
+      },
+      cancelled: {
+        reason: "同步已取消。",
+        nextStep: "点「继续同步」可从断点继续。"
+      },
+      unknown: {
+        reason: "发生未知错误。",
+        nextStep: "请稍后点「重试」；仍失败请点「检查更新」升级脚本。"
+      }
+    },
+    protocol: {
+      contexts: {
+        init: "初始化插件客户端",
+        digest: "计算分页摘要",
+        claim: "领取授权码",
+        token: "换取设备令牌",
+        start: "创建同步会话",
+        page: "上报同步分页",
+        status: "查询同步会话"
+      },
+      detail: {
+        baseUrlEmpty: "API 基址为空（应形如 https://example.org）。",
+        baseUrlScheme: "API 基址必须以 http:// 或 https:// 开头。",
+        protocolVersion: "协议版本必须是 ≥1 的整数。",
+        timeout: "请求超时必须是正整数毫秒。",
+        platform: "平台只能是 LUOGU、QOJ 或 ATCODER。",
+        digest: "分页摘要必须是 64 位小写十六进制 SHA-256。",
+        length: (label, min, max) => label + "长度应为 " + min + "~" + max + " 个字符。",
+        perPageInteger: "per_page 必须是 ≥1 的整数。",
+        perPageMax: (platform, max, current) => "平台 " + platform + " 每页最多 " + max + " 条（当前 " + current + "）。",
+        remoteCount: (max) => "remote_count 必须是 0.." + max + " 的整数。",
+        accountString: "account 必须是字符串。",
+        accountTooLong: "account 不能超过 64 个字符。",
+        pageInteger: "页码必须是 ≥1 的整数（1-based）。",
+        recordsMax: (max) => "单页 records 不能超过 " + max + " 条。",
+        hasNext: "has_next 必须是布尔值。",
+        checkpointTooLong: "checkpoint 不能超过 128 个字符。",
+        submittedAt: (index) => "第 " + index + " 条记录的 submitted_at 不是合法时间（应为 ISO-8601）。",
+        noWebCrypto: "当前环境不支持 WebCrypto（crypto.subtle），无法计算 SHA-256；请升级浏览器。",
+        noFetch: "当前环境没有可用的 fetch（GM 适配层负责注入 fetchImpl）。"
+      },
+      invalid: (context, detail) => context + "失败：" + detail,
+      response: {
+        missingField: (context, field) => context + "失败：服务端响应缺少字段 " + field + "。",
+        notNumber: (context, field) => context + "失败：服务端响应字段 " + field + " 不是数字。",
+        notBoolean: (context, field) => context + "失败：服务端响应字段 " + field + " 不是布尔值。",
+        notObject: (context) => context + "失败：服务端响应不是 JSON 对象。",
+        notJson: (context) => context + "失败：服务端响应不是合法 JSON。"
+      },
+      transport: {
+        timeout: (context, seconds) => context + "失败：请求超时（" + seconds + " 秒），请检查网络后重试。",
+        network: (context) => context + "失败：无法连接 JUFE Algo 服务器（网络异常或被浏览器拦截）。"
+      },
+      fallbackStatus(status) {
+        switch (status) {
+          case 400:
+            return "请求参数不符合服务端要求。";
+          case 401:
+            return "插件连接已失效或授权已撤销，请重新连接。";
+          case 403:
+            return "没有权限执行该操作。";
+          case 404:
+            return "同步会话不存在或已过期，请重新发起同步。";
+          case 409:
+            return "当前状态不允许该操作，请稍后再试或重新发起同步。";
+          case 413:
+            return "上报内容过大。";
+          case 415:
+            return "请求格式不被支持。";
+          case 422:
+            return "请求内容未通过服务端校验，请重试或检查授权。";
+          case 426:
+            return "插件协议版本过旧，请升级插件到最新版本后重试。";
+          case 429:
+            return "请求过于频繁，请稍后再试。";
+          case 500:
+            return "服务器内部错误，请稍后再试。";
+          case 502:
+          case 503:
+          case 504:
+            return "服务器暂时不可用，请稍后再试。";
+          default:
+            return "服务端返回了未预期的状态码（HTTP " + status + "）。";
+        }
+      },
+      restartExceeded: (prefix, maxRestarts) => prefix + "：同步重启次数已达上限（最多 " + maxRestarts + " 次），请稍后再试。",
+      rateLimited: (prefix, base, retryAfterSeconds) => retryAfterSeconds === void 0 ? prefix + "：" + base : prefix + "：" + base + "（请在 " + retryAfterSeconds + " 秒后重试）",
+      failed: (prefix, message) => prefix + "：" + message
+    }
+  };
 
   // packages/userscript/src/protocol.ts
   var PLUGIN_PROTOCOL_VERSION = 1;
   var PLUGIN_ENDPOINTS = {
     /** POST：claim_code → 一次性 plugin_code（公开，不读 Cookie）。 */
     claims: "/api/plugin/claims",
-    /** POST：plugin_code + PKCE verifier → device token（90 天）。 */
+    /** POST：plugin_code + PKCE verifier → device token（永久有效至撤销）。 */
     tokens: "/api/plugin/tokens",
     /** POST：创建/恢复同步会话（201 新建 / 200 重放）。 */
     syncSessions: "/api/plugin/sync-sessions",
@@ -69,11 +375,14 @@
   var PLUGIN_HEADERS = {
     /** 整数协议版本，必带。低于服务端最低版本 → 426 UPGRADE_REQUIRED。 */
     protocolVersion: "X-Plugin-Protocol-Version",
-    /** device token（90 天）：创建/恢复同步会话时带。 */
+    /** device token（永久有效至撤销/解绑）：创建/恢复同步会话时带。 */
     deviceToken: "X-Plugin-Token",
     /** 同步会话 token（30 分钟 TTL）：pages / status 时带。 */
     sessionToken: "X-Plugin-Session-Token"
   };
+  var PLUGIN_AUTHORIZATION_INVALID_CODE = "PLUGIN_AUTHORIZATION_INVALID";
+  var PLUGIN_SYNC_SESSION_INVALID_CODE = "PLUGIN_SYNC_SESSION_INVALID";
+  var PLUGIN_LEGACY_UNAUTHENTICATED_CODE = "UNAUTHENTICATED";
   var PLUGIN_SYNC_RESTART_EXCEEDED_CODE = "SYNC_RESTART_EXCEEDED";
   var PLUGIN_MAX_SYNC_RESTARTS = 3;
   var PLUGIN_MAX_RECORDS_PER_PAGE = 100;
@@ -91,6 +400,7 @@
       __publicField(this, "status");
       __publicField(this, "code");
       __publicField(this, "detail");
+      __publicField(this, "credential");
       __publicField(this, "traceId");
       __publicField(this, "retryAfterSeconds");
       __publicField(this, "reason");
@@ -99,6 +409,7 @@
       this.status = init.status;
       this.code = init.code;
       this.detail = init.detail;
+      this.credential = init.credential;
       this.traceId = init.traceId;
       this.retryAfterSeconds = init.retryAfterSeconds;
       this.reason = init.reason;
@@ -107,10 +418,27 @@
   function isSyncRestartExceeded(error) {
     return error instanceof PluginApiError && error.status === 409 && error.code === PLUGIN_SYNC_RESTART_EXCEEDED_CODE;
   }
+  function isUnauthorizedError(error) {
+    return error instanceof PluginApiError && error.status === 401;
+  }
+  function isAuthorizationInvalidError(error) {
+    if (!isUnauthorizedError(error)) return false;
+    if (error.code === PLUGIN_AUTHORIZATION_INVALID_CODE) return true;
+    if (error.code === PLUGIN_SYNC_SESSION_INVALID_CODE) return false;
+    if (error.credential === "device") return true;
+    return false;
+  }
+  function isSessionInvalidError(error) {
+    if (!isUnauthorizedError(error)) return false;
+    if (error.code === PLUGIN_SYNC_SESSION_INVALID_CODE) return true;
+    if (error.code === PLUGIN_AUTHORIZATION_INVALID_CODE) return false;
+    if (error.credential === "session") return true;
+    return false;
+  }
   function toUserMessage(error) {
     if (error instanceof PluginApiError) return error.message;
     if (error instanceof Error && error.message) return error.message;
-    return "发生未知错误，请稍后重试。";
+    return copy.errors.unknown.reason + " " + copy.errors.unknown.nextStep;
   }
   var DEFAULT_TIMEOUT_MS = 15e3;
   var DEFAULT_CLIENT_KIND = "userscript";
@@ -124,7 +452,10 @@
   var MAX_REMOTE_COUNT = 1e7;
   var DIGEST_HEX_PATTERN = /^[0-9a-f]{64}$/;
   function invalidInput(context, detail) {
-    return new PluginApiError({ kind: "invalid-input", message: context + "失败：" + detail });
+    return new PluginApiError({
+      kind: "invalid-input",
+      message: copy.protocol.invalid(context, detail)
+    });
   }
   function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -134,7 +465,7 @@
     if (typeof value !== "string" || value === "") {
       throw new PluginApiError({
         kind: "protocol",
-        message: context + "失败：服务端响应缺少字段 " + field + "。"
+        message: copy.protocol.response.missingField(context, field)
       });
     }
     return value;
@@ -144,7 +475,7 @@
     if (typeof value !== "number" || !Number.isFinite(value)) {
       throw new PluginApiError({
         kind: "protocol",
-        message: context + "失败：服务端响应字段 " + field + " 不是数字。"
+        message: copy.protocol.response.notNumber(context, field)
       });
     }
     return value;
@@ -154,7 +485,7 @@
     if (typeof value !== "boolean") {
       throw new PluginApiError({
         kind: "protocol",
-        message: context + "失败：服务端响应字段 " + field + " 不是布尔值。"
+        message: copy.protocol.response.notBoolean(context, field)
       });
     }
     return value;
@@ -172,7 +503,7 @@
     if (!isRecord(value)) {
       throw new PluginApiError({
         kind: "protocol",
-        message: context + "失败：服务端响应不是 JSON 对象。"
+        message: copy.protocol.response.notObject(context)
       });
     }
     return value;
@@ -180,45 +511,45 @@
   function trimToLength(value, min, max, context, label) {
     const trimmed = value.trim();
     if (trimmed.length < min || trimmed.length > max) {
-      throw invalidInput(context, label + "长度应为 " + min + "~" + max + " 个字符。");
+      throw invalidInput(context, copy.protocol.detail.length(label, min, max));
     }
     return trimmed;
   }
   function normalizeBaseUrl(raw) {
-    const context = "初始化插件客户端";
+    const context = copy.protocol.contexts.init;
     if (typeof raw !== "string" || raw.trim() === "") {
-      throw invalidInput(context, "API 基址为空（应形如 https://example.org）。");
+      throw invalidInput(context, copy.protocol.detail.baseUrlEmpty);
     }
     const base = raw.trim().replace(/\/+$/, "");
     if (!/^https?:\/\//i.test(base)) {
-      throw invalidInput(context, "API 基址必须以 http:// 或 https:// 开头。");
+      throw invalidInput(context, copy.protocol.detail.baseUrlScheme);
     }
     return base;
   }
   function normalizeProtocolVersionInput(raw) {
     if (raw === void 0) return PLUGIN_PROTOCOL_VERSION;
     if (!Number.isInteger(raw) || raw < 1) {
-      throw invalidInput("初始化插件客户端", "协议版本必须是 ≥1 的整数。");
+      throw invalidInput(copy.protocol.contexts.init, copy.protocol.detail.protocolVersion);
     }
     return raw;
   }
   function normalizeTimeout(raw) {
     if (raw === void 0) return DEFAULT_TIMEOUT_MS;
     if (!Number.isInteger(raw) || raw <= 0) {
-      throw invalidInput("初始化插件客户端", "请求超时必须是正整数毫秒。");
+      throw invalidInput(copy.protocol.contexts.init, copy.protocol.detail.timeout);
     }
     return raw;
   }
   function normalizePlatform(value) {
     if (!PLUGIN_PLATFORMS.includes(value)) {
-      throw invalidInput("创建同步会话", "平台只能是 LUOGU、QOJ 或 ATCODER。");
+      throw invalidInput(copy.protocol.contexts.start, copy.protocol.detail.platform);
     }
     return value;
   }
   function normalizeDigest(value) {
     const digest = value.trim().toLowerCase();
     if (!DIGEST_HEX_PATTERN.test(digest)) {
-      throw invalidInput("上报同步分页", "分页摘要必须是 64 位小写十六进制 SHA-256。");
+      throw invalidInput(copy.protocol.contexts.page, copy.protocol.detail.digest);
     }
     return digest;
   }
@@ -256,52 +587,20 @@
     if (status >= 500) return "server";
     return "unknown";
   }
-  function fallbackStatusText(status) {
-    switch (status) {
-      case 400:
-        return "请求参数不符合服务端要求。";
-      case 401:
-        return "插件凭据无效或已撤销，请回网页重新授权。";
-      case 403:
-        return "没有权限执行该操作。";
-      case 404:
-        return "同步会话不存在或已过期，请重新发起同步。";
-      case 409:
-        return "当前状态不允许该操作，请稍后再试或重新发起同步。";
-      case 413:
-        return "上报内容过大。";
-      case 415:
-        return "请求格式不被支持。";
-      case 422:
-        return "请求内容未通过服务端校验，请重试或重新授权。";
-      case 426:
-        return "插件协议版本过旧，请升级插件到最新版本后重试。";
-      case 429:
-        return "请求过于频繁，请稍后再试。";
-      case 500:
-        return "服务器内部错误，请稍后再试。";
-      case 502:
-      case 503:
-      case 504:
-        return "服务器暂时不可用，请稍后再试。";
-      default:
-        return "服务端返回了未预期的状态码（HTTP " + status + "）。";
-    }
-  }
   function buildHttpErrorMessage(input) {
     const prefix = input.context + "失败";
     const detail = input.problem?.detail?.trim();
     if (input.problem?.code === PLUGIN_SYNC_RESTART_EXCEEDED_CODE) {
-      return prefix + "：同步重启次数已达上限（最多 " + PLUGIN_MAX_SYNC_RESTARTS + " 次），请稍后再试。";
+      return copy.protocol.restartExceeded(prefix, PLUGIN_MAX_SYNC_RESTARTS);
     }
     if (input.status === 429) {
-      const base = detail || fallbackStatusText(429);
-      if (input.retryAfterSeconds !== void 0) {
-        return prefix + "：" + base + "（请在 " + input.retryAfterSeconds + " 秒后重试）";
-      }
-      return prefix + "：" + base;
+      return copy.protocol.rateLimited(
+        prefix,
+        detail || copy.protocol.fallbackStatus(429),
+        input.retryAfterSeconds
+      );
     }
-    return prefix + "：" + (detail || fallbackStatusText(input.status));
+    return copy.protocol.failed(prefix, detail || copy.protocol.fallbackStatus(input.status));
   }
   async function readBody(response) {
     let text;
@@ -350,13 +649,18 @@
       if (isAbortError(error)) {
         throw new PluginApiError({
           kind: "timeout",
-          message: plan.context + "失败：请求超时（" + Math.round(runtime.timeoutMs / 1e3) + " 秒），请检查网络后重试。",
+          message: copy.protocol.transport.timeout(
+            plan.context,
+            Math.round(runtime.timeoutMs / 1e3)
+          ),
+          credential: plan.credential,
           reason: error
         });
       }
       throw new PluginApiError({
         kind: "network",
-        message: plan.context + "失败：无法连接 JUFE Algo 服务器（网络异常或被浏览器拦截）。",
+        message: copy.protocol.transport.network(plan.context),
+        credential: plan.credential,
         reason: error
       });
     } finally {
@@ -377,6 +681,7 @@
         status: response.status,
         code: problem?.code,
         detail: problem?.detail,
+        credential: plan.credential,
         traceId: problem?.trace_id ?? response.headers.get("X-Request-ID") ?? void 0,
         retryAfterSeconds
       });
@@ -384,8 +689,9 @@
     if (parsed.kind !== "json") {
       throw new PluginApiError({
         kind: "protocol",
-        message: plan.context + "失败：服务端响应不是合法 JSON。",
-        status: response.status
+        message: copy.protocol.response.notJson(plan.context),
+        status: response.status,
+        credential: plan.credential
       });
     }
     return { status: response.status, body: parsed.value, response };
@@ -404,9 +710,10 @@
     const record = asRecord(body, context);
     const response = {
       token: requireString(record, "token", context),
-      expires_at: requireString(record, "expires_at", context),
       scope: requireString(record, "scope", context)
     };
+    const expiresAt = optionalNullableString(record, "expires_at");
+    if (typeof expiresAt === "string" && expiresAt !== "") response.expires_at = expiresAt;
     const riskVersion = optionalString(record, "risk_version");
     if (riskVersion !== void 0) response.risk_version = riskVersion;
     return response;
@@ -479,8 +786,8 @@
       const submittedMs = Date.parse(record.submitted_at);
       if (!Number.isFinite(submittedMs)) {
         throw invalidInput(
-          "计算分页摘要",
-          "第 " + (index + 1) + " 条记录的 submitted_at 不是合法时间（应为 ISO-8601）。"
+          copy.protocol.contexts.digest,
+          copy.protocol.detail.submittedAt(index + 1)
         );
       }
       return record.external_submit_id + DIGEST_FIELD_SEPARATOR + record.problem_key + DIGEST_FIELD_SEPARATOR + record.verdict + DIGEST_FIELD_SEPARATOR + String(submittedMs);
@@ -490,10 +797,7 @@
   async function sha256Hex(input) {
     const subtle = globalThis.crypto?.subtle;
     if (!subtle) {
-      throw invalidInput(
-        "计算分页摘要",
-        "当前环境不支持 WebCrypto（crypto.subtle），无法计算 SHA-256；请升级浏览器。"
-      );
+      throw invalidInput(copy.protocol.contexts.digest, copy.protocol.detail.noWebCrypto);
     }
     const bytes = new TextEncoder().encode(input);
     const buffer = await subtle.digest("SHA-256", bytes);
@@ -529,15 +833,15 @@
       timeoutMs,
       fetchImpl: resolveFetch(options.fetchImpl)
     };
-    const tokenContext = "换取设备令牌";
-    const sessionContext = "创建同步会话";
-    const pageContext = "上报同步分页";
-    const statusContext = "查询同步会话";
+    const tokenContext = copy.protocol.contexts.token;
+    const sessionContext = copy.protocol.contexts.start;
+    const pageContext = copy.protocol.contexts.page;
+    const statusContext = copy.protocol.contexts.status;
     return {
       baseUrl,
       protocolVersion,
       async claim(input) {
-        const context = "领取授权码";
+        const context = copy.protocol.contexts.claim;
         const claimCode = trimToLength(
           input.claimCode,
           MIN_CLAIM_CODE_LENGTH,
@@ -549,6 +853,7 @@
           method: "POST",
           path: PLUGIN_ENDPOINTS.claims,
           context,
+          credential: "none",
           body: { claim_code: claimCode },
           okStatuses: [200]
         });
@@ -575,6 +880,7 @@
           method: "POST",
           path: PLUGIN_ENDPOINTS.tokens,
           context: tokenContext,
+          credential: "none",
           body,
           okStatuses: [200]
         });
@@ -591,29 +897,26 @@
           "request_id"
         );
         if (!Number.isInteger(input.perPage) || input.perPage < 1) {
-          throw invalidInput(sessionContext, "per_page 必须是 ≥1 的整数。");
+          throw invalidInput(sessionContext, copy.protocol.detail.perPageInteger);
         }
         const perPageMax = PLUGIN_PER_PAGE_LIMITS[platform];
         if (input.perPage > perPageMax) {
           throw invalidInput(
             sessionContext,
-            "平台 " + platform + " 每页最多 " + perPageMax + " 条（当前 " + input.perPage + "）。"
+            copy.protocol.detail.perPageMax(platform, perPageMax, input.perPage)
           );
         }
         if (!Number.isInteger(input.remoteCount) || input.remoteCount < 0 || input.remoteCount > MAX_REMOTE_COUNT) {
-          throw invalidInput(
-            sessionContext,
-            "remote_count 必须是 0.." + MAX_REMOTE_COUNT + " 的整数。"
-          );
+          throw invalidInput(sessionContext, copy.protocol.detail.remoteCount(MAX_REMOTE_COUNT));
         }
         let account;
         if (input.account !== void 0 && input.account !== null) {
           if (typeof input.account !== "string") {
-            throw invalidInput(sessionContext, "account 必须是字符串。");
+            throw invalidInput(sessionContext, copy.protocol.detail.accountString);
           }
           const trimmed = input.account.trim();
           if (trimmed.length > 64) {
-            throw invalidInput(sessionContext, "account 不能超过 64 个字符。");
+            throw invalidInput(sessionContext, copy.protocol.detail.accountTooLong);
           }
           if (trimmed) account = trimmed;
         }
@@ -621,6 +924,7 @@
           method: "POST",
           path: PLUGIN_ENDPOINTS.syncSessions,
           context: sessionContext,
+          credential: "device",
           headers: { [PLUGIN_HEADERS.deviceToken]: token },
           body: {
             platform,
@@ -643,23 +947,23 @@
         const sessionToken = trimToLength(input.sessionToken, 1, 256, pageContext, "会话 token");
         const sessionId = trimToLength(input.sessionId, 1, 128, pageContext, "会话 id");
         if (!Number.isInteger(input.page) || input.page < 1) {
-          throw invalidInput(pageContext, "页码必须是 ≥1 的整数（1-based）。");
+          throw invalidInput(pageContext, copy.protocol.detail.pageInteger);
         }
         const records = input.records;
         if (!Array.isArray(records) || records.length > PLUGIN_MAX_RECORDS_PER_PAGE) {
           throw invalidInput(
             pageContext,
-            "单页 records 不能超过 " + PLUGIN_MAX_RECORDS_PER_PAGE + " 条。"
+            copy.protocol.detail.recordsMax(PLUGIN_MAX_RECORDS_PER_PAGE)
           );
         }
         if (typeof input.hasNext !== "boolean") {
-          throw invalidInput(pageContext, "has_next 必须是布尔值。");
+          throw invalidInput(pageContext, copy.protocol.detail.hasNext);
         }
         let checkpoint;
         if (input.checkpoint !== void 0 && input.checkpoint !== null) {
           const trimmed = input.checkpoint.trim();
           if (trimmed.length > 128) {
-            throw invalidInput(pageContext, "checkpoint 不能超过 128 个字符。");
+            throw invalidInput(pageContext, copy.protocol.detail.checkpointTooLong);
           }
           checkpoint = trimmed;
         } else {
@@ -670,6 +974,7 @@
           method: "POST",
           path: PLUGIN_ENDPOINTS.syncSessionPages(sessionId),
           context: pageContext,
+          credential: "session",
           headers: { [PLUGIN_HEADERS.sessionToken]: sessionToken },
           body: {
             page: input.page,
@@ -689,6 +994,7 @@
           method: "GET",
           path: PLUGIN_ENDPOINTS.syncSession(sessionId),
           context: statusContext,
+          credential: "session",
           headers: { [PLUGIN_HEADERS.sessionToken]: sessionToken },
           okStatuses: [200]
         });
@@ -700,10 +1006,7 @@
     if (impl) return impl;
     const globalFetch = globalThis.fetch;
     if (typeof globalFetch !== "function") {
-      throw invalidInput(
-        "初始化插件客户端",
-        "当前环境没有可用的 fetch（下一块的 GM_* 适配层负责注入 fetchImpl）。"
-      );
+      throw invalidInput(copy.protocol.contexts.init, copy.protocol.detail.noFetch);
     }
     return (url, init) => globalFetch(url, init);
   }
@@ -845,31 +1148,42 @@
     let snapshot = {
       phase: "idle",
       platform: null,
-      message: "未连接：点「连接 JUFE Algo」打开授权页。"
+      message: copy.auth.idle
     };
     const emit = (next) => {
       snapshot = next;
       deps.onChange?.(snapshot);
       return snapshot;
     };
+    const authorizationErrorMessage = (error) => {
+      if (error instanceof PluginApiError) {
+        const detail = error.detail ?? "";
+        if (error.kind === "upgrade-required") {
+          return copy.errors.upgradeRequired.reason + " " + copy.errors.upgradeRequired.nextStep;
+        }
+        if (error.status === 422 && (detail.includes("授权规则") || error.message.includes("授权规则"))) {
+          return copy.auth.errors.riskVersion;
+        }
+        if (error.kind === "unauthorized") return copy.auth.errors.codeInvalid;
+        if (error.code === "ALREADY_EXISTS") return copy.auth.errors.claimUsed;
+      }
+      return toUserMessage(error);
+    };
     const fail = (platform, error, errorCode) => {
-      const message = toUserMessage(error);
+      const message = authorizationErrorMessage(error);
       emit({ phase: "error", platform, message, errorCode });
       return { ok: false, message };
     };
     const exchangePending = async (code) => {
-      if (!pending)
-        return fail(null, new Error("没有进行中的授权，请先点「连接 JUFE Algo」。"), "NO_PENDING");
+      if (!pending) {
+        return fail(null, new Error(copy.auth.errors.noPending), "NO_PENDING");
+      }
       const platform = pending.platform;
       const verifier = pending.pageVerifier ?? pending.localVerifier;
       if (!verifier) {
-        return fail(
-          platform,
-          new Error("没收到授权页的校验参数：请允许弹出窗口后重新点「连接 JUFE Algo」。"),
-          "PKCE_VERIFIER_MISSING"
-        );
+        return fail(platform, new Error(copy.auth.errors.verifierMissing), "PKCE_VERIFIER_MISSING");
       }
-      emit({ phase: "exchanging", platform, message: "正在换取设备令牌…" });
+      emit({ phase: "exchanging", platform, message: copy.auth.exchanging });
       try {
         const response = await deps.client.exchangeToken({
           code,
@@ -878,7 +1192,7 @@
         });
         const token = {
           token: response.token,
-          expiresAt: response.expires_at,
+          ...response.expires_at ? { expiresAt: response.expires_at } : {},
           platform,
           scope: response.scope,
           savedAt: now()
@@ -888,8 +1202,7 @@
         emit({
           phase: "connected",
           platform,
-          message: "已连接：本机保存了 90 天有效的同步凭据。",
-          expiresAt: token.expiresAt
+          message: copy.auth.connected
         });
         return { ok: true, message: snapshot.message, token };
       } catch (error) {
@@ -901,12 +1214,10 @@
       }
     };
     const claimPendingCode = async () => {
-      if (!pending) throw new Error("没有进行中的授权");
+      if (!pending) throw new Error(copy.auth.errors.noPending);
       const claimCode = pending.claimCode;
       if (!claimCode) {
-        throw new Error(
-          "没收到授权页的领取信息：请回到授权页重新点「发起授权」，或刷新页面后重新连接。"
-        );
+        throw new Error(copy.auth.errors.claimMissing);
       }
       const response = await claimWithRetry({
         client: deps.client,
@@ -919,7 +1230,7 @@
     };
     const flow = {
       async begin(platform) {
-        emit({ phase: "awaiting-claim-code", platform, message: "正在打开授权页…" });
+        emit({ phase: "awaiting-claim-code", platform, message: copy.auth.opening });
         let pair;
         try {
           pair = await createPkcePair();
@@ -950,7 +1261,7 @@
         emit({
           phase: "awaiting-claim-code",
           platform,
-          message: "已打开授权页：在网页上点「发起授权」，完成后面板会自动同步。"
+          message: copy.auth.opened
         });
         return { authorizationUrl: url, state };
       },
@@ -970,7 +1281,7 @@
           emit({
             phase: "awaiting-claim-code",
             platform: pending.platform,
-            message: "已收到授权页的校验参数，正在等待授权页完成领取…"
+            message: copy.auth.awaitingVerifier
           });
           return verdict;
         }
@@ -979,7 +1290,7 @@
           emit({
             phase: "claiming",
             platform: pending.platform,
-            message: "已收到授权页的领取信息，正在完成连接…"
+            message: copy.auth.receivingClaim
           });
           void flow.submitClaimCode(verdict.claimCode, pending.platform);
           return verdict;
@@ -992,7 +1303,7 @@
           emit({
             phase: "error",
             platform: pending?.platform ?? platform ?? snapshot.platform,
-            message: "授权信息格式不对：请回到授权页重新点「发起授权」。",
+            message: copy.auth.errors.invalidClaimCode,
             errorCode: "INVALID_CLAIM_CODE"
           });
           return { ok: false, message: snapshot.message };
@@ -1002,12 +1313,12 @@
             emit({
               phase: "error",
               platform: null,
-              message: "没有进行中的授权：请先点「连接 JUFE Algo」完成连接。",
+              message: copy.auth.errors.noPendingForClaim,
               errorCode: "NO_PENDING"
             });
             return { ok: false, message: snapshot.message };
           }
-          emit({ phase: "claiming", platform, message: "正在领取授权码…" });
+          emit({ phase: "claiming", platform, message: copy.auth.claiming });
           pending = {
             platform,
             state: "",
@@ -1017,7 +1328,7 @@
           };
         } else {
           pending.claimCode = trimmed;
-          emit({ phase: "claiming", platform: pending.platform, message: "正在领取授权码…" });
+          emit({ phase: "claiming", platform: pending.platform, message: copy.auth.claiming });
         }
         let code;
         try {
@@ -1037,18 +1348,11 @@
         emit({
           phase: "idle",
           platform,
-          message: "已在本机忘记授权。要彻底撤销，请到网页「插件授权」页撤销该设备。"
+          message: copy.auth.forgot
         });
       },
       token(platform) {
-        const stored = deps.tokens.load(platform);
-        if (!stored) return null;
-        const expiresAt = Date.parse(stored.expiresAt);
-        if (!Number.isFinite(expiresAt) || expiresAt <= now()) {
-          deps.tokens.clear(platform);
-          return null;
-        }
-        return stored;
+        return deps.tokens.load(platform);
       },
       snapshot() {
         return snapshot;
@@ -1062,8 +1366,7 @@
           snapshot = {
             phase: "connected",
             platform,
-            message: "已连接：本机有有效的同步凭据。",
-            expiresAt: stored.expiresAt
+            message: copy.auth.connectedStored
           };
           break;
         }
@@ -1134,11 +1437,6 @@
   function normalizeOriginKey(apiOrigin) {
     return apiOrigin.trim().replace(/\/+$/, "");
   }
-  function isTokenExpired(token, now = Date.now()) {
-    const expiresAt = Date.parse(token.expiresAt);
-    if (!Number.isFinite(expiresAt)) return true;
-    return expiresAt <= now;
-  }
   function readStoredToken(raw, platform) {
     let value = raw;
     if (typeof raw === "string") {
@@ -1151,11 +1449,11 @@
     if (!value || typeof value !== "object") return null;
     const record = value;
     const token = typeof record.token === "string" ? record.token : "";
-    const expiresAt = typeof record.expiresAt === "string" ? record.expiresAt : "";
-    if (!token || !expiresAt) return null;
+    if (!token) return null;
+    const expiresAt = typeof record.expiresAt === "string" ? record.expiresAt : void 0;
     return {
       token,
-      expiresAt,
+      ...expiresAt ? { expiresAt } : {},
       platform,
       scope: typeof record.scope === "string" ? record.scope : void 0,
       savedAt: typeof record.savedAt === "number" ? record.savedAt : 0
@@ -3038,7 +3336,7 @@
   }
   function autoSyncPausedNotice(decision) {
     if (decision !== "daily-limit") return "";
-    return "今天已自动同步 " + AUTO_SYNC_DAILY_LIMIT + " 次，达到每日上限：自动同步暂停到明天；现在想同步请手动点「开始同步」。";
+    return copy.settings.dailyLimit(AUTO_SYNC_DAILY_LIMIT);
   }
   function parseThrottleState(raw) {
     if (!raw || typeof raw !== "object") return { day: "", count: 0 };
@@ -3066,7 +3364,7 @@
     let disposed = false;
     const tick = () => {
       if (disposed || options.document.hidden === true) return;
-      options.trigger("开始自动同步…");
+      options.trigger(copy.triggers.periodic);
     };
     const start = () => {
       if (disposed || handle !== void 0 || options.document.hidden === true) return;
@@ -3081,16 +3379,16 @@
       if (disposed) return;
       if (options.document.hidden === true) {
         stop();
-        options.trigger("页面切到后台，补一次同步…");
+        options.trigger(copy.triggers.hidden);
         return;
       }
-      options.trigger("页面回到前台，检查是否需要同步…");
+      options.trigger(copy.triggers.visible);
       start();
     };
     const onPageHide = () => {
       if (disposed) return;
       stop();
-      options.trigger("页面即将关闭，补一次同步…");
+      options.trigger(copy.triggers.pageHide);
     };
     const onPageShow = () => {
       if (disposed || options.document.hidden === true) return;
@@ -3135,7 +3433,7 @@
       nextPage: 1,
       totalPages: 0,
       restarts: 0,
-      message: "未同步：点「开始同步」上传你的提交记录。"
+      message: copy.sync.initial
     };
   }
   function plannedPages(remoteCount, perPage) {
@@ -3167,68 +3465,187 @@
     }
   }
   var COOLDOWN_DEFAULT_SECONDS = 5 * 60;
+  function errorCopyInfo(info, errorCode, extra = {}) {
+    return {
+      reason: info.reason,
+      nextStep: info.nextStep,
+      message: joinErrorCopy(info),
+      errorCode,
+      retryAt: extra.retryAt,
+      cooldown: extra.cooldown ?? false
+    };
+  }
+  function errorText(value) {
+    return (value ?? "").trim();
+  }
+  function isOjErrorCode(code) {
+    return code === "LOGIN_REQUIRED" || code === "CHALLENGE" || code === "LAYOUT_CHANGED" || code === "ACCOUNT_MISMATCH" || code === "PAGE_UNAVAILABLE" || code === "PAGE_LIMIT";
+  }
   function describeSyncError(error, nowMs = Date.now()) {
+    if (error instanceof SyncRunError) {
+      switch (error.code) {
+        case "SYNC_SESSION_ENDED":
+          return errorCopyInfo(copy.errors.sessionInvalid, error.code);
+        case "RESTART_EXCEEDED":
+          return errorCopyInfo(copy.errors.restartExceeded, error.code);
+        case "PAGE_LIMIT":
+          return errorCopyInfo(copy.errors.limitExceeded, error.code);
+        case "PAGE_ORDER":
+          return errorCopyInfo(copy.errors.pageOrder, error.code);
+        case "SOURCE_INVALID":
+          return errorCopyInfo(copy.errors.sourceInvalid, error.code);
+        case "NO_SESSION":
+          return errorCopyInfo(copy.errors.noSession, error.code);
+        case "PAUSED":
+        case "CANCELLED":
+          return errorCopyInfo(copy.errors.cancelled, error.code);
+        default:
+          break;
+      }
+    }
     if (isSyncRestartExceeded(error)) {
-      return {
-        message: "同步重启次数已达上限，请稍后再试。",
-        errorCode: "SYNC_RESTART_EXCEEDED",
-        cooldown: false
-      };
+      return errorCopyInfo(copy.errors.restartExceeded, "SYNC_RESTART_EXCEEDED");
     }
     if (error instanceof PluginApiError) {
+      const code = error.code;
+      const detail = errorText(error.detail);
+      const message = errorText(error.message);
+      if (isSessionInvalidError(error)) {
+        return errorCopyInfo(copy.errors.sessionInvalid, code ?? PLUGIN_SYNC_SESSION_INVALID_CODE);
+      }
+      if (isAuthorizationInvalidError(error)) {
+        return errorCopyInfo(copy.errors.authorizationInvalid, code ?? "PLUGIN_AUTHORIZATION_INVALID");
+      }
       if (error.kind === "unauthorized") {
-        return {
-          message: "同步凭据或会话已失效：请再点一次同步；仍失败请回到网页重新授权。",
-          errorCode: error.code ?? "UNAUTHORIZED",
-          cooldown: false
-        };
+        return errorCopyInfo(copy.errors.authorizationInvalid, code ?? "UNAUTHORIZED");
       }
       if (error.kind === "upgrade-required") {
-        return {
-          message: "插件协议版本过旧：请升级到最新版脚本后重试。",
-          errorCode: error.code ?? "UPGRADE_REQUIRED",
-          cooldown: false
-        };
+        return errorCopyInfo(copy.errors.upgradeRequired, code ?? "UPGRADE_REQUIRED");
       }
       if (error.kind === "rate-limited" || error.kind === "conflict" && error.retryAfterSeconds !== void 0) {
         const seconds = error.retryAfterSeconds ?? COOLDOWN_DEFAULT_SECONDS;
-        return {
-          message: error.message,
-          errorCode: error.code ?? "RATE_LIMITED",
-          retryAt: nowMs + seconds * 1e3,
-          cooldown: true
-        };
+        const reason = detail || copy.errors.rateLimited.reason;
+        return errorCopyInfo(
+          { reason, nextStep: copy.errors.rateLimited.nextStep },
+          code ?? "RATE_LIMITED",
+          { retryAt: nowMs + seconds * 1e3, cooldown: true }
+        );
       }
-      if (error.kind === "conflict" && (error.code === "SYNC_COOLDOWN" || error.code === "SYNC_IN_PROGRESS")) {
-        return {
-          message: error.message,
-          errorCode: error.code,
-          retryAt: nowMs + COOLDOWN_DEFAULT_SECONDS * 1e3,
-          cooldown: true
-        };
+      if (error.kind === "conflict" && (code === "SYNC_COOLDOWN" || code === "SYNC_IN_PROGRESS")) {
+        return errorCopyInfo(
+          { reason: copy.errors.busy.reason, nextStep: copy.errors.rateLimited.nextStep },
+          code,
+          { retryAt: nowMs + COOLDOWN_DEFAULT_SECONDS * 1e3, cooldown: true }
+        );
       }
-      if (error.kind === "network" || error.kind === "timeout") {
-        return { message: error.message, errorCode: error.code ?? "NETWORK_ERROR", cooldown: false };
+      if (error.kind === "conflict" && (code === "SYNC_SESSION_BUSY" || code === "SYNC_STATE_CONFLICT" || detail.includes("已有同步") || detail.includes("状态已变化"))) {
+        return errorCopyInfo(
+          {
+            reason: detail || copy.errors.busy.reason,
+            nextStep: copy.errors.busy.nextStep
+          },
+          code ?? "SYNC_SESSION_BUSY"
+        );
       }
-      return {
-        message: error.message,
-        errorCode: error.code ?? "SYNC_UNAVAILABLE",
-        cooldown: false
-      };
-    }
-    if (error instanceof SyncRunError) {
-      return {
-        message: error.message,
-        errorCode: error.code,
-        retryAt: error.retryAt,
-        cooldown: false
-      };
+      if (error.kind === "conflict" && (detail.includes("页面变化") || detail.includes("重启次数") || message.includes("重启次数"))) {
+        return errorCopyInfo(copy.errors.restartExceeded, code ?? "SYNC_RESTART_EXCEEDED");
+      }
+      if (error.kind === "unprocessable") {
+        if (detail.includes("另一个 OJ 账号") || detail.includes("另一个账号") || (code ?? "").includes("ACCOUNT")) {
+          return errorCopyInfo(copy.errors.accountConflict, code ?? "UNPROCESSABLE");
+        }
+        if (code === "SYNC_LIMIT_EXCEEDED" || detail.includes("超过上限") || detail.includes("超过单次")) {
+          return errorCopyInfo(copy.errors.limitExceeded, code ?? "SYNC_LIMIT_EXCEEDED");
+        }
+        if (code === "SYNC_DIGEST_MISMATCH" || detail.includes("摘要校验失败")) {
+          return errorCopyInfo(copy.errors.digestMismatch, code ?? "SYNC_DIGEST_MISMATCH");
+        }
+        if (code === "SYNC_PAGE_ORDER" || detail.includes("页顺序")) {
+          return errorCopyInfo(copy.errors.pageOrder, code ?? "SYNC_PAGE_ORDER");
+        }
+        if (detail.includes("授权规则") || message.includes("授权规则")) {
+          return errorCopyInfo(copy.errors.riskVersion, code ?? "UNPROCESSABLE");
+        }
+        return errorCopyInfo(
+          {
+            reason: detail || message || copy.errors.requestRejected.reason,
+            nextStep: copy.errors.requestRejected.nextStep
+          },
+          code ?? "UNPROCESSABLE"
+        );
+      }
+      if (error.kind === "network") {
+        return errorCopyInfo(copy.errors.network, code ?? "NETWORK_ERROR");
+      }
+      if (error.kind === "timeout") {
+        return errorCopyInfo(copy.errors.timeout, code ?? "TIMEOUT");
+      }
+      if (error.kind === "server") {
+        return errorCopyInfo(
+          {
+            reason: detail || copy.errors.server.reason,
+            nextStep: copy.errors.server.nextStep
+          },
+          code ?? "SERVER_ERROR"
+        );
+      }
+      if (error.kind === "not-found") {
+        return errorCopyInfo(
+          {
+            reason: detail || copy.errors.notFound.reason,
+            nextStep: copy.errors.notFound.nextStep
+          },
+          code ?? "NOT_FOUND"
+        );
+      }
+      if (error.kind === "protocol") {
+        return errorCopyInfo(copy.errors.protocol, code ?? "PROTOCOL_ERROR");
+      }
+      if (error.kind === "invalid-input" || error.kind === "bad-request") {
+        return errorCopyInfo(
+          {
+            reason: detail || message || copy.errors.invalidInput.reason,
+            nextStep: copy.errors.invalidInput.nextStep
+          },
+          code ?? "INVALID_INPUT"
+        );
+      }
+      return errorCopyInfo(
+        {
+          reason: detail || message || copy.errors.unknown.reason,
+          nextStep: copy.errors.unknown.nextStep
+        },
+        code ?? "SYNC_UNAVAILABLE"
+      );
     }
     if (error instanceof Error) {
       const code = typeof error.code === "string" ? String(error.code) : "OJ_PAGE_ERROR";
-      return { message: error.message || toUserMessage(error), errorCode: code, cooldown: false };
+      if (code === "LOGIN_REQUIRED") return errorCopyInfo(copy.errors.loginRequired, code);
+      if (code === "CHALLENGE") return errorCopyInfo(copy.errors.challenge, code);
+      if (code === "LAYOUT_CHANGED") return errorCopyInfo(copy.errors.layoutChanged, code);
+      if (code === "ACCOUNT_MISMATCH") return errorCopyInfo(copy.errors.accountMismatch, code);
+      if (code === "PAGE_LIMIT") return errorCopyInfo(copy.errors.limitExceeded, code);
+      if (code === "PAGE_UNAVAILABLE") {
+        return errorCopyInfo(
+          {
+            reason: error.message || copy.errors.pageUnavailable.reason,
+            nextStep: copy.errors.pageUnavailable.nextStep
+          },
+          code
+        );
+      }
+      if (isOjErrorCode(code)) {
+        return errorCopyInfo(copy.errors.pageUnavailable, code);
+      }
+      return errorCopyInfo(
+        {
+          reason: error.message || toUserMessage(error),
+          nextStep: copy.errors.unknown.nextStep
+        },
+        code
+      );
     }
-    return { message: toUserMessage(error), errorCode: "UNKNOWN", cooldown: false };
+    return errorCopyInfo(copy.errors.unknown, "UNKNOWN");
   }
   async function runSync(options) {
     const now = options.now ?? (() => Date.now());
@@ -3238,7 +3655,11 @@
     const perPage = source.perPage;
     let progress = createInitialProgress(platform);
     const emit = (patch) => {
-      progress = { ...progress, ...patch };
+      const next = { ...progress, ...patch };
+      if (patch.phase !== void 0 && patch.phase !== "error" && patch.phase !== "cooldown" && patch.nextStep === void 0) {
+        delete next.nextStep;
+      }
+      progress = next;
       options.onProgress?.(progress);
       return progress;
     };
@@ -3249,14 +3670,14 @@
     let currentPage = session?.expectedPage ?? 1;
     const interruption = () => {
       if (options.isCancelled?.()) {
-        throw new SyncRunError("CANCELLED", "同步已取消。");
+        throw new SyncRunError("CANCELLED", copy.errors.cancelled.reason);
       }
       if (options.shouldPause?.()) {
-        throw new SyncRunError("PAUSED", "同步已暂停。");
+        throw new SyncRunError("PAUSED", copy.sync.paused(currentPage));
       }
     };
     const continuation = () => {
-      if (!session) throw new SyncRunError("NO_SESSION", "没有可继续的同步会话。");
+      if (!session) throw new SyncRunError("NO_SESSION", copy.errors.noSession.reason);
       return {
         requestId: options.requestId,
         platform,
@@ -3269,11 +3690,11 @@
     };
     try {
       if (!session) {
-        emit({ phase: "starting", message: "正在统计提交记录…" });
+        emit({ phase: "starting", message: copy.sync.counting });
         const remoteCount = await source.remoteCount();
         const pages = plannedPages(remoteCount, perPage);
         totalPages = pages;
-        emit({ phase: "starting", message: "正在创建同步会话…", totalPages });
+        emit({ phase: "starting", message: copy.sync.creating, totalPages });
         const started = await options.client.createSyncSession({
           token: options.token,
           platform,
@@ -3284,10 +3705,7 @@
         });
         const sessionStatus = started.session.status;
         if (sessionStatus !== void 0 && sessionStatus !== "ACTIVE") {
-          throw new SyncRunError(
-            "SYNC_SESSION_ENDED",
-            "上次同步会话已结束，将用新的同步请求重新开始。"
-          );
+          throw new SyncRunError("SYNC_SESSION_ENDED", copy.sync.restartingSession);
         }
         const limits = started.session.limits;
         const maxPages = limits.max_pages > 0 ? limits.max_pages : pages;
@@ -3316,7 +3734,7 @@
           sessionId: session.sessionId,
           nextPage: currentPage,
           totalPages,
-          message: started.replayed ? "已恢复上次同步，从第 " + currentPage + " 页继续。" : "开始同步…"
+          message: started.replayed ? copy.sync.replayed(currentPage) : copy.sync.starting
         });
       } else {
         emit({
@@ -3325,7 +3743,7 @@
           nextPage: currentPage,
           totalPages,
           restarts,
-          message: "继续上次同步，从第 " + currentPage + " 页接着上传。"
+          message: copy.sync.resuming(currentPage)
         });
       }
       let nextSubmitAt = 0;
@@ -3338,7 +3756,7 @@
           emit({
             phase: "syncing",
             nextPage: currentPage,
-            message: "限速等待 " + Math.ceil(waitMs / 1e3) + " 秒后继续（第 " + currentPage + " 页）…"
+            message: copy.sync.waiting(Math.ceil(waitMs / 1e3), currentPage)
           });
           await sleep(waitMs);
           interruption();
@@ -3346,7 +3764,7 @@
         emit({
           phase: "syncing",
           nextPage: currentPage,
-          message: "正在读取第 " + currentPage + " 页…"
+          message: copy.sync.reading(currentPage)
         });
         const slice = await source.fetchPage(currentPage);
         validateSlice(slice, perPage, currentPage);
@@ -3389,7 +3807,7 @@
             nextPage: 1,
             pagesReceived: state.pages_received,
             recordsReceived: state.records_received,
-            message: "同步完成：服务端已接收 " + state.records_received + " 条记录（" + state.pages_received + " 页）。"
+            message: copy.sync.completed(state.pages_received, state.records_received)
           });
           return { status: "completed", state, progress: finalProgress };
         }
@@ -3397,10 +3815,7 @@
         if (nextExpected === 1 && currentPage > 1) {
           restarts += 1;
           if (restarts > PLUGIN_MAX_SYNC_RESTARTS) {
-            throw new SyncRunError(
-              "RESTART_EXCEEDED",
-              "同步重启次数已达上限（最多 " + PLUGIN_MAX_SYNC_RESTARTS + " 次），请稍后再试。"
-            );
+            throw new SyncRunError("RESTART_EXCEEDED", copy.errors.restartExceeded.reason);
           }
           source.reset?.();
           currentPage = 1;
@@ -3408,7 +3823,7 @@
             phase: "restarting",
             restarts,
             nextPage: 1,
-            message: "远端记录发生变化，从第 1 页重扫（第 " + restarts + "/" + PLUGIN_MAX_SYNC_RESTARTS + " 次）。"
+            message: copy.sync.restarting(restarts, PLUGIN_MAX_SYNC_RESTARTS)
           });
           continue;
         }
@@ -3431,26 +3846,27 @@
           pagesReceived: progress.pagesReceived,
           recordsReceived: progress.recordsReceived,
           restarts,
-          message: "已上传 " + progress.pagesReceived + " 页，继续第 " + currentPage + " 页…"
+          message: copy.sync.uploaded(progress.pagesReceived, currentPage)
         });
       }
     } catch (error) {
       if (error instanceof SyncRunError && error.code === "SYNC_SESSION_ENDED") throw error;
+      if (isSessionInvalidError(error)) throw error;
       if (error instanceof SyncRunError && error.code === "PAUSED") {
         const paused = emit({
           phase: "paused",
           nextPage: currentPage,
           sessionId: session?.sessionId,
-          message: "已暂停：点「继续同步」从第 " + currentPage + " 页接着上传。"
+          message: copy.sync.paused(currentPage)
         });
         return { status: "paused", continuation: continuation(), progress: paused };
       }
       if (error instanceof SyncRunError && error.code === "CANCELLED") {
         emit({
-          phase: "idle",
+          phase: "paused",
           nextPage: currentPage,
           sessionId: session?.sessionId,
-          message: "已取消同步：下次点「开始同步」会从服务端断点继续。"
+          message: copy.sync.cancelled
         });
         return { status: "paused", continuation: continuation(), progress };
       }
@@ -3461,7 +3877,8 @@
         retryAt: info.retryAt,
         nextPage: currentPage,
         sessionId: session?.sessionId,
-        message: info.message
+        message: info.reason,
+        nextStep: info.nextStep
       });
       if (error instanceof PluginApiError || error instanceof SyncRunError) throw error;
       throw new SyncRunError(info.errorCode, info.message, info.retryAt);
@@ -3491,8 +3908,8 @@
 
   // packages/userscript/src/ui.ts
   function autoSyncNoteText(minutes) {
-    if (minutes === 0) return "已关闭自动同步：只在你点「开始同步」时上传。";
-    return "页面开着时每 " + autoSyncIntervalLabel(minutes) + "检查一次，关闭页面前会补一次；页面没开时不会同步。";
+    if (minutes === 0) return copy.settings.noteOff;
+    return copy.settings.noteOn(autoSyncIntervalLabel(minutes), AUTO_SYNC_DAILY_LIMIT);
   }
   var PANEL_STYLES = [
     ":host{all:initial;color-scheme:light dark}",
@@ -3500,6 +3917,7 @@
     ".root.is-snapping{transition:transform 140ms cubic-bezier(.23,1,.32,1)}",
     ".root[data-dragging] .capsule{cursor:grabbing}",
     "button{font:inherit;cursor:pointer;border:0}",
+    "[hidden]{display:none !important}",
     ".capsule{box-sizing:border-box;display:flex;min-width:40px;min-height:96px;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:12px 9px;color:#fff;background:#2563eb;border-radius:14px 0 0 14px;box-shadow:0 8px 24px rgb(15 23 42/20%);white-space:nowrap;cursor:grab}",
     ".root[data-side=left] .capsule{border-radius:0 14px 14px 0}",
     ".capsule-label{writing-mode:vertical-rl;letter-spacing:.04em}",
@@ -3508,20 +3926,28 @@
     ".capsule-status[data-state=error]{border-radius:2px;background:transparent;transform:rotate(45deg)}",
     ".capsule-status[data-state=cooldown]{border-style:dashed;background:transparent}",
     ".capsule-status[data-state=completed]{border-radius:50% 50% 3px 50%;background:#fff;transform:rotate(45deg)}",
+    ".capsule-status[data-state=interrupted],.capsule-status[data-state=paused]{border-radius:50%;background:rgb(255 255 255/92%)}",
     "@keyframes jufe-spin{to{transform:rotate(360deg)}}",
     ".card{box-sizing:border-box;position:absolute;top:0;right:0;width:min(320px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow-y:auto;padding:14px;border:1px solid rgb(148 163 184/35%);border-radius:14px;background:rgb(255 255 255/97%);box-shadow:0 18px 50px rgb(15 23 42/22%);opacity:0;transform:translateY(4px) scale(.98);transition:opacity 140ms ease,transform 140ms ease;pointer-events:none}",
     ".root[data-side=left] .card{right:auto;left:0}",
     ".card.is-visible{opacity:1;transform:none;pointer-events:auto}",
     ".card.is-closing{opacity:0;transform:translateY(4px) scale(.96);transition-duration:180ms}",
-    ".card[hidden]{display:none}",
     ".heading{margin:0 0 2px;font-weight:700}",
     ".version{margin:0 0 8px;font-size:11px;color:#64748b}",
     ".status{min-height:42px;margin:0 0 6px;color:#475569}",
+    ".status[data-tone=error]{color:#b91c1c}",
+    ".status[data-tone=warn]{color:#b45309}",
+    ".status[data-tone=success]{color:#047857}",
+    ".next-step{margin:0 0 8px;font-size:12px;color:#334155}",
+    ".hint{margin:0 0 8px;font-size:11px;color:#64748b}",
+    ".guide{margin:0 0 10px;padding:10px;border:1px solid rgb(148 163 184/35%);border-radius:10px;background:rgb(248 250 252/80%)}",
+    ".guide-steps{margin:0 0 8px;padding-left:18px;font-size:12px;line-height:1.6;color:#334155}",
+    ".guide-steps li{margin:0 0 3px}",
+    ".trust{margin:0;font-size:11px;line-height:1.5;color:#475569}",
     ".last-sync{margin:0 0 6px;font-size:11px;color:#64748b}",
-    ".last-sync[hidden]{display:none}",
     ".meta{margin:0 0 10px;font-size:11px;color:#64748b}",
+    ".forget-note{margin:0 0 10px;font-size:11px;line-height:1.5;color:#64748b}",
     ".progress{display:block;width:100%;height:6px;margin:0 0 12px;accent-color:#2563eb}",
-    ".progress[hidden]{display:none}",
     ".settings{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:12px;color:#475569}",
     ".settings-note{margin:0;font-size:11px;line-height:1.5;color:#64748b}",
     ".settings-note-warn{color:#b45309}",
@@ -3539,38 +3965,41 @@
     if (text !== void 0) element.textContent = text;
     return element;
   }
-  function primaryActionFor(view) {
+  function primaryActionFor(view, nowMs = Date.now()) {
     const { progress, authorized } = view;
     switch (progress.phase) {
       case "starting":
       case "syncing":
       case "restarting":
-        return { action: "pause", label: "暂停", disabled: false };
+        return { action: "pause", label: copy.buttons.pause, disabled: false };
       case "paused":
+      case "interrupted":
         return {
           action: authorized ? "resume" : "connect",
-          label: authorized ? "继续同步" : "重新连接",
+          label: authorized ? copy.buttons.resume : copy.buttons.connect,
           disabled: false
         };
-      case "cooldown":
-        return { action: "retry", label: "稍后重试", disabled: true };
+      case "cooldown": {
+        const cooling = progress.retryAt === void 0 || progress.retryAt > nowMs;
+        return cooling ? { action: "retry", label: copy.buttons.cooldown, disabled: true } : { action: "retry", label: copy.buttons.retry, disabled: false };
+      }
       case "error":
         return {
           action: authorized ? "retry" : "connect",
-          label: authorized ? "重试" : "重新连接",
+          label: authorized ? copy.buttons.retry : copy.buttons.connect,
           disabled: false
         };
       case "completed":
         return {
           action: authorized ? "sync" : "connect",
-          label: authorized ? "再次同步" : "重新连接",
+          label: authorized ? copy.buttons.syncAgain : copy.buttons.connect,
           disabled: false
         };
       case "idle":
       default:
         return {
           action: authorized ? "sync" : "connect",
-          label: authorized ? "开始同步" : "连接 JUFE Algo",
+          label: authorized ? copy.buttons.sync : copy.buttons.connect,
           disabled: false
         };
     }
@@ -3578,14 +4007,8 @@
   function cooldownText(retryAt, now) {
     if (!retryAt || retryAt <= now) return "";
     const seconds = Math.ceil((retryAt - now) / 1e3);
-    if (seconds >= 60) return "约 " + Math.ceil(seconds / 60) + " 分钟后可重试";
-    return "约 " + seconds + " 秒后可重试";
-  }
-  function formatTime(iso) {
-    if (!iso) return "";
-    const parsed = Date.parse(iso);
-    if (!Number.isFinite(parsed)) return "";
-    return new Date(parsed).toLocaleString("zh-CN", { hour12: false });
+    if (seconds >= 60) return copy.meta.cooldownMinutes(Math.ceil(seconds / 60));
+    return copy.meta.cooldownSeconds(seconds);
   }
   function isPanelPosition(value) {
     if (!value || typeof value !== "object") return false;
@@ -3594,11 +4017,48 @@
   }
   function formatRelativeTime(timestamp, current) {
     const minutes = Math.floor(Math.max(0, current - timestamp) / 6e4);
-    if (minutes < 1) return "刚刚";
-    if (minutes < 60) return minutes + " 分钟前";
+    if (minutes < 1) return copy.meta.justNow;
+    if (minutes < 60) return copy.meta.minutesAgo(minutes);
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return hours + " 小时前";
-    return Math.floor(hours / 24) + " 天前";
+    if (hours < 24) return copy.meta.hoursAgo(hours);
+    return copy.meta.daysAgo(Math.floor(hours / 24));
+  }
+  function statusToneFor(phase) {
+    if (phase === "error") return "error";
+    if (phase === "cooldown") return "warn";
+    if (phase === "completed") return "success";
+    return "neutral";
+  }
+  function statusTextFor(view) {
+    const { progress, authorized } = view;
+    if (progress.phase === "idle" && progress.message === copy.sync.initial) {
+      return authorized ? copy.status.connectedIdle : copy.auth.idle;
+    }
+    return progress.message;
+  }
+  function metaTextFor(view, now) {
+    const state = view.progress;
+    const pieces = [];
+    if (view.platformLabel) pieces.push(copy.meta.platform(view.platformLabel));
+    const activePhases = [
+      "starting",
+      "syncing",
+      "restarting",
+      "paused",
+      "interrupted",
+      "cooldown",
+      "error"
+    ];
+    if (activePhases.includes(state.phase)) {
+      pieces.push(copy.meta.page(state.nextPage, state.totalPages));
+    }
+    if (activePhases.includes(state.phase) || state.phase === "completed" || state.pagesReceived > 0 || state.recordsReceived > 0) {
+      pieces.push(copy.meta.uploaded(state.pagesReceived, state.recordsReceived));
+    }
+    if (state.restarts > 0) pieces.push(copy.meta.restarts(state.restarts));
+    const cooldown = cooldownText(state.retryAt, now);
+    if (cooldown) pieces.push(cooldown);
+    return pieces.join(" · ");
   }
   function mountSyncPanel(options) {
     const document = options.document;
@@ -3613,23 +4073,50 @@
     const capsule = createElement(document, "button", "capsule");
     capsule.type = "button";
     capsule.setAttribute("aria-expanded", "false");
-    const capsuleLabel = createElement(document, "span", "capsule-label", "JUFE 同步");
+    const capsuleLabel = createElement(
+      document,
+      "span",
+      "capsule-label",
+      copy.panel.capsuleLabel
+    );
     const capsuleStatus = createElement(document, "span", "capsule-status");
     capsuleStatus.setAttribute("aria-hidden", "true");
     capsule.append(capsuleLabel, capsuleStatus);
     const card = createElement(document, "section", "card");
     card.hidden = true;
-    card.setAttribute("aria-label", "JUFE Algo 同步插件");
-    const heading = createElement(document, "h2", "heading", "JUFE Algo 同步插件");
+    card.setAttribute("aria-label", copy.panel.title);
+    const heading = createElement(document, "h2", "heading", copy.panel.title);
     const versionLine = createElement(
       document,
       "p",
       "version",
-      options.version ? "脚本版本 v" + options.version : ""
+      options.version ? copy.panel.version(options.version) : ""
     );
+    const guide = createElement(document, "div", "guide");
+    guide.dataset.testid = "connect-guide";
+    guide.setAttribute("aria-label", copy.guide.ariaLabel);
+    const guideSteps = createElement(document, "ol", "guide-steps");
+    const guideStepLogin = createElement(document, "li");
+    const guideStepConnect = createElement(
+      document,
+      "li",
+      void 0,
+      copy.guide.stepConnect
+    );
+    const guideStepBack = createElement(document, "li", void 0, copy.guide.stepBack);
+    guideSteps.append(guideStepLogin, guideStepConnect, guideStepBack);
+    const trust = createElement(document, "p", "trust", copy.guide.trust);
+    trust.dataset.testid = "trust-note";
+    guide.append(guideSteps, trust);
     const status = createElement(document, "p", "status");
     status.setAttribute("aria-live", "polite");
     status.dataset.testid = "sync-status";
+    const nextStep = createElement(document, "p", "next-step");
+    nextStep.dataset.testid = "sync-next-step";
+    nextStep.hidden = true;
+    const hint = createElement(document, "p", "hint");
+    hint.dataset.testid = "sync-hint";
+    hint.hidden = true;
     const lastSync = createElement(document, "p", "last-sync");
     lastSync.dataset.testid = "last-sync";
     lastSync.hidden = true;
@@ -3637,14 +4124,19 @@
     meta.dataset.testid = "sync-meta";
     const progress = document.createElement("progress");
     progress.className = "progress";
-    progress.setAttribute("aria-label", "同步进度");
+    progress.setAttribute("aria-label", copy.panel.progressAria);
     progress.hidden = true;
     const settings = createElement(document, "div", "settings");
-    const settingsLabel = createElement(document, "label", "settings-label", "自动同步");
+    const settingsLabel = createElement(
+      document,
+      "label",
+      "settings-label",
+      copy.settings.label
+    );
     const autoSync = document.createElement("select");
     autoSync.className = "settings-select";
     autoSync.dataset.setting = "auto-sync-minutes";
-    autoSync.setAttribute("aria-label", "自动同步间隔");
+    autoSync.setAttribute("aria-label", copy.settings.ariaLabel);
     for (const minutes of AUTO_SYNC_MINUTE_OPTIONS) {
       const option = document.createElement("option");
       option.value = String(minutes);
@@ -3655,6 +4147,7 @@
       normalizeAutoSyncMinutes(options.autoSyncMinutes ?? DEFAULT_AUTO_SYNC_MINUTES)
     );
     autoSync.addEventListener("change", () => {
+      if (autoSync.disabled) return;
       const minutes = normalizeAutoSyncMinutes(Number(autoSync.value));
       note.textContent = autoSyncNoteText(minutes);
       options.onAutoSyncChange?.(minutes);
@@ -3670,30 +4163,53 @@
     const updateNote = createElement(document, "p", "meta");
     updateNote.dataset.testid = "update-note";
     updateNote.hidden = true;
+    const forgetNote = createElement(
+      document,
+      "p",
+      "forget-note",
+      copy.settings.forgetNote
+    );
+    forgetNote.dataset.testid = "forget-note";
+    forgetNote.hidden = true;
     const actions = createElement(document, "div", "actions");
-    const updateButton = createElement(document, "button", "close", "检查更新");
+    const updateButton = createElement(
+      document,
+      "button",
+      "link",
+      copy.buttons.checkUpdate
+    );
     updateButton.type = "button";
     updateButton.dataset.action = "check-update";
     updateButton.addEventListener("click", () => {
       if (!options.onCheckUpdate || updateButton.disabled) return;
       updateButton.disabled = true;
-      updateButton.textContent = "检查中…";
+      updateButton.textContent = copy.buttons.checkingUpdate;
       updateNote.hidden = false;
-      updateNote.textContent = "正在检查最新版本…";
+      updateNote.textContent = copy.update.checking;
       void options.onCheckUpdate().then((message) => {
         updateNote.textContent = message;
       }).catch(() => {
-        updateNote.textContent = "检查更新失败，请稍后重试";
+        updateNote.textContent = copy.update.failure;
       }).finally(() => {
         updateButton.disabled = false;
-        updateButton.textContent = "检查更新";
+        updateButton.textContent = copy.buttons.checkUpdate;
       });
     });
-    const forgetButton = createElement(document, "button", "link", "忘记授权");
+    const forgetButton = createElement(
+      document,
+      "button",
+      "link",
+      copy.buttons.forget
+    );
     forgetButton.type = "button";
     forgetButton.dataset.action = "forget";
     forgetButton.addEventListener("click", () => options.onAction("forget"));
-    const closeButton = createElement(document, "button", "link", "收起");
+    const closeButton = createElement(
+      document,
+      "button",
+      "link",
+      copy.buttons.close
+    );
     closeButton.type = "button";
     closeButton.dataset.action = "close";
     closeButton.addEventListener("click", () => toggle(false));
@@ -3705,7 +4221,21 @@
       if (action) options.onAction(action);
     });
     actions.append(updateButton, forgetButton, closeButton, primary);
-    card.append(heading, versionLine, status, lastSync, meta, updateNote, progress, settings, actions);
+    card.append(
+      heading,
+      versionLine,
+      guide,
+      status,
+      nextStep,
+      hint,
+      lastSync,
+      meta,
+      progress,
+      settings,
+      updateNote,
+      forgetNote,
+      actions
+    );
     root.append(capsule, card);
     shadow.append(root);
     document.body.append(host);
@@ -3873,25 +4403,25 @@
         return;
       }
       lastSync.hidden = false;
-      lastSync.textContent = "上次同步 " + formatRelativeTime(timestamp, now());
+      lastSync.textContent = copy.meta.lastSync(formatRelativeTime(timestamp, now()));
     };
     const render = () => {
       const view = lastView;
       if (!view) return;
       const { progress: state } = view;
-      const action = primaryActionFor(view);
+      const action = primaryActionFor(view, now());
+      const tone = statusToneFor(state.phase);
       capsuleStatus.dataset.state = state.phase;
       capsule.dataset.state = state.phase;
-      status.textContent = state.message;
-      const pieces = [];
-      if (view.platformLabel) pieces.push("平台：" + view.platformLabel);
-      pieces.push("已上传 " + state.pagesReceived + " 页 / " + state.recordsReceived + " 条");
-      if (state.restarts > 0) pieces.push("重扫 " + state.restarts + " 次");
-      if (view.authorized && view.expiresAt) pieces.push("凭据有效至 " + formatTime(view.expiresAt));
-      if (!view.authorized) pieces.push("本机未保存有效凭据");
-      const cooldown = cooldownText(state.retryAt, now());
-      if (cooldown) pieces.push(cooldown);
-      meta.textContent = pieces.join(" · ");
+      card.dataset.tone = tone;
+      status.dataset.tone = tone;
+      status.textContent = statusTextFor(view);
+      nextStep.hidden = !state.nextStep;
+      nextStep.textContent = state.nextStep ?? "";
+      const syncing = state.phase === "starting" || state.phase === "syncing" || state.phase === "restarting";
+      hint.hidden = !syncing;
+      hint.textContent = syncing ? copy.status.keepOpen : "";
+      meta.textContent = metaTextFor(view, now());
       if (state.totalPages > 0) {
         progress.hidden = false;
         progress.max = state.totalPages;
@@ -3904,7 +4434,12 @@
       primary.textContent = action.label;
       primary.disabled = action.disabled;
       primary.dataset.intent = action.action;
+      guide.hidden = view.authorized;
+      guideStepLogin.textContent = copy.guide.stepLogin(view.platformLabel);
+      settings.hidden = !view.authorized;
+      autoSync.disabled = !view.authorized;
       forgetButton.hidden = !view.authorized;
+      forgetNote.hidden = !view.authorized;
       const autoSyncNotice = view.autoSyncNotice ?? "";
       pauseNote.hidden = autoSyncNotice === "";
       pauseNote.textContent = autoSyncNotice;
@@ -3979,9 +4514,9 @@
       cache: "no-store",
       headers: { Accept: "text/plain" }
     });
-    if (!response.ok) throw new Error("检查更新失败，请稍后重试");
+    if (!response.ok) throw new Error(copy.update.failure);
     const latest = parseUserscriptMetaVersion(await response.text());
-    if (!latest) throw new Error("检查更新失败，请稍后重试");
+    if (!latest) throw new Error(copy.update.failure);
     return compareVersions(latest, input.currentVersion) > 0 ? { kind: "available", version: latest, downloadUrl: input.downloadUrl } : { kind: "latest", version: input.currentVersion };
   };
 
@@ -4001,11 +4536,6 @@
     requestId: "jufe-algo.sync-request-id",
     /** 面板位置（胶囊吸附左侧/右侧 + offsetY，JSON）。 */
     panelPosition: "jufe-algo.panel-position"
-  };
-  var PLATFORM_LABEL = {
-    LUOGU: "洛谷",
-    QOJ: "QOJ",
-    ATCODER: "AtCoder"
   };
   var PLATFORM_ORIGIN = {
     LUOGU: PLUGIN_SITE_ORIGINS.LUOGU[0],
@@ -4119,17 +4649,14 @@
       store.set(STORAGE_KEYS.autoSyncMinutes, autoSyncMinutes);
     }
     const currentToken = () => {
-      const stored = tokens.load(platform);
-      return stored && !isTokenExpired(stored) ? stored.token : null;
+      return tokens.load(platform)?.token ?? null;
     };
     const render = () => {
       const stored = tokens.load(platform);
-      const valid = stored !== null && !isTokenExpired(stored);
       panel?.update({
         progress,
-        authorized: valid,
-        expiresAt: valid && stored ? stored.expiresAt : void 0,
-        platformLabel: PLATFORM_LABEL[platform],
+        authorized: stored !== null,
+        platformLabel: PLATFORM_LABELS[platform],
         lastSuccessAt: readLastSuccess(),
         autoSyncNotice
       });
@@ -4174,6 +4701,7 @@
       store.set(throttleKey, recordAutoSyncAttempt(readThrottle(), now));
       void startSync(reason);
     };
+    const isSessionEndedError = (error) => error instanceof SyncRunError && error.code === "SYNC_SESSION_ENDED" || isSessionInvalidError(error);
     async function startSync(reason) {
       if (running || disposed) return;
       const token = currentToken();
@@ -4181,7 +4709,10 @@
         progress = {
           ...progress,
           phase: "idle",
-          message: "未连接：点「连接 JUFE Algo」打开授权页，完成授权后再同步。"
+          message: copy.auth.idle,
+          nextStep: void 0,
+          errorCode: void 0,
+          retryAt: void 0
         };
         render();
         return;
@@ -4190,10 +4721,10 @@
       pauseRequested = false;
       cancelled = false;
       try {
-        if (reason) progress = { ...progress, message: reason };
+        if (reason) progress = { ...progress, message: reason, nextStep: void 0 };
         const origin = PLATFORM_ORIGIN[platform];
         const fetchPage = createBrowserOjFetcher(gm);
-        let retriedEndedSession = false;
+        let retriedSession = false;
         for (; ; ) {
           try {
             const account = await discoverOjAccount({
@@ -4227,28 +4758,53 @@
             }
             break;
           } catch (error) {
-            if (error instanceof SyncRunError && error.code === "SYNC_SESSION_ENDED") {
+            if (isSessionEndedError(error)) {
               clearRequestId();
               continuation = null;
-              if (!retriedEndedSession) {
-                retriedEndedSession = true;
+              if (!retriedSession) {
+                retriedSession = true;
                 progress = {
                   ...progress,
                   phase: "starting",
-                  message: "上次同步会话已结束，正在用新的同步请求重新开始…"
+                  message: copy.sync.restartingSession,
+                  nextStep: void 0,
+                  errorCode: void 0,
+                  retryAt: void 0
                 };
                 render();
                 continue;
               }
+              progress = {
+                ...progress,
+                phase: "interrupted",
+                message: copy.sync.interrupted,
+                nextStep: void 0,
+                errorCode: error instanceof PluginApiError ? error.code ?? PLUGIN_SYNC_SESSION_INVALID_CODE : "SYNC_SESSION_ENDED",
+                retryAt: void 0
+              };
+              break;
             }
             throw error;
           }
         }
       } catch (error) {
-        if (error instanceof PluginApiError && error.kind === "unauthorized") clearRequestId();
+        if (isAuthorizationInvalidError(error)) {
+          tokens.clear(platform);
+          clearRequestId();
+        } else if (error instanceof PluginApiError && error.kind === "unauthorized") {
+          clearRequestId();
+        }
         const info = describeSyncError(error);
         const errorCode = error instanceof SyncRunError || error instanceof PluginApiError ? error.code ?? info.errorCode : info.errorCode;
-        progress = { ...progress, phase: "error", message: info.message, errorCode };
+        progress = {
+          ...progress,
+          phase: info.cooldown ? "cooldown" : "error",
+          message: info.reason,
+          nextStep: info.nextStep,
+          errorCode,
+          retryAt: info.retryAt,
+          sessionId: void 0
+        };
         continuation = null;
       } finally {
         running = false;
@@ -4265,21 +4821,22 @@
         globalThis.open?.(url, target, features);
       },
       onChange: (snapshot) => {
-        progress = { ...progress, message: snapshot.message };
+        progress = {
+          ...progress,
+          phase: snapshot.phase === "error" ? "error" : "idle",
+          message: snapshot.message,
+          errorCode: snapshot.phase === "error" ? snapshot.errorCode : void 0,
+          nextStep: void 0,
+          retryAt: void 0
+        };
         render();
         if (snapshot.phase === "connected") {
-          void startSync("授权成功，正在自动同步…");
+          void startSync(copy.triggers.afterAuth);
         }
       }
     });
     const onMessage = (event) => {
-      const verdict = flow.acceptMessage(event);
-      if (verdict.accept && (verdict.kind === "pkce" || verdict.kind === "claim")) {
-        if (verdict.kind === "claim") {
-          progress = { ...progress, message: "已收到授权页的领取信息，正在完成连接…" };
-          render();
-        }
-      }
+      flow.acceptMessage(event);
     };
     globalThis.addEventListener?.("message", onMessage);
     const onAction = (action) => {
@@ -4299,9 +4856,9 @@
           cancelled = true;
           break;
         case "forget":
-          tokens.clear(platform);
+          flow.forget(platform);
           clearRequestId();
-          progress = createInitialProgress(platform);
+          progress = { ...createInitialProgress(platform), message: copy.auth.forgot };
           render();
           break;
         case "close":
@@ -4322,11 +4879,11 @@
         });
         if (result.kind === "available") {
           const opened = globalThis.open?.(result.downloadUrl, "_blank", "noopener");
-          return opened === null ? "发现新版本 v" + result.version + "，请允许弹窗后再检查" : "发现新版本 v" + result.version + "，已打开安装页";
+          return opened === null ? copy.update.availableBlocked(result.version) : copy.update.availableOpened(result.version);
         }
-        return "当前已是最新版本 v" + result.version;
+        return copy.update.latest(result.version);
       } catch {
-        return "检查更新失败，请稍后重试";
+        return copy.update.failure;
       }
     };
     const mount = input.mountPanel ?? mountSyncPanel;
@@ -4355,7 +4912,7 @@
       tickMs: AUTO_SYNC_TICK_MS
     });
     scheduler.start();
-    autoSyncNow("开始自动同步…");
+    autoSyncNow(copy.triggers.pageOpen);
     return {
       platform,
       apiOrigin,

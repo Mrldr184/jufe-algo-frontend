@@ -1,12 +1,11 @@
 // =============================================================================
 // packages/userscript/src/gm.ts — Tampermonkey 适配层（可测端口 + 真实实现）
 //
-// 三件事：
-//   1. GM_getValue/GM_setValue/GM_deleteValue → KeyValueStore（缺失时降级内存，**绝不用 localStorage**）
-//   2. GM_xmlhttpRequest → protocol 需要的 fetchImpl（anonymous:true，不带 Cookie）
-//   3. device token 持久化：按 apiOrigin + platform 分键（不同站点/平台的授权互不覆盖）
-//
-// 设计：所有能力都通过窄接口注入，单测用内存实现，不需要 Tampermonkey。
+// 职责：把 GM_* 存储 / GM_xmlhttpRequest 包成窄接口；device token 按 apiOrigin + platform 分键存取。
+// 不负责：授权流程、同步状态机、文案（分别由 auth/sync/copy 负责）；不判断 token 是否过期。
+// 依赖：./protocol 的 PluginFetch 类型、共享协议的 PLUGIN_PLATFORMS。
+// 约束：GM_* 缺失时降级内存，绝不碰 localStorage / Cookie；/api/plugin/* 一律 anonymous:true（不读 Cookie）；
+//       device token 明文只进 GM 存储，不打日志、不进错误消息；旧 token 缺少/带旧 expiresAt 仍视为已连接。
 // =============================================================================
 
 import { PLUGIN_PLATFORMS, type PluginPlatform } from "../../oj-protocol/src"
@@ -127,11 +126,16 @@ export function createKeyValueStore(gm: GmStorageGlobals): KeyValueStore {
   }
 }
 
-/** device token 的持久化形状（明文只在这里出现；服务端只存 SHA-256）。 */
+/**
+ * device token 的持久化形状（明文只在这里出现；服务端只存 SHA-256）。
+ *
+ * 设备授权永久有效（撤销/解绑前持续可用）；expiresAt 只保留旧版本写入的兼容值，
+ * 不参与任何有效性判断。
+ */
 export interface StoredDeviceToken {
   token: string
-  /** ISO date-time（服务端签发，90 天）。 */
-  expiresAt: string
+  /** 兼容旧存值的字段（已废弃，不参与判断；新 token 可不带）。 */
+  expiresAt?: string
   platform: PluginPlatform
   scope?: string
   /** 本地保存时间（毫秒），用于排障与「最近连接」展示。 */
@@ -155,14 +159,10 @@ function normalizeOriginKey(apiOrigin: string): string {
   return apiOrigin.trim().replace(/\/+$/, "")
 }
 
-/** token 是否已过期（无法解析 expiresAt 时按已过期处理，避免拿坏 token 反复 401）。 */
-export function isTokenExpired(token: StoredDeviceToken, now: number = Date.now()): boolean {
-  const expiresAt = Date.parse(token.expiresAt)
-  if (!Number.isFinite(expiresAt)) return true
-  return expiresAt <= now
-}
-
-/** 从存储读 token：兼容对象与 JSON 字符串两种写法，坏数据一律当没有。 */
+/**
+ * 从存储读 token：兼容对象与 JSON 字符串两种写法，坏数据一律当没有。
+ * 升级前写入的旧 token 即使 expiresAt 缺失、为空或早已过去也继续有效（设备授权已永久化）。
+ */
 function readStoredToken(raw: unknown, platform: PluginPlatform): StoredDeviceToken | null {
   let value: unknown = raw
   if (typeof raw === "string") {
@@ -175,11 +175,11 @@ function readStoredToken(raw: unknown, platform: PluginPlatform): StoredDeviceTo
   if (!value || typeof value !== "object") return null
   const record = value as Record<string, unknown>
   const token = typeof record.token === "string" ? record.token : ""
-  const expiresAt = typeof record.expiresAt === "string" ? record.expiresAt : ""
-  if (!token || !expiresAt) return null
+  if (!token) return null
+  const expiresAt = typeof record.expiresAt === "string" ? record.expiresAt : undefined
   return {
     token,
-    expiresAt,
+    ...(expiresAt ? { expiresAt } : {}),
     platform,
     scope: typeof record.scope === "string" ? record.scope : undefined,
     savedAt: typeof record.savedAt === "number" ? record.savedAt : 0,

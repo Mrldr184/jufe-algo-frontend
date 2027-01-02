@@ -1,20 +1,23 @@
 // =============================================================================
 // packages/userscript/src/ui.ts — 同步进度面板（Shadow DOM，无第三方依赖）
 //
-// 职责：把 SyncProgress + 授权状态渲染成右下角胶囊 + 展开卡片；把用户点击转成
-// SyncPanelAction 交给 index.ts。面板不联网、不读存储、不碰凭据。
-//
-// 交互：胶囊状态点、进度条、状态文案、自动同步间隔（0=关闭 / 30 分钟 ~ 6 小时，
-// 默认 30 分钟）、连接/暂停/继续/重试。自动同步只在页面开着时发生，面板里用一句
-// 话讲清「没开页面时不会同步」，不写「每 N 小时自动同步」这种会让人以为后台在跑的话。
+// 职责：把 SyncProgress + 授权状态渲染成贴边胶囊 + 展开卡片；把用户点击转成 SyncPanelAction
+//       交给 index.ts。首次未连接展示三步引导与隐私说明；已连接展示进度/主按钮/自动同步设置。
+// 不负责：联网、读存储、碰凭据、状态机判定（index/auth/sync 负责）、底层错误分类。
+// 依赖：autosync 的间隔档位/上限与标签、sync 的 SyncProgress 类型、copy.ts 的面板主流程文案
+//       （协议/抓取层细节错误消息由对应模块返回）。
+// 约束：胶囊/卡片全部在 Shadow DOM 内；错误态用颜色+原因+下一步；同步中提示保持本页打开；
+//       未连接时隐藏并禁用自动同步设置；文案不写「凭据有效至」或设备凭据有效期。
 // =============================================================================
 
 import {
+  AUTO_SYNC_DAILY_LIMIT,
   AUTO_SYNC_MINUTE_OPTIONS,
   DEFAULT_AUTO_SYNC_MINUTES,
   autoSyncIntervalLabel,
   normalizeAutoSyncMinutes,
 } from "./autosync"
+import { copy } from "./copy"
 import type { SyncProgress } from "./sync"
 
 /**
@@ -22,12 +25,8 @@ import type { SyncProgress } from "./sync"
  * 0=关闭时直接说明只有手动。
  */
 export function autoSyncNoteText(minutes: number): string {
-  if (minutes === 0) return "已关闭自动同步：只在你点「开始同步」时上传。"
-  return (
-    "页面开着时每 " +
-    autoSyncIntervalLabel(minutes) +
-    "检查一次，关闭页面前会补一次；页面没开时不会同步。"
-  )
+  if (minutes === 0) return copy.settings.noteOff
+  return copy.settings.noteOn(autoSyncIntervalLabel(minutes), AUTO_SYNC_DAILY_LIMIT)
 }
 
 /** 面板动作：index.ts 负责执行（面板只发意图）。 */
@@ -36,10 +35,8 @@ export type SyncPanelAction =
 
 export interface SyncPanelView {
   progress: SyncProgress
-  /** 本机是否已保存有效 device token。 */
+  /** 本机是否已保存 device token（设备授权永久有效，是否失效以服务端 401 清理为准）。 */
   authorized: boolean
-  /** 已连接时的过期时间（ISO，可选展示）。 */
-  expiresAt?: string
   /** 当前平台展示名（洛谷 / QOJ / AtCoder）。 */
   platformLabel?: string
   /** 上次成功同步时间（epoch ms）；无记录时面板隐藏「上次同步」行。 */
@@ -89,6 +86,7 @@ const PANEL_STYLES = [
   ".root.is-snapping{transition:transform 140ms cubic-bezier(.23,1,.32,1)}",
   ".root[data-dragging] .capsule{cursor:grabbing}",
   "button{font:inherit;cursor:pointer;border:0}",
+  "[hidden]{display:none !important}",
   ".capsule{box-sizing:border-box;display:flex;min-width:40px;min-height:96px;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:12px 9px;color:#fff;background:#2563eb;border-radius:14px 0 0 14px;box-shadow:0 8px 24px rgb(15 23 42/20%);white-space:nowrap;cursor:grab}",
   ".root[data-side=left] .capsule{border-radius:0 14px 14px 0}",
   ".capsule-label{writing-mode:vertical-rl;letter-spacing:.04em}",
@@ -97,20 +95,28 @@ const PANEL_STYLES = [
   ".capsule-status[data-state=error]{border-radius:2px;background:transparent;transform:rotate(45deg)}",
   ".capsule-status[data-state=cooldown]{border-style:dashed;background:transparent}",
   ".capsule-status[data-state=completed]{border-radius:50% 50% 3px 50%;background:#fff;transform:rotate(45deg)}",
+  ".capsule-status[data-state=interrupted],.capsule-status[data-state=paused]{border-radius:50%;background:rgb(255 255 255/92%)}",
   "@keyframes jufe-spin{to{transform:rotate(360deg)}}",
   ".card{box-sizing:border-box;position:absolute;top:0;right:0;width:min(320px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow-y:auto;padding:14px;border:1px solid rgb(148 163 184/35%);border-radius:14px;background:rgb(255 255 255/97%);box-shadow:0 18px 50px rgb(15 23 42/22%);opacity:0;transform:translateY(4px) scale(.98);transition:opacity 140ms ease,transform 140ms ease;pointer-events:none}",
   ".root[data-side=left] .card{right:auto;left:0}",
   ".card.is-visible{opacity:1;transform:none;pointer-events:auto}",
   ".card.is-closing{opacity:0;transform:translateY(4px) scale(.96);transition-duration:180ms}",
-  ".card[hidden]{display:none}",
   ".heading{margin:0 0 2px;font-weight:700}",
   ".version{margin:0 0 8px;font-size:11px;color:#64748b}",
   ".status{min-height:42px;margin:0 0 6px;color:#475569}",
+  ".status[data-tone=error]{color:#b91c1c}",
+  ".status[data-tone=warn]{color:#b45309}",
+  ".status[data-tone=success]{color:#047857}",
+  ".next-step{margin:0 0 8px;font-size:12px;color:#334155}",
+  ".hint{margin:0 0 8px;font-size:11px;color:#64748b}",
+  ".guide{margin:0 0 10px;padding:10px;border:1px solid rgb(148 163 184/35%);border-radius:10px;background:rgb(248 250 252/80%)}",
+  ".guide-steps{margin:0 0 8px;padding-left:18px;font-size:12px;line-height:1.6;color:#334155}",
+  ".guide-steps li{margin:0 0 3px}",
+  ".trust{margin:0;font-size:11px;line-height:1.5;color:#475569}",
   ".last-sync{margin:0 0 6px;font-size:11px;color:#64748b}",
-  ".last-sync[hidden]{display:none}",
   ".meta{margin:0 0 10px;font-size:11px;color:#64748b}",
+  ".forget-note{margin:0 0 10px;font-size:11px;line-height:1.5;color:#64748b}",
   ".progress{display:block;width:100%;height:6px;margin:0 0 12px;accent-color:#2563eb}",
-  ".progress[hidden]{display:none}",
   ".settings{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:12px;color:#475569}",
   ".settings-note{margin:0;font-size:11px;line-height:1.5;color:#64748b}",
   ".settings-note-warn{color:#b45309}",
@@ -136,7 +142,10 @@ function createElement<T extends HTMLElement>(
 }
 
 /** 依据状态给主按钮（面板只表达意图，实际执行在 index）。 */
-export function primaryActionFor(view: SyncPanelView): {
+export function primaryActionFor(
+  view: SyncPanelView,
+  nowMs: number = Date.now(),
+): {
   action: SyncPanelAction
   label: string
   disabled: boolean
@@ -146,32 +155,38 @@ export function primaryActionFor(view: SyncPanelView): {
     case "starting":
     case "syncing":
     case "restarting":
-      return { action: "pause", label: "暂停", disabled: false }
+      return { action: "pause", label: copy.buttons.pause, disabled: false }
     case "paused":
+    case "interrupted":
       return {
         action: authorized ? "resume" : "connect",
-        label: authorized ? "继续同步" : "重新连接",
+        label: authorized ? copy.buttons.resume : copy.buttons.connect,
         disabled: false,
       }
-    case "cooldown":
-      return { action: "retry", label: "稍后重试", disabled: true }
+    case "cooldown": {
+      // 冷却倒计时期间按钮禁用并显示「稍后重试」；倒计时结束后恢复「重试」可点。
+      const cooling = progress.retryAt === undefined || progress.retryAt > nowMs
+      return cooling
+        ? { action: "retry", label: copy.buttons.cooldown, disabled: true }
+        : { action: "retry", label: copy.buttons.retry, disabled: false }
+    }
     case "error":
       return {
         action: authorized ? "retry" : "connect",
-        label: authorized ? "重试" : "重新连接",
+        label: authorized ? copy.buttons.retry : copy.buttons.connect,
         disabled: false,
       }
     case "completed":
       return {
         action: authorized ? "sync" : "connect",
-        label: authorized ? "再次同步" : "重新连接",
+        label: authorized ? copy.buttons.syncAgain : copy.buttons.connect,
         disabled: false,
       }
     case "idle":
     default:
       return {
         action: authorized ? "sync" : "connect",
-        label: authorized ? "开始同步" : "连接 JUFE Algo",
+        label: authorized ? copy.buttons.sync : copy.buttons.connect,
         disabled: false,
       }
   }
@@ -181,15 +196,8 @@ export function primaryActionFor(view: SyncPanelView): {
 export function cooldownText(retryAt: number | undefined, now: number): string {
   if (!retryAt || retryAt <= now) return ""
   const seconds = Math.ceil((retryAt - now) / 1000)
-  if (seconds >= 60) return "约 " + Math.ceil(seconds / 60) + " 分钟后可重试"
-  return "约 " + seconds + " 秒后可重试"
-}
-
-function formatTime(iso: string | undefined): string {
-  if (!iso) return ""
-  const parsed = Date.parse(iso)
-  if (!Number.isFinite(parsed)) return ""
-  return new Date(parsed).toLocaleString("zh-CN", { hour12: false })
+  if (seconds >= 60) return copy.meta.cooldownMinutes(Math.ceil(seconds / 60))
+  return copy.meta.cooldownSeconds(seconds)
 }
 
 /** 校验 GM 里读出的位置形状。 */
@@ -206,11 +214,61 @@ export function isPanelPosition(value: unknown): value is PanelPosition {
 /** 相对时间（上次同步）：刚刚 / N 分钟前 / N 小时前 / N 天前。 */
 export function formatRelativeTime(timestamp: number, current: number): string {
   const minutes = Math.floor(Math.max(0, current - timestamp) / 60_000)
-  if (minutes < 1) return "刚刚"
-  if (minutes < 60) return minutes + " 分钟前"
+  if (minutes < 1) return copy.meta.justNow
+  if (minutes < 60) return copy.meta.minutesAgo(minutes)
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return hours + " 小时前"
-  return Math.floor(hours / 24) + " 天前"
+  if (hours < 24) return copy.meta.hoursAgo(hours)
+  return copy.meta.daysAgo(Math.floor(hours / 24))
+}
+
+/** 当前视图下错误/成功/警告的视觉语气；与文案表一起决定错误态颜色。 */
+export function statusToneFor(
+  phase: SyncProgress["phase"],
+): "error" | "warn" | "success" | "neutral" {
+  if (phase === "error") return "error"
+  if (phase === "cooldown") return "warn"
+  if (phase === "completed") return "success"
+  return "neutral"
+}
+
+/** 面板状态文案：初始 idle 按是否已连接换成对应引导句，其它状态直接用 progress.message。 */
+export function statusTextFor(view: SyncPanelView): string {
+  const { progress, authorized } = view
+  if (progress.phase === "idle" && progress.message === copy.sync.initial) {
+    return authorized ? copy.status.connectedIdle : copy.auth.idle
+  }
+  return progress.message
+}
+
+/** 面板 meta 行：平台、页码、已上传条数、重扫次数与冷却倒计时（不含凭据有效期）。 */
+export function metaTextFor(view: SyncPanelView, now: number): string {
+  const state = view.progress
+  const pieces: string[] = []
+  if (view.platformLabel) pieces.push(copy.meta.platform(view.platformLabel))
+  const activePhases: ReadonlyArray<SyncProgress["phase"]> = [
+    "starting",
+    "syncing",
+    "restarting",
+    "paused",
+    "interrupted",
+    "cooldown",
+    "error",
+  ]
+  if (activePhases.includes(state.phase)) {
+    pieces.push(copy.meta.page(state.nextPage, state.totalPages))
+  }
+  if (
+    activePhases.includes(state.phase) ||
+    state.phase === "completed" ||
+    state.pagesReceived > 0 ||
+    state.recordsReceived > 0
+  ) {
+    pieces.push(copy.meta.uploaded(state.pagesReceived, state.recordsReceived))
+  }
+  if (state.restarts > 0) pieces.push(copy.meta.restarts(state.restarts))
+  const cooldown = cooldownText(state.retryAt, now)
+  if (cooldown) pieces.push(cooldown)
+  return pieces.join(" · ")
 }
 
 /**
@@ -233,24 +291,51 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
   const capsule = createElement<HTMLButtonElement>(document, "button", "capsule")
   capsule.type = "button"
   capsule.setAttribute("aria-expanded", "false")
-  const capsuleLabel = createElement<HTMLElement>(document, "span", "capsule-label", "JUFE 同步")
+  const capsuleLabel = createElement<HTMLElement>(
+    document,
+    "span",
+    "capsule-label",
+    copy.panel.capsuleLabel,
+  )
   const capsuleStatus = createElement<HTMLElement>(document, "span", "capsule-status")
   capsuleStatus.setAttribute("aria-hidden", "true")
   capsule.append(capsuleLabel, capsuleStatus)
 
   const card = createElement<HTMLElement>(document, "section", "card")
   card.hidden = true
-  card.setAttribute("aria-label", "JUFE Algo 同步插件")
-  const heading = createElement<HTMLElement>(document, "h2", "heading", "JUFE Algo 同步插件")
+  card.setAttribute("aria-label", copy.panel.title)
+  const heading = createElement<HTMLElement>(document, "h2", "heading", copy.panel.title)
   const versionLine = createElement<HTMLElement>(
     document,
     "p",
     "version",
-    options.version ? "脚本版本 v" + options.version : "",
+    options.version ? copy.panel.version(options.version) : "",
   )
+  const guide = createElement<HTMLElement>(document, "div", "guide")
+  guide.dataset.testid = "connect-guide"
+  guide.setAttribute("aria-label", copy.guide.ariaLabel)
+  const guideSteps = createElement<HTMLElement>(document, "ol", "guide-steps")
+  const guideStepLogin = createElement<HTMLElement>(document, "li")
+  const guideStepConnect = createElement<HTMLElement>(
+    document,
+    "li",
+    undefined,
+    copy.guide.stepConnect,
+  )
+  const guideStepBack = createElement<HTMLElement>(document, "li", undefined, copy.guide.stepBack)
+  guideSteps.append(guideStepLogin, guideStepConnect, guideStepBack)
+  const trust = createElement<HTMLElement>(document, "p", "trust", copy.guide.trust)
+  trust.dataset.testid = "trust-note"
+  guide.append(guideSteps, trust)
   const status = createElement<HTMLElement>(document, "p", "status")
   status.setAttribute("aria-live", "polite")
   status.dataset.testid = "sync-status"
+  const nextStep = createElement<HTMLElement>(document, "p", "next-step")
+  nextStep.dataset.testid = "sync-next-step"
+  nextStep.hidden = true
+  const hint = createElement<HTMLElement>(document, "p", "hint")
+  hint.dataset.testid = "sync-hint"
+  hint.hidden = true
   const lastSync = createElement<HTMLElement>(document, "p", "last-sync")
   lastSync.dataset.testid = "last-sync"
   lastSync.hidden = true
@@ -258,15 +343,20 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
   meta.dataset.testid = "sync-meta"
   const progress = document.createElement("progress") as HTMLProgressElement
   progress.className = "progress"
-  progress.setAttribute("aria-label", "同步进度")
+  progress.setAttribute("aria-label", copy.panel.progressAria)
   progress.hidden = true
 
   const settings = createElement<HTMLElement>(document, "div", "settings")
-  const settingsLabel = createElement<HTMLElement>(document, "label", "settings-label", "自动同步")
+  const settingsLabel = createElement<HTMLElement>(
+    document,
+    "label",
+    "settings-label",
+    copy.settings.label,
+  )
   const autoSync = document.createElement("select") as HTMLSelectElement
   autoSync.className = "settings-select"
   autoSync.dataset.setting = "auto-sync-minutes"
-  autoSync.setAttribute("aria-label", "自动同步间隔")
+  autoSync.setAttribute("aria-label", copy.settings.ariaLabel)
   // 0=关闭；最短 30 分钟（服务端没有按小时配额，请求速率由页间隔兜底）。
   for (const minutes of AUTO_SYNC_MINUTE_OPTIONS) {
     const option = document.createElement("option") as HTMLOptionElement
@@ -278,6 +368,7 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
     normalizeAutoSyncMinutes(options.autoSyncMinutes ?? DEFAULT_AUTO_SYNC_MINUTES),
   )
   autoSync.addEventListener("change", () => {
+    if (autoSync.disabled) return
     const minutes = normalizeAutoSyncMinutes(Number(autoSync.value))
     note.textContent = autoSyncNoteText(minutes)
     options.onAutoSyncChange?.(minutes)
@@ -295,35 +386,58 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
   const updateNote = createElement<HTMLElement>(document, "p", "meta")
   updateNote.dataset.testid = "update-note"
   updateNote.hidden = true
+  const forgetNote = createElement<HTMLElement>(
+    document,
+    "p",
+    "forget-note",
+    copy.settings.forgetNote,
+  )
+  forgetNote.dataset.testid = "forget-note"
+  forgetNote.hidden = true
 
   const actions = createElement<HTMLElement>(document, "div", "actions")
-  const updateButton = createElement<HTMLButtonElement>(document, "button", "close", "检查更新")
+  const updateButton = createElement<HTMLButtonElement>(
+    document,
+    "button",
+    "link",
+    copy.buttons.checkUpdate,
+  )
   updateButton.type = "button"
   updateButton.dataset.action = "check-update"
   updateButton.addEventListener("click", () => {
     if (!options.onCheckUpdate || updateButton.disabled) return
     updateButton.disabled = true
-    updateButton.textContent = "检查中…"
+    updateButton.textContent = copy.buttons.checkingUpdate
     updateNote.hidden = false
-    updateNote.textContent = "正在检查最新版本…"
+    updateNote.textContent = copy.update.checking
     void options
       .onCheckUpdate()
       .then((message) => {
         updateNote.textContent = message
       })
       .catch(() => {
-        updateNote.textContent = "检查更新失败，请稍后重试"
+        updateNote.textContent = copy.update.failure
       })
       .finally(() => {
         updateButton.disabled = false
-        updateButton.textContent = "检查更新"
+        updateButton.textContent = copy.buttons.checkUpdate
       })
   })
-  const forgetButton = createElement<HTMLButtonElement>(document, "button", "link", "忘记授权")
+  const forgetButton = createElement<HTMLButtonElement>(
+    document,
+    "button",
+    "link",
+    copy.buttons.forget,
+  )
   forgetButton.type = "button"
   forgetButton.dataset.action = "forget"
   forgetButton.addEventListener("click", () => options.onAction("forget"))
-  const closeButton = createElement<HTMLButtonElement>(document, "button", "link", "收起")
+  const closeButton = createElement<HTMLButtonElement>(
+    document,
+    "button",
+    "link",
+    copy.buttons.close,
+  )
   closeButton.type = "button"
   closeButton.dataset.action = "close"
   closeButton.addEventListener("click", () => toggle(false))
@@ -335,7 +449,21 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
     if (action) options.onAction(action)
   })
   actions.append(updateButton, forgetButton, closeButton, primary)
-  card.append(heading, versionLine, status, lastSync, meta, updateNote, progress, settings, actions)
+  card.append(
+    heading,
+    versionLine,
+    guide,
+    status,
+    nextStep,
+    hint,
+    lastSync,
+    meta,
+    progress,
+    settings,
+    updateNote,
+    forgetNote,
+    actions,
+  )
   root.append(capsule, card)
   shadow.append(root)
   document.body.append(host)
@@ -536,26 +664,27 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
       return
     }
     lastSync.hidden = false
-    lastSync.textContent = "上次同步 " + formatRelativeTime(timestamp, now())
+    lastSync.textContent = copy.meta.lastSync(formatRelativeTime(timestamp, now()))
   }
 
   const render = (): void => {
     const view = lastView
     if (!view) return
     const { progress: state } = view
-    const action = primaryActionFor(view)
+    const action = primaryActionFor(view, now())
+    const tone = statusToneFor(state.phase)
     capsuleStatus.dataset.state = state.phase
     capsule.dataset.state = state.phase
-    status.textContent = state.message
-    const pieces: string[] = []
-    if (view.platformLabel) pieces.push("平台：" + view.platformLabel)
-    pieces.push("已上传 " + state.pagesReceived + " 页 / " + state.recordsReceived + " 条")
-    if (state.restarts > 0) pieces.push("重扫 " + state.restarts + " 次")
-    if (view.authorized && view.expiresAt) pieces.push("凭据有效至 " + formatTime(view.expiresAt))
-    if (!view.authorized) pieces.push("本机未保存有效凭据")
-    const cooldown = cooldownText(state.retryAt, now())
-    if (cooldown) pieces.push(cooldown)
-    meta.textContent = pieces.join(" · ")
+    card.dataset.tone = tone
+    status.dataset.tone = tone
+    status.textContent = statusTextFor(view)
+    nextStep.hidden = !state.nextStep
+    nextStep.textContent = state.nextStep ?? ""
+    const syncing =
+      state.phase === "starting" || state.phase === "syncing" || state.phase === "restarting"
+    hint.hidden = !syncing
+    hint.textContent = syncing ? copy.status.keepOpen : ""
+    meta.textContent = metaTextFor(view, now())
     if (state.totalPages > 0) {
       progress.hidden = false
       progress.max = state.totalPages
@@ -568,7 +697,14 @@ export function mountSyncPanel(options: SyncPanelOptions): SyncPanelHandle {
     primary.textContent = action.label
     primary.disabled = action.disabled
     primary.dataset.intent = action.action
+
+    guide.hidden = view.authorized
+    guideStepLogin.textContent = copy.guide.stepLogin(view.platformLabel)
+    settings.hidden = !view.authorized
+    autoSync.disabled = !view.authorized
     forgetButton.hidden = !view.authorized
+    forgetNote.hidden = !view.authorized
+
     const autoSyncNotice = view.autoSyncNotice ?? ""
     pauseNote.hidden = autoSyncNotice === ""
     pauseNote.textContent = autoSyncNotice

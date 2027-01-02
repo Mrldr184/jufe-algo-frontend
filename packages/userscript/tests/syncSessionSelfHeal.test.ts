@@ -1,14 +1,20 @@
 /**
- * 油猴脚本会话终态自愈 / 授权失效清理（index.ts + protocol.ts + sync.ts 运行时接线）：
+ * 油猴脚本会话终态自愈 / 401 细分清理（index.ts + protocol.ts + sync.ts 运行时接线）：
  * - 旧 request_id 重放得到 DONE / TERMINATED（session_token 为空）：清旧 id，用新 id 同一轮重试一次；
- * - 重试仍终态：最多两次创建，停住并显示错误；
- * - 401/unauthorized：清持久 request_id，不复用死会话；
- * - ACTIVE 重放：保留旧 id 从服务端 expected_page 续传。
+ * - 重试仍终态：最多两次创建，进入中性 interrupted（不报红、不清授权、不要求重新授权）；
+ * - 401 PLUGIN_AUTHORIZATION_INVALID / 旧后端 start 401 UNAUTHENTICATED：清本机 token 与 request_id；
+ * - 401 PLUGIN_SYNC_SESSION_INVALID / 旧后端 pages 401 UNAUTHENTICATED：清 request_id 自动重开一次；
+ *   重开后仍失败 → 中性 interrupted，token 保留；
+ * - ACTIVE 重放：保留旧 id 从服务端 expected_page 续传；
+ * - 旧 token（expiresAt 已过期或缺失）仍视为已连接并正常同步。
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { utcDayKey } from "../src/autosync"
+import { copy } from "../src/copy"
 import { tokenStorageKey } from "../src/gm"
 import {
+  PLUGIN_AUTHORIZATION_INVALID_CODE,
+  PLUGIN_SYNC_SESSION_INVALID_CODE,
   PluginApiError,
   createPluginClient,
   type PluginCreateSyncSessionInput,
@@ -84,13 +90,20 @@ interface ApiRequest {
   body: Record<string, unknown> | undefined
 }
 
+interface PanelView {
+  progress: { phase: string; message: string; errorCode?: string; nextStep?: string }
+  authorized: boolean
+}
+
 const createHarness = async (options: {
   oldRequestId?: string
+  /** undefined=用默认未来时间；null=完全不写 expiresAt；字符串=写入该值（可为过去时间）。 */
+  tokenExpiresAt?: string | null
   api: (request: ApiRequest, callIndex: number) => Response | Promise<Response>
   oj?: (url: URL) => Response | Promise<Response>
 }) => {
   ;(globalThis as Record<string, unknown>).__JUFE_API_ORIGIN__ = API_ORIGIN
-  ;(globalThis as Record<string, unknown>).__JUFE_USERSCRIPT_VERSION__ = "0.4.3-test"
+  ;(globalThis as Record<string, unknown>).__JUFE_USERSCRIPT_VERSION__ = "0.5.0-test"
   const { STORAGE_KEYS, startUserscript } = await import("../src/index")
   const memory: Record<string, unknown> = {}
   const gm = {
@@ -103,13 +116,16 @@ const createHarness = async (options: {
     },
   }
   const suffix = "." + API_ORIGIN + "." + PLATFORM
-  memory[tokenStorageKey(API_ORIGIN, PLATFORM)] = {
+  const tokenRecord: Record<string, unknown> = {
     token: "device-token",
-    expiresAt: NOW_ISO,
     platform: PLATFORM,
     scope: "oj.sync",
     savedAt: Date.now(),
   }
+  if (options.tokenExpiresAt !== null) {
+    tokenRecord.expiresAt = options.tokenExpiresAt ?? NOW_ISO
+  }
+  memory[tokenStorageKey(API_ORIGIN, PLATFORM)] = tokenRecord
   const requestIdKey = STORAGE_KEYS.requestId + suffix
   if (options.oldRequestId !== undefined) memory[requestIdKey] = options.oldRequestId
   // 自动同步按当日 24 次上限停住：测试只手动触发 startSync，避免启动时自动发请求。
@@ -154,8 +170,11 @@ const createHarness = async (options: {
     throw new Error("unexpected fetch: " + url)
   })
   vi.stubGlobal("fetch", fetchMock)
+  const panelViews: PanelView[] = []
   const panel = {
-    update() {},
+    update(view: PanelView) {
+      panelViews.push(view)
+    },
     isOpen: () => false,
     toggle() {},
     destroy() {},
@@ -168,7 +187,7 @@ const createHarness = async (options: {
     mountPanel: () => panel as never,
   })
   if (!runtime) throw new Error("runtime not started")
-  return { runtime, memory, requestIdKey, calls, fetchMock }
+  return { runtime, memory, requestIdKey, calls, fetchMock, panelViews }
 }
 
 let activeRuntime: { dispose(): void } | null = null
@@ -253,7 +272,7 @@ describe("会话终态自愈（index.ts / sync.ts / protocol.ts）", () => {
     },
   )
 
-  it("首次终态重试后仍终态：同一轮最多重试一次，不提交页且清掉已死 id", async () => {
+  it("首次终态重试后仍终态：同一轮最多重试一次，进入中性 interrupted 且不清授权", async () => {
     const harness = await createHarness({
       oldRequestId: OLD_REQUEST_ID,
       api: (request) => {
@@ -269,11 +288,19 @@ describe("会话终态自愈（index.ts / sync.ts / protocol.ts）", () => {
     expect(harness.calls.creates).toHaveLength(2)
     expect(String(harness.calls.creates[1]?.body?.request_id)).not.toBe(OLD_REQUEST_ID)
     expect(harness.calls.pages).toHaveLength(0)
-    expect(harness.runtime.progress().phase).toBe("error")
+    const progress = harness.runtime.progress()
+    expect(progress.phase).toBe("interrupted")
+    expect(progress.message).toBe(copy.sync.interrupted)
+    expect(progress.message).not.toContain("重新授权")
+    expect(progress.nextStep).toBeUndefined()
     expect(harness.memory[harness.requestIdKey]).toBeUndefined()
+    expect(harness.memory[tokenStorageKey(API_ORIGIN, PLATFORM)]).toBeDefined()
+    const lastView = harness.panelViews[harness.panelViews.length - 1]!
+    expect(lastView.authorized).toBe(true)
+    expect(lastView.progress.nextStep).toBeUndefined()
   })
 
-  it("401 unauthorized：不重试、不提交页，清掉持久 request_id（下一轮用新 id）", async () => {
+  it("旧后端 start 401 UNAUTHENTICATED：清本机 token 与 request_id，提示重新连接", async () => {
     const harness = await createHarness({
       oldRequestId: OLD_REQUEST_ID,
       api: (request) => {
@@ -291,10 +318,189 @@ describe("会话终态自愈（index.ts / sync.ts / protocol.ts）", () => {
 
     expect(harness.calls.creates).toHaveLength(1)
     expect(harness.calls.pages).toHaveLength(0)
-    expect(harness.runtime.progress().phase).toBe("error")
-    expect(harness.runtime.progress().errorCode).toBe("UNAUTHENTICATED")
-    expect(harness.runtime.progress().message.trim().length).toBeGreaterThan(0)
+    const progress = harness.runtime.progress()
+    expect(progress.phase).toBe("error")
+    expect(progress.errorCode).toBe("UNAUTHENTICATED")
+    expect(progress.message).toBe(copy.errors.authorizationInvalid.reason)
+    expect(progress.nextStep).toBe(copy.errors.authorizationInvalid.nextStep)
+    expect(progress.nextStep).toContain("连接 JUFE Algo")
+    expect(progress.message + " " + (progress.nextStep ?? "")).not.toContain("重新授权")
     expect(harness.memory[harness.requestIdKey]).toBeUndefined()
+    expect(harness.memory[tokenStorageKey(API_ORIGIN, PLATFORM)]).toBeUndefined()
+    expect(harness.panelViews[harness.panelViews.length - 1]!.authorized).toBe(false)
+  })
+
+  it("401 PLUGIN_AUTHORIZATION_INVALID：清本机 token、回未连接并给重新连接下一步", async () => {
+    const harness = await createHarness({
+      oldRequestId: OLD_REQUEST_ID,
+      api: (request) => {
+        if (request.path === "/api/plugin/sync-sessions" && request.method === "POST") {
+          return jsonResponse(401, {
+            code: PLUGIN_AUTHORIZATION_INVALID_CODE,
+            detail: "插件授权已失效或已撤销，请重新连接。",
+          })
+        }
+        throw new Error("unexpected API " + request.method + " " + request.path)
+      },
+    })
+    activeRuntime = harness.runtime
+    await harness.runtime.startSync()
+
+    expect(harness.calls.creates).toHaveLength(1)
+    expect(harness.calls.pages).toHaveLength(0)
+    const progress = harness.runtime.progress()
+    expect(progress.phase).toBe("error")
+    expect(progress.errorCode).toBe(PLUGIN_AUTHORIZATION_INVALID_CODE)
+    expect(progress.message).toBe(copy.errors.authorizationInvalid.reason)
+    expect(progress.nextStep).toBe(copy.errors.authorizationInvalid.nextStep)
+    expect(harness.memory[harness.requestIdKey]).toBeUndefined()
+    expect(harness.memory[tokenStorageKey(API_ORIGIN, PLATFORM)]).toBeUndefined()
+    expect(harness.panelViews[harness.panelViews.length - 1]!.authorized).toBe(false)
+  })
+
+  it.each([
+    ["PLUGIN_SYNC_SESSION_INVALID", PLUGIN_SYNC_SESSION_INVALID_CODE],
+    ["旧后端 pages 401 UNAUTHENTICATED", "UNAUTHENTICATED"],
+  ])("会话 401（%s）：清 request_id 自动重开一次并完成，不清 token", async (_label, code) => {
+    let creates = 0
+    const harness = await createHarness({
+      oldRequestId: OLD_REQUEST_ID,
+      api: (request) => {
+        if (request.path === "/api/plugin/sync-sessions" && request.method === "POST") {
+          creates += 1
+          return jsonResponse(
+            201,
+            sessionBody({
+              status: "ACTIVE",
+              session_id: "session-" + creates,
+              session_token: "token-" + creates,
+            }),
+          )
+        }
+        if (request.path === "/api/plugin/sync-sessions/session-1/pages") {
+          return jsonResponse(401, {
+            code,
+            detail: "同步会话已结束，将重新开始同步。",
+          })
+        }
+        if (request.path === "/api/plugin/sync-sessions/session-2/pages") {
+          expect(request.headers["X-Plugin-Session-Token"]).toBe("token-2")
+          return okReceipt(request)
+        }
+        if (request.path === "/api/plugin/sync-sessions/session-2" && request.method === "GET") {
+          return okFinalState()
+        }
+        throw new Error("unexpected API " + request.method + " " + request.path)
+      },
+    })
+    activeRuntime = harness.runtime
+    await harness.runtime.startSync()
+
+    expect(harness.calls.creates).toHaveLength(2)
+    expect(harness.calls.creates[0]?.body?.request_id).toBe(OLD_REQUEST_ID)
+    expect(String(harness.calls.creates[1]?.body?.request_id)).not.toBe(OLD_REQUEST_ID)
+    expect(harness.calls.pages).toHaveLength(2)
+    expect(harness.calls.pages[0]?.headers["X-Plugin-Session-Token"]).toBe("token-1")
+    expect(harness.calls.pages[1]?.headers["X-Plugin-Session-Token"]).toBe("token-2")
+    const progress = harness.runtime.progress()
+    expect(progress.phase).toBe("completed")
+    expect(progress.message).toContain("同步完成")
+    expect(harness.memory[harness.requestIdKey]).toBeUndefined()
+    expect(harness.memory[tokenStorageKey(API_ORIGIN, PLATFORM)]).toBeDefined()
+    expect(harness.panelViews[harness.panelViews.length - 1]!.authorized).toBe(true)
+  })
+
+  it("会话 401 重开一次后仍失效：进入中性 interrupted，不清 token、不提示重新授权", async () => {
+    let creates = 0
+    const harness = await createHarness({
+      oldRequestId: OLD_REQUEST_ID,
+      api: (request) => {
+        if (request.path === "/api/plugin/sync-sessions" && request.method === "POST") {
+          creates += 1
+          return jsonResponse(
+            201,
+            sessionBody({
+              status: "ACTIVE",
+              session_id: "session-" + creates,
+              session_token: "token-" + creates,
+            }),
+          )
+        }
+        if (request.path.endsWith("/pages") && request.method === "POST") {
+          return jsonResponse(401, {
+            code: PLUGIN_SYNC_SESSION_INVALID_CODE,
+            detail: "同步会话已结束，将重新开始同步。",
+          })
+        }
+        throw new Error("unexpected API " + request.method + " " + request.path)
+      },
+    })
+    activeRuntime = harness.runtime
+    await harness.runtime.startSync()
+
+    expect(harness.calls.creates).toHaveLength(2)
+    expect(harness.calls.pages).toHaveLength(2)
+    const progress = harness.runtime.progress()
+    expect(progress.phase).toBe("interrupted")
+    expect(progress.message).toBe(copy.sync.interrupted)
+    expect(progress.errorCode).toBe(PLUGIN_SYNC_SESSION_INVALID_CODE)
+    expect(progress.message).not.toContain("重新授权")
+    expect(harness.memory[harness.requestIdKey]).toBeUndefined()
+    expect(harness.memory[tokenStorageKey(API_ORIGIN, PLATFORM)]).toBeDefined()
+    const lastView = harness.panelViews[harness.panelViews.length - 1]!
+    expect(lastView.authorized).toBe(true)
+    expect(lastView.progress.phase).toBe("interrupted")
+  })
+
+  it("旧 token 的 expiresAt 早已过期仍算已连接：不要求重新授权，直接同步成功", async () => {
+    const harness = await createHarness({
+      oldRequestId: OLD_REQUEST_ID,
+      tokenExpiresAt: "2020-01-01T00:00:00Z",
+      api: (request) => {
+        if (request.path === "/api/plugin/sync-sessions" && request.method === "POST") {
+          expect(request.headers["X-Plugin-Token"]).toBe("device-token")
+          return jsonResponse(200, sessionBody({ status: "ACTIVE", expected_page: 1 }))
+        }
+        if (request.path === "/api/plugin/sync-sessions/session-1/pages") {
+          return okReceipt(request)
+        }
+        if (request.path === "/api/plugin/sync-sessions/session-1" && request.method === "GET") {
+          return okFinalState()
+        }
+        throw new Error("unexpected API " + request.method + " " + request.path)
+      },
+    })
+    activeRuntime = harness.runtime
+    expect(harness.panelViews[0]?.authorized).toBe(true)
+    await harness.runtime.startSync()
+
+    expect(harness.calls.creates).toHaveLength(1)
+    expect(harness.calls.pages).toHaveLength(1)
+    expect(harness.runtime.progress().phase).toBe("completed")
+    expect(harness.memory[tokenStorageKey(API_ORIGIN, PLATFORM)]).toBeDefined()
+  })
+
+  it("旧 token 缺少 expiresAt 仍算已连接并同步成功", async () => {
+    const harness = await createHarness({
+      oldRequestId: OLD_REQUEST_ID,
+      tokenExpiresAt: null,
+      api: (request) => {
+        if (request.path === "/api/plugin/sync-sessions" && request.method === "POST") {
+          return jsonResponse(200, sessionBody({ status: "ACTIVE", expected_page: 1 }))
+        }
+        if (request.path === "/api/plugin/sync-sessions/session-1/pages") {
+          return okReceipt(request)
+        }
+        if (request.path === "/api/plugin/sync-sessions/session-1" && request.method === "GET") {
+          return okFinalState()
+        }
+        throw new Error("unexpected API " + request.method + " " + request.path)
+      },
+    })
+    activeRuntime = harness.runtime
+    expect(harness.panelViews[0]?.authorized).toBe(true)
+    await harness.runtime.startSync()
+    expect(harness.runtime.progress().phase).toBe("completed")
   })
 
   it("活跃重放（status=ACTIVE）：保留旧 id、不重建会话，从服务端 expected_page 续传", async () => {
@@ -356,7 +562,7 @@ describe("protocol：PluginSyncSession.status 解析", () => {
     const clientWith = (body: unknown) =>
       createPluginClient({
         baseUrl: API_ORIGIN,
-        clientVersion: "0.4.3-test",
+        clientVersion: "0.5.0-test",
         fetchImpl: async () => jsonResponse(200, body),
       })
     const input: PluginCreateSyncSessionInput = {

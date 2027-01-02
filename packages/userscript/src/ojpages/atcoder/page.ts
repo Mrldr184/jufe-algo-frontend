@@ -1,3 +1,12 @@
+// =============================================================================
+// packages/userscript/src/ojpages/atcoder/page.ts — AtCoder 页面级判定与值转换
+//
+// 职责：AtCoder 风控挑战/登录页判定、URL 段解码、JST 时间 → UTC ISO、判题/分页辅助。
+// 不负责：提交记录页解析（submissions.ts）、历史页解析（profile.ts）、账号发现（discover.ts）。
+// 依赖：protocol 判题类型、html 工具、OjPageError。
+// 约束：登录页/挑战页识别不靠正文任意 /login 链接；时间支持 YYYY-MM-DD HH:mm:ss+0900 与
+//       <time datetime>；无法识别时返回 undefined 由调用方决定报错。
+// =============================================================================
 import type { PluginVerdict } from "../../protocol"
 import { decodeHtmlEntities, htmlText, safeDecodeUriComponent } from "../html"
 import { OjPageError } from "../types"

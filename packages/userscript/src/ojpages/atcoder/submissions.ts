@@ -1,3 +1,12 @@
+// =============================================================================
+// packages/userscript/src/ojpages/atcoder/submissions.ts — AtCoder 提交页解析
+//
+// 职责：解析单场 contest 的提交列表（表头/行、提交者校验、判题/语言/时间、分页 has_next）。
+// 不负责：跨场拼逻辑页与缓存（source.ts）、历史页参赛列表（profile.ts）、网络。
+// 依赖：protocol 类型、html、OjPageError、atcoder/page、qoj/cells 的表格解析、submit-id。
+// 约束：提交者必须等于授权账号；缺字段/非法时间/结构变化抛 LAYOUT_CHANGED；
+//       URL 校验 origin/路径/页码/f.User；不读代码内容。
+// =============================================================================
 import type { PluginSyncRecord, PluginVerdict } from "../../protocol"
 import { htmlText, safeDecodeUriComponent, sameQojUsername } from "../html"
 import { OjPageError } from "../types"

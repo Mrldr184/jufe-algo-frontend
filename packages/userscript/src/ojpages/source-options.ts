@@ -1,3 +1,12 @@
+// =============================================================================
+// packages/userscript/src/ojpages/source-options.ts — 页面数据源选项与重试策略
+//
+// 职责：定义 OjPageSourceOptions、单页重试次数/退避基数、瞬时错误判定与默认 sleep。
+// 不负责：实际抓取与解析（平台 source / parser 负责）、同步节奏（sync.ts 负责）。
+// 依赖：protocol 的平台类型、OjPageError。
+// 约束：只对瞬时错误（网络/超时非 OjPageError、PAGE_UNAVAILABLE）重试；风控/登录/账号不符/
+//       结构变化不重试；退避 500/1000/2000ms 最多 3 次。
+// =============================================================================
 import type { PluginPlatform } from "../protocol"
 import { OjPageError, type OjPageFetcher } from "./types"
 

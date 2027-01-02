@@ -7,11 +7,15 @@
 import { createHash } from "node:crypto"
 import { describe, expect, it, vi } from "vitest"
 import {
+  PLUGIN_AUTHORIZATION_INVALID_CODE,
   PLUGIN_HEADERS,
   PLUGIN_PROTOCOL_VERSION,
+  PLUGIN_SYNC_SESSION_INVALID_CODE,
   PluginApiError,
   computePageDigest,
   createPluginClient,
+  isAuthorizationInvalidError,
+  isSessionInvalidError,
   isSyncRestartExceeded,
   type PluginClient,
   type PluginSyncRecord,
@@ -19,6 +23,7 @@ import {
 import {
   AUTHORIZE_MESSAGE_CLAIM,
   AUTHORIZE_MESSAGE_PKCE,
+  PLUGIN_RISK_VERSION,
   claimWithRetry,
   createAuthorizationFlow,
   evaluateAuthorizeMessage,
@@ -30,7 +35,9 @@ import {
   type PluginPageSource,
   type SyncProgress,
 } from "../src/sync"
-import { createMemoryStore, createTokenStore } from "../src/gm"
+import { copy } from "../src/copy"
+import { createMemoryStore, createTokenStore, tokenStorageKey } from "../src/gm"
+import { OjPageError } from "../src/ojpages"
 
 const API_ORIGIN = "https://jufe.example"
 const NOW = "2026-12-09T00:00:00.000Z"
@@ -57,7 +64,7 @@ const clientWith = (fetchImpl: FetchImpl) =>
   createPluginClient({ baseUrl: API_ORIGIN, clientVersion: "0.3.0-test", fetchImpl })
 
 describe("protocol：digest / 错误映射 / 协议头", () => {
-  it("computePageDigest 与 I-166 序列化逐字节一致（独立实现对照）", async () => {
+  it("computePageDigest 与后端 digest 口径逐字节一致（独立实现对照）", async () => {
     const records: PluginSyncRecord[] = [
       {
         external_submit_id: "1001",
@@ -104,7 +111,116 @@ describe("protocol：digest / 错误映射 / 协议头", () => {
     expect(error).toBeInstanceOf(PluginApiError)
     expect(error.kind).toBe("unauthorized")
     expect(error.status).toBe(401)
+    expect(error.credential).toBe("none")
     expect(error.message).toContain(detail)
+  })
+
+  it("token 响应兼容：expires_at 为 string / null / 缺失 / 空串都能解析，token 不变", async () => {
+    const cases: Array<{ label: string; body: Record<string, unknown>; expected?: string }> = [
+      {
+        label: "远未来字符串",
+        body: { token: "tok", scope: "oj.sync", expires_at: "9999-12-31T00:00:00Z" },
+        expected: "9999-12-31T00:00:00Z",
+      },
+      { label: "null", body: { token: "tok", scope: "oj.sync", expires_at: null } },
+      { label: "缺失", body: { token: "tok", scope: "oj.sync" } },
+      { label: "空串", body: { token: "tok", scope: "oj.sync", expires_at: "" } },
+    ]
+    for (const item of cases) {
+      const client = clientWith(async () => fakeJsonResponse(200, item.body))
+      const response = await client.exchangeToken({ code: "code-1", codeVerifier: VERIFIER })
+      expect(response.token, item.label).toBe("tok")
+      expect(response.scope, item.label).toBe("oj.sync")
+      expect(response.expires_at, item.label).toBe(item.expected)
+      if (item.expected === undefined) expect("expires_at" in response, item.label).toBe(false)
+    }
+    const broken = clientWith(async () =>
+      fakeJsonResponse(200, { scope: "oj.sync", expires_at: null }),
+    )
+    const error = await broken
+      .exchangeToken({ code: "code-1", codeVerifier: VERIFIER })
+      .catch((value) => value)
+    expect(error).toBeInstanceOf(PluginApiError)
+    expect(error.kind).toBe("protocol")
+  })
+
+  it("401 按错误码与凭证上下文区分：设备授权失效 / 同步会话失效 / 旧后端按上下文兼容", async () => {
+    const startRequest = () =>
+      clientWith(async () =>
+        fakeJsonResponse(401, {
+          code: PLUGIN_AUTHORIZATION_INVALID_CODE,
+          detail: "插件授权已失效或已撤销，请重新连接。",
+        }),
+      ).createSyncSession({
+        token: "revoked-token",
+        platform: "LUOGU",
+        requestId: "request-00000001",
+        perPage: 3,
+        remoteCount: 5,
+      })
+    const authError = await startRequest().catch((value) => value)
+    expect(authError).toBeInstanceOf(PluginApiError)
+    expect(authError.kind).toBe("unauthorized")
+    expect(authError.code).toBe(PLUGIN_AUTHORIZATION_INVALID_CODE)
+    expect(authError.credential).toBe("device")
+    expect(isAuthorizationInvalidError(authError)).toBe(true)
+    expect(isSessionInvalidError(authError)).toBe(false)
+    const authInfo = describeSyncError(authError)
+    expect(authInfo.reason).toBe(copy.errors.authorizationInvalid.reason)
+    expect(authInfo.nextStep).toBe(copy.errors.authorizationInvalid.nextStep)
+    expect(authInfo.nextStep).toContain("连接 JUFE Algo")
+    expect(authInfo.message).not.toContain("重新授权")
+
+    const pageRequest = () =>
+      clientWith(async () =>
+        fakeJsonResponse(401, {
+          code: PLUGIN_SYNC_SESSION_INVALID_CODE,
+          detail: "同步会话已结束，将重新开始同步。",
+        }),
+      ).submitPage({
+        sessionToken: "expired-session-token",
+        sessionId: "session-1",
+        page: 1,
+        records: [],
+        hasNext: false,
+      })
+    const sessionError = await pageRequest().catch((value) => value)
+    expect(sessionError).toBeInstanceOf(PluginApiError)
+    expect(sessionError.code).toBe(PLUGIN_SYNC_SESSION_INVALID_CODE)
+    expect(sessionError.credential).toBe("session")
+    expect(isSessionInvalidError(sessionError)).toBe(true)
+    expect(isAuthorizationInvalidError(sessionError)).toBe(false)
+    const sessionInfo = describeSyncError(sessionError)
+    expect(sessionInfo.reason).toBe(copy.errors.sessionInvalid.reason)
+    expect(sessionInfo.nextStep).toContain("继续同步")
+    expect(sessionInfo.message).not.toContain("重新授权")
+
+    // 旧后端只有 UNAUTHENTICATED：start（device）才算授权失效，pages（session）按会话失效自愈。
+    const legacyClient = () =>
+      clientWith(async () => fakeJsonResponse(401, { code: "UNAUTHENTICATED" }))
+    const legacyStart = await legacyClient()
+      .createSyncSession({
+        token: "legacy-token",
+        platform: "LUOGU",
+        requestId: "request-00000001",
+        perPage: 3,
+        remoteCount: 5,
+      })
+      .catch((value) => value)
+    expect(isAuthorizationInvalidError(legacyStart)).toBe(true)
+    expect(isSessionInvalidError(legacyStart)).toBe(false)
+    const legacyPage = await legacyClient()
+      .submitPage({
+        sessionToken: "session-token",
+        sessionId: "session-1",
+        page: 1,
+        records: [],
+        hasNext: false,
+      })
+      .catch((value) => value)
+    expect(isSessionInvalidError(legacyPage)).toBe(true)
+    expect(isAuthorizationInvalidError(legacyPage)).toBe(false)
+    expect(legacyPage.credential).toBe("session")
   })
 
   it("426 → upgrade-required（版本闸门）", async () => {
@@ -296,7 +412,7 @@ describe("auth：授权页消息与 claim 轮询", () => {
     expect(terminal).toHaveBeenCalledTimes(1)
   })
 
-  it("完整授权：begin → 页面 verifier → 手工领取码 → token 落 GM", async () => {
+  it("完整授权：begin → 页面 verifier → 手工领取码 → token 落 GM，文案不再提有效期", async () => {
     const store = createMemoryStore()
     const tokens = createTokenStore(store, API_ORIGIN)
     const claim = vi.fn(async () => ({ plugin_code: "code-1", expires_at: NOW }))
@@ -307,15 +423,17 @@ describe("auth：授权页消息与 claim 轮询", () => {
     }))
     const client = { claim, exchangeToken } as unknown as PluginClient
     let opened = ""
+    const messages: string[] = []
     const flow = createAuthorizationFlow({
       apiOrigin: API_ORIGIN,
       client,
       tokens,
-      clientVersion: "0.3.0-test",
+      clientVersion: "0.5.0-test",
       locationOrigin: () => "https://www.luogu.com.cn",
       openPopup: (url) => {
         opened = url
       },
+      onChange: (snapshot) => messages.push(snapshot.message),
     })
 
     await flow.begin("LUOGU")
@@ -328,11 +446,119 @@ describe("auth：授权页消息与 claim 轮询", () => {
     })
     const result = await flow.submitClaimCode(CLAIM_CODE)
     expect(result.ok).toBe(true)
+    expect(result.message).toContain("已连接")
+    expect(result.message).toContain("开启自动同步")
+    expect(result.message).not.toContain("以后打开页面会自动同步")
     expect(claim).toHaveBeenCalledWith({ claimCode: CLAIM_CODE })
     expect(exchangeToken).toHaveBeenCalledWith(
       expect.objectContaining({ code: "code-1", codeVerifier: VERIFIER }),
     )
     expect(tokens.load("LUOGU")?.token).toBe("device-token")
+    expect(flow.snapshot().phase).toBe("connected")
+    expect("expiresAt" in flow.snapshot()).toBe(false)
+    for (const message of messages) {
+      expect(message).not.toContain("90 天")
+      expect(message).not.toContain("凭据有效至")
+    }
+  })
+
+  it("旧 token 兼容：缺失/空/已过期的 expiresAt 仍视为已连接，不要求重新授权", () => {
+    const store = createMemoryStore()
+    const tokens = createTokenStore(store, API_ORIGIN)
+    const key = tokenStorageKey(API_ORIGIN, "LUOGU")
+    const flowWith = () =>
+      createAuthorizationFlow({
+        apiOrigin: API_ORIGIN,
+        client: { claim: vi.fn(), exchangeToken: vi.fn() } as unknown as PluginClient,
+        tokens,
+        clientVersion: "0.5.0-test",
+        openPopup: () => {},
+      })
+
+    for (const raw of [
+      { token: "legacy-token", expiresAt: "2020-01-01T00:00:00Z", platform: "LUOGU" },
+      { token: "legacy-token", expiresAt: "", platform: "LUOGU", savedAt: 1 },
+      { token: "legacy-token", platform: "LUOGU" },
+      JSON.stringify({ token: "legacy-token", expiresAt: "2001-01-01T00:00:00Z" }),
+    ]) {
+      store.set(key, raw)
+      expect(tokens.load("LUOGU")?.token).toBe("legacy-token")
+      const flow = flowWith()
+      expect(flow.token("LUOGU")?.token).toBe("legacy-token")
+      expect(flow.snapshot().phase).toBe("connected")
+      expect(flow.snapshot().message).not.toContain("90 天")
+    }
+
+    store.set(key, { token: "", expiresAt: "2099-01-01T00:00:00Z" })
+    expect(tokens.load("LUOGU")).toBeNull()
+    store.set(key, "{bad json")
+    expect(tokens.load("LUOGU")).toBeNull()
+  })
+
+  it("token 响应省略 expires_at 也能完成连接并落 GM", async () => {
+    const store = createMemoryStore()
+    const tokens = createTokenStore(store, API_ORIGIN)
+    const flow = createAuthorizationFlow({
+      apiOrigin: API_ORIGIN,
+      client: {
+        claim: vi.fn(async () => ({ plugin_code: "code-1", expires_at: NOW })),
+        exchangeToken: vi.fn(async () => ({
+          token: "device-token-no-expiry",
+          scope: "oj.sync",
+        })),
+      } as unknown as PluginClient,
+      tokens,
+      clientVersion: "0.5.0-test",
+      openPopup: () => {},
+    })
+    await flow.begin("QOJ")
+    flow.acceptMessage({
+      origin: API_ORIGIN,
+      data: { type: AUTHORIZE_MESSAGE_PKCE, platform: "QOJ", code_verifier: VERIFIER },
+    })
+    const result = await flow.submitClaimCode(CLAIM_CODE)
+    expect(result.ok).toBe(true)
+    expect(tokens.load("QOJ")?.token).toBe("device-token-no-expiry")
+    expect(tokens.load("QOJ")?.expiresAt).toBeUndefined()
+    expect(flow.token("QOJ")?.token).toBe("device-token-no-expiry")
+  })
+
+  it("risk_version 422：保持需重新确认授权，且不落 token", async () => {
+    const store = createMemoryStore()
+    const tokens = createTokenStore(store, API_ORIGIN)
+    const exchangeToken = vi.fn(async () => {
+      throw new PluginApiError({
+        kind: "unprocessable",
+        status: 422,
+        code: "UNPROCESSABLE",
+        detail: "授权规则已更新，请重新确认授权。",
+        message: "换取设备令牌失败：授权规则已更新，请重新确认授权。",
+      })
+    })
+    const flow = createAuthorizationFlow({
+      apiOrigin: API_ORIGIN,
+      client: {
+        claim: vi.fn(async () => ({ plugin_code: "code-1", expires_at: NOW })),
+        exchangeToken,
+      } as unknown as PluginClient,
+      tokens,
+      clientVersion: "0.5.0-test",
+      openPopup: () => {},
+    })
+    await flow.begin("LUOGU")
+    flow.acceptMessage({
+      origin: API_ORIGIN,
+      data: { type: AUTHORIZE_MESSAGE_PKCE, platform: "LUOGU", code_verifier: VERIFIER },
+    })
+    const result = await flow.submitClaimCode(CLAIM_CODE)
+    expect(result.ok).toBe(false)
+    expect(exchangeToken).toHaveBeenCalledWith(
+      expect.objectContaining({ riskVersion: PLUGIN_RISK_VERSION }),
+    )
+    expect(flow.snapshot().phase).toBe("error")
+    expect(flow.snapshot().message).toContain("重新确认授权")
+    expect(flow.snapshot().message).toContain("连接 JUFE Algo")
+    expect(tokens.load("LUOGU")).toBeNull()
   })
 
   it("领取码快路径消息会自动 claim → exchange", async () => {
@@ -444,7 +670,7 @@ const makeClient = (overrides: Partial<Record<keyof PluginClient, unknown>> = {}
   }) as unknown as PluginClient
 
 describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
-  it("start → page → status：两页 5 条，digest 用 I-166 口径", async () => {
+  it("start → page → status：两页 5 条，digest 与后端口径一致", async () => {
     const submitted: Array<{ page: number; digest: string }> = []
     const client = makeClient({
       submitPage: vi.fn(
@@ -580,12 +806,12 @@ describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
     expect(error.message.trim().length).toBeGreaterThan(0)
   })
 
-  it("401：同步失败并提示重新授权（progress 进入 error）", async () => {
+  it("401 授权失效：同步失败并给原因+重新连接下一步（progress 进入 error）", async () => {
     const client = makeClient({
       createSyncSession: vi.fn(async () => {
         throw new PluginApiError({
           kind: "unauthorized",
-          message: "插件凭据无效或已撤销，请回网页重新授权。",
+          message: "插件授权已失效或已撤销，请重新连接。",
           status: 401,
           code: "UNAUTHENTICATED",
         })
@@ -603,10 +829,37 @@ describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
     const last = snapshots[snapshots.length - 1]
     expect(last.phase).toBe("error")
     expect(last.errorCode).toBe("UNAUTHENTICATED")
-    expect(last.message.trim().length).toBeGreaterThan(0)
+    expect(last.message).toBe(copy.errors.authorizationInvalid.reason)
+    expect(last.nextStep).toBe(copy.errors.authorizationInvalid.nextStep)
+    expect(last.message + " " + (last.nextStep ?? "")).not.toContain("重新授权")
   })
 
-  it("describeSyncError：429 冷却、409 重启上限、网络错误分类", () => {
+  it("会话失效（PLUGIN_SYNC_SESSION_INVALID）：runSync 不进入最终错误态，交由调用方重开", async () => {
+    const client = makeClient({
+      submitPage: vi.fn(async () => {
+        throw new PluginApiError({
+          kind: "unauthorized",
+          message: "同步会话已结束，将重新开始同步。",
+          status: 401,
+          code: PLUGIN_SYNC_SESSION_INVALID_CODE,
+          credential: "session",
+        })
+      }),
+    })
+    const snapshots: SyncProgress[] = []
+    const error = await runSync({
+      client,
+      token: "device-token",
+      source: makePageSource(),
+      requestId: "request-00000006",
+      onProgress: (progress) => snapshots.push(progress),
+    }).catch((value) => value)
+    expect(error).toBeInstanceOf(PluginApiError)
+    expect(isSessionInvalidError(error)).toBe(true)
+    expect(snapshots.some((snapshot) => snapshot.phase === "error")).toBe(false)
+  })
+
+  it("describeSyncError：429/409 冷却与重启上限、网络错误分类", () => {
     const now = 1_000
     const limited = describeSyncError(
       new PluginApiError({ kind: "rate-limited", message: "限流", retryAfterSeconds: 5 }),
@@ -614,6 +867,8 @@ describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
     )
     expect(limited.cooldown).toBe(true)
     expect(limited.retryAt).toBe(now + 5000)
+    expect(limited.reason).toBe(copy.errors.rateLimited.reason)
+    expect(limited.nextStep).toBe(copy.errors.rateLimited.nextStep)
 
     const exceeded = describeSyncError(
       new PluginApiError({
@@ -625,7 +880,8 @@ describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
       now,
     )
     expect(exceeded.errorCode).toBe("SYNC_RESTART_EXCEEDED")
-    expect(exceeded.message.trim().length).toBeGreaterThan(0)
+    expect(exceeded.reason).toBe(copy.errors.restartExceeded.reason)
+    expect(exceeded.nextStep).toBe(copy.errors.restartExceeded.nextStep)
     expect(exceeded.cooldown).toBe(false)
 
     const network = describeSyncError(
@@ -633,5 +889,102 @@ describe("sync：状态机（成功 / 断点 / restart / 失败）", () => {
       now,
     )
     expect(network.errorCode).toBe("NETWORK_ERROR")
+    expect(network.reason).toBe(copy.errors.network.reason)
+    expect(network.nextStep).toBe(copy.errors.network.nextStep)
+  })
+
+  it("describeSyncError 与文案表对齐：登录/人机验证/解析/账号/升级/restart/limit", () => {
+    const check = (error: unknown, key: keyof typeof copy.errors) => {
+      const info = describeSyncError(error, 1_000)
+      expect(info.reason, key).toBe(copy.errors[key].reason)
+      expect(info.nextStep, key).toBe(copy.errors[key].nextStep)
+      expect(info.message, key).toBe(copy.errors[key].reason + " " + copy.errors[key].nextStep)
+      expect(info.message, key).not.toContain("重新授权")
+    }
+    check(new OjPageError("LOGIN_REQUIRED", "请先登录"), "loginRequired")
+    check(new OjPageError("CHALLENGE", "人机验证"), "challenge")
+    check(new OjPageError("LAYOUT_CHANGED", "页面结构变化"), "layoutChanged")
+    check(new OjPageError("ACCOUNT_MISMATCH", "账号不一致"), "accountMismatch")
+    check(
+      new PluginApiError({
+        kind: "unprocessable",
+        status: 422,
+        code: "UNPROCESSABLE",
+        detail: "该授权已记录另一个 OJ 账号，如需更换请先撤销或解除该平台授权并重新授权。",
+        message: "创建同步会话失败：该授权已记录另一个 OJ 账号",
+      }),
+      "accountConflict",
+    )
+    check(
+      new PluginApiError({
+        kind: "upgrade-required",
+        status: 426,
+        code: "UPGRADE_REQUIRED",
+        message: "插件协议版本过旧",
+      }),
+      "upgradeRequired",
+    )
+    check(
+      new PluginApiError({
+        kind: "timeout",
+        message: "请求超时",
+      }),
+      "timeout",
+    )
+    check(
+      new PluginApiError({
+        kind: "conflict",
+        status: 409,
+        code: "FAILED_PRECONDITION",
+        detail: "页面变化过于频繁，请稍后重试。",
+        message: "上报同步分页失败：页面变化过于频繁，请稍后重试。",
+      }),
+      "restartExceeded",
+    )
+    check(
+      new PluginApiError({
+        kind: "unprocessable",
+        status: 422,
+        code: "SYNC_LIMIT_EXCEEDED",
+        detail: "同步数据量超过上限，会话已终止。",
+        message: "上报同步分页失败：同步数据量超过上限，会话已终止。",
+      }),
+      "limitExceeded",
+    )
+    check(new SyncRunError("RESTART_EXCEEDED", "重启超限"), "restartExceeded")
+    check(new SyncRunError("PAGE_LIMIT", "记录数超过单次上限"), "limitExceeded")
+    check(new SyncRunError("SOURCE_INVALID", "解析失败"), "sourceInvalid")
+  })
+
+  it("冷却与阻塞错误区分：SYNC_COOLDOWN 带 retryAt，SYNC_SESSION_BUSY 不带", () => {
+    const cooldown = describeSyncError(
+      new PluginApiError({
+        kind: "conflict",
+        status: 409,
+        code: "SYNC_COOLDOWN",
+        message: "稍后再试",
+      }),
+      1_000,
+    )
+    expect(cooldown.cooldown).toBe(true)
+    expect(cooldown.retryAt).toBe(1_000 + 5 * 60 * 1000)
+    expect(cooldown.reason).toBe(copy.errors.busy.reason)
+    expect(cooldown.nextStep).toBe(copy.errors.rateLimited.nextStep)
+    expect(cooldown.nextStep).toContain("稍后重试")
+
+    const busy = describeSyncError(
+      new PluginApiError({
+        kind: "conflict",
+        status: 409,
+        code: "SYNC_SESSION_BUSY",
+        detail: "已有同步在进行，请稍后再试。",
+        message: "创建同步会话失败：已有同步在进行，请稍后再试。",
+      }),
+      1_000,
+    )
+    expect(busy.cooldown).toBe(false)
+    expect(busy.retryAt).toBeUndefined()
+    expect(busy.nextStep).toBe(copy.errors.busy.nextStep)
+    expect(busy.nextStep).not.toContain("稍后重试")
   })
 })

@@ -1,30 +1,39 @@
 // =============================================================================
 // packages/userscript/src/sync.ts — 插件同步状态机（start → page → status）
 //
-// 契约来源：《接口怎么走》 + I-166（digest 算法）+ I-167（restart/generation）。
+// 职责：驱动一次同步会话（创建/恢复会话 → 逐页抓取并上报 → 读最终状态），处理断点续传、
+//       限速与预取、restart ≤3、暂停/取消，以及把任意异常归类为可执行的中文原因与下一步。
+// 不负责：HTTP 细节与 401 码解析（protocol.ts）、OJ 页面抓取（ojpages.ts）、request_id 持久化与
+//       401 自愈重试（index.ts）、面板渲染（ui.ts）。
+// 依赖：protocol 的 PluginClient/PluginApiError/computePageDigest、copy.ts 文案。
+// 约束：
+//   · digest 与后端逐字节一致（protocol.computePageDigest 是唯一实现）；
+//   · 不在本层直接访问 GM 存储/OJ 网络，页面由 PluginPageSource 端口注入；
+//   · 会话 token 只存在内存 continuation 里（30 分钟 TTL，不持久化）；
+//   · 人机验证/登录失效/账号不符/解析失败/restart 超限/limit 超限一律不自动重试；
+//   · 会话失效（PLUGIN_SYNC_SESSION_INVALID / 旧后端会话 401）不在这里报错，交由 index.ts 清
+//     request_id 并用新 id 自动重开一次，避免把面板钉在错误态。
 //
 // 关键语义：
 //   1. POST /api/plugin/sync-sessions：201=新建、200=同 request_id 重放/断点恢复；
-//      expected_page 是断点续传的起点（1-based）。
-//   2. 每页 POST /api/plugin/sync-sessions/{id}/pages：body 带 record/digest/has_next；
-//      digest 必须与 I-166 逐字节一致（protocol.computePageDigest 是唯一实现）。
+//      expected_page 是断点续传的起点（1-based）；终态重放返回非 ACTIVE 状态且 session_token 为空。
+//   2. 每页 POST /api/plugin/sync-sessions/{id}/pages：body 带 records/digest/has_next。
 //   3. 回执 next_expected_page=1 且本次 page>1 ⇒ 服务端判定远端记录已变化，
-//      从第 1 页重扫（客户端最多 PLUGIN_MAX_SYNC_RESTARTS 次；超限终止且**不自动重试**）。
-//      I-167：sessions.generation 是绑定代次，restart 由 pages.restart 承载，
-//      客户端不发送也不自行维护 generation，只按回执重扫。
-//   4. 收到 409+SYNC_RESTART_EXCEEDED ⇒ 立即终止并提示稍后再试。
-//   5. 页间按 page_delay_seconds 限速（两次上报的请求起点间隔 ≥ 该值）；等待期间
-//      通过 PluginPageSource.prefetch 预取下一页，把「等」与「抓」重叠（在途 ≤2）；
-//      用户暂停/取消在每页开始前检查，暂停返回 continuation（会话 token 30min TTL 内可继续）。
-//
-// 本文件不发请求给 OJ：页面抓取通过 PluginPageSource 端口注入（index.ts 提供真实实现，
-// 模拟脚本注入 mock OJ）。
+//      从第 1 页重扫（最多 PLUGIN_MAX_SYNC_RESTARTS 次；超限终止且不自动重试）。
+//      客户端不发送也不维护 generation，只按回执重扫。
+//   4. 收到 409 + SYNC_RESTART_EXCEEDED（或后端收敛后的 409 同义 detail）⇒ 立即终止并提示稍后再试。
+//   5. 页间按 page_delay_seconds 限速（两次上报请求起点间隔 ≥ 该值，60s 上限防误配置）；
+//      等待期间通过 PluginPageSource.prefetch 预取下一页（在途 ≤2）；暂停/取消在每页开始前检查。
 // =============================================================================
 
+import { copy, joinErrorCopy, type ErrorCopy } from "./copy"
 import {
   PLUGIN_MAX_SYNC_RESTARTS,
+  PLUGIN_SYNC_SESSION_INVALID_CODE,
   PluginApiError,
   computePageDigest,
+  isAuthorizationInvalidError,
+  isSessionInvalidError,
   isSyncRestartExceeded,
   toUserMessage,
   type PluginClient,
@@ -33,9 +42,17 @@ import {
   type PluginSyncSessionState,
 } from "./protocol"
 
-/** 同步阶段（UI 直接按此渲染）。 */
+/** 同步阶段（UI 直接按此渲染）。interrupted = 会话结束/过期后的中性可操作态，不是错误。 */
 export type SyncPhase =
-  "idle" | "starting" | "syncing" | "restarting" | "paused" | "completed" | "cooldown" | "error"
+  | "idle"
+  | "starting"
+  | "syncing"
+  | "restarting"
+  | "paused"
+  | "interrupted"
+  | "completed"
+  | "cooldown"
+  | "error"
 
 /** 前端进度快照（不含任何凭据）。 */
 export interface SyncProgress {
@@ -51,8 +68,10 @@ export interface SyncProgress {
   totalPages: number
   /** 本次已从第 1 页重扫的次数。 */
   restarts: number
-  /** 可直接展示的中文状态。 */
+  /** 可直接展示的中文状态（错误态为原因）。 */
   message: string
+  /** 错误态/冷却态的下一步动作（单独展示，与 message 合成完整说明）。 */
+  nextStep?: string
   /** 稳定错误码（UI 分支/排障用，不参与鉴权）。 */
   errorCode?: string
   /** 冷却/限流可重试时间（毫秒时间戳）。 */
@@ -115,7 +134,7 @@ export class SyncRunError extends Error {
 
 export interface RunSyncOptions {
   client: PluginClient
-  /** device token（90 天；绝不打印）。 */
+  /** device token（永久有效至撤销；绝不打印）。 */
   token: string
   /** 本次同步发现的 OJ 账号标识；新会话 start 时上报，用于主页 OJ 账号。 */
   account?: string
@@ -148,7 +167,7 @@ export function createInitialProgress(platform: PluginPlatform | null = null): S
     nextPage: 1,
     totalPages: 0,
     restarts: 0,
-    message: "未同步：点「开始同步」上传你的提交记录。",
+    message: copy.sync.initial,
   }
 }
 
@@ -193,8 +212,13 @@ function validateSlice(slice: PluginPageSlice, perPage: number, page: number): v
   }
 }
 
-/** 错误分类：UI 据此显示冷却倒计时 / 重新授权 / 升级插件。 */
+/** 错误分类：UI 据此显示颜色（error / cooldown）、原因（message）与下一步（nextStep）。 */
 export interface SyncErrorInfo {
+  /** 原因（简短，直接把发生了什么告诉用户）。 */
+  reason: string
+  /** 下一步该做什么。 */
+  nextStep: string
+  /** 原因 + 下一步拼成的完整说明（可直接展示给不支持分行的场景）。 */
   message: string
   errorCode: string
   retryAt?: number
@@ -204,77 +228,236 @@ export interface SyncErrorInfo {
 
 const COOLDOWN_DEFAULT_SECONDS = 5 * 60
 
+function errorCopyInfo(
+  info: ErrorCopy,
+  errorCode: string,
+  extra: { retryAt?: number; cooldown?: boolean } = {},
+): SyncErrorInfo {
+  return {
+    reason: info.reason,
+    nextStep: info.nextStep,
+    message: joinErrorCopy(info),
+    errorCode,
+    retryAt: extra.retryAt,
+    cooldown: extra.cooldown ?? false,
+  }
+}
+
+function errorText(value: string | undefined): string {
+  return (value ?? "").trim()
+}
+
+function isOjErrorCode(code: string): boolean {
+  return (
+    code === "LOGIN_REQUIRED" ||
+    code === "CHALLENGE" ||
+    code === "LAYOUT_CHANGED" ||
+    code === "ACCOUNT_MISMATCH" ||
+    code === "PAGE_UNAVAILABLE" ||
+    code === "PAGE_LIMIT"
+  )
+}
+
+/**
+ * 任意异常 → 用户能照着做的原因 + 下一步。
+ *
+ * 分类顺序即优先级：本地/服务端明确码优先，其次按上下文（credential 已由 protocol 标注），
+ * 最后落到通用文案；不解析 detail 文案作机器码，只在服务端把 domain code 收敛成 409/422 通用码时
+ * 用 detail 里的固定关键词识别 restart/limit/账号冲突等已知业务错误。
+ */
 export function describeSyncError(error: unknown, nowMs: number = Date.now()): SyncErrorInfo {
-  if (isSyncRestartExceeded(error)) {
-    return {
-      message: "同步重启次数已达上限，请稍后再试。",
-      errorCode: "SYNC_RESTART_EXCEEDED",
-      cooldown: false,
+  if (error instanceof SyncRunError) {
+    switch (error.code) {
+      case "SYNC_SESSION_ENDED":
+        return errorCopyInfo(copy.errors.sessionInvalid, error.code)
+      case "RESTART_EXCEEDED":
+        return errorCopyInfo(copy.errors.restartExceeded, error.code)
+      case "PAGE_LIMIT":
+        return errorCopyInfo(copy.errors.limitExceeded, error.code)
+      case "PAGE_ORDER":
+        return errorCopyInfo(copy.errors.pageOrder, error.code)
+      case "SOURCE_INVALID":
+        return errorCopyInfo(copy.errors.sourceInvalid, error.code)
+      case "NO_SESSION":
+        return errorCopyInfo(copy.errors.noSession, error.code)
+      case "PAUSED":
+      case "CANCELLED":
+        return errorCopyInfo(copy.errors.cancelled, error.code)
+      default:
+        break
     }
   }
+
+  if (isSyncRestartExceeded(error)) {
+    return errorCopyInfo(copy.errors.restartExceeded, "SYNC_RESTART_EXCEEDED")
+  }
+
   if (error instanceof PluginApiError) {
+    const code = error.code
+    const detail = errorText(error.detail)
+    const message = errorText(error.message)
+
+    if (isSessionInvalidError(error)) {
+      return errorCopyInfo(copy.errors.sessionInvalid, code ?? PLUGIN_SYNC_SESSION_INVALID_CODE)
+    }
+    if (isAuthorizationInvalidError(error)) {
+      return errorCopyInfo(copy.errors.authorizationInvalid, code ?? "PLUGIN_AUTHORIZATION_INVALID")
+    }
     if (error.kind === "unauthorized") {
-      return {
-        message: "同步凭据或会话已失效：请再点一次同步；仍失败请回到网页重新授权。",
-        errorCode: error.code ?? "UNAUTHORIZED",
-        cooldown: false,
-      }
+      // 无法判定凭证上下文时按设备授权失效处理（最终会要求重新连接，而不是无限重试 401）。
+      return errorCopyInfo(copy.errors.authorizationInvalid, code ?? "UNAUTHORIZED")
     }
     if (error.kind === "upgrade-required") {
-      return {
-        message: "插件协议版本过旧：请升级到最新版脚本后重试。",
-        errorCode: error.code ?? "UPGRADE_REQUIRED",
-        cooldown: false,
-      }
+      return errorCopyInfo(copy.errors.upgradeRequired, code ?? "UPGRADE_REQUIRED")
     }
     if (
       error.kind === "rate-limited" ||
       (error.kind === "conflict" && error.retryAfterSeconds !== undefined)
     ) {
       const seconds = error.retryAfterSeconds ?? COOLDOWN_DEFAULT_SECONDS
-      return {
-        message: error.message,
-        errorCode: error.code ?? "RATE_LIMITED",
-        retryAt: nowMs + seconds * 1000,
-        cooldown: true,
-      }
+      const reason = detail || copy.errors.rateLimited.reason
+      return errorCopyInfo(
+        { reason, nextStep: copy.errors.rateLimited.nextStep },
+        code ?? "RATE_LIMITED",
+        { retryAt: nowMs + seconds * 1000, cooldown: true },
+      )
+    }
+    if (error.kind === "conflict" && (code === "SYNC_COOLDOWN" || code === "SYNC_IN_PROGRESS")) {
+      return errorCopyInfo(
+        { reason: copy.errors.busy.reason, nextStep: copy.errors.rateLimited.nextStep },
+        code,
+        { retryAt: nowMs + COOLDOWN_DEFAULT_SECONDS * 1000, cooldown: true },
+      )
     }
     if (
       error.kind === "conflict" &&
-      (error.code === "SYNC_COOLDOWN" || error.code === "SYNC_IN_PROGRESS")
+      (code === "SYNC_SESSION_BUSY" ||
+        code === "SYNC_STATE_CONFLICT" ||
+        detail.includes("已有同步") ||
+        detail.includes("状态已变化"))
     ) {
-      return {
-        message: error.message,
-        errorCode: error.code,
-        retryAt: nowMs + COOLDOWN_DEFAULT_SECONDS * 1000,
-        cooldown: true,
+      return errorCopyInfo(
+        {
+          reason: detail || copy.errors.busy.reason,
+          nextStep: copy.errors.busy.nextStep,
+        },
+        code ?? "SYNC_SESSION_BUSY",
+      )
+    }
+    if (
+      error.kind === "conflict" &&
+      (detail.includes("页面变化") || detail.includes("重启次数") || message.includes("重启次数"))
+    ) {
+      return errorCopyInfo(copy.errors.restartExceeded, code ?? "SYNC_RESTART_EXCEEDED")
+    }
+    if (error.kind === "unprocessable") {
+      if (
+        detail.includes("另一个 OJ 账号") ||
+        detail.includes("另一个账号") ||
+        (code ?? "").includes("ACCOUNT")
+      ) {
+        return errorCopyInfo(copy.errors.accountConflict, code ?? "UNPROCESSABLE")
       }
+      if (
+        code === "SYNC_LIMIT_EXCEEDED" ||
+        detail.includes("超过上限") ||
+        detail.includes("超过单次")
+      ) {
+        return errorCopyInfo(copy.errors.limitExceeded, code ?? "SYNC_LIMIT_EXCEEDED")
+      }
+      if (code === "SYNC_DIGEST_MISMATCH" || detail.includes("摘要校验失败")) {
+        return errorCopyInfo(copy.errors.digestMismatch, code ?? "SYNC_DIGEST_MISMATCH")
+      }
+      if (code === "SYNC_PAGE_ORDER" || detail.includes("页顺序")) {
+        return errorCopyInfo(copy.errors.pageOrder, code ?? "SYNC_PAGE_ORDER")
+      }
+      if (detail.includes("授权规则") || message.includes("授权规则")) {
+        return errorCopyInfo(copy.errors.riskVersion, code ?? "UNPROCESSABLE")
+      }
+      return errorCopyInfo(
+        {
+          reason: detail || message || copy.errors.requestRejected.reason,
+          nextStep: copy.errors.requestRejected.nextStep,
+        },
+        code ?? "UNPROCESSABLE",
+      )
     }
-    if (error.kind === "network" || error.kind === "timeout") {
-      return { message: error.message, errorCode: error.code ?? "NETWORK_ERROR", cooldown: false }
+    if (error.kind === "network") {
+      return errorCopyInfo(copy.errors.network, code ?? "NETWORK_ERROR")
     }
-    return {
-      message: error.message,
-      errorCode: error.code ?? "SYNC_UNAVAILABLE",
-      cooldown: false,
+    if (error.kind === "timeout") {
+      return errorCopyInfo(copy.errors.timeout, code ?? "TIMEOUT")
     }
+    if (error.kind === "server") {
+      return errorCopyInfo(
+        {
+          reason: detail || copy.errors.server.reason,
+          nextStep: copy.errors.server.nextStep,
+        },
+        code ?? "SERVER_ERROR",
+      )
+    }
+    if (error.kind === "not-found") {
+      return errorCopyInfo(
+        {
+          reason: detail || copy.errors.notFound.reason,
+          nextStep: copy.errors.notFound.nextStep,
+        },
+        code ?? "NOT_FOUND",
+      )
+    }
+    if (error.kind === "protocol") {
+      return errorCopyInfo(copy.errors.protocol, code ?? "PROTOCOL_ERROR")
+    }
+    if (error.kind === "invalid-input" || error.kind === "bad-request") {
+      return errorCopyInfo(
+        {
+          reason: detail || message || copy.errors.invalidInput.reason,
+          nextStep: copy.errors.invalidInput.nextStep,
+        },
+        code ?? "INVALID_INPUT",
+      )
+    }
+    return errorCopyInfo(
+      {
+        reason: detail || message || copy.errors.unknown.reason,
+        nextStep: copy.errors.unknown.nextStep,
+      },
+      code ?? "SYNC_UNAVAILABLE",
+    )
   }
-  if (error instanceof SyncRunError) {
-    return {
-      message: error.message,
-      errorCode: error.code,
-      retryAt: error.retryAt,
-      cooldown: false,
-    }
-  }
+
   if (error instanceof Error) {
     const code =
       typeof (error as { code?: unknown }).code === "string"
         ? String((error as { code?: string }).code)
         : "OJ_PAGE_ERROR"
-    return { message: error.message || toUserMessage(error), errorCode: code, cooldown: false }
+    if (code === "LOGIN_REQUIRED") return errorCopyInfo(copy.errors.loginRequired, code)
+    if (code === "CHALLENGE") return errorCopyInfo(copy.errors.challenge, code)
+    if (code === "LAYOUT_CHANGED") return errorCopyInfo(copy.errors.layoutChanged, code)
+    if (code === "ACCOUNT_MISMATCH") return errorCopyInfo(copy.errors.accountMismatch, code)
+    if (code === "PAGE_LIMIT") return errorCopyInfo(copy.errors.limitExceeded, code)
+    if (code === "PAGE_UNAVAILABLE") {
+      return errorCopyInfo(
+        {
+          reason: error.message || copy.errors.pageUnavailable.reason,
+          nextStep: copy.errors.pageUnavailable.nextStep,
+        },
+        code,
+      )
+    }
+    if (isOjErrorCode(code)) {
+      return errorCopyInfo(copy.errors.pageUnavailable, code)
+    }
+    return errorCopyInfo(
+      {
+        reason: error.message || toUserMessage(error),
+        nextStep: copy.errors.unknown.nextStep,
+      },
+      code,
+    )
   }
-  return { message: toUserMessage(error), errorCode: "UNKNOWN", cooldown: false }
+  return errorCopyInfo(copy.errors.unknown, "UNKNOWN")
 }
 
 // 自动同步的间隔/节流/触发时机在 autosync.ts（与 DOM、网络解耦，便于假时钟单测）。
@@ -294,7 +477,17 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
 
   let progress: SyncProgress = createInitialProgress(platform)
   const emit = (patch: Partial<SyncProgress>): SyncProgress => {
-    progress = { ...progress, ...patch }
+    const next: SyncProgress = { ...progress, ...patch }
+    // 只有 error/cooldown 才带下一步；进入其它阶段时清掉旧错误的 nextStep，避免残留。
+    if (
+      patch.phase !== undefined &&
+      patch.phase !== "error" &&
+      patch.phase !== "cooldown" &&
+      patch.nextStep === undefined
+    ) {
+      delete next.nextStep
+    }
+    progress = next
     options.onProgress?.(progress)
     return progress
   }
@@ -307,15 +500,15 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
 
   const interruption = (): void => {
     if (options.isCancelled?.()) {
-      throw new SyncRunError("CANCELLED", "同步已取消。")
+      throw new SyncRunError("CANCELLED", copy.errors.cancelled.reason)
     }
     if (options.shouldPause?.()) {
-      throw new SyncRunError("PAUSED", "同步已暂停。")
+      throw new SyncRunError("PAUSED", copy.sync.paused(currentPage))
     }
   }
 
   const continuation = (): SyncContinuation => {
-    if (!session) throw new SyncRunError("NO_SESSION", "没有可继续的同步会话。")
+    if (!session) throw new SyncRunError("NO_SESSION", copy.errors.noSession.reason)
     return {
       requestId: options.requestId,
       platform,
@@ -329,11 +522,11 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
 
   try {
     if (!session) {
-      emit({ phase: "starting", message: "正在统计提交记录…" })
+      emit({ phase: "starting", message: copy.sync.counting })
       const remoteCount = await source.remoteCount()
       const pages = plannedPages(remoteCount, perPage)
       totalPages = pages
-      emit({ phase: "starting", message: "正在创建同步会话…", totalPages })
+      emit({ phase: "starting", message: copy.sync.creating, totalPages })
       const started = await options.client.createSyncSession({
         token: options.token,
         platform,
@@ -345,10 +538,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
       // 旧 request_id 命中的会话已是终态：token 已空/失效，不能拿去提交页，也不把它当最终错误展示。
       const sessionStatus = started.session.status
       if (sessionStatus !== undefined && sessionStatus !== "ACTIVE") {
-        throw new SyncRunError(
-          "SYNC_SESSION_ENDED",
-          "上次同步会话已结束，将用新的同步请求重新开始。",
-        )
+        throw new SyncRunError("SYNC_SESSION_ENDED", copy.sync.restartingSession)
       }
       const limits = started.session.limits
       const maxPages = limits.max_pages > 0 ? limits.max_pages : pages
@@ -382,9 +572,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
         sessionId: session.sessionId,
         nextPage: currentPage,
         totalPages,
-        message: started.replayed
-          ? "已恢复上次同步，从第 " + currentPage + " 页继续。"
-          : "开始同步…",
+        message: started.replayed ? copy.sync.replayed(currentPage) : copy.sync.starting,
       })
     } else {
       emit({
@@ -393,7 +581,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
         nextPage: currentPage,
         totalPages,
         restarts,
-        message: "继续上次同步，从第 " + currentPage + " 页接着上传。",
+        message: copy.sync.resuming(currentPage),
       })
     }
 
@@ -409,8 +597,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
         emit({
           phase: "syncing",
           nextPage: currentPage,
-          message:
-            "限速等待 " + Math.ceil(waitMs / 1000) + " 秒后继续（第 " + currentPage + " 页）…",
+          message: copy.sync.waiting(Math.ceil(waitMs / 1000), currentPage),
         })
         await sleep(waitMs)
         interruption()
@@ -419,7 +606,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
       emit({
         phase: "syncing",
         nextPage: currentPage,
-        message: "正在读取第 " + currentPage + " 页…",
+        message: copy.sync.reading(currentPage),
       })
       const slice = await source.fetchPage(currentPage)
       validateSlice(slice, perPage, currentPage)
@@ -465,12 +652,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
           nextPage: 1,
           pagesReceived: state.pages_received,
           recordsReceived: state.records_received,
-          message:
-            "同步完成：服务端已接收 " +
-            state.records_received +
-            " 条记录（" +
-            state.pages_received +
-            " 页）。",
+          message: copy.sync.completed(state.pages_received, state.records_received),
         })
         return { status: "completed", state, progress: finalProgress }
       }
@@ -479,10 +661,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
       if (nextExpected === 1 && currentPage > 1) {
         restarts += 1
         if (restarts > PLUGIN_MAX_SYNC_RESTARTS) {
-          throw new SyncRunError(
-            "RESTART_EXCEEDED",
-            "同步重启次数已达上限（最多 " + PLUGIN_MAX_SYNC_RESTARTS + " 次），请稍后再试。",
-          )
+          throw new SyncRunError("RESTART_EXCEEDED", copy.errors.restartExceeded.reason)
         }
         // 远端内容已变：丢掉已缓存/在途页，第 1 页必须重新抓（不拿旧内容重扫）。
         source.reset?.()
@@ -491,12 +670,7 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
           phase: "restarting",
           restarts,
           nextPage: 1,
-          message:
-            "远端记录发生变化，从第 1 页重扫（第 " +
-            restarts +
-            "/" +
-            PLUGIN_MAX_SYNC_RESTARTS +
-            " 次）。",
+          message: copy.sync.restarting(restarts, PLUGIN_MAX_SYNC_RESTARTS),
         })
         continue
       }
@@ -520,27 +694,28 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
         pagesReceived: progress.pagesReceived,
         recordsReceived: progress.recordsReceived,
         restarts,
-        message: "已上传 " + progress.pagesReceived + " 页，继续第 " + currentPage + " 页…",
+        message: copy.sync.uploaded(progress.pagesReceived, currentPage),
       })
     }
   } catch (error) {
-    // 终态重放交由调用方清理旧 request_id 并重开一轮，不把面板钉在最终错误态。
+    // 会话终态/失效交由调用方清理旧 request_id 并用新 id 重开一次，不把面板钉在最终错误态。
     if (error instanceof SyncRunError && error.code === "SYNC_SESSION_ENDED") throw error
+    if (isSessionInvalidError(error)) throw error
     if (error instanceof SyncRunError && error.code === "PAUSED") {
       const paused = emit({
         phase: "paused",
         nextPage: currentPage,
         sessionId: session?.sessionId,
-        message: "已暂停：点「继续同步」从第 " + currentPage + " 页接着上传。",
+        message: copy.sync.paused(currentPage),
       })
       return { status: "paused", continuation: continuation(), progress: paused }
     }
     if (error instanceof SyncRunError && error.code === "CANCELLED") {
       emit({
-        phase: "idle",
+        phase: "paused",
         nextPage: currentPage,
         sessionId: session?.sessionId,
-        message: "已取消同步：下次点「开始同步」会从服务端断点继续。",
+        message: copy.sync.cancelled,
       })
       return { status: "paused", continuation: continuation(), progress }
     }
@@ -551,7 +726,8 @@ export async function runSync(options: RunSyncOptions): Promise<SyncResult> {
       retryAt: info.retryAt,
       nextPage: currentPage,
       sessionId: session?.sessionId,
-      message: info.message,
+      message: info.reason,
+      nextStep: info.nextStep,
     })
     if (error instanceof PluginApiError || error instanceof SyncRunError) throw error
     throw new SyncRunError(info.errorCode, info.message, info.retryAt)

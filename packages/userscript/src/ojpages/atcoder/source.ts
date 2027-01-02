@@ -1,3 +1,12 @@
+// =============================================================================
+// packages/userscript/src/ojpages/atcoder/source.ts — AtCoder 逻辑分页数据源
+//
+// 职责：远程读历史页 + 逐场提交页，把多场记录拼成顺序流并按每页上限切成逻辑页；支持预取/重置/重试。
+// 不负责：账号发现（discover.ts）、单页解析（submissions.ts/profile.ts）、同步状态机（sync.ts）。
+// 依赖：protocol 每页上限、urls、atcoder/page/profile/submissions、source-options。
+// 约束：只请求 https://atcoder.jp 固定模板 URL；空页视为该场结束，remote_count 报 0（未知）
+//       由 has_next 收尾；在途抓取 ≤1，瞬时错误退避最多 3 次，风控/登录/账号不符不重试。
+// =============================================================================
 import { PLUGIN_LIMITS } from "../../../../oj-protocol/src"
 import { PLUGIN_PER_PAGE_LIMITS, type PluginSyncRecord } from "../../protocol"
 import type { PluginPageSlice, PluginPageSource } from "../../sync"

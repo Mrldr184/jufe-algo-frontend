@@ -1,3 +1,12 @@
+// =============================================================================
+// packages/userscript/src/ojpages/qoj/fields.ts — QOJ 记录字段提取与 URL 校验
+//
+// 职责：从行内提取题号、提交号、判题/部分分、语言、时间，并校验请求/最终 URL 属于白名单。
+// 不负责：表格结构解析（cells.ts）、整页记录组装（record.ts）、网络。
+// 依赖：html 工具、OjPageError、qoj/page、cells。
+// 约束：只认 /problem/{id}、/submission/{id} 等固定路径；非法/跨站/错页/账号不符抛错；
+//       判题无法识别时记 UNKNOWN 不猜测。
+// =============================================================================
 import { decodeHtmlEntities, htmlText, sameQojUsername } from "../html"
 import { OjPageError } from "../types"
 import { qojTimeToIso } from "./page"

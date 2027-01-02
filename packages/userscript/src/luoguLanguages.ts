@@ -1,9 +1,12 @@
 /**
  * 洛谷语言 ID → 官方展示名（唯一维护点）。
  *
- * 来源：洛谷 /_lfe/config 的 CodeLanguage。名称保留官方版本差异（如 C++14 (GCC 9)）。
- * 停用语言仍可能出现在历史提交里，不能按可用状态过滤；未知 ID 回落 fallback，不阻断同步。
- * 增删语言只改本文件，然后重建发布产物。
+ * 职责：把洛谷页面提交记录里的数字语言 ID 映射为官方展示名。
+ * 不负责：判题结果、其他平台语言、同步流程（见 ojpages/ 与 sync.ts）。
+ * 依赖：无。
+ * 约束：来源为洛谷 /_lfe/config 的 CodeLanguage；名称保留官方版本差异（如 C++14 (GCC 9)）；
+ *       停用语言仍可能出现在历史提交里，不按可用状态过滤；未知 ID 回落 fallback 不阻断同步；
+ *       增删语言只改本文件，然后重建发布产物。
  */
 export const LUOGU_LANGUAGE_NAMES: Readonly<Record<number, string>> = {
   0: "Invalid",

@@ -1,9 +1,14 @@
-/**
- * 油猴脚本更新检查：解析 meta.js 的 @version，做 semver 比较。
- *
- * 只做纯函数（meta 解析 / 版本比较 / 拉取结果），网络与 window.open 由 index.ts 注入，
- * 便于单测覆盖「已最新 / 有更新 / 失败」三个分支。
- */
+// =============================================================================
+// packages/userscript/src/update.ts — 脚本更新检查（meta.js @version 比对）
+//
+// 职责：解析 meta.js 的 @version、semver 比较、拉取并判断是否有新版本。
+// 不负责：打开安装页/面板提示（index.ts / ui.ts）、构建期版本注入（build.mjs / config.ts）。
+// 依赖：protocol 的 PluginFetch 类型、copy.ts 的失败文案。
+// 约束：只用纯函数与注入的 fetchImpl，便于单测三个分支；请求加时间戳绕缓存；
+//       meta 缺失或格式不对按失败处理，不瞎提示「已是最新」。
+// =============================================================================
+
+import { copy } from "./copy"
 import type { PluginFetch } from "./protocol"
 
 export type UpdateCheckResult =
@@ -50,9 +55,9 @@ export const checkUserscriptUpdate = async (
     cache: "no-store",
     headers: { Accept: "text/plain" },
   })
-  if (!response.ok) throw new Error("检查更新失败，请稍后重试")
+  if (!response.ok) throw new Error(copy.update.failure)
   const latest = parseUserscriptMetaVersion(await response.text())
-  if (!latest) throw new Error("检查更新失败，请稍后重试")
+  if (!latest) throw new Error(copy.update.failure)
   return compareVersions(latest, input.currentVersion) > 0
     ? { kind: "available", version: latest, downloadUrl: input.downloadUrl }
     : { kind: "latest", version: input.currentVersion }
