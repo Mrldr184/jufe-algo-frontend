@@ -35,7 +35,7 @@
             {{ item.label }}
           </button>
         </div>
-        <span class="muted tabs-note">荣誉长文（HONOR）只在荣誉墙展示，不进入普通列表</span>
+        <span class="muted">荣誉长文（HONOR）只在荣誉墙展示，不进入普通列表</span>
       </div>
     </div>
 

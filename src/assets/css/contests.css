@@ -58,10 +58,6 @@
   overflow-wrap: anywhere;
 }
 
-.ct-state-card .card-b {
-  padding-top: var(--sp-4);
-}
-
 .ct-list {
   display: flex;
   flex-direction: column;

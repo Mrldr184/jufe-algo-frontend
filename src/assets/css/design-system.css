@@ -411,6 +411,10 @@ select {
 .card > .card-b:first-child {
   padding-top: var(--pad-card-y);
 }
+/* 全宽表格紧贴无卡头卡片顶部时，沿卡片内圆角裁切表头底色，避免直角盖住圆角。 */
+.card:has(> .table-wrap:first-child, > .table-block:first-child) {
+  overflow: hidden;
+}
 
 /* ---- 分段控件：.seg / .seg-item；.seg-tabs / .t 为兼容别名 ---- */
 .seg,
