@@ -112,6 +112,14 @@ describe("OJ 平台展示目录（唯一真相源）", () => {
 
     expect(platformDescriptionOf("LEETCODE")).toContain("leetcode.cn")
     expect(platformDescriptionOf("HDU")).toBe("")
+    for (const platform of PLUGIN_PLATFORMS) {
+      const description = platformDescriptionOf(platform)
+      expect(description).toContain("浏览器插件")
+      expect(description).toContain("打开并登录")
+      expect(description).toContain("JUFE 同步")
+      expect(description).toContain("连接 JUFE Algo")
+      expect(description).not.toContain("服务端抓取")
+    }
   })
 
   it("插件平台解析只认规范键（trim+upper 命中），越界返回 null；展示名同源", () => {

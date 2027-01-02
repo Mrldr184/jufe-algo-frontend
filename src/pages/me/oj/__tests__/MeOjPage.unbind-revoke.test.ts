@@ -66,6 +66,7 @@ const readySync = {
   last_finished_at: "2026-12-08T02:00:10Z",
   pending_full_sync: false,
   needs_rebind: false,
+  interrupted: false,
 }
 
 const serverBoundOverview = () =>
@@ -238,7 +239,11 @@ describe("/me/oj 解绑与撤销", () => {
     ).toBe("AtCoder")
     const authStatus = dialog().querySelector('[data-testid="auth-detail-status"]')
     expect(authStatus?.getAttribute("data-status")).toBe("ACTIVE")
-    expect(authStatus?.textContent?.trim().length).toBeGreaterThan(0)
+    expect(authStatus?.textContent?.trim()).toBe("已生效")
+    expect(dialog().querySelector('[data-testid="auth-detail-permanent"]')?.textContent).toContain(
+      "授权一直有效，直到你撤销或解绑",
+    )
+    expect(dialog().textContent ?? "").not.toContain("有效期")
 
     ;(dialog().querySelector('[data-testid="revoke-auth"]') as HTMLButtonElement).click()
     await vi.waitFor(() =>

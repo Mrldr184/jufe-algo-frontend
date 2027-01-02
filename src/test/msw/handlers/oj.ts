@@ -62,10 +62,10 @@ export const PLUGIN_AUTHORIZATIONS = {
       platform: "LUOGU",
       status: "ACTIVE",
       effective_status: "ACTIVE",
-      scope: "oj:sync",
+      scope: "oj.sync",
       created_at: "2026-12-05T02:00:00Z",
-      // ACTIVE 授权必有 90 天到期时间（后端 Syncable 要求非空且未过期）；固定远期避免时间炸弹。
-      expires_at: "2099-12-05T02:00:00Z",
+      // 设备授权永久有效；expires_at 仅为历史兼容字段，服务端恒返回 null。
+      expires_at: null,
       last_used_at: "2026-12-08T01:00:00Z",
       revoked_at: null,
       client_kind: "userscript",
@@ -77,7 +77,7 @@ export const PLUGIN_AUTHORIZATIONS = {
       platform: "QOJ",
       status: "REVOKED",
       effective_status: "REVOKED",
-      scope: "oj:sync",
+      scope: "oj.sync",
       created_at: "2026-12-01T02:00:00Z",
       expires_at: null,
       last_used_at: null,
@@ -134,6 +134,7 @@ export const ojSyncPlatform = (
       last_finished_at: null,
       pending_full_sync: false,
       needs_rebind: false,
+      interrupted: false,
     },
     failure_code: null,
     failure_message: null,
@@ -168,8 +169,8 @@ export const pluginAuthorization = (
   effective_status: effectiveStatus,
   scope: "oj.sync",
   created_at: "2026-12-05T02:00:00Z",
-  expires_at:
-    effectiveStatus === "REVOKED" || effectiveStatus === "PENDING" ? null : "2099-12-05T02:00:00Z",
+  // 永久授权：兼容字段恒为 null，不参与状态判断。
+  expires_at: null,
   last_used_at: null,
   revoked_at: effectiveStatus === "REVOKED" ? "2026-12-06T02:00:00Z" : null,
   client_kind: "userscript",

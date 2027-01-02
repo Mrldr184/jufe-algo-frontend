@@ -174,18 +174,26 @@ describe("插件授权页（W3e-02）", () => {
     wrapper.unmount()
   })
 
-  it("非弹窗：不阻断，发起后直接展示手动粘贴卡", async () => {
+  it("非弹窗：不阻断，发起后直接展示手动粘贴卡；页面说明授权永久有效与领取码 2 分钟时效", async () => {
     setOpener(null)
     server.use(
       http.get("/api/plugin-authorizations", () => json(PLUGIN_AUTHORIZATIONS)),
       http.post("/api/plugin-authorizations", () => json(PLUGIN_GRANT, { status: 201 })),
     )
     const wrapper = mountPage()
+    const permanent = await waitForSelector('[data-testid="auth-permanent-note"]')
+    expect(permanent.textContent ?? "").toContain("授权一直有效，直到你在网页撤销或解绑")
+    expect(permanent.textContent ?? "").toContain("领取码 2 分钟内有效")
     await clickAuthCreate()
     await waitForSelector('[data-testid="grant-code"]')
     expect(document.querySelector('[data-testid="fallback-tips"]')).toBeTruthy()
     expect(document.querySelector('[data-testid="context-blocked"]')).toBeNull()
     expect(document.querySelector('[data-testid="plugin-waiting"]')).toBeNull()
+    const grantTips = await waitForSelector('[data-testid="grant-tips"]')
+    expect(grantTips.textContent ?? "").toContain("领取码 2 分钟内有效")
+    expect(grantTips.textContent ?? "").toContain("授权生效后一直有效")
+    expect(document.body.textContent ?? "").not.toContain("有效期至")
+    expect(document.body.textContent ?? "").not.toContain("90 天")
 
     // 手动粘贴提示只给安装页链接，不再让学生手抄脚本地址
     const installLink = document.querySelector(

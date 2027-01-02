@@ -31,7 +31,11 @@
         <input :value="grant.claim_code" readonly data-testid="grant-code" @focus="selectAll" />
       </label>
 
-      <p class="tips">领取码 {{ expiresText }}。若已过期，请撤销后重新发起。</p>
+      <p class="tips" data-testid="grant-tips">
+        {{
+          expiresText
+        }}。领取码仅用于本次连接，若已失效请重新发起授权；授权生效后一直有效，直到你在网页撤销或解绑。
+      </p>
       <div class="acts">
         <AppButton size="sm" @click="copy(grant.claim_code)">复制领取码</AppButton>
         <AppButton size="sm" @click="copy(grant.authorization_url)">复制授权链接</AppButton>
@@ -68,8 +72,8 @@ const copyHint = ref("")
 
 const expiresText = computed(() =>
   props.grant?.claim_code_expires_at
-    ? "有效期至 " + formatMonthDayTime(props.grant.claim_code_expires_at)
-    : "请尽快完成领取",
+    ? "领取码 2 分钟内有效（至 " + formatMonthDayTime(props.grant.claim_code_expires_at) + "）"
+    : "领取码 2 分钟内有效，请尽快完成领取",
 )
 
 const selectAll = (event: Event): void => {

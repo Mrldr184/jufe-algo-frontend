@@ -6,12 +6,12 @@
  */
 
 const SYNC_FAILURE_CODE_TEXT: Record<string, string> = {
-  page_limit: "同步页数超过上限，已保留旧数据。",
-  record_limit: "同步记录数超过上限，已保留旧数据。",
-  restart_exceeded: "同步多次中断后已停止，请稍后重新发起同步。",
-  expired: "同步会话超时结束，请重新发起同步。",
-  abandoned: "同步中断后已停止，请重新发起同步。",
-  revoked: "授权已撤销，同步已停止，请重新授权后再同步。",
+  page_limit: "同步数据量超过单次上限，已保留已上传的数据；请稍后重试或联系管理员。",
+  record_limit: "同步数据量超过单次上限，已保留已上传的数据；请稍后重试或联系管理员。",
+  restart_exceeded: "页面变化过于频繁，本轮同步已停止；请稍后重试，或在插件面板点「同步」重试。",
+  expired: "上次同步未完成（离开页面或会话超时），不影响授权。",
+  abandoned: "上次同步未完成（离开页面或会话超时），不影响授权。",
+  revoked: "授权已撤销，同步已停止；已同步的数据仍保留。",
   FETCHER_UNAVAILABLE: "该平台暂不支持自动同步，请用浏览器插件同步。",
   SYNC_MODE_PLUGIN: "该平台需要浏览器插件同步。",
   ACCOUNT_UNBOUND: "同步期间账号已解绑。",

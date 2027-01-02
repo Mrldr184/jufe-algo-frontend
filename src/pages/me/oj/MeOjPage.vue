@@ -37,6 +37,13 @@
           </div>
         </div>
         <div class="card-b">
+          <p class="plugin-tip" data-testid="oj-plugin-tip">
+            {{ PLUGIN_PLATFORM_LIST_TEXT }} 由浏览器插件同步：装好插件后，在对应 OJ
+            页面登录并点右侧「JUFE 同步」。不打开页面时不会同步。
+            <RouterLink class="link" to="/userscript" data-testid="oj-plugin-tip-install">
+              查看安装说明
+            </RouterLink>
+          </p>
           <LoadingState v-if="!overview" title="正在读取绑定" subtitle="" :height="120" />
           <EmptyState
             v-else-if="rows.length === 0"
@@ -93,6 +100,8 @@
       @revoke="askRevoke"
     />
 
+    <PluginGuideDialog :open="guideRow !== null" :row="guideRow" @close="guidePlatform = null" />
+
     <ConfirmDialog
       :open="pendingRevoke !== null"
       :title="REVOKE_AUTH_CONFIRM.title"
@@ -115,12 +124,14 @@
  * - 二次确认与 Toast 由页面负责，授权状态与撤销口径与 /plugin/authorize 共用同一组件/常量。
  */
 import { computed, onMounted, ref } from "vue"
-import { useRouter } from "vue-router"
+import { RouterLink } from "vue-router"
 import {
   OjAuthorizationDialog,
   OjBindDialog,
   OjSyncDetailDialog,
   OjSyncPlatformRow,
+  PLUGIN_PLATFORM_LIST_TEXT,
+  PluginGuideDialog,
   REVOKE_AUTH_CONFIRM,
   useOjSyncOverview,
   type OjSyncAccount,
@@ -138,7 +149,6 @@ import PageHeader from "@/shared/ui/PageHeader.vue"
 import { toast } from "@/shared/utils/toast"
 
 const crumbs = [{ label: "OJ 绑定与同步" }]
-const router = useRouter()
 
 const {
   overview,
@@ -160,6 +170,7 @@ const {
 const bindTarget = ref<{ platform: Platform; account: OjSyncAccount | null } | null>(null)
 const detailPlatform = ref<Platform | null>(null)
 const authPlatform = ref<Platform | null>(null)
+const guidePlatform = ref<Platform | null>(null)
 const pendingUnbindPlatform = ref<Platform | null>(null)
 const pendingRevoke = ref<{ id: string; platform: Platform } | null>(null)
 const unbinding = ref(false)
@@ -170,6 +181,7 @@ const rowOf = (platform: Platform | null): OjSyncRowView | null =>
 
 const detailRow = computed(() => rowOf(detailPlatform.value))
 const authRow = computed(() => rowOf(authPlatform.value))
+const guideRow = computed(() => rowOf(guidePlatform.value))
 const unbindRow = computed(() => rowOf(pendingUnbindPlatform.value))
 
 const submitBind = async (username: string): Promise<string> => {
@@ -204,7 +216,7 @@ const onAction = (row: OjSyncRowView, action: OjSyncAction): void => {
       pendingUnbindPlatform.value = row.platform
       return
     case "PLUGIN_GUIDE":
-      void router.push("/userscript")
+      guidePlatform.value = row.platform
       return
   }
 }
@@ -263,6 +275,13 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+.plugin-tip {
+  margin: 0 0 8px;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 .notice {
   margin: 12px 0 0;

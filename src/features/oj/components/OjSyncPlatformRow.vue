@@ -48,6 +48,10 @@
         <span v-if="row.pendingFullSync" class="muted"> · 等待全量同步</span>
       </div>
 
+      <p v-if="row.syncHint" class="oj-sync-hint" data-testid="oj-sync-hint">
+        {{ row.syncHint }}
+      </p>
+
       <p v-if="row.failureText" class="oj-failure" data-testid="oj-failure">
         {{ row.failureText }}
       </p>
@@ -144,6 +148,13 @@ defineEmits<{ action: [action: OjSyncAction] }>()
 .oj-account-name {
   font-family: var(--mono);
   color: var(--ink);
+}
+.oj-sync-hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 .oj-failure {
   margin: 0;

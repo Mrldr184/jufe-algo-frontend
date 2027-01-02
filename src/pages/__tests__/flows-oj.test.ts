@@ -55,6 +55,7 @@ const boundItem = (overrides: Record<string, unknown> = {}) => ({
     last_finished_at: "2026-12-08T02:00:10Z",
     pending_full_sync: false,
     needs_rebind: false,
+    interrupted: false,
   },
   submission_count: 12,
   actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],

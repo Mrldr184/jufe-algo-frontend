@@ -67,7 +67,7 @@ const PRESENTATION: Record<Platform, PresentationFields> = {
     label: "AtCoder",
     colorVar: "var(--oj-atcoder)",
     description:
-      "需安装浏览器插件，在 AtCoder 页面内完成同步；首次同步会校验当前登录账号与授权账号一致。",
+      "需安装浏览器插件：打开并登录 AtCoder 页面 → 点右侧「JUFE 同步」→「连接 JUFE Algo」完成授权；首次同步会校验当前登录账号与授权账号一致。",
     placeholder: "AtCoder 用户名",
     profileUrlBase: "https://atcoder.jp/users/",
     legacyName: "AtCoder",
@@ -84,7 +84,8 @@ const PRESENTATION: Record<Platform, PresentationFields> = {
   LUOGU: {
     label: "洛谷",
     colorVar: "var(--oj-luogu)",
-    description: "需安装浏览器插件，在洛谷页面内完成同步。",
+    description:
+      "需安装浏览器插件：打开并登录洛谷页面 → 点右侧「JUFE 同步」→「连接 JUFE Algo」完成授权。",
     placeholder: "洛谷用户名或 UID",
     profileUrlBase: "https://www.luogu.com.cn/user/",
     legacyName: "LuoGu",
@@ -93,7 +94,7 @@ const PRESENTATION: Record<Platform, PresentationFields> = {
     label: "QOJ",
     colorVar: "var(--oj-qoj)",
     description:
-      "需安装浏览器插件并在 QOJ 页面内完成同步；首次同步会校验当前登录账号与授权账号一致。",
+      "需安装浏览器插件：打开并登录 QOJ 页面 → 点右侧「JUFE 同步」→「连接 JUFE Algo」完成授权；首次同步会校验当前登录账号与授权账号一致。",
     placeholder: "QOJ 用户名",
     profileUrlBase: "https://qoj.ac/user/profile/",
     legacyName: "QOJ",

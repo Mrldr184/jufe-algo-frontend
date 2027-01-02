@@ -43,6 +43,7 @@ const boundOverview = () =>
         last_finished_at: "2026-12-08T02:00:10Z",
         pending_full_sync: false,
         needs_rebind: false,
+        interrupted: false,
       },
       submission_count: 120,
       actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
@@ -100,7 +101,7 @@ describe("首页新手引导", () => {
               bound: true,
               binding_state: "BOUND",
               authorization: pluginAuthorization("LUOGU", "ACTIVE"),
-              actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
+              actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
             },
           }),
         )

@@ -57,7 +57,7 @@
           <p class="tips">
             插件没反应时，才需要手动把上面的领取码粘贴到插件面板。还没装脚本？请先在
             <RouterLink to="/userscript" data-testid="authorize-install-link">安装页</RouterLink>
-            装好脚本再授权。授权撤销后插件会立即停止同步。
+            装好脚本再授权。授权一直有效，直到你在网页撤销或解绑；撤销后插件会立即停止同步，已同步的数据仍保留。
           </p>
         </div>
       </section>
@@ -65,7 +65,9 @@
       <section class="card" data-testid="plugin-authorizations">
         <div class="card-h">
           <div class="card-t">已授权插件</div>
-          <div class="card-s">插件同步需要授权；撤销后插件立即失效。</div>
+          <div class="card-s">
+            插件同步需要授权；授权一直有效，直到你在本页撤销或解绑，撤销后插件立即失效。
+          </div>
         </div>
         <div class="card-b auth-list-body">
           <ErrorState

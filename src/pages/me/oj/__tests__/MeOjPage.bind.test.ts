@@ -57,6 +57,7 @@ const boundSync = {
   last_finished_at: "2026-12-08T02:00:10Z",
   pending_full_sync: false,
   needs_rebind: false,
+  interrupted: false,
 }
 
 const boundOverview = (username: string) =>

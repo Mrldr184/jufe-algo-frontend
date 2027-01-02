@@ -12,37 +12,50 @@
       >
         {{ authStatusText(statusKey) }}
       </span>
-      <span v-if="authorization.client_version" class="muted" data-testid="auth-detail-client">
-        插件 {{ authorization.client_version }}
-      </span>
     </div>
+
+    <p v-if="statusKey === 'EXPIRED'" class="auth-permanent" data-testid="auth-detail-expired-note">
+      授权已失效，请重新连接授权。
+    </p>
+    <p
+      v-else-if="statusKey === 'REVOKED'"
+      class="auth-permanent"
+      data-testid="auth-detail-revoked-note"
+    >
+      授权已撤销；已同步的数据仍保留，撤销不会删除数据。
+    </p>
+    <p v-else class="auth-permanent" data-testid="auth-detail-permanent">
+      {{ permanentNote }}
+    </p>
 
     <dl class="auth-fields">
       <div class="auth-field">
         <dt>授权范围</dt>
-        <dd>{{ authorization.scope || "—" }}</dd>
+        <dd data-testid="auth-detail-scope">{{ scopeText }}</dd>
       </div>
       <div class="auth-field">
         <dt>创建时间</dt>
-        <dd>
+        <dd data-testid="auth-detail-created">
           {{ authorization.created_at ? formatMonthDayTime(authorization.created_at) : "—" }}
         </dd>
       </div>
       <div class="auth-field">
-        <dt>有效期</dt>
-        <dd>{{ authorization.expires_at ? formatMonthDayTime(authorization.expires_at) : "—" }}</dd>
-      </div>
-      <div v-if="authorization.last_used_at" class="auth-field">
         <dt>上次使用</dt>
-        <dd>{{ formatMonthDayTime(authorization.last_used_at) }}</dd>
+        <dd data-testid="auth-detail-last-used">{{ lastUsedText }}</dd>
+      </div>
+      <div class="auth-field">
+        <dt>插件版本</dt>
+        <dd data-testid="auth-detail-client">{{ authorization.client_version || "—" }}</dd>
       </div>
       <div v-if="authorization.revoked_at" class="auth-field">
         <dt>撤销时间</dt>
-        <dd>{{ formatMonthDayTime(authorization.revoked_at) }}</dd>
+        <dd data-testid="auth-detail-revoked-at">
+          {{ formatMonthDayTime(authorization.revoked_at) }}
+        </dd>
       </div>
     </dl>
 
-    <div v-if="statusKey !== 'REVOKED'" class="auth-actions">
+    <div v-if="canRevoke" class="auth-actions">
       <AppButton
         size="sm"
         variant="ghost"
@@ -59,7 +72,8 @@
 <script setup lang="ts">
 /**
  * 插件授权详情（/me/oj 授权弹层与 /plugin/authorize 共用）。
- * 状态只读服务端 effective_status；凭据从不进入本组件（列表响应不含）。
+ * 状态只读服务端 effective_status；设备授权永久有效，不展示或判断历史 expires_at。
+ * 凭据从不进入本组件（列表响应不含）。
  */
 import { computed } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
@@ -79,6 +93,28 @@ const props = withDefaults(
 defineEmits<{ revoke: [authorizationId: string] }>()
 
 const statusKey = computed(() => authorizationStatusKey(props.authorization))
+
+const scopeText = computed(() => {
+  const raw = typeof props.authorization.scope === "string" ? props.authorization.scope.trim() : ""
+  if (!raw) return "—"
+  return raw
+    .split(/\s+/)
+    .map((part) => (part === "oj.sync" || part === "oj:sync" ? `同步提交记录（${part}）` : part))
+    .join("、")
+})
+
+const lastUsedText = computed(() =>
+  props.authorization.last_used_at ? formatMonthDayTime(props.authorization.last_used_at) : "—",
+)
+
+const permanentNote = computed(() =>
+  statusKey.value === "PENDING"
+    ? "领取码 2 分钟内有效；授权生效后一直有效，直到你撤销或解绑。"
+    : "授权一直有效，直到你撤销或解绑",
+)
+
+// EXPIRED 是历史兼容/失效状态：展示层不再提供撤销入口，避免与「重新连接授权」冲突。
+const canRevoke = computed(() => statusKey.value !== "REVOKED" && statusKey.value !== "EXPIRED")
 </script>
 
 <style scoped>
@@ -99,6 +135,13 @@ const statusKey = computed(() => authorizationStatusKey(props.authorization))
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.auth-permanent {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 .auth-fields {

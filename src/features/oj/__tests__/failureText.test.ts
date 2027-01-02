@@ -7,11 +7,18 @@ import { syncFailureReason, syncFailureText } from "../failureText"
 
 describe("同步失败原因（人话）", () => {
   it("插件同步/作业的机器码转成中文", () => {
+    const dataLimit = "同步数据量超过单次上限，已保留已上传的数据；请稍后重试或联系管理员。"
     const expected: Array<[string, string]> = [
-      ["page_limit", "同步页数超过上限，已保留旧数据。"],
-      ["record_limit", "同步记录数超过上限，已保留旧数据。"],
-      ["expired", "同步会话超时结束，请重新发起同步。"],
-      ["EXPIRED", "同步会话超时结束，请重新发起同步。"],
+      ["page_limit", dataLimit],
+      ["record_limit", dataLimit],
+      [
+        "restart_exceeded",
+        "页面变化过于频繁，本轮同步已停止；请稍后重试，或在插件面板点「同步」重试。",
+      ],
+      ["expired", "上次同步未完成（离开页面或会话超时），不影响授权。"],
+      ["EXPIRED", "上次同步未完成（离开页面或会话超时），不影响授权。"],
+      ["abandoned", "上次同步未完成（离开页面或会话超时），不影响授权。"],
+      ["revoked", "授权已撤销，同步已停止；已同步的数据仍保留。"],
       ["FETCH_RATE_LIMITED", "平台限流，请稍后重试。"],
     ]
     for (const [code, text] of expected) expect(syncFailureText(code)).toBe(text)
@@ -41,12 +48,12 @@ describe("同步失败原因（人话）", () => {
       ["FETCH_HANDLE_INVALID", "绑定的用户名格式无效，请换绑正确的用户名。"],
       ["FETCH_DATA_UNAVAILABLE", "平台暂时没有返回可用数据，请稍后重试。"],
       ["FETCH_NETWORK", "网络连接失败，请稍后重试。"],
-      ["abandoned", "同步中断后已停止，请重新发起同步。"],
-      ["revoked", "授权已撤销，同步已停止，请重新授权后再同步。"],
+      ["abandoned", "上次同步未完成（离开页面或会话超时），不影响授权。"],
+      ["revoked", "授权已撤销，同步已停止；已同步的数据仍保留。"],
       ["FE_unknown_code", "同步失败（未知错误码 FE_unknown_code），请稍后重试。"],
     ]
     for (const [code, text] of expected) expect(syncFailureText(code)).toBe(text)
-    expect(syncFailureReason("revoked").text).toBe("授权已撤销，同步已停止，请重新授权后再同步。")
+    expect(syncFailureReason("revoked").text).toBe("授权已撤销，同步已停止；已同步的数据仍保留。")
   })
 
   it("作业失败原因同时保留中文与原始机器码：已知码查字典、未知码配 error_message", () => {

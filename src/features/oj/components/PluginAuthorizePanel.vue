@@ -9,6 +9,10 @@
     <div class="card-b">
       <ErrorState v-if="errorText" title="发起授权失败" :message="errorText" @retry="submit" />
 
+      <p class="note" data-testid="auth-permanent-note">
+        授权一直有效，直到你在网页撤销或解绑；授权页显示的领取码 2 分钟内有效，仅用于完成本次连接。
+      </p>
+
       <label class="fld">
         <span class="fld-label">
           平台
@@ -108,6 +112,13 @@ const submit = async (): Promise<void> => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+.note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 .fld {
   display: flex;
