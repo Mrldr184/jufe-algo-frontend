@@ -14,11 +14,18 @@
       </span>
     </div>
 
-    <p v-if="statusKey !== 'REVOKED'" class="auth-permanent" data-testid="auth-detail-permanent">
-      {{ permanentNote }}
+    <p v-if="statusKey === 'EXPIRED'" class="auth-permanent" data-testid="auth-detail-expired-note">
+      授权已失效，请重新连接授权。
     </p>
-    <p v-else class="auth-permanent" data-testid="auth-detail-revoked-note">
+    <p
+      v-else-if="statusKey === 'REVOKED'"
+      class="auth-permanent"
+      data-testid="auth-detail-revoked-note"
+    >
       授权已撤销；已同步的数据仍保留，撤销不会删除数据。
+    </p>
+    <p v-else class="auth-permanent" data-testid="auth-detail-permanent">
+      {{ permanentNote }}
     </p>
 
     <dl class="auth-fields">
@@ -48,7 +55,7 @@
       </div>
     </dl>
 
-    <div v-if="statusKey !== 'REVOKED'" class="auth-actions">
+    <div v-if="canRevoke" class="auth-actions">
       <AppButton
         size="sm"
         variant="ghost"
@@ -102,9 +109,12 @@ const lastUsedText = computed(() =>
 
 const permanentNote = computed(() =>
   statusKey.value === "PENDING"
-    ? "领取码 2 分钟内有效（仅用于本次领取）；授权一直有效，直到你撤销或解绑"
+    ? "领取码 2 分钟内有效；授权生效后一直有效，直到你撤销或解绑。"
     : "授权一直有效，直到你撤销或解绑",
 )
+
+// EXPIRED 是历史兼容/失效状态：展示层不再提供撤销入口，避免与「重新连接授权」冲突。
+const canRevoke = computed(() => statusKey.value !== "REVOKED" && statusKey.value !== "EXPIRED")
 </script>
 
 <style scoped>

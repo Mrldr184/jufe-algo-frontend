@@ -7,11 +7,14 @@ import { syncFailureReason, syncFailureText } from "../failureText"
 
 describe("同步失败原因（人话）", () => {
   it("插件同步/作业的机器码转成中文", () => {
-    const dataLimit = "同步数据量超过上限，已保留已上传的数据；请解绑后重试或联系管理员。"
+    const dataLimit = "同步数据量超过单次上限，已保留已上传的数据；请稍后重试或联系管理员。"
     const expected: Array<[string, string]> = [
       ["page_limit", dataLimit],
       ["record_limit", dataLimit],
-      ["restart_exceeded", "页面变化过于频繁，本轮同步已停止；下次打开页面会自动重新开始。"],
+      [
+        "restart_exceeded",
+        "页面变化过于频繁，本轮同步已停止；请稍后重试，或在插件面板点「同步」重试。",
+      ],
       ["expired", "上次同步未完成（离开页面或会话超时），不影响授权。"],
       ["EXPIRED", "上次同步未完成（离开页面或会话超时），不影响授权。"],
       ["abandoned", "上次同步未完成（离开页面或会话超时），不影响授权。"],

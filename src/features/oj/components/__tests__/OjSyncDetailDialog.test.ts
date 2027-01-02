@@ -49,7 +49,7 @@ describe("OjSyncDetailDialog", () => {
     })
     const wrapper = mountDialog(row)
     expect(wrapper.get('[data-testid="sync-detail-hint"]').text()).toBe(
-      "上次同步未完成，不影响授权；下次打开洛谷时插件会自动同步。",
+      "上次同步未完成，不影响授权；下次打开洛谷页面时，如已开启自动同步且到达设定间隔，插件会自动同步；也可在插件面板点「同步」立即继续。",
     )
     expect(wrapper.get('[data-testid="sync-detail-last-attempt"]').text()).toContain("12-09 09:00")
     expect(wrapper.find('[data-testid="sync-error"]').exists()).toBe(false)
@@ -106,7 +106,7 @@ describe("OjSyncDetailDialog", () => {
     })
     const wrapper = mountDialog(row)
     expect(wrapper.get('[data-testid="sync-error"]').text()).toContain(
-      "同步数据量超过上限，已保留已上传的数据；请解绑后重试或联系管理员。",
+      "同步数据量超过单次上限，已保留已上传的数据；请稍后重试或联系管理员。",
     )
     expect(wrapper.get('[data-testid="sync-detail-code"]').text()).toContain("page_limit")
     expect(wrapper.find('[data-testid="sync-detail-hint"]').exists()).toBe(false)

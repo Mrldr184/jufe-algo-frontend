@@ -56,9 +56,10 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
       expect(scope).not.toContain(label)
     }
 
-    // 隐私承诺是这条链路的前提：只上报提交记录，不读取账号凭据。
+    // 隐私承诺是这条链路的前提：Cookie 仅本机识别登录账号，不上传；不读取/上传密码，只上报提交记录。
     const trust = wrapper.get('[data-testid="userscript-trust"]').text()
-    expect(trust).toContain("不读取")
+    expect(trust).toContain("Cookie 仅在本机用于识别当前登录账号，不会上传")
+    expect(trust).toContain("不读取、不上传你的密码")
     expect(trust).toContain("提交记录")
     wrapper.unmount()
   })
@@ -151,7 +152,9 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
     expect(text).toContain("显示同步未完成怎么办？")
     expect(text).toContain("30 分钟")
     expect(text).toContain("不影响授权")
-    expect(text).toContain("下次打开平台页面会自动同步")
+    expect(text).toContain("如已开启自动同步且到达设定间隔")
+    expect(text).toContain("在插件面板点「同步」立即继续")
+    expect(text).not.toContain("下次打开平台页面会自动同步")
     expect(text).toContain("上次同步失败怎么办？")
     expect(text).toContain("人机验证")
     expect(text).toContain("提示需要重新连接怎么办？")
@@ -167,6 +170,8 @@ describe("插件安装说明（qa：只剩必需入口 + 三步顺序）", () =>
     expect(step3.findAll("ol li")).toHaveLength(4)
     expect(step3.text()).toContain("授权一直有效")
     expect(step3.text()).toContain("不打开 OJ 页面时不会同步")
+    expect(step3.text()).toContain("如已开启自动同步且到达设定间隔")
+    expect(step3.text()).toContain("在插件面板点「同步」")
     wrapper.unmount()
   })
 

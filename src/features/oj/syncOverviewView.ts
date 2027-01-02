@@ -152,7 +152,7 @@ export const toOjSyncRowView = (item: OjSyncPlatform): OjSyncRowView => {
     if (authRevoked) {
       syncHint = "授权已撤销，同步已停止；重新连接即可恢复，已同步数据保留。"
     } else if (interrupted) {
-      syncHint = `上次同步未完成，不影响授权；下次打开${label}时插件会自动同步。`
+      syncHint = `上次同步未完成，不影响授权；下次打开${label}页面时，如已开启自动同步且到达设定间隔，插件会自动同步；也可在插件面板点「同步」立即继续。`
     }
   }
   const publicAccount = item.public_account ?? ""

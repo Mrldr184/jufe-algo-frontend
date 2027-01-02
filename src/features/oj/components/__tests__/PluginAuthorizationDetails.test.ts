@@ -45,7 +45,7 @@ describe("PluginAuthorizationDetails", () => {
     wrapper.unmount()
   })
 
-  it("历史 EXPIRED 兜底显示已失效，不展示过期时间", () => {
+  it("历史 EXPIRED 兜底显示已失效与重新连接提示，不展示永久说明、有效期与撤销按钮", () => {
     const wrapper = mount(PluginAuthorizationDetails, {
       props: {
         authorization: auth({
@@ -59,6 +59,12 @@ describe("PluginAuthorizationDetails", () => {
     const status = wrapper.get('[data-testid="auth-detail-status"]')
     expect(status.attributes("data-status")).toBe("EXPIRED")
     expect(status.text()).toBe("已失效")
+    expect(wrapper.get('[data-testid="auth-detail-expired-note"]').text()).toBe(
+      "授权已失效，请重新连接授权。",
+    )
+    expect(wrapper.find('[data-testid="auth-detail-permanent"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("授权一直有效，直到你撤销或解绑")
+    expect(wrapper.find('[data-testid="revoke-auth"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain("12-01 08:00")
     expect(wrapper.text()).not.toContain("有效期")
     wrapper.unmount()
@@ -74,8 +80,7 @@ describe("PluginAuthorizationDetails", () => {
     expect(pendingStatus.attributes("data-status")).toBe("PENDING")
     expect(pendingStatus.text()).toBe("待领取")
     const pendingNote = pending.get('[data-testid="auth-detail-permanent"]').text()
-    expect(pendingNote).toContain("领取码 2 分钟内有效")
-    expect(pendingNote).toContain("授权一直有效，直到你撤销或解绑")
+    expect(pendingNote).toBe("领取码 2 分钟内有效；授权生效后一直有效，直到你撤销或解绑。")
     await pending.get('[data-testid="revoke-auth"]').trigger("click")
     expect(pending.emitted("revoke")?.[0]?.[0]).toBe("01930000-0000-7000-8000-0000000006a1")
     pending.unmount()

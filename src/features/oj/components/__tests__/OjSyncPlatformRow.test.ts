@@ -249,7 +249,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
       }),
     )
     expect(interrupted.get('[data-testid="oj-sync-hint"]').text()).toBe(
-      "上次同步未完成，不影响授权；下次打开洛谷时插件会自动同步。",
+      "上次同步未完成，不影响授权；下次打开洛谷页面时，如已开启自动同步且到达设定间隔，插件会自动同步；也可在插件面板点「同步」立即继续。",
     )
     expect(interrupted.find('[data-testid="oj-failure"]').exists()).toBe(false)
     interrupted.unmount()
@@ -274,7 +274,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
       }),
     )
     expect(failed.get('[data-testid="oj-failure"]').text()).toBe(
-      "页面变化过于频繁，本轮同步已停止；下次打开页面会自动重新开始。",
+      "页面变化过于频繁，本轮同步已停止；请稍后重试，或在插件面板点「同步」重试。",
     )
     expect(failed.find('[data-testid="oj-sync-hint"]').exists()).toBe(false)
     failed.unmount()

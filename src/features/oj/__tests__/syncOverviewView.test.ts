@@ -330,7 +330,9 @@ describe("账号 / 授权 / 同步摘要", () => {
       }),
     )
     expect(luogu.syncLine).toBe("上次同步 12-08 10:00")
-    expect(luogu.syncHint).toBe("上次同步未完成，不影响授权；下次打开洛谷时插件会自动同步。")
+    expect(luogu.syncHint).toBe(
+      "上次同步未完成，不影响授权；下次打开洛谷页面时，如已开启自动同步且到达设定间隔，插件会自动同步；也可在插件面板点「同步」立即继续。",
+    )
     expect(luogu.failureText).toBe("")
     expect(luogu.failureCode).toBe("")
 
@@ -350,7 +352,9 @@ describe("账号 / 授权 / 同步摘要", () => {
       }),
     )
     expect(atcoder.syncLine).toBe("尚未同步")
-    expect(atcoder.syncHint).toBe("上次同步未完成，不影响授权；下次打开AtCoder时插件会自动同步。")
+    expect(atcoder.syncHint).toBe(
+      "上次同步未完成，不影响授权；下次打开AtCoder页面时，如已开启自动同步且到达设定间隔，插件会自动同步；也可在插件面板点「同步」立即继续。",
+    )
     expect(atcoder.failureText).toBe("")
   })
   it("授权撤销后的同步为中性说明而非红字失败；旧缓存缺 interrupted 字段不崩", () => {
@@ -413,7 +417,7 @@ describe("账号 / 授权 / 同步摘要", () => {
     )
     expect(failed.syncLine).toBe("上次同步失败")
     expect(failed.failureText).toBe(
-      "页面变化过于频繁，本轮同步已停止；下次打开页面会自动重新开始。",
+      "页面变化过于频繁，本轮同步已停止；请稍后重试，或在插件面板点「同步」重试。",
     )
     expect(failed.failureCode).toBe("restart_exceeded")
     expect(failed.syncHint).toBe("")

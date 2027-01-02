@@ -51,6 +51,8 @@ describe("PluginGuideDialog", () => {
     expect(stepsText).toContain("连接 JUFE Algo")
     expect(stepsText).toContain("确认平台是 AtCoder")
     expect(stepsText).toContain("发起授权")
+    expect(stepsText).toContain("如已开启自动同步且到达设定间隔")
+    expect(stepsText).toContain("在插件面板点「同步」立即继续")
     expect(stepsText).toContain("同步时请保持页面打开")
     expect(wrapper.get('[data-testid="plugin-guide-install-link"]').attributes("href")).toBe(
       "/userscript",
@@ -58,9 +60,12 @@ describe("PluginGuideDialog", () => {
 
     const notes = wrapper.get('[data-testid="plugin-guide-notes"]').text()
     expect(notes).toContain("不打开 OJ 页面时不会同步")
+    expect(notes).toContain("如已开启自动同步且到达设定间隔")
+    expect(notes).toContain("在插件面板点「同步」")
     expect(notes).toContain("30 分钟")
     expect(notes).toContain("不影响授权")
-    expect(notes).toContain("下次打开页面会自动继续")
+    expect(notes).toContain("下次打开页面时，如已开启自动同步且到达设定间隔，插件会自动同步")
+    expect(notes).toContain("在插件面板点「同步」立即继续")
     expect(notes).toContain("只读取提交记录")
     expect(notes).toContain("题号、结果、语言、时间")
     expect(notes).toContain("不上传代码")

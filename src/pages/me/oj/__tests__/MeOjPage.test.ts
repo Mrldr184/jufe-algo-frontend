@@ -344,6 +344,8 @@ describe("/me/oj 统一总览状态", () => {
     expect(guide.textContent ?? "").toContain("连接 JUFE Algo")
     expect(guide.textContent ?? "").toContain("发起授权")
     expect(guide.textContent ?? "").toContain("不打开 OJ 页面时不会同步")
+    expect(guide.textContent ?? "").toContain("如已开启自动同步且到达设定间隔")
+    expect(guide.textContent ?? "").toContain("在插件面板点「同步」")
     expect(guide.textContent ?? "").toContain("30 分钟")
     expect(guide.textContent ?? "").toContain("不影响授权")
     expect(guide.textContent ?? "").toContain("只读取提交记录")
@@ -413,14 +415,14 @@ describe("/me/oj 统一总览状态", () => {
     await vi.waitFor(() => expect(wrapper.findAll('[data-testid="oj-row"]')).toHaveLength(6))
     const luogu = row(wrapper, "LUOGU")
     expect(luogu.get('[data-testid="oj-sync-hint"]').text()).toBe(
-      "上次同步未完成，不影响授权；下次打开洛谷时插件会自动同步。",
+      "上次同步未完成，不影响授权；下次打开洛谷页面时，如已开启自动同步且到达设定间隔，插件会自动同步；也可在插件面板点「同步」立即继续。",
     )
     expect(luogu.get('[data-testid="oj-sync-summary"]').text()).toContain("上次同步 12-08 10:00")
     expect(luogu.find('[data-testid="oj-failure"]').exists()).toBe(false)
     expect(luogu.get('[data-testid="oj-plugin-guide"]').text()).toBe("如何同步")
     const atcoder = row(wrapper, "ATCODER")
     expect(atcoder.get('[data-testid="oj-failure"]').text()).toBe(
-      "页面变化过于频繁，本轮同步已停止；下次打开页面会自动重新开始。",
+      "页面变化过于频繁，本轮同步已停止；请稍后重试，或在插件面板点「同步」重试。",
     )
     expect(atcoder.find('[data-testid="oj-sync-hint"]').exists()).toBe(false)
     const qoj = row(wrapper, "QOJ")
