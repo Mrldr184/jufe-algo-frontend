@@ -1,8 +1,8 @@
 /**
  * 同步状态 / 渠道 / 插件授权状态的展示口径（唯一来源）。
  *
- * 授权状态只翻译服务端返回的 effective_status（ACTIVE/PENDING/EXPIRED/REVOKED）；
- * 前端不按浏览器时钟推导过期，也不把库内原始 status 当作可用性结论。
+ * 授权状态只翻译服务端返回的 effective_status（ACTIVE/PENDING/REVOKED，EXPIRED 仅历史兼容）；
+ * 设备授权永久有效，前端不按浏览器时钟推导过期，也不把库内原始 status 当作可用性结论。
  */
 import type { OjSyncStatus, PluginAuthorizationEffectiveStatus } from "./api"
 
@@ -47,7 +47,7 @@ export const syncStatusTone = (status?: string | null): StatusTone => {
   }
 }
 
-/** 是否需要继续轮询（QUEUED / RUNNING 才算进行中） */
+/** 是否需要继续轮询（仅 QUEUED / RUNNING；中断投影为 NEVER / SUCCEEDED，不轮询） */
 export const isSyncing = (status?: OjSyncStatus | string | null): boolean =>
   status === "QUEUED" || status === "RUNNING"
 
@@ -71,7 +71,7 @@ export const authStatusText = (status?: string | null): string => {
     case "ACTIVE":
       return "已生效"
     case "EXPIRED":
-      return "已过期"
+      return "已失效"
     case "REVOKED":
       return "已撤销"
     default:

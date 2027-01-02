@@ -43,9 +43,10 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
         last_finished_at: "2026-12-08T02:01:00Z",
         pending_full_sync: false,
         needs_rebind: false,
+        interrupted: false,
       },
       submission_count: 30,
-      actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
+      actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
     })
     const wrapper = mountRow(row)
     const text = wrapper.text()
@@ -60,12 +61,21 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(wrapper.find('[data-testid="oj-public-account"]').exists()).toBe(false)
     const authorization = wrapper.get('[data-testid="oj-authorization"]').text()
     expect(authorization).toContain(row.authorizationLine)
+    expect(authorization).not.toContain("有效期")
     const syncSummary = wrapper.get('[data-testid="oj-sync-summary"]')
     expect(syncSummary.attributes("data-sync-status")).toBe("SUCCEEDED")
     expect(syncSummary.text()).toContain("12-08 10:00")
     expect(wrapper.find("[data-testid='oj-account']").exists()).toBe(false)
     expect(wrapper.find('[data-testid="oj-note"]').exists()).toBe(false)
-    expect(actionIds(wrapper)).toEqual(["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"])
+    expect(wrapper.find('[data-testid="oj-sync-hint"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="oj-failure"]').exists()).toBe(false)
+    expect(actionIds(wrapper)).toEqual([
+      "VIEW_SYNC",
+      "MANAGE_AUTHORIZATION",
+      "PLUGIN_GUIDE",
+      "UNBIND",
+    ])
+    expect(wrapper.get('[data-testid="oj-plugin-guide"]').text()).toBe("如何同步")
     expect(wrapper.find('[data-testid="oj-bind"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="oj-rebind"]').exists()).toBe(false)
     wrapper.unmount()
@@ -90,8 +100,9 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
         last_finished_at: null,
         pending_full_sync: false,
         needs_rebind: false,
+        interrupted: false,
       },
-      actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
+      actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
     })
     const wrapper = mountRow(row)
     expect(wrapper.get('[data-testid="oj-public-hint"]').text()).toBe(row.publicAccountHint)
@@ -102,7 +113,12 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     const syncSummary = wrapper.get('[data-testid="oj-sync-summary"]')
     expect(syncSummary.attributes("data-sync-status")).toBe("RUNNING")
     expect(syncSummary.text().trim().length).toBeGreaterThan(0)
-    expect(actionIds(wrapper)).toEqual(["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"])
+    expect(actionIds(wrapper)).toEqual([
+      "VIEW_SYNC",
+      "MANAGE_AUTHORIZATION",
+      "PLUGIN_GUIDE",
+      "UNBIND",
+    ])
     wrapper.unmount()
   })
 
@@ -119,7 +135,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
       authorization: pluginAuthorization("LUOGU", "ACTIVE", {
         id: "01930000-0000-7000-8000-0000000006b2",
       }),
-      actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
+      actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
     })
     const plugin = mountRow(pluginRow)
     expect(plugin.get('[data-testid="oj-public-account"]').text()).toBe("@2325422")
@@ -166,6 +182,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(wrapper.find('[data-testid="oj-public-hint"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="oj-note"]').exists()).toBe(false)
     expect(actionIds(wrapper)).toEqual(["PLUGIN_GUIDE", "UNBIND"])
+    expect(wrapper.get('[data-testid="oj-plugin-guide"]').text()).toBe("如何绑定")
     wrapper.unmount()
   })
 
@@ -194,6 +211,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
         last_finished_at: "2026-12-09T01:00:10Z",
         pending_full_sync: false,
         needs_rebind: true,
+        interrupted: false,
       },
       failure_code: "FETCH_HANDLE_NOT_FOUND",
       failure_message: null,
@@ -203,7 +221,62 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(failed.get('[data-testid="oj-public-account"]').text()).toBe("@jufe_lx_nc")
     expect(failed.get('[data-testid="oj-failure"]').text()).toBe(failedRow.failureText)
     expect(failed.find("[data-testid='oj-rebind-hint']").exists()).toBe(true)
+    expect(failed.find('[data-testid="oj-sync-hint"]').exists()).toBe(false)
     expect(failed.find('[data-testid="oj-note"]').exists()).toBe(false)
+    failed.unmount()
+  })
+
+  it("同步中断显示中性提示行，不显示红色失败；真失败只显示红色失败", () => {
+    const interrupted = mountRow(
+      rowOf("LUOGU", {
+        bound: true,
+        binding_state: "BOUND",
+        authorization: pluginAuthorization("LUOGU", "ACTIVE", {
+          id: "01930000-0000-7000-8000-0000000006b4",
+        }),
+        sync: {
+          status: "SUCCEEDED",
+          last_success_at: "2026-12-08T02:00:00Z",
+          last_attempt_at: "2026-12-09T01:00:00Z",
+          last_finished_at: "2026-12-09T01:05:00Z",
+          pending_full_sync: false,
+          needs_rebind: false,
+          interrupted: true,
+        },
+        failure_code: null,
+        failure_message: null,
+        actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
+      }),
+    )
+    expect(interrupted.get('[data-testid="oj-sync-hint"]').text()).toBe(
+      "上次同步未完成，不影响授权；下次打开洛谷时插件会自动同步。",
+    )
+    expect(interrupted.find('[data-testid="oj-failure"]').exists()).toBe(false)
+    interrupted.unmount()
+
+    const failed = mountRow(
+      rowOf("ATCODER", {
+        bound: true,
+        binding_state: "BOUND",
+        authorization: ACTIVE_AUTH,
+        sync: {
+          status: "FAILED",
+          last_success_at: "2026-12-07T02:00:00Z",
+          last_attempt_at: "2026-12-09T01:00:00Z",
+          last_finished_at: "2026-12-09T01:00:30Z",
+          pending_full_sync: false,
+          needs_rebind: false,
+          interrupted: false,
+        },
+        failure_code: "restart_exceeded",
+        failure_message: null,
+        actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
+      }),
+    )
+    expect(failed.get('[data-testid="oj-failure"]').text()).toBe(
+      "页面变化过于频繁，本轮同步已停止；下次打开页面会自动重新开始。",
+    )
+    expect(failed.find('[data-testid="oj-sync-hint"]').exists()).toBe(false)
     failed.unmount()
   })
 
@@ -216,7 +289,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
           id: "01930000-0000-7000-8000-0000000006b3",
         }),
         submission_count: 4,
-        actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "UNBIND"],
+        actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
       }),
     )
     const buttons = wrapper.findAll("[data-action]")
@@ -224,6 +297,7 @@ describe("OjSyncPlatformRow（同一骨架）", () => {
     expect(wrapper.emitted("action")?.map((call) => call[0])).toEqual([
       "VIEW_SYNC",
       "MANAGE_AUTHORIZATION",
+      "PLUGIN_GUIDE",
       "UNBIND",
     ])
     wrapper.unmount()

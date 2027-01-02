@@ -6,6 +6,7 @@ export { default as OjBindDialog } from "./components/OjBindDialog.vue"
 export { default as OjSyncPlatformRow } from "./components/OjSyncPlatformRow.vue"
 export { default as OjSyncDetailDialog } from "./components/OjSyncDetailDialog.vue"
 export { default as OjAuthorizationDialog } from "./components/OjAuthorizationDialog.vue"
+export { default as PluginGuideDialog } from "./components/PluginGuideDialog.vue"
 export { default as PluginAuthorizationDetails } from "./components/PluginAuthorizationDetails.vue"
 export { default as SyncJobsTable } from "./components/SyncJobsTable.vue"
 export { default as SyncJobDetailPanel } from "./components/SyncJobDetailPanel.vue"
@@ -21,7 +22,6 @@ export {
   bindingStatePresentation,
   syncSummaryLine,
   authorizationSummaryLine,
-  authorizationExpiryText,
   type OjSyncActionView,
   type OjSyncRowView,
 } from "./syncOverviewView"

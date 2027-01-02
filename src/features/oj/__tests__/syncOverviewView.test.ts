@@ -21,6 +21,7 @@ const baseSync = (over: Partial<OjSyncSummary> = {}): OjSyncSummary => ({
   last_finished_at: null,
   pending_full_sync: false,
   needs_rebind: false,
+  interrupted: false,
   ...over,
 })
 const auth = (over: Partial<PluginAuthorization> = {}): PluginAuthorization => ({
@@ -30,7 +31,7 @@ const auth = (over: Partial<PluginAuthorization> = {}): PluginAuthorization => (
   effective_status: "ACTIVE",
   scope: "oj.sync",
   created_at: "2026-12-05T02:00:00Z",
-  expires_at: "2099-12-05T02:00:00Z",
+  expires_at: null,
   last_used_at: null,
   revoked_at: null,
   client_kind: "userscript",
@@ -64,7 +65,7 @@ describe("绑定状态胶囊", () => {
       ["BOUND", "已绑定", "ok"],
       ["UNBOUND", "未绑定", "none"],
       ["AUTH_PENDING", "待完成授权", "wait"],
-      ["AUTH_EXPIRED", "授权已过期", "bad"],
+      ["AUTH_EXPIRED", "授权已失效", "bad"],
       ["AUTH_REVOKED", "授权已撤销", "bad"],
       ["LEGACY_ACCOUNT", "历史账号（不可用）", "none"],
     ]
@@ -97,8 +98,8 @@ describe("动作模型：完全按后端 actions 顺序映射", () => {
     expect(view.actions[2]).toMatchObject({ variant: "ghost", danger: true })
     expect(view.actions[0]).toMatchObject({ variant: "ghost", danger: false })
   })
-  it("插件行：管理授权 / 如何绑定 / 解绑；空数组不补按钮", () => {
-    const view = toOjSyncRowView(
+  it("插件行：未绑定引导叫如何绑定、已绑定叫如何同步；动作顺序与空数组不补按钮", () => {
+    const unbound = toOjSyncRowView(
       item({
         platform: "ATCODER",
         channel: "PLUGIN",
@@ -107,13 +108,31 @@ describe("动作模型：完全按后端 actions 顺序映射", () => {
         actions: ["PLUGIN_GUIDE", "MANAGE_AUTHORIZATION", "UNBIND"],
       }),
     )
-    expect(view.actions.map((action) => action.id)).toEqual([
+    expect(unbound.actions.map((action) => action.id)).toEqual([
       "PLUGIN_GUIDE",
       "MANAGE_AUTHORIZATION",
       "UNBIND",
     ])
-    expect(view.actions[0]).toMatchObject({ label: "如何绑定", testId: "oj-plugin-guide" })
-    expect(view.actions[1]).toMatchObject({ label: "管理授权", testId: "oj-manage-auth" })
+    expect(unbound.actions[0]).toMatchObject({ label: "如何绑定", testId: "oj-plugin-guide" })
+    expect(unbound.actions[1]).toMatchObject({ label: "管理授权", testId: "oj-manage-auth" })
+
+    const bound = toOjSyncRowView(
+      item({
+        platform: "QOJ",
+        channel: "PLUGIN",
+        bound: true,
+        binding_state: "BOUND",
+        authorization: auth({ platform: "QOJ" }),
+        actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
+      }),
+    )
+    expect(bound.actions.map((action) => action.id)).toEqual([
+      "VIEW_SYNC",
+      "MANAGE_AUTHORIZATION",
+      "PLUGIN_GUIDE",
+      "UNBIND",
+    ])
+    expect(bound.actions[2]).toMatchObject({ label: "如何同步", testId: "oj-plugin-guide" })
     expect(toOjSyncRowView(item({ actions: [] })).actions).toEqual([])
   })
 })
@@ -204,7 +223,7 @@ describe("账号 / 授权 / 同步摘要", () => {
     )
     expect(unbound.legacyAccountLabel).toBe("")
   })
-  it("授权行只读 effective_status：原 status=ACTIVE 但已过期时显示已过期", () => {
+  it("授权行只读 effective_status 且不展示历史有效期：ACTIVE 上次使用、PENDING、REVOKED 撤销时间、EXPIRED 兜底", () => {
     const expired = toOjSyncRowView(
       item({
         platform: "ATCODER",
@@ -218,13 +237,25 @@ describe("账号 / 授权 / 同步摘要", () => {
         actions: ["MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
       }),
     )
-    expect(expired.authorizationLine).toBe("已过期 · 有效期至 12-01 08:00")
-    const active = authorizationSummaryLine(auth({ last_used_at: "2026-12-08T01:00:00Z" }))
-    expect(active).toBe("已生效 · 有效期至 12-05 10:00 · 上次使用 12-08 09:00")
+    expect(expired.authorizationLine).toBe("已失效")
+    expect(expired.authorizationLine).not.toContain("有效期")
+    const active = authorizationSummaryLine(
+      auth({ expires_at: "2099-12-05T02:00:00Z", last_used_at: "2026-12-08T01:00:00Z" }),
+    )
+    expect(active).toBe("已生效 · 上次使用 12-08 09:00")
+    expect(active).not.toContain("有效期")
+    expect(active).not.toContain("2099")
+    expect(authorizationSummaryLine(auth())).toBe("已生效")
+    expect(
+      authorizationSummaryLine(
+        auth({ effective_status: "PENDING", status: "PENDING", expires_at: null }),
+      ),
+    ).toBe("待领取")
     const revoked = authorizationSummaryLine(
       auth({
         effective_status: "REVOKED",
         revoked_at: "2026-12-02T02:00:00Z",
+        last_used_at: "2026-12-01T01:00:00Z",
         expires_at: null,
       }),
     )
@@ -280,6 +311,112 @@ describe("账号 / 授权 / 同步摘要", () => {
       toOjSyncRowView(item({ sync: baseSync({ status: "SUCCEEDED" }), failure_code: "OLD_CODE" }))
         .failureText,
     ).toBe("")
+  })
+  it("同步中断给中性 hint：有历史成功保留上次同步，从未成功保持尚未同步，均无红字", () => {
+    const luogu = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        bound: true,
+        binding_state: "BOUND",
+        authorization: auth({ platform: "LUOGU" }),
+        sync: baseSync({
+          status: "SUCCEEDED",
+          interrupted: true,
+          last_success_at: "2026-12-08T02:00:00Z",
+          last_attempt_at: "2026-12-09T01:00:00Z",
+          last_finished_at: "2026-12-09T01:05:00Z",
+        }),
+      }),
+    )
+    expect(luogu.syncLine).toBe("上次同步 12-08 10:00")
+    expect(luogu.syncHint).toBe("上次同步未完成，不影响授权；下次打开洛谷时插件会自动同步。")
+    expect(luogu.failureText).toBe("")
+    expect(luogu.failureCode).toBe("")
+
+    const atcoder = toOjSyncRowView(
+      item({
+        platform: "ATCODER",
+        channel: "PLUGIN",
+        bound: true,
+        binding_state: "BOUND",
+        authorization: auth(),
+        sync: baseSync({
+          status: "NEVER",
+          interrupted: true,
+          last_attempt_at: "2026-12-09T01:00:00Z",
+          last_finished_at: "2026-12-09T01:05:00Z",
+        }),
+      }),
+    )
+    expect(atcoder.syncLine).toBe("尚未同步")
+    expect(atcoder.syncHint).toBe("上次同步未完成，不影响授权；下次打开AtCoder时插件会自动同步。")
+    expect(atcoder.failureText).toBe("")
+  })
+  it("授权撤销后的同步为中性说明而非红字失败；旧缓存缺 interrupted 字段不崩", () => {
+    const revoked = toOjSyncRowView(
+      item({
+        platform: "QOJ",
+        channel: "PLUGIN",
+        bound: false,
+        binding_state: "AUTH_REVOKED",
+        authorization: auth({
+          platform: "QOJ",
+          status: "REVOKED",
+          effective_status: "REVOKED",
+          revoked_at: "2026-12-02T02:00:00Z",
+        }),
+        sync: baseSync({
+          status: "SUCCEEDED",
+          interrupted: true,
+          last_success_at: "2026-12-01T01:00:00Z",
+          last_attempt_at: "2026-12-02T02:00:00Z",
+          last_finished_at: "2026-12-02T02:00:01Z",
+        }),
+      }),
+    )
+    expect(revoked.authorizationLine).toBe("已撤销 · 撤销于 12-02 10:00")
+    expect(revoked.syncHint).toBe("授权已撤销，同步已停止；重新连接即可恢复，已同步数据保留。")
+    expect(revoked.failureText).toBe("")
+
+    const legacySync: Record<string, unknown> = { ...baseSync({ status: "SUCCEEDED" }) }
+    delete legacySync.interrupted
+    const legacy = toOjSyncRowView(
+      item({
+        platform: "LUOGU",
+        channel: "PLUGIN",
+        bound: true,
+        binding_state: "BOUND",
+        authorization: auth({ platform: "LUOGU" }),
+        sync: legacySync as unknown as OjSyncSummary,
+      }),
+    )
+    expect(legacy.syncHint).toBe("")
+    expect(legacy.failureText).toBe("")
+    const malformedServer = toOjSyncRowView(
+      item({ sync: baseSync({ status: "SUCCEEDED", interrupted: true }) }),
+    )
+    expect(malformedServer.syncHint).toBe("")
+  })
+  it("真失败保留红色原因与错误码，不产生中性 hint", () => {
+    const failed = toOjSyncRowView(
+      item({
+        platform: "ATCODER",
+        channel: "PLUGIN",
+        bound: true,
+        binding_state: "BOUND",
+        authorization: auth(),
+        sync: baseSync({ status: "FAILED", interrupted: false }),
+        failure_code: "restart_exceeded",
+        failure_message: null,
+      }),
+    )
+    expect(failed.syncLine).toBe("上次同步失败")
+    expect(failed.failureText).toBe(
+      "页面变化过于频繁，本轮同步已停止；下次打开页面会自动重新开始。",
+    )
+    expect(failed.failureCode).toBe("restart_exceeded")
+    expect(failed.syncHint).toBe("")
   })
   it("needs_rebind 单独提示；pending_full_sync 只在服务端行标记", () => {
     const view = toOjSyncRowView(

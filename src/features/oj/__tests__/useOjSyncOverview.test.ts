@@ -28,6 +28,7 @@ const activeOverview = (status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED") =
         last_finished_at: status === "SUCCEEDED" ? "2026-12-09T01:01:00Z" : null,
         pending_full_sync: false,
         needs_rebind: false,
+        interrupted: false,
       },
       submission_count: 8,
       actions: ["VIEW_SYNC", "REBIND_ACCOUNT", "UNBIND"],
@@ -169,6 +170,59 @@ describe("useOjSyncOverview：轮询生命周期", () => {
     const settled = calls
     await new Promise((resolve) => setTimeout(resolve, 40))
     expect(calls).toBe(settled)
+  })
+  it("插件中断（NEVER/SUCCEEDED + interrupted）不轮询；旧缓存缺 interrupted 字段仍可渲染", async () => {
+    let calls = 0
+    server.use(
+      http.get("/api/oj/sync-overview", () => {
+        calls += 1
+        const legacySync = {
+          status: "NEVER",
+          last_success_at: null,
+          last_attempt_at: "2026-12-09T01:00:00Z",
+          last_finished_at: "2026-12-09T01:05:00Z",
+          pending_full_sync: false,
+          needs_rebind: false,
+        }
+        return json(
+          ojOverview({
+            LUOGU: {
+              bound: true,
+              binding_state: "BOUND",
+              sync: { ...legacySync, status: "SUCCEEDED", interrupted: true },
+              actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
+            },
+            ATCODER: {
+              bound: true,
+              binding_state: "BOUND",
+              sync: { ...legacySync, status: "NEVER", interrupted: true },
+              actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
+            },
+            QOJ: {
+              bound: true,
+              binding_state: "BOUND",
+              sync: legacySync,
+              actions: ["VIEW_SYNC", "MANAGE_AUTHORIZATION", "PLUGIN_GUIDE", "UNBIND"],
+            },
+          }),
+        )
+      }),
+    )
+    const flow = useOjSyncOverview({ intervalMs: 10 })
+    await flow.refresh()
+    expect(flow.polling.value).toBe(false)
+    expect(flow.hasActive.value).toBe(false)
+    expect(flow.rows.value.find((row) => row.platform === "LUOGU")?.syncHint).toContain(
+      "不影响授权",
+    )
+    expect(flow.rows.value.find((row) => row.platform === "ATCODER")?.syncHint).toContain(
+      "不影响授权",
+    )
+    expect(flow.rows.value.find((row) => row.platform === "QOJ")?.syncHint).toBe("")
+    const settled = calls
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    expect(calls).toBe(settled)
+    flow.stop()
   })
   it("隐藏暂停、回到前台继续；stop 取消轮询", async () => {
     let calls = 0

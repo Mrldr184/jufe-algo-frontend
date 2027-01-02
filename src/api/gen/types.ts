@@ -132,8 +132,9 @@ export interface paths {
     /**
      * 用 code + PKCE verifier 换 device token
      * @description 公开接口：**不读 Cookie**（security: []）。凭证 = 一次性 code + PKCE S256 code_verifier。
-     *     校验一次性语义与 challenge；成功写 token_hash、status=ACTIVE、expires_at=90 天，返回 device token
-     *     （**仅在本次响应出现一次**）。risk_version 不一致返回 422，要求重新授权。
+     *     校验一次性语义与 challenge；成功写 token_hash、status=ACTIVE（永久授权，不写 expires_at 业务值），返回 device token
+     *     （**仅在本次响应出现一次**）。响应 `expires_at` 为兼容旧脚本的必填字段，固定返回远未来时间 9999-12-31T00:00:00Z、已废弃，新客户端忽略。
+     *     risk_version 不一致返回 422，要求重新确认授权。
      */
     post: operations["postPluginToken"]
     delete?: never
@@ -153,7 +154,8 @@ export interface paths {
     put?: never
     /**
      * 创建/恢复同步会话
-     * @description 公开接口：**不读 Cookie**（security: []）。凭证 = Header `X-Plugin-Token`（device token）。
+     * @description 公开接口：**不读 Cookie**（security: []）。凭证 = Header `X-Plugin-Token`（永久 device token，撤销前有效）。
+     *     device token 无效、已撤销或对应平台不匹配返回 401 `PLUGIN_AUTHORIZATION_INVALID`。
      *     新建返回 201 + Location；同 request_id 重放或恢复未完成会话返回 200（幂等）。
      *     命中的已有会话为终态（DONE/TERMINATED）或已过期时，200 只返回该会话当前状态（过期按 TERMINATED）且 session_token 为空串：
      *     不轮换 token、不续期、不新增运行审计行；客户端应更换 request_id 重新发起。
@@ -181,7 +183,8 @@ export interface paths {
     put?: never
     /**
      * 上报一页同步数据
-     * @description 公开接口：**不读 Cookie**（security: []）。凭证 = Header `X-Plugin-Session-Token`（30 分钟 TTL）。
+     * @description 公开接口：**不读 Cookie**（security: []）。凭证 = Header `X-Plugin-Session-Token`（30 分钟会话 TTL，与设备授权永久有效无关）。
+     *     会话 token 无效/已过期/被终止或其所属授权失效返回 401 `PLUGIN_SYNC_SESSION_INVALID`。
      *     校验页大小/顺序/digest 后同事务 ingest + 回执（重复页幂等，返回 duplicate=true）。
      *     只写 ojdata.submissions 一张事实表；三数由视图现算，绝不写任何汇总（《数据从哪里来》）。
      *     非法页返回 422；超限（洛谷 500 页/10000 条，QOJ 200 页/20000 条，AtCoder 2000 页/200000 条）也返回 422。
@@ -205,7 +208,8 @@ export interface paths {
     }
     /**
      * 同步会话状态
-     * @description 公开接口：**不读 Cookie**（security: []）。凭证 = Header `X-Plugin-Session-Token`。
+     * @description 公开接口：**不读 Cookie**（security: []）。凭证 = Header `X-Plugin-Session-Token`（30 分钟会话 TTL，与设备授权无关）。
+     *     会话 token 无效/已过期/被终止或其所属授权失效返回 401 `PLUGIN_SYNC_SESSION_INVALID`。
      *     返回会话进度/完成标志；完成后可幂等读取（不改变状态）。
      */
     get: operations["getPluginSyncSession"]
@@ -665,7 +669,8 @@ export interface paths {
     /**
      * 统一 OJ 同步总览
      * @description 当前用户六个平台的统一只读视图（规范顺序 CODEFORCES/ATCODER/NOWCODER/LUOGU/QOJ/LEETCODE）：
-     *     渠道、有效绑定状态、账号/授权摘要、统一同步摘要、失败信息、当前提交数与后端算出的可执行动作。
+     *     渠道、有效绑定状态、账号/授权摘要、统一同步摘要（含 interrupted 中断标记）、失败信息、当前提交数与后端算出的可执行动作。
+     *     设备授权永久有效（撤销前持续可用）；插件同步中断不输出 FAILED，只有真失败才带 failure_code。
      *     教师角色 403（《权限与可见性》）；一次请求批量取数，页面不再拼接多个来源。
      */
     get: operations["getOjSyncOverview"]
@@ -768,8 +773,9 @@ export interface paths {
      * 创建插件授权（发授权码）
      * @description 写 PENDING 行：code_hash、claim_code_hash、PKCE challenge、code_expires_at（2 分钟）；
      *     返回 authorization_url + claim_code（**claim_code 仅本次返回**，脚本用它去公开接口兑换一次性 code）。
-     *     教师禁止（403）；同平台已有生效中（ACTIVE 且未过期）的授权时返回 409（需先撤销）；
-     *     已过期未撤销的授权不阻挡重新发起授权/激活（仍需遵守单 ACTIVE 生效规则）。
+     *     教师禁止（403）；同平台已有生效中（ACTIVE 且未撤销；设备授权永久有效）的授权时返回 409（需先撤销）；
+     *     永久授权不会因时间失效，必须先撤销当前 ACTIVE 才能重新发起授权/激活其它授权（单 ACTIVE 生效规则）。
+     *     risk_version 与当前授权规则不一致返回 422（需重新确认授权），不落库。
      */
     post: operations["postPluginAuthorization"]
     delete?: never
@@ -794,7 +800,8 @@ export interface paths {
     /**
      * 撤销插件授权
      * @description 写 revoked_at，并在同一事务终止该授权的 ACTIVE 同步会话与 RUNNING 运行（completion_reason=revoked）；
-     *     撤销后插件同步接口（start/status/pages）fail-closed 401（《数据从哪里来》）。幂等：已撤销仍返回 204。
+     *     撤销后插件同步接口（start/status/pages）fail-closed 401（设备授权返回 PLUGIN_AUTHORIZATION_INVALID，
+     *     已开会话返回 PLUGIN_SYNC_SESSION_INVALID；《数据从哪里来》）。幂等：已撤销仍返回 204。
      *     只撤销这一条授权，不删除 OJD 提交数据与其它授权历史；清数据/解除平台绑定用 DELETE /api/oj/bindings/{platform}。
      */
     delete: operations["deletePluginAuthorization"]
@@ -2483,6 +2490,8 @@ export interface components {
     ErrorCode:
       | "INVALID_ARGUMENT"
       | "UNAUTHENTICATED"
+      | "PLUGIN_AUTHORIZATION_INVALID"
+      | "PLUGIN_SYNC_SESSION_INVALID"
       | "PERMISSION_DENIED"
       | "CSRF_FAILED"
       | "NOT_FOUND"
@@ -2613,14 +2622,18 @@ export interface components {
       client_kind?: string
       /** @description 脚本版本（用于排障，不参与鉴权）。 */
       client_version?: string
-      /** @description 用户确认过的风险协议版本；与当前不一致返回 422（要求重新授权）。 */
+      /** @description 用户确认过的授权规则/风险协议版本；与当前不一致返回 422（要求重新确认授权）。 */
       risk_version?: string
     }
-    /** @description device token（一次性下发；写入本地存储，不得回传服务端以外的地方）。 */
+    /** @description device token（一次性下发；永久有效直至撤销，写入本地存储，不得回传服务端以外的地方）。 */
     PluginTokenResponse: {
-      /** @description device token 明文（仅本次响应；服务端只存 SHA-256）。 */
+      /** @description device token 明文（仅本次响应；服务端只存 SHA-256；永久有效直至撤销）。 */
       token: string
-      /** Format: date-time */
+      /**
+       * Format: date-time
+       * @deprecated
+       * @description 兼容字段/已废弃：永久授权不再过期，服务端固定返回远未来时间 9999-12-31T00:00:00Z，新客户端忽略。
+       */
       expires_at: string
       /** @description 授权范围；固定 oj.sync。 */
       scope: string
@@ -2646,7 +2659,7 @@ export interface components {
       account?: string
     }
     /**
-     * @description 插件同步会话状态（会话表由插件同步作业维护，PG 30min TTL；不进 oj schema 的 CHECK，属运行态）。已过期的 ACTIVE 在创建重放响应中按 TERMINATED 暴露。
+     * @description 插件同步会话状态（会话表由插件同步作业维护，PG 30min 会话 TTL，与设备授权永久有效无关；不进 oj schema 的 CHECK，属运行态）。已过期的 ACTIVE 在创建重放响应中按 TERMINATED 暴露。
      * @example ACTIVE
      * @enum {string}
      */
@@ -2667,7 +2680,10 @@ export interface components {
       expected_page: number
       /** @description 建议的页间延迟（旧脚本据此节流）。 */
       page_delay_seconds: number
-      /** Format: date-time */
+      /**
+       * Format: date-time
+       * @description 会话 TTL 截止时间（30 分钟，仅本次同步会话；与设备授权永久有效无关）。
+       */
       expires_at: string
       limits: components["schemas"]["PluginSyncLimits"]
     }
@@ -2732,7 +2748,10 @@ export interface components {
       expected_page: number
       completed: boolean
       checkpoint?: string | null
-      /** Format: date-time */
+      /**
+       * Format: date-time
+       * @description 会话 TTL 截止时间（30 分钟，仅本次同步会话；与设备授权永久有效无关）。
+       */
       expires_at: string
       last_error?: string | null
     }
@@ -3260,7 +3279,8 @@ export interface components {
     }
     /**
      * @description 平台有效绑定状态（服务端派生）。UNBOUND=未绑定；BOUND=有效绑定；AUTH_PENDING=待完成授权；
-     *     AUTH_EXPIRED=授权已过期；AUTH_REVOKED=授权已撤销；LEGACY_ACCOUNT=仅历史账号（不可用于同步）。
+     *     AUTH_REVOKED=授权已撤销；LEGACY_ACCOUNT=仅历史账号（不可用于同步）；
+     *     AUTH_EXPIRED=历史兼容值，新逻辑不再因时间产生（仅未知状态 fail-closed）。
      * @example BOUND
      * @enum {string}
      */
@@ -3281,12 +3301,12 @@ export interface components {
      */
     PluginAuthorizationStatus: "PENDING" | "ACTIVE" | "REVOKED"
     /**
-     * @description 插件授权的服务端派生状态（由后端时钟计算，不是库内原值）。ACTIVE=可同步；PENDING=待完成授权；EXPIRED=已过期；REVOKED=已撤销。界面状态只看此字段。
+     * @description 插件授权的服务端派生状态（不是库内原值）。ACTIVE=永久可同步（除非撤销）；PENDING=待完成授权；REVOKED=已撤销；EXPIRED=历史兼容值，新逻辑不再因时间产生（仅在未知状态时 fail-closed 保留）。界面状态只看此字段。
      * @example ACTIVE
      * @enum {string}
      */
     PluginAuthorizationEffectiveStatus: "ACTIVE" | "PENDING" | "EXPIRED" | "REVOKED"
-    /** @description 插件授权记录（**不含任何凭据**）。 */
+    /** @description 插件授权记录（**不含任何凭据**）。设备授权永久有效，除非被撤销。 */
     PluginAuthorization: {
       /** Format: uuid */
       id: string
@@ -3296,7 +3316,11 @@ export interface components {
       scope: string
       /** Format: date-time */
       created_at?: string
-      /** Format: date-time */
+      /**
+       * Format: date-time
+       * @deprecated
+       * @description 历史兼容字段；永久授权恒为 null，不得据此判断有效性（状态看 effective_status）。
+       */
       expires_at?: string | null
       /** Format: date-time */
       last_used_at?: string | null
@@ -3307,12 +3331,14 @@ export interface components {
       risk_version?: string | null
     }
     /**
-     * @description 统一同步摘要的最近状态（概览派生值）。NEVER=尚未同步；QUEUED=排队中；RUNNING=同步中；SUCCEEDED=上次成功；FAILED=上次失败。
+     * @description 统一同步摘要的最近状态（概览派生值）。NEVER=尚未同步；QUEUED=排队中；RUNNING=同步中；
+     *     SUCCEEDED=上次成功；FAILED=上次真失败。插件同步中断（会话过期/被替换/授权撤销等）不输出 FAILED：
+     *     有历史成功时取 SUCCEEDED、否则取 NEVER，并由 interrupted=true 标明本次尝试未完成。
      * @example SUCCEEDED
      * @enum {string}
      */
     OjSyncStatus: "NEVER" | "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED"
-    /** @description 服务端抓取与插件同步归一后的最近同步摘要。 */
+    /** @description 服务端抓取与插件同步归一后的最近同步摘要。插件同步的中断（会话过期/被替换/授权撤销等）不视为失败，用 interrupted 标示。 */
     OjSyncSummary: {
       status: components["schemas"]["OjSyncStatus"]
       /** Format: date-time */
@@ -3325,9 +3351,15 @@ export interface components {
       pending_full_sync: boolean
       /** @description 仅 SERVER 渠道有意义；永久失败后为 true，提示换绑。 */
       needs_rebind: boolean
+      /**
+       * @description 仅 PLUGIN 渠道有意义；SERVER 渠道恒 false。true 表示最近一次尝试中断（会话过期/丢失、被替换、授权撤销等），
+       *     不是真失败：failure_code/failure_message 为 null，status 由历史成功决定（有成功为 SUCCEEDED，否则 NEVER）。
+       *     真失败（restart_exceeded/page_limit/record_limit/FAILED）interrupted=false 且 status=FAILED。
+       */
+      interrupted: boolean
     }
     /**
-     * @description 概览行为后端按展示顺序算出的可用动作。VIEW_SYNC=查看同步详情；MANAGE_AUTHORIZATION=管理/撤销插件授权；UNBIND=解绑；REBIND_ACCOUNT=换绑服务端账号；BIND_ACCOUNT=绑定服务端账号；PLUGIN_GUIDE=查看插件绑定引导。
+     * @description 概览行为后端按展示顺序算出的可用动作。VIEW_SYNC=查看同步详情；MANAGE_AUTHORIZATION=管理/撤销插件授权；UNBIND=解绑；REBIND_ACCOUNT=换绑服务端账号；BIND_ACCOUNT=绑定服务端账号；PLUGIN_GUIDE=查看插件绑定/同步引导（所有插件渠道平台均返回）。
      * @example VIEW_SYNC
      * @enum {string}
      */
@@ -3352,7 +3384,7 @@ export interface components {
       /** @description 仅插件渠道的代表授权（生效中的优先，否则最新一条）；无授权行为 null。 */
       authorization: components["schemas"]["PluginAuthorization"] | null
       sync: components["schemas"]["OjSyncSummary"]
-      /** @description 仅 sync.status=FAILED 时非空（服务端失败码或插件终态原因）；合并手动作业可缺省。 */
+      /** @description 仅 sync.status=FAILED 且 interrupted=false 时非空（服务端失败码或插件真失败原因）；中断为 null；合并手动作业可缺省。 */
       failure_code: string | null
       /** @description 服务端既有脱敏错误人话；插件通常为 null。 */
       failure_message: string | null
@@ -3476,7 +3508,7 @@ export interface components {
       platform: components["schemas"]["PluginPlatform"]
       /** @description PKCE S256 challenge（43 字符 base64url；verifier 由发起方生成并自行保存，token 交换时校验）。 */
       code_challenge: string
-      /** @description 用户确认过的风险协议版本（用于审计；与当前版本不一致时要求重新授权）。 */
+      /** @description 用户确认过的授权规则/风险协议版本（用于审计；与当前版本不一致时要求重新确认授权）。 */
       risk_version?: string
       /** @description 客户端类型（如 userscript），用于审计与排障，不参与鉴权。 */
       client_kind?: string
@@ -5711,7 +5743,7 @@ export interface components {
     CsrfToken: string
     /** @description 插件协议版本（整数，最低 1）。低于服务端最低版本返回 426 UPGRADE_REQUIRED，脚本应提示用户升级。 */
     PluginProtocolVersion: number
-    /** @description device token（90 天有效；仅在 POST /api/plugin/tokens 响应中发放一次；不读 Cookie）。 */
+    /** @description device token（永久有效直至撤销；仅在 POST /api/plugin/tokens 响应中发放一次；不读 Cookie）。 */
     PluginTokenHeader: string
     /** @description 同步会话 token（30 分钟 TTL；由创建/恢复会话的响应发放，只对该会话有效）。 */
     PluginSessionTokenHeader: string
@@ -5985,7 +6017,7 @@ export interface operations {
       header: {
         /** @description 插件协议版本（整数，最低 1）。低于服务端最低版本返回 426 UPGRADE_REQUIRED，脚本应提示用户升级。 */
         "X-Plugin-Protocol-Version": components["parameters"]["PluginProtocolVersion"]
-        /** @description device token（90 天有效；仅在 POST /api/plugin/tokens 响应中发放一次；不读 Cookie）。 */
+        /** @description device token（永久有效直至撤销；仅在 POST /api/plugin/tokens 响应中发放一次；不读 Cookie）。 */
         "X-Plugin-Token": components["parameters"]["PluginTokenHeader"]
       }
       path?: never

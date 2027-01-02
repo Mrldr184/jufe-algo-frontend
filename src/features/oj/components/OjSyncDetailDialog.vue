@@ -18,6 +18,8 @@
         <span v-if="row.bound" class="muted">已绑定</span>
       </div>
 
+      <p v-if="row.syncHint" class="hint" data-testid="sync-detail-hint">{{ row.syncHint }}</p>
+
       <dl class="rows">
         <div class="item">
           <dt>上次成功</dt>
@@ -25,7 +27,7 @@
         </div>
         <div class="item">
           <dt>上次尝试</dt>
-          <dd>{{ lastAttempt }}</dd>
+          <dd data-testid="sync-detail-last-attempt">{{ lastAttempt }}</dd>
         </div>
         <div class="item">
           <dt>上次结束</dt>
@@ -61,6 +63,7 @@
 /**
  * 同步详情弹层：直接展示总览行里的统一摘要（服务端抓取与插件最近运行同一模型），
  * 不再按账号单独请求 sync-state；刷新由页面调用 overview.refresh(true)。
+ * 中断/撤销用中性说明，只有真失败才显示红色失败原因与错误码。
  */
 import { computed } from "vue"
 import AppButton from "@/shared/ui/AppButton.vue"
@@ -106,6 +109,13 @@ const lastFinished = computed(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+.hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 .rows {
   margin: 0;

@@ -7,7 +7,8 @@ import type { SyncMode } from "./api"
 /** 撤销插件授权的确认口径：两个入口共用，避免「一处确认、一处直删」的漂移。 */
 export const REVOKE_AUTH_CONFIRM = {
   title: "撤销插件授权",
-  message: "撤销后该插件会立即无法同步，需要重新授权才能继续。",
+  message:
+    "撤销后该插件会立即停止同步，需要重新授权才能继续；已同步的数据仍保留，要清除数据请用「解绑」。",
   confirmText: "确认撤销",
 } as const
 

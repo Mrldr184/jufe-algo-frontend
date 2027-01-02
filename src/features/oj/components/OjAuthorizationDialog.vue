@@ -14,10 +14,17 @@
       <p v-else class="note" data-testid="oj-auth-empty">该平台当前没有授权记录。</p>
 
       <div class="guide" data-testid="oj-auth-guide">
-        <p class="guide-t">重新授权或连接方法</p>
+        <p class="guide-t">连接或重新授权方法</p>
+        <ol class="steps">
+          <li>打开并登录对应 OJ 页面，点页面右侧「JUFE 同步」。</li>
+          <li>点「连接 JUFE Algo」，在授权页确认平台后点「发起授权」。</li>
+          <li>
+            授权页的领取码 2 分钟内有效，仅用于完成本次连接；授权生效后一直有效，直到你撤销或解绑。
+          </li>
+        </ol>
         <p class="note">
-          打开对应 OJ 页面，点右侧「JUFE 同步」，再点「连接 JUFE
-          Algo」完成授权。撤销只让这条授权失效，已同步的数据仍保留；要同时清除该平台数据，请在平台行使用「解绑」。
+          不打开 OJ
+          页面时不会同步。撤销只让这条授权失效，已同步的数据仍保留；要清除该平台的数据，请在平台行使用「解绑」。
         </p>
         <RouterLink class="link" to="/userscript" data-testid="oj-auth-install-link">
           查看插件安装说明
@@ -70,6 +77,16 @@ defineEmits<{ close: []; revoke: [authorizationId: string] }>()
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   color: var(--ink);
+}
+.steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-xs);
+  color: var(--ink-2);
 }
 .note {
   margin: 0;

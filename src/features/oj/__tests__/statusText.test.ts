@@ -48,16 +48,16 @@ describe("同步状态与渠道文案", () => {
 })
 
 describe("插件授权状态（effective_status）", () => {
-  it("生效 / 待领取 / 已过期 / 已撤销都有明确文案", () => {
+  it("生效 / 待领取 / 历史失效 / 已撤销都有明确文案", () => {
     expect(authStatusText("ACTIVE")).toBe("已生效")
     expect(authStatusText("PENDING")).toBe("待领取")
-    expect(authStatusText("EXPIRED")).toBe("已过期")
+    expect(authStatusText("EXPIRED")).toBe("已失效")
     expect(authStatusText("REVOKED")).toBe("已撤销")
     expect(authStatusText("")).toBe("未知")
     expect(authStatusText("OTHER")).toBe("OTHER")
   })
 
-  it("过期与撤销都是失败色，待领取是等待色，生效是成功色", () => {
+  it("历史失效与撤销都是失败色，待领取是等待色，生效是成功色", () => {
     expect(authStatusTone("ACTIVE")).toBe("ok")
     expect(authStatusTone("PENDING")).toBe("wait")
     expect(authStatusTone("EXPIRED")).toBe("bad")
