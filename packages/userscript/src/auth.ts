@@ -1,23 +1,23 @@
 // =============================================================================
-// packages/userscript/src/auth.ts — 授权流程（打开授权页 / postMessage 快路径 / claim 轮询 / PKCE / token 落 GM）
+// packages/userscript/src/auth.ts — 授权流程状态机（打开授权页 / postMessage 快路径 / claim 轮询 / PKCE / token 落 GM）
 //
-// 已落地的授权页契约（juxfe-algo-frontend，W3e-02 P03 /plugin/authorize）：
-//   · 页面由脚本 window.open 打开（页面要求 window.opener，否则阻断）；
-//   · 用户在页面上选平台并点「发起授权」→ 页面自己生成 PKCE 对，用私有接口
-//     POST /api/plugin-authorizations 提交 code_challenge，拿到 authorization_url + claim_code；
-//   · 页面把 verifier（type = "jufe-algo:plugin-pkce"）与领取码
-//     （type = "jufe-algo:plugin-claim"）通过 postMessage 交给 opener（I-172 修复后两条都发），
-//     领取码仍展示给用户用于手工兜底；
-//   · 插件用 claim_code 调 POST /api/plugin/claims 领取一次性 code，再用 code + verifier
-//     调 POST /api/plugin/tokens 换 device token（《数据从哪里来》）。
+// 职责：管理一次授权的 pending 状态与快照（idle → awaiting-claim-code → claiming → exchanging →
+//       connected / error）；校验授权页 postMessage、轮询领取一次性 code、PKCE 换 device token 并落 GM。
+// 不负责：面板渲染（ui.ts）、同步（sync.ts）、GM 存储实现（gm.ts）、HTTP 传送与错误分类（protocol.ts）。
+// 依赖：protocol 的 PluginClient/PluginApiError、gm 的 TokenStore、共享协议的授权路径与消息常量、copy.ts 文案。
+// 约束：
+//   · 不注册全局监听（index.ts 把 window.message 转发给 acceptMessage），本模块可离线单测；
+//   · 授权页消息只接受 event.origin === apiOrigin，平台不匹配/载荷不合法直接拒绝；
+//   · claim_code / plugin_code / PKCE verifier 只在内存 pending 里，不落存储、不写日志、不进 URL；
+//   · 设备授权永久有效（撤销/解绑前持续可用）：不按本地日期清 token，也不展示凭据有效期。
 //
-// 因此本文件的两条通道：
-//   主通道 = claim-code（用户粘贴 / UI 输入）→ claims → tokens；
-//   快路径 = postMessage 收到授权页交出的 verifier 与领取码（协议常量来自 packages/oj-protocol）。
-// 《数据从哪里来》 明确「不依赖弹窗 postMessage」，所以拿不到 verifier/领取码时流程仍能给出可读提示，
-// 而不是静默失败。
-//
-// 红线：claim_code / plugin_code / verifier 都不落存储、不写日志、不进 URL（verifier 只在内存 pending 里）。
+// 授权页契约（/plugin/authorize）：
+//   · 脚本 window.open 打开授权页（需 window.opener）；页面要求先选平台并点「发起授权」；
+//   · 页面自己生成 PKCE 对，用私有接口提交 code_challenge，拿到 authorization_url + claim_code；
+//   · 页面把 verifier（jufe-algo:plugin-pkce）与领取码（jufe-algo:plugin-claim）postMessage 给 opener，
+//     领取码同时展示给用户，手工粘贴 submitClaimCode 是兜底通道；
+//   · 脚本用 claim_code → POST /api/plugin/claims 领一次性 plugin_code → code + verifier →
+//     POST /api/plugin/tokens 换 device token（落 GM，按 apiOrigin + platform 分键）。
 // =============================================================================
 
 import type { StoredDeviceToken, TokenStore } from "./gm"
@@ -29,6 +29,7 @@ import {
   PLUGIN_SCOPE,
   asPluginPlatform,
 } from "../../oj-protocol/src"
+import { copy } from "./copy"
 import {
   PluginApiError,
   PLUGIN_MAX_SYNC_RESTARTS,
@@ -44,18 +45,18 @@ export const PLUGIN_CLIENT_KIND = "userscript"
 /** 固定同步范围（《数据从哪里来》 / domain.PluginScope）。 */
 export { PLUGIN_SCOPE }
 
-/** 风险协议版本：授权页 / 后端 domain.PluginRiskVersion / 脚本三处一致；不一致 422 要求重新授权。 */
+/** 风险协议版本：授权页 / 后端 domain.PluginRiskVersion / 脚本三处一致；不一致 422 要求重新确认授权。 */
 export const PLUGIN_RISK_VERSION = "2026-12-04-v1"
 
 /** 授权页唯一规范路径（与站点路由、共享协议包同源）。 */
 export const AUTHORIZE_PAGE_PATH = PLUGIN_AUTHORIZE_PATH
 
-/** 现网授权页把 PKCE verifier 交给 opener 的消息类型（W3e-02 pkce.ts / usePluginAuthorizations.ts）。 */
+/** 授权页把 PKCE verifier 交给 opener 的消息类型。 */
 export const AUTHORIZE_MESSAGE_PKCE = PLUGIN_MESSAGE_PKCE
 
 /**
- * 授权页把一次性领取码交给 opener 的消息类型（W3d-07 / I-172 的快路径）。
- * 《数据从哪里来》：领取仍以 claim 轮询为主通道，收到该消息只是省去手工粘贴。
+ * 授权页把一次性领取码交给 opener 的消息类型。
+ * 领取仍以 claim 轮询为主通道，收到该消息只是省去手工粘贴。
  */
 export const AUTHORIZE_MESSAGE_CLAIM = PLUGIN_MESSAGE_CLAIM
 
@@ -261,9 +262,9 @@ export interface ClaimWithRetryOptions {
 }
 
 /**
- * claim-code 轮询（《数据从哪里来》 的「约 1.5s 间隔」兜底）：
- * claim 本身是一次性消费，所以只在网络/限流/5xx 等可恢复错误时重试，成功即停；
- * 终态错误（400/409 ALREADY_EXISTS/422/426）立即抛出，由 UI 提示重新授权。
+ * claim-code 轮询（约 1.5s 间隔兜底）：
+ * claim 本身是一次性消费，只在网络/限流/5xx 等可恢复错误时重试，成功即停；
+ * 终态错误（400/409 ALREADY_EXISTS/422/426）立即抛出，由 UI 提示重新连接。
  */
 export async function claimWithRetry(options: ClaimWithRetryOptions): Promise<PluginClaimResponse> {
   const sleep =
@@ -294,8 +295,6 @@ export interface AuthorizationFlowSnapshot {
   message: string
   /** 失败时的稳定错误码（可选，UI 可据此给不同引导）。 */
   errorCode?: string
-  /** 已连接时的 token 过期时间（ISO）。 */
-  expiresAt?: string
 }
 
 export interface AuthorizationFlowDeps {
@@ -366,7 +365,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
   let snapshot: AuthorizationFlowSnapshot = {
     phase: "idle",
     platform: null,
-    message: "未连接：点「连接 JUFE Algo」打开授权页。",
+    message: copy.auth.idle,
   }
 
   const emit = (next: AuthorizationFlowSnapshot): AuthorizationFlowSnapshot => {
@@ -375,30 +374,45 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
     return snapshot
   }
 
+  const authorizationErrorMessage = (error: unknown): string => {
+    if (error instanceof PluginApiError) {
+      const detail = error.detail ?? ""
+      if (error.kind === "upgrade-required") {
+        return copy.errors.upgradeRequired.reason + " " + copy.errors.upgradeRequired.nextStep
+      }
+      if (
+        error.status === 422 &&
+        (detail.includes("授权规则") || error.message.includes("授权规则"))
+      ) {
+        return copy.auth.errors.riskVersion
+      }
+      if (error.kind === "unauthorized") return copy.auth.errors.codeInvalid
+      if (error.code === "ALREADY_EXISTS") return copy.auth.errors.claimUsed
+    }
+    return toUserMessage(error)
+  }
+
   const fail = (
     platform: PluginPlatform | null,
     error: unknown,
     errorCode?: string,
   ): AuthorizationResult => {
-    const message = toUserMessage(error)
+    const message = authorizationErrorMessage(error)
     emit({ phase: "error", platform, message, errorCode })
     return { ok: false, message }
   }
 
   /** 用 claim 换到的一次性 code + verifier 交换 token 并落 GM。 */
   const exchangePending = async (code: string): Promise<AuthorizationResult> => {
-    if (!pending)
-      return fail(null, new Error("没有进行中的授权，请先点「连接 JUFE Algo」。"), "NO_PENDING")
+    if (!pending) {
+      return fail(null, new Error(copy.auth.errors.noPending), "NO_PENDING")
+    }
     const platform = pending.platform
     const verifier = pending.pageVerifier ?? pending.localVerifier
     if (!verifier) {
-      return fail(
-        platform,
-        new Error("没收到授权页的校验参数：请允许弹出窗口后重新点「连接 JUFE Algo」。"),
-        "PKCE_VERIFIER_MISSING",
-      )
+      return fail(platform, new Error(copy.auth.errors.verifierMissing), "PKCE_VERIFIER_MISSING")
     }
-    emit({ phase: "exchanging", platform, message: "正在换取设备令牌…" })
+    emit({ phase: "exchanging", platform, message: copy.auth.exchanging })
     try {
       const response = await deps.client.exchangeToken({
         code,
@@ -407,7 +421,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
       })
       const token: StoredDeviceToken = {
         token: response.token,
-        expiresAt: response.expires_at,
+        ...(response.expires_at ? { expiresAt: response.expires_at } : {}),
         platform,
         scope: response.scope,
         savedAt: now(),
@@ -417,8 +431,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
       emit({
         phase: "connected",
         platform,
-        message: "已连接：本机保存了 90 天有效的同步凭据。",
-        expiresAt: token.expiresAt,
+        message: copy.auth.connected,
       })
       return { ok: true, message: snapshot.message, token }
     } catch (error) {
@@ -432,12 +445,10 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
 
   /** 走 claim 通道拿一次性 code（claim_code 已在 pending 里）。 */
   const claimPendingCode = async (): Promise<string> => {
-    if (!pending) throw new Error("没有进行中的授权")
+    if (!pending) throw new Error(copy.auth.errors.noPending)
     const claimCode = pending.claimCode
     if (!claimCode) {
-      throw new Error(
-        "没收到授权页的领取信息：请回到授权页重新点「发起授权」，或刷新页面后重新连接。",
-      )
+      throw new Error(copy.auth.errors.claimMissing)
     }
     const response = await claimWithRetry({
       client: deps.client,
@@ -451,7 +462,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
 
   const flow: AuthorizationFlow = {
     async begin(platform) {
-      emit({ phase: "awaiting-claim-code", platform, message: "正在打开授权页…" })
+      emit({ phase: "awaiting-claim-code", platform, message: copy.auth.opening })
       let pair: PkcePair
       try {
         pair = await createPkcePair()
@@ -483,7 +494,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
       emit({
         phase: "awaiting-claim-code",
         platform,
-        message: "已打开授权页：在网页上点「发起授权」，完成后面板会自动同步。",
+        message: copy.auth.opened,
       })
       return { authorizationUrl: url, state }
     },
@@ -505,18 +516,18 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
         emit({
           phase: "awaiting-claim-code",
           platform: pending.platform,
-          message: "已收到授权页的校验参数，正在等待授权页完成领取…",
+          message: copy.auth.awaitingVerifier,
         })
         return verdict
       }
       if (verdict.kind === "claim") {
-        // 快路径：授权页已把领取码交给脚本。仍然走 claim 轮询（《数据从哪里来》），
-        // 手工粘贴 submitClaimCode 只是兜底，两条路最终都用 pending 的 verifier 换 token。
+        // 快路径：授权页已把领取码交给脚本。仍然走 claim 轮询，手工粘贴 submitClaimCode 只是兜底，
+        // 两条路最终都用 pending 的 verifier 换 token。
         pending.claimCode = verdict.claimCode
         emit({
           phase: "claiming",
           platform: pending.platform,
-          message: "已收到授权页的领取信息，正在完成连接…",
+          message: copy.auth.receivingClaim,
         })
         void flow.submitClaimCode(verdict.claimCode, pending.platform)
         return verdict
@@ -530,7 +541,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
         emit({
           phase: "error",
           platform: pending?.platform ?? platform ?? snapshot.platform,
-          message: "授权信息格式不对：请回到授权页重新点「发起授权」。",
+          message: copy.auth.errors.invalidClaimCode,
           errorCode: "INVALID_CLAIM_CODE",
         })
         return { ok: false, message: snapshot.message }
@@ -541,12 +552,12 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
           emit({
             phase: "error",
             platform: null,
-            message: "没有进行中的授权：请先点「连接 JUFE Algo」完成连接。",
+            message: copy.auth.errors.noPendingForClaim,
             errorCode: "NO_PENDING",
           })
           return { ok: false, message: snapshot.message }
         }
-        emit({ phase: "claiming", platform, message: "正在领取授权码…" })
+        emit({ phase: "claiming", platform, message: copy.auth.claiming })
         pending = {
           platform,
           state: "",
@@ -556,7 +567,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
         }
       } else {
         pending.claimCode = trimmed
-        emit({ phase: "claiming", platform: pending.platform, message: "正在领取授权码…" })
+        emit({ phase: "claiming", platform: pending.platform, message: copy.auth.claiming })
       }
       let code: string
       try {
@@ -577,19 +588,13 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
       emit({
         phase: "idle",
         platform,
-        message: "已在本机忘记授权。要彻底撤销，请到网页「插件授权」页撤销该设备。",
+        message: copy.auth.forgot,
       })
     },
 
     token(platform) {
-      const stored = deps.tokens.load(platform)
-      if (!stored) return null
-      const expiresAt = Date.parse(stored.expiresAt)
-      if (!Number.isFinite(expiresAt) || expiresAt <= now()) {
-        deps.tokens.clear(platform)
-        return null
-      }
-      return stored
+      // 设备授权永久有效：本地只认「有没有存 token」，不按 expiresAt 清掉（撤销由服务端 401 判定）。
+      return deps.tokens.load(platform)
     },
 
     snapshot() {
@@ -606,8 +611,7 @@ export function createAuthorizationFlow(deps: AuthorizationFlowDeps): Authorizat
         snapshot = {
           phase: "connected",
           platform,
-          message: "已连接：本机有有效的同步凭据。",
-          expiresAt: stored.expiresAt,
+          message: copy.auth.connectedStored,
         }
         break
       }

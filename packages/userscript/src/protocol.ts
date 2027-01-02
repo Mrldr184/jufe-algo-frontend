@@ -1,24 +1,23 @@
 // =============================================================================
 // packages/userscript/src/protocol.ts — 油猴插件协议层（纯 HTTP 客户端）
 //
-// 唯一契约来源（改这里之前先对一遍）：
-//   · 后端 OpenAPI：juxfe-algo-backend/api/openapi/public.yaml（/api/plugin/*）
-//   · 前端生成类型：juxfe-algo-frontend/src/api/gen/types.ts（Plugin* 段）
-//   · 业务规格：《接口怎么走》（授权）（同步）
-//
-// 本文件只做三件事：拼 URL 与 Header、发请求、把 HTTP 错误转成中文可读错误。
-// 不含 UI、GM_* 存储、Cookie 或页面抓取逻辑（都在下一块）。
-//
-// 红线（《数据从哪里来》）：
-//   1. /api/plugin/* 是公开接口：**不读 Cookie**。这里一律 credentials: "omit"，
-//      并且从不写 document.cookie。
-//   2. claim_code / plugin_code / device token 明文只在内存里传递：本层不写
-//      localStorage、不写 Cookie、不打 console（落盘只由下一块的 GM_setValue 负责）。
-//   3. 会话 token（30 分钟 TTL）只放内存，不进任何持久化。
+// 职责：拼 URL 与协议头、发请求、解析响应体、把 HTTP 错误归为 PluginApiError（附 credential 上下文）。
+// 不负责：授权流程（auth.ts）、同步状态机（sync.ts）、GM 存储（gm.ts）、面板（ui.ts）与页面抓取（ojpages）。
+// 依赖：共享协议 PLUGIN_LIMITS / PLUGIN_PLATFORMS、copy.ts 的中文错误文案。
+// 契约来源（改这里之前先对一遍）：后端 OpenAPI api/openapi/public.yaml 的 /api/plugin/*、
+//   前端生成类型 src/api/gen/types.ts 的 Plugin* 段（本文件有自己的运行时兼容解析）。
+// 约束：
+//   1. /api/plugin/* 是公开接口：一律 credentials: "omit"，不读 Cookie、不写 document.cookie。
+//   2. claim_code / plugin_code / device token 明文只在内存里传递：不写 localStorage、不打 console
+//      （落盘只由 gm.ts 的 GM_setValue 负责）；会话 token（30 分钟 TTL）只放内存。
+//   3. 401 按凭证上下文区分：携带 device token 的 start 失效 → PLUGIN_AUTHORIZATION_INVALID /
+//      旧后端 UNAUTHENTICATED（credential=device）；携带 session token 的 pages/status 失效 →
+//      PLUGIN_SYNC_SESSION_INVALID / 旧后端 UNAUTHENTICATED（credential=session）。
 // =============================================================================
 
 import { PLUGIN_LIMITS, PLUGIN_PLATFORMS } from "../../oj-protocol/src"
 import type { PluginPlatform } from "../../oj-protocol/src"
+import { copy } from "./copy"
 
 export { PLUGIN_PLATFORMS }
 export type { PluginPlatform }
@@ -30,7 +29,7 @@ export const PLUGIN_PROTOCOL_VERSION = 1
 export const PLUGIN_ENDPOINTS = {
   /** POST：claim_code → 一次性 plugin_code（公开，不读 Cookie）。 */
   claims: "/api/plugin/claims",
-  /** POST：plugin_code + PKCE verifier → device token（90 天）。 */
+  /** POST：plugin_code + PKCE verifier → device token（永久有效至撤销）。 */
   tokens: "/api/plugin/tokens",
   /** POST：创建/恢复同步会话（201 新建 / 200 重放）。 */
   syncSessions: "/api/plugin/sync-sessions",
@@ -46,13 +45,20 @@ export const PLUGIN_ENDPOINTS = {
 export const PLUGIN_HEADERS = {
   /** 整数协议版本，必带。低于服务端最低版本 → 426 UPGRADE_REQUIRED。 */
   protocolVersion: "X-Plugin-Protocol-Version",
-  /** device token（90 天）：创建/恢复同步会话时带。 */
+  /** device token（永久有效至撤销/解绑）：创建/恢复同步会话时带。 */
   deviceToken: "X-Plugin-Token",
   /** 同步会话 token（30 分钟 TTL）：pages / status 时带。 */
   sessionToken: "X-Plugin-Session-Token",
 } as const
 
-/** 服务端在会话重启次数超限时返回的 409 业务码（W3d 同步状态机）。 */
+/** 设备授权失效/撤销：携带 X-Plugin-Token 的请求返回 401 时使用。 */
+export const PLUGIN_AUTHORIZATION_INVALID_CODE = "PLUGIN_AUTHORIZATION_INVALID"
+/** 同步会话过期/终止/失效：携带 X-Plugin-Session-Token 的请求返回 401 时使用。 */
+export const PLUGIN_SYNC_SESSION_INVALID_CODE = "PLUGIN_SYNC_SESSION_INVALID"
+/** 旧后端的通用 401 码：按请求携带的凭证类型（credential）兼容分类。 */
+export const PLUGIN_LEGACY_UNAUTHENTICATED_CODE = "UNAUTHENTICATED"
+
+/** 服务端在会话重启次数超限时返回的 409 业务码。 */
 export const PLUGIN_SYNC_RESTART_EXCEEDED_CODE = "SYNC_RESTART_EXCEEDED"
 
 /** 单会话允许的最大页数重启次数（《数据从哪里来》：restart ≤3）。 */
@@ -108,7 +114,8 @@ export interface PluginClaimResponse {
 /** POST /api/plugin/tokens 的响应：device token 明文只在本次出现。 */
 export interface PluginTokenResponse {
   token: string
-  expires_at: string
+  /** 已废弃的兼容字段（服务端可能返回远未来时间、null 或省略）；客户端不得据此判断有效性。 */
+  expires_at?: string
   scope: string
   risk_version?: string
 }
@@ -184,7 +191,7 @@ export interface PluginProblem {
   metadata?: Record<string, unknown>
 }
 
-/** 错误分类：UI 据此决定引导（重新授权 / 升级插件 / 冷却等待 / 终止同步）。 */
+/** 错误分类：UI 据此决定引导（重新连接 / 升级插件 / 冷却等待 / 终止同步）。 */
 export type PluginErrorKind =
   | "invalid-input"
   | "network"
@@ -200,6 +207,9 @@ export type PluginErrorKind =
   | "protocol"
   | "unknown"
 
+/** 请求携带的凭证类型：401 时靠它区分「设备授权失效」与「同步会话失效」（兼容旧后端 UNAUTHENTICATED）。 */
+export type PluginCredential = "device" | "session" | "none"
+
 /** 协议层统一错误：message 一律是可展示的中文。 */
 export interface PluginApiErrorInit {
   kind: PluginErrorKind
@@ -210,6 +220,8 @@ export interface PluginApiErrorInit {
   code?: string
   /** 服务端 problem.detail 原文。 */
   detail?: string
+  /** 触发请求携带的凭证类型（仅本层发送请求时填写）。 */
+  credential?: PluginCredential
   traceId?: string
   /** 429 的 Retry-After 秒数。 */
   retryAfterSeconds?: number
@@ -217,12 +229,13 @@ export interface PluginApiErrorInit {
   reason?: unknown
 }
 
-/** 协议层错误。调用方按 kind / code 分支，不要把 message 当机器码解析。 */
+/** 协议层错误。调用方按 kind / code / credential 分支，不要把 message 当机器码解析。 */
 export class PluginApiError extends Error {
   readonly kind: PluginErrorKind
   readonly status?: number
   readonly code?: string
   readonly detail?: string
+  readonly credential?: PluginCredential
   readonly traceId?: string
   readonly retryAfterSeconds?: number
   readonly reason?: unknown
@@ -234,6 +247,7 @@ export class PluginApiError extends Error {
     this.status = init.status
     this.code = init.code
     this.detail = init.detail
+    this.credential = init.credential
     this.traceId = init.traceId
     this.retryAfterSeconds = init.retryAfterSeconds
     this.reason = init.reason
@@ -249,11 +263,40 @@ export function isSyncRestartExceeded(error: unknown): boolean {
   )
 }
 
+function isUnauthorizedError(error: unknown): error is PluginApiError {
+  return error instanceof PluginApiError && error.status === 401
+}
+
+/**
+ * 设备授权失效（token 无效/已撤销/已解绑）：清本机 token 并提示重新连接。
+ * 新后端用 PLUGIN_AUTHORIZATION_INVALID；旧后端只有 UNAUTHENTICATED，按请求凭证类型兼容：
+ * 只有携带 device token 的 start 请求才归入这里。
+ */
+export function isAuthorizationInvalidError(error: unknown): boolean {
+  if (!isUnauthorizedError(error)) return false
+  if (error.code === PLUGIN_AUTHORIZATION_INVALID_CODE) return true
+  if (error.code === PLUGIN_SYNC_SESSION_INVALID_CODE) return false
+  if (error.credential === "device") return true
+  return false
+}
+
+/**
+ * 同步会话失效（会话过期/终止/所属授权失效）：清 request_id 并自动重开一次会话，不要求重新连接。
+ * 新后端用 PLUGIN_SYNC_SESSION_INVALID；旧后端 UNAUTHENTICATED 按请求凭证类型兼容（session 请求）。
+ */
+export function isSessionInvalidError(error: unknown): boolean {
+  if (!isUnauthorizedError(error)) return false
+  if (error.code === PLUGIN_SYNC_SESSION_INVALID_CODE) return true
+  if (error.code === PLUGIN_AUTHORIZATION_INVALID_CODE) return false
+  if (error.credential === "session") return true
+  return false
+}
+
 /** 任意异常 → 中文可读文案（UI 兜底用）。 */
 export function toUserMessage(error: unknown): string {
   if (error instanceof PluginApiError) return error.message
   if (error instanceof Error && error.message) return error.message
-  return "发生未知错误，请稍后重试。"
+  return copy.errors.unknown.reason + " " + copy.errors.unknown.nextStep
 }
 
 /** fetch 注入点（下一块的 GM_xmlhttpRequest 适配器实现同一签名）。 */
@@ -295,7 +338,7 @@ export interface PluginTokenExchangeInput {
 
 /** POST /api/plugin/sync-sessions 入参。 */
 export interface PluginCreateSyncSessionInput {
-  /** device token（90 天）。 */
+  /** device token（永久有效至撤销/解绑）。 */
   token: string
   platform: PluginPlatform
   /** 客户端请求 id（8..64），同 id 重放返回同一会话。 */
@@ -336,24 +379,25 @@ export interface PluginSyncSessionLocator {
 /**
  * 协议客户端。
  *
- * 同步语义（客户端流程在下一块实现，这里只提供原子调用，规则先记在类型旁边）：
+ * 同步语义（流程在 sync.ts，这里只提供原子调用）：
  *   1. POST sync-sessions（X-Plugin-Token）新建=201、同 request_id 重放/断点恢复=200；
- *      expected_page 就是断点续传的起始页。
+ *      expected_page 就是断点续传的起始页；终态重放返回非 ACTIVE 状态与空 session_token。
  *   2. 分页从 1 开始（1-based）。每页 POST 之后按 receipt.next_expected_page 继续；
  *      收到 completed=true 即本次同步完成。
  *   3. 若 receipt.next_expected_page === 1 且本次 page > 1：服务端判定页面内容已变化，
  *      客户端必须从第 1 页重扫（最多 3 次重启，PLUGIN_MAX_SYNC_RESTARTS）。
- *   4. 收到 409 + code=SYNC_RESTART_EXCEEDED：立即终止，提示用户稍后再试，**不自动重试**。
- *   5. 同一平台 start 有 5 分钟冷却（409）；冷却中提示「稍后再试」，不要自动狂点。
- *   6. 触发平台风控/人机验证时同样不自动重试，需学生先在平台手动完成验证（《数据从哪里来》）。
- *   7. 会话 30 分钟 TTL；中断后重新点同步，从服务端返回的 expected_page 继续。
+ *   4. 收到 409 + SYNC_RESTART_EXCEEDED：立即终止，提示用户稍后再试，**不自动重试**。
+ *   5. 同平台已有会话未到 2 分钟无进展窗口时 start 返回 409；提示等待，不要自动狂点。
+ *   6. 触发平台风控/人机验证时不自动重试，需先在平台页面手动完成验证。
+ *   7. 同步会话 30 分钟 TTL；中断后重新点同步，从服务端返回的 expected_page 继续。
+ *      同步会话 TTL 与设备授权永久有效无关。
  */
 export interface PluginClient {
   readonly baseUrl: string
   readonly protocolVersion: number
   /** 领取一次性 plugin_code（不读 Cookie）。 */
   claim(input: PluginClaimInput): Promise<PluginClaimResponse>
-  /** PKCE 换 device token（90 天，明文只出现一次）。 */
+  /** PKCE 换 device token（永久有效至撤销，明文只出现一次）。 */
   exchangeToken(input: PluginTokenExchangeInput): Promise<PluginTokenResponse>
   /** 创建/恢复同步会话（201 新建 / 200 重放）。 */
   createSyncSession(input: PluginCreateSyncSessionInput): Promise<PluginSyncSessionResult>
@@ -376,7 +420,10 @@ const MAX_REMOTE_COUNT = 10_000_000
 const DIGEST_HEX_PATTERN = /^[0-9a-f]{64}$/
 
 function invalidInput(context: string, detail: string): PluginApiError {
-  return new PluginApiError({ kind: "invalid-input", message: context + "失败：" + detail })
+  return new PluginApiError({
+    kind: "invalid-input",
+    message: copy.protocol.invalid(context, detail),
+  })
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -388,7 +435,7 @@ function requireString(record: Record<string, unknown>, field: string, context: 
   if (typeof value !== "string" || value === "") {
     throw new PluginApiError({
       kind: "protocol",
-      message: context + "失败：服务端响应缺少字段 " + field + "。",
+      message: copy.protocol.response.missingField(context, field),
     })
   }
   return value
@@ -399,7 +446,7 @@ function requireNumber(record: Record<string, unknown>, field: string, context: 
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new PluginApiError({
       kind: "protocol",
-      message: context + "失败：服务端响应字段 " + field + " 不是数字。",
+      message: copy.protocol.response.notNumber(context, field),
     })
   }
   return value
@@ -410,7 +457,7 @@ function requireBoolean(record: Record<string, unknown>, field: string, context:
   if (typeof value !== "boolean") {
     throw new PluginApiError({
       kind: "protocol",
-      message: context + "失败：服务端响应字段 " + field + " 不是布尔值。",
+      message: copy.protocol.response.notBoolean(context, field),
     })
   }
   return value
@@ -434,7 +481,7 @@ function asRecord(value: unknown, context: string): Record<string, unknown> {
   if (!isRecord(value)) {
     throw new PluginApiError({
       kind: "protocol",
-      message: context + "失败：服务端响应不是 JSON 对象。",
+      message: copy.protocol.response.notObject(context),
     })
   }
   return value
@@ -449,19 +496,19 @@ function trimToLength(
 ): string {
   const trimmed = value.trim()
   if (trimmed.length < min || trimmed.length > max) {
-    throw invalidInput(context, label + "长度应为 " + min + "~" + max + " 个字符。")
+    throw invalidInput(context, copy.protocol.detail.length(label, min, max))
   }
   return trimmed
 }
 
 function normalizeBaseUrl(raw: string): string {
-  const context = "初始化插件客户端"
+  const context = copy.protocol.contexts.init
   if (typeof raw !== "string" || raw.trim() === "") {
-    throw invalidInput(context, "API 基址为空（应形如 https://example.org）。")
+    throw invalidInput(context, copy.protocol.detail.baseUrlEmpty)
   }
   const base = raw.trim().replace(/\/+$/, "")
   if (!/^https?:\/\//i.test(base)) {
-    throw invalidInput(context, "API 基址必须以 http:// 或 https:// 开头。")
+    throw invalidInput(context, copy.protocol.detail.baseUrlScheme)
   }
   return base
 }
@@ -469,7 +516,7 @@ function normalizeBaseUrl(raw: string): string {
 function normalizeProtocolVersionInput(raw: number | undefined): number {
   if (raw === undefined) return PLUGIN_PROTOCOL_VERSION
   if (!Number.isInteger(raw) || raw < 1) {
-    throw invalidInput("初始化插件客户端", "协议版本必须是 ≥1 的整数。")
+    throw invalidInput(copy.protocol.contexts.init, copy.protocol.detail.protocolVersion)
   }
   return raw
 }
@@ -477,14 +524,14 @@ function normalizeProtocolVersionInput(raw: number | undefined): number {
 function normalizeTimeout(raw: number | undefined): number {
   if (raw === undefined) return DEFAULT_TIMEOUT_MS
   if (!Number.isInteger(raw) || raw <= 0) {
-    throw invalidInput("初始化插件客户端", "请求超时必须是正整数毫秒。")
+    throw invalidInput(copy.protocol.contexts.init, copy.protocol.detail.timeout)
   }
   return raw
 }
 
 function normalizePlatform(value: PluginPlatform): PluginPlatform {
   if (!PLUGIN_PLATFORMS.includes(value)) {
-    throw invalidInput("创建同步会话", "平台只能是 LUOGU、QOJ 或 ATCODER。")
+    throw invalidInput(copy.protocol.contexts.start, copy.protocol.detail.platform)
   }
   return value
 }
@@ -492,7 +539,7 @@ function normalizePlatform(value: PluginPlatform): PluginPlatform {
 function normalizeDigest(value: string): string {
   const digest = value.trim().toLowerCase()
   if (!DIGEST_HEX_PATTERN.test(digest)) {
-    throw invalidInput("上报同步分页", "分页摘要必须是 64 位小写十六进制 SHA-256。")
+    throw invalidInput(copy.protocol.contexts.page, copy.protocol.detail.digest)
   }
   return digest
 }
@@ -534,40 +581,6 @@ function kindForStatus(status: number): PluginErrorKind {
   return "unknown"
 }
 
-/** 无 detail 时的中文兜底文案（仍是用户能看懂的话，不暴露内部信息）。 */
-function fallbackStatusText(status: number): string {
-  switch (status) {
-    case 400:
-      return "请求参数不符合服务端要求。"
-    case 401:
-      return "插件凭据无效或已撤销，请回网页重新授权。"
-    case 403:
-      return "没有权限执行该操作。"
-    case 404:
-      return "同步会话不存在或已过期，请重新发起同步。"
-    case 409:
-      return "当前状态不允许该操作，请稍后再试或重新发起同步。"
-    case 413:
-      return "上报内容过大。"
-    case 415:
-      return "请求格式不被支持。"
-    case 422:
-      return "请求内容未通过服务端校验，请重试或重新授权。"
-    case 426:
-      return "插件协议版本过旧，请升级插件到最新版本后重试。"
-    case 429:
-      return "请求过于频繁，请稍后再试。"
-    case 500:
-      return "服务器内部错误，请稍后再试。"
-    case 502:
-    case 503:
-    case 504:
-      return "服务器暂时不可用，请稍后再试。"
-    default:
-      return "服务端返回了未预期的状态码（HTTP " + status + "）。"
-  }
-}
-
 function buildHttpErrorMessage(input: {
   context: string
   status: number
@@ -577,18 +590,16 @@ function buildHttpErrorMessage(input: {
   const prefix = input.context + "失败"
   const detail = input.problem?.detail?.trim()
   if (input.problem?.code === PLUGIN_SYNC_RESTART_EXCEEDED_CODE) {
-    return (
-      prefix + "：同步重启次数已达上限（最多 " + PLUGIN_MAX_SYNC_RESTARTS + " 次），请稍后再试。"
-    )
+    return copy.protocol.restartExceeded(prefix, PLUGIN_MAX_SYNC_RESTARTS)
   }
   if (input.status === 429) {
-    const base = detail || fallbackStatusText(429)
-    if (input.retryAfterSeconds !== undefined) {
-      return prefix + "：" + base + "（请在 " + input.retryAfterSeconds + " 秒后重试）"
-    }
-    return prefix + "：" + base
+    return copy.protocol.rateLimited(
+      prefix,
+      detail || copy.protocol.fallbackStatus(429),
+      input.retryAfterSeconds,
+    )
   }
-  return prefix + "：" + (detail || fallbackStatusText(input.status))
+  return copy.protocol.failed(prefix, detail || copy.protocol.fallbackStatus(input.status))
 }
 
 type ParsedBody = { kind: "json"; value: unknown } | { kind: "empty" } | { kind: "invalid" }
@@ -622,6 +633,8 @@ interface RequestPlan {
   path: string
   /** 中文动作名，用于错误文案前缀，如「领取授权码」。 */
   context: string
+  /** 请求携带的凭证：401 时用于区分设备授权失效与会话失效。 */
+  credential: PluginCredential
   body?: unknown
   headers?: Readonly<Record<string, string>>
   okStatuses: readonly number[]
@@ -671,17 +684,18 @@ async function send(runtime: ClientRuntime, plan: RequestPlan): Promise<RequestO
     if (isAbortError(error)) {
       throw new PluginApiError({
         kind: "timeout",
-        message:
-          plan.context +
-          "失败：请求超时（" +
-          Math.round(runtime.timeoutMs / 1000) +
-          " 秒），请检查网络后重试。",
+        message: copy.protocol.transport.timeout(
+          plan.context,
+          Math.round(runtime.timeoutMs / 1000),
+        ),
+        credential: plan.credential,
         reason: error,
       })
     }
     throw new PluginApiError({
       kind: "network",
-      message: plan.context + "失败：无法连接 JUFE Algo 服务器（网络异常或被浏览器拦截）。",
+      message: copy.protocol.transport.network(plan.context),
+      credential: plan.credential,
       reason: error,
     })
   } finally {
@@ -703,6 +717,7 @@ async function send(runtime: ClientRuntime, plan: RequestPlan): Promise<RequestO
       status: response.status,
       code: problem?.code,
       detail: problem?.detail,
+      credential: plan.credential,
       traceId: problem?.trace_id ?? response.headers.get("X-Request-ID") ?? undefined,
       retryAfterSeconds,
     })
@@ -710,8 +725,9 @@ async function send(runtime: ClientRuntime, plan: RequestPlan): Promise<RequestO
   if (parsed.kind !== "json") {
     throw new PluginApiError({
       kind: "protocol",
-      message: plan.context + "失败：服务端响应不是合法 JSON。",
+      message: copy.protocol.response.notJson(plan.context),
       status: response.status,
+      credential: plan.credential,
     })
   }
   return { status: response.status, body: parsed.value, response }
@@ -732,9 +748,11 @@ function toTokenResponse(body: unknown, context: string): PluginTokenResponse {
   const record = asRecord(body, context)
   const response: PluginTokenResponse = {
     token: requireString(record, "token", context),
-    expires_at: requireString(record, "expires_at", context),
     scope: requireString(record, "scope", context),
   }
+  // expires_at 是后端兼容字段（远未来字符串 / null / 省略都可能出现），新客户端忽略且不据此判失效。
+  const expiresAt = optionalNullableString(record, "expires_at")
+  if (typeof expiresAt === "string" && expiresAt !== "") response.expires_at = expiresAt
   const riskVersion = optionalString(record, "risk_version")
   if (riskVersion !== undefined) response.risk_version = riskVersion
   return response
@@ -829,8 +847,8 @@ export async function computePageDigest(records: readonly PluginSyncRecord[]): P
       const submittedMs = Date.parse(record.submitted_at)
       if (!Number.isFinite(submittedMs)) {
         throw invalidInput(
-          "计算分页摘要",
-          "第 " + (index + 1) + " 条记录的 submitted_at 不是合法时间（应为 ISO-8601）。",
+          copy.protocol.contexts.digest,
+          copy.protocol.detail.submittedAt(index + 1),
         )
       }
       return (
@@ -850,10 +868,7 @@ export async function computePageDigest(records: readonly PluginSyncRecord[]): P
 async function sha256Hex(input: string): Promise<string> {
   const subtle = globalThis.crypto?.subtle
   if (!subtle) {
-    throw invalidInput(
-      "计算分页摘要",
-      "当前环境不支持 WebCrypto（crypto.subtle），无法计算 SHA-256；请升级浏览器。",
-    )
+    throw invalidInput(copy.protocol.contexts.digest, copy.protocol.detail.noWebCrypto)
   }
   const bytes = new TextEncoder().encode(input)
   const buffer = await subtle.digest("SHA-256", bytes)
@@ -900,17 +915,17 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
     fetchImpl: resolveFetch(options.fetchImpl),
   }
 
-  const tokenContext = "换取设备令牌"
-  const sessionContext = "创建同步会话"
-  const pageContext = "上报同步分页"
-  const statusContext = "查询同步会话"
+  const tokenContext = copy.protocol.contexts.token
+  const sessionContext = copy.protocol.contexts.start
+  const pageContext = copy.protocol.contexts.page
+  const statusContext = copy.protocol.contexts.status
 
   return {
     baseUrl,
     protocolVersion,
 
     async claim(input) {
-      const context = "领取授权码"
+      const context = copy.protocol.contexts.claim
       const claimCode = trimToLength(
         input.claimCode,
         MIN_CLAIM_CODE_LENGTH,
@@ -922,6 +937,7 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
         method: "POST",
         path: PLUGIN_ENDPOINTS.claims,
         context,
+        credential: "none",
         body: { claim_code: claimCode },
         okStatuses: [200],
       })
@@ -950,6 +966,7 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
         method: "POST",
         path: PLUGIN_ENDPOINTS.tokens,
         context: tokenContext,
+        credential: "none",
         body,
         okStatuses: [200],
       })
@@ -967,13 +984,13 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
         "request_id",
       )
       if (!Number.isInteger(input.perPage) || input.perPage < 1) {
-        throw invalidInput(sessionContext, "per_page 必须是 ≥1 的整数。")
+        throw invalidInput(sessionContext, copy.protocol.detail.perPageInteger)
       }
       const perPageMax = PLUGIN_PER_PAGE_LIMITS[platform]
       if (input.perPage > perPageMax) {
         throw invalidInput(
           sessionContext,
-          "平台 " + platform + " 每页最多 " + perPageMax + " 条（当前 " + input.perPage + "）。",
+          copy.protocol.detail.perPageMax(platform, perPageMax, input.perPage),
         )
       }
       if (
@@ -981,19 +998,16 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
         input.remoteCount < 0 ||
         input.remoteCount > MAX_REMOTE_COUNT
       ) {
-        throw invalidInput(
-          sessionContext,
-          "remote_count 必须是 0.." + MAX_REMOTE_COUNT + " 的整数。",
-        )
+        throw invalidInput(sessionContext, copy.protocol.detail.remoteCount(MAX_REMOTE_COUNT))
       }
       let account: string | undefined
       if (input.account !== undefined && input.account !== null) {
         if (typeof input.account !== "string") {
-          throw invalidInput(sessionContext, "account 必须是字符串。")
+          throw invalidInput(sessionContext, copy.protocol.detail.accountString)
         }
         const trimmed = input.account.trim()
         if (trimmed.length > 64) {
-          throw invalidInput(sessionContext, "account 不能超过 64 个字符。")
+          throw invalidInput(sessionContext, copy.protocol.detail.accountTooLong)
         }
         if (trimmed) account = trimmed
       }
@@ -1002,6 +1016,7 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
         method: "POST",
         path: PLUGIN_ENDPOINTS.syncSessions,
         context: sessionContext,
+        credential: "device",
         headers: { [PLUGIN_HEADERS.deviceToken]: token },
         body: {
           platform,
@@ -1025,23 +1040,23 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
       const sessionToken = trimToLength(input.sessionToken, 1, 256, pageContext, "会话 token")
       const sessionId = trimToLength(input.sessionId, 1, 128, pageContext, "会话 id")
       if (!Number.isInteger(input.page) || input.page < 1) {
-        throw invalidInput(pageContext, "页码必须是 ≥1 的整数（1-based）。")
+        throw invalidInput(pageContext, copy.protocol.detail.pageInteger)
       }
       const records = input.records
       if (!Array.isArray(records) || records.length > PLUGIN_MAX_RECORDS_PER_PAGE) {
         throw invalidInput(
           pageContext,
-          "单页 records 不能超过 " + PLUGIN_MAX_RECORDS_PER_PAGE + " 条。",
+          copy.protocol.detail.recordsMax(PLUGIN_MAX_RECORDS_PER_PAGE),
         )
       }
       if (typeof input.hasNext !== "boolean") {
-        throw invalidInput(pageContext, "has_next 必须是布尔值。")
+        throw invalidInput(pageContext, copy.protocol.detail.hasNext)
       }
       let checkpoint: string | null | undefined
       if (input.checkpoint !== undefined && input.checkpoint !== null) {
         const trimmed = input.checkpoint.trim()
         if (trimmed.length > 128) {
-          throw invalidInput(pageContext, "checkpoint 不能超过 128 个字符。")
+          throw invalidInput(pageContext, copy.protocol.detail.checkpointTooLong)
         }
         checkpoint = trimmed
       } else {
@@ -1053,6 +1068,7 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
         method: "POST",
         path: PLUGIN_ENDPOINTS.syncSessionPages(sessionId),
         context: pageContext,
+        credential: "session",
         headers: { [PLUGIN_HEADERS.sessionToken]: sessionToken },
         body: {
           page: input.page,
@@ -1073,6 +1089,7 @@ export function createPluginClient(options: PluginClientOptions): PluginClient {
         method: "GET",
         path: PLUGIN_ENDPOINTS.syncSession(sessionId),
         context: statusContext,
+        credential: "session",
         headers: { [PLUGIN_HEADERS.sessionToken]: sessionToken },
         okStatuses: [200],
       })
@@ -1085,10 +1102,7 @@ function resolveFetch(impl: PluginFetch | undefined): PluginFetch {
   if (impl) return impl
   const globalFetch = globalThis.fetch
   if (typeof globalFetch !== "function") {
-    throw invalidInput(
-      "初始化插件客户端",
-      "当前环境没有可用的 fetch（下一块的 GM_* 适配层负责注入 fetchImpl）。",
-    )
+    throw invalidInput(copy.protocol.contexts.init, copy.protocol.detail.noFetch)
   }
   return (url, init) => globalFetch(url, init)
 }

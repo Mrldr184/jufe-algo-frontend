@@ -40,7 +40,7 @@ describe("protocol：createSyncSession 的 account", () => {
     const bodies: Record<string, unknown>[] = []
     const client = createPluginClient({
       baseUrl: "https://userscript.test",
-      clientVersion: "0.4.5-test",
+      clientVersion: "0.5.0-test",
       fetchImpl: async (_url, init) => {
         bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
         return jsonResponse(201, sessionBody())
@@ -60,7 +60,7 @@ describe("protocol：createSyncSession 的 account", () => {
     let calls = 0
     const client = createPluginClient({
       baseUrl: "https://userscript.test",
-      clientVersion: "0.4.5-test",
+      clientVersion: "0.5.0-test",
       fetchImpl: async () => {
         calls += 1
         return jsonResponse(201, sessionBody())

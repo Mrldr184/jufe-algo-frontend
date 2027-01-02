@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 // =============================================================================
-// packages/userscript/scripts/simulate.mjs — 插件全链路模拟验证（W3d-07）
+// packages/userscript/scripts/simulate.mjs — 插件全链路模拟验证
 //
 // 不进生产打包：本脚本只用 esbuild 把 scripts/sim-entry.ts 打成临时 ESM，
 // 然后在一个本地 fake plugin server（真实 HTTP）上跑：
 //   claim → token → start → page → status
-// 并额外覆盖：分页 digest 独立复核（I-166）、断点续传/重放、restart（I-167）、
-// 401 / 426 / 429 / 409 SYNC_RESTART_EXCEEDED / 422 digest 不匹配、QOJ mock 页面。
+// 并额外覆盖：分页 digest 独立复核、断点续传/重放、restart、过期会话重放后换新
+// request_id 重新同步成功、401 授权/会话细分、426 / 429 / 409 restart / 422 digest、
+// QOJ mock 页面与自动同步节流。
 //
 // 运行：node packages/userscript/scripts/simulate.mjs
 // 退出码：0 = 全部通过；1 = 有失败（失败项逐条打印）。
 //
-// 说明：后端 B3 的 /api/plugin/sync-sessions 尚未合并；本脚本按 public.yaml 契约
-// 实现 fake server，等价于 W3d-07 的 mock 版本；对真后端复跑是未决项（交回 Lead）。
+// fake server 按后端 openapi/public.yaml 的 /api/plugin/* 契约实现（含永久设备授权与
+// 401 PLUGIN_AUTHORIZATION_INVALID / PLUGIN_SYNC_SESSION_INVALID）；对真后端的端到端点击
+// 验证仍以油猴真机清单为准。
 // =============================================================================
 import { execFileSync } from "node:child_process"
 import { createHash, randomUUID } from "node:crypto"
@@ -80,7 +82,7 @@ async function waitFor(predicate, timeoutMs = 5000, intervalMs = 20) {
   return false
 }
 
-/* ------------------------------ I-166 digest ------------------------------ */
+/* ------------------------------- 分页 digest 口径 ---------------------------- */
 // 独立实现（不复用被测代码），用于验证客户端与服务端逐字节一致。
 function canonicalDigest(records) {
   const canonical = records
@@ -233,7 +235,8 @@ function createFakePluginServer() {
       state.auth.consumed = true
       sendJson(res, 200, {
         token: state.deviceToken,
-        expires_at: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
+        // 后端永久授权的兼容字段：固定远未来字符串、已废弃，新客户端忽略。
+        expires_at: "9999-12-31T00:00:00Z",
         scope: "oj.sync",
         risk_version: "2026-12-04-v1",
       })
@@ -245,7 +248,12 @@ function createFakePluginServer() {
       const token = req.headers["x-plugin-token"]
       state.seen.startTokens.add(String(token ?? ""))
       if (state.flags.revokeToken || token !== state.deviceToken) {
-        sendProblem(res, 401, "UNAUTHENTICATED", "插件凭据无效或已撤销，请回网页重新授权。")
+        sendProblem(
+          res,
+          401,
+          "PLUGIN_AUTHORIZATION_INVALID",
+          "插件授权已失效或已撤销，请重新连接。",
+        )
         return
       }
       if (state.flags.rateLimitStart) {
@@ -266,6 +274,7 @@ function createFakePluginServer() {
       if (body.account !== undefined) state.seen.accounts.push(body.account)
       const existing = state.sessions.get(body.request_id)
       if (existing) {
+        // 终态/过期会话重放只返回状态与空 session_token，不轮换、不续期。
         sendJson(res, 200, sessionPayload(existing))
         return
       }
@@ -299,8 +308,8 @@ function createFakePluginServer() {
       const sessionToken = req.headers["x-plugin-session-token"]
       state.seen.sessionTokens.add(String(sessionToken ?? ""))
       const session = [...state.sessions.values()].find((item) => item.id === pageMatch[1])
-      if (!session || session.token !== sessionToken) {
-        sendProblem(res, 401, "UNAUTHENTICATED", "同步会话不存在或已过期，请重新发起同步。")
+      if (!session || session.token !== sessionToken || session.status !== "ACTIVE") {
+        sendProblem(res, 401, "PLUGIN_SYNC_SESSION_INVALID", "同步会话已结束，将重新开始同步。")
         return
       }
       const body = await readJson(req)
@@ -384,7 +393,7 @@ function createFakePluginServer() {
       const sessionToken = req.headers["x-plugin-session-token"]
       const session = [...state.sessions.values()].find((item) => item.id === statusMatch[1])
       if (!session || session.token !== sessionToken) {
-        sendProblem(res, 404, "NOT_FOUND", "同步会话不存在或已过期。")
+        sendProblem(res, 401, "PLUGIN_SYNC_SESSION_INVALID", "同步会话已结束，将重新开始同步。")
         return
       }
       sendJson(res, 200, {
@@ -406,9 +415,12 @@ function createFakePluginServer() {
   })
 
   function sessionPayload(session) {
+    const active = session.status === "ACTIVE"
     return {
       session_id: session.id,
-      session_token: session.token,
+      // 只有 ACTIVE 重放才续期/轮换 token；终态或已过期返回空串。
+      session_token: active ? session.token : "",
+      status: session.status,
       expected_page: session.expectedPage,
       page_delay_seconds: state.flags.pageDelaySeconds,
       expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
@@ -724,13 +736,13 @@ async function main() {
   const tokens = mod.createTokenStore(store, baseUrl)
   const client = mod.createPluginClient({
     baseUrl,
-    clientVersion: "0.3.0-sim",
+    clientVersion: "0.5.0-sim",
     fetchImpl: (url, init) => fetch(url, init),
   })
 
   try {
     /* ---------------------------- 1) 授权链路 ---------------------------- */
-    section("auth: claim -> token (I-172 verifier/claim via postMessage)")
+    section("auth: claim -> token (page verifier/claim via postMessage)")
     const pair = await mod.createPkcePair()
     check(/^[A-Za-z0-9_-]{43}$/.test(pair.verifier), "page PKCE verifier is 43-char base64url")
     const registered = await fetch(baseUrl + "/__sim/authorizations", {
@@ -748,7 +760,7 @@ async function main() {
       apiOrigin: baseUrl,
       client,
       tokens,
-      clientVersion: "0.3.0-sim",
+      clientVersion: "0.5.0-sim",
       locationOrigin: () => "https://www.luogu.com.cn",
       openPopup: (url) => {
         openedUrl = url
@@ -815,7 +827,7 @@ async function main() {
     )
 
     /* ------------------------- 2) digest 逐字节一致 ------------------------ */
-    section("digest: I-166 byte-for-byte (client vs independent implementation)")
+    section("digest: byte-for-byte (client vs independent implementation)")
     const digestRecords = [
       {
         external_submit_id: "1",
@@ -930,7 +942,71 @@ async function main() {
       "resume completes remaining records",
     )
 
-    /* ------------------------- 5) restart（I-167 语义） ------------------- */
+    /* ------------- 4b) 会话过期/终止后重放：空 token → 新 request_id 重新同步成功 ------------- */
+    section("sync: expired session replay (TERMINATED/empty token) -> new request_id succeeds")
+    const expiredRequestId = "sim-request-expired-0004"
+    await client.createSyncSession({
+      token,
+      platform: "LUOGU",
+      requestId: expiredRequestId,
+      perPage: 3,
+      remoteCount: 5,
+    })
+    state.sessions.get(expiredRequestId).status = "TERMINATED"
+    const expiredReplay = await client.createSyncSession({
+      token,
+      platform: "LUOGU",
+      requestId: expiredRequestId,
+      perPage: 3,
+      remoteCount: 5,
+    })
+    check(expiredReplay.replayed === true, "expired session replay returns 200")
+    check(
+      expiredReplay.session.status === "TERMINATED" && expiredReplay.session.session_token === "",
+      "terminal replay returns TERMINATED with empty session_token",
+    )
+    let expiredPageError = null
+    try {
+      await client.submitPage({
+        sessionToken: "stale-session-token",
+        sessionId: expiredReplay.session.session_id,
+        page: 1,
+        records: [],
+        hasNext: false,
+      })
+    } catch (error) {
+      expiredPageError = error
+    }
+    check(
+      expiredPageError instanceof mod.PluginApiError &&
+        expiredPageError.code === "PLUGIN_SYNC_SESSION_INVALID" &&
+        mod.isSessionInvalidError(expiredPageError),
+      "page submit on ended session → 401 PLUGIN_SYNC_SESSION_INVALID",
+    )
+    const expiredInfo = mod.describeSyncError(expiredPageError)
+    check(
+      expiredInfo.nextStep.includes("继续同步") && !expiredInfo.message.includes("重新授权"),
+      "session invalid asks to continue sync, not re-authorize",
+    )
+    const reopenedResult = await mod.runSync({
+      client,
+      token,
+      source: mod.createOjPageSource({
+        platform: "LUOGU",
+        account: LUOGU_UID,
+        origin: "https://www.luogu.com.cn",
+        fetchPage: makeLuoguFetcher(luoguRecords(5), 3),
+        perPage: 3,
+      }),
+      account: LUOGU_UID,
+      requestId: "sim-request-expired-new-0004",
+    })
+    check(
+      reopenedResult.status === "completed" && reopenedResult.state.records_received === 5,
+      "sync after expired session succeeds with a new request_id",
+    )
+
+    /* ------------------------- 5) restart 语义 ------------------- */
     section("sync: restart on next_expected_page=1 (page content changed, client rescan)")
     state.flags.restartOnPage = 2
     const restartResult = await mod.runSync({
@@ -968,13 +1044,23 @@ async function main() {
       unauthorizedError = error
     }
     check(
-      unauthorizedError instanceof mod.PluginApiError && unauthorizedError.kind === "unauthorized",
-      "401 maps to unauthorized",
+      unauthorizedError instanceof mod.PluginApiError &&
+        unauthorizedError.kind === "unauthorized" &&
+        unauthorizedError.code === "PLUGIN_AUTHORIZATION_INVALID",
+      "401 maps to unauthorized with PLUGIN_AUTHORIZATION_INVALID",
+    )
+    check(
+      mod.isAuthorizationInvalidError(unauthorizedError) &&
+        !mod.isSessionInvalidError(unauthorizedError),
+      "start 401 is classified as authorization invalid (device credential)",
     )
     const unauthorizedInfo = mod.describeSyncError(unauthorizedError)
     check(
-      unauthorizedInfo.message.includes("重新授权") && unauthorizedInfo.cooldown === false,
-      "401 gives re-authorize hint",
+      unauthorizedInfo.nextStep.includes("连接 JUFE Algo") &&
+        unauthorizedInfo.message.includes("重新连接") &&
+        !unauthorizedInfo.message.includes("重新授权") &&
+        unauthorizedInfo.cooldown === false,
+      "authorization invalid tells user to reconnect without re-authorize wording",
     )
     state.flags.revokeToken = false
 
@@ -990,7 +1076,8 @@ async function main() {
       "426 maps to upgrade-required",
     )
     check(
-      mod.describeSyncError(upgradeError).message.includes("升级"),
+      mod.describeSyncError(upgradeError).nextStep.includes("检查更新") &&
+        mod.describeSyncError(upgradeError).message.includes("升级"),
       "426 tells user to upgrade script",
     )
     state.flags.minProtocol = 1
@@ -1015,7 +1102,7 @@ async function main() {
     check(rateError.retryAfterSeconds === 3, "429 keeps Retry-After seconds")
     const rateInfo = mod.describeSyncError(rateError, 1000)
     check(
-      rateInfo.cooldown === true && rateInfo.retryAt === 4000,
+      rateInfo.cooldown === true && rateInfo.retryAt === 4000 && rateInfo.nextStep.includes("重试"),
       "429 becomes cooldown with retryAt",
     )
 
@@ -1307,7 +1394,7 @@ async function main() {
       const requestId = "sim-bench-" + params.tag + "-" + kind + "-0011"
       const benchClient = mod.createPluginClient({
         baseUrl,
-        clientVersion: "0.4.0-sim",
+        clientVersion: "0.5.0-sim",
         fetchImpl: createTimedFetch({ net, latencyMs: params.postLatencyMs, submitStarts }),
       })
       const startedAt = Date.now()

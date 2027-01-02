@@ -5,11 +5,15 @@
 // =============================================================================
 
 export {
+  PLUGIN_AUTHORIZATION_INVALID_CODE,
   PLUGIN_PROTOCOL_VERSION,
+  PLUGIN_SYNC_SESSION_INVALID_CODE,
   PluginApiError,
   computePageDigest,
   createPluginClient,
   createRequestId,
+  isAuthorizationInvalidError,
+  isSessionInvalidError,
   isSyncRestartExceeded,
   toUserMessage,
   type PluginClient,
@@ -51,4 +55,4 @@ export {
   luoguStatusToVerdict,
   qojVerdictFromText,
 } from "../src/ojpages"
-export { createMemoryStore, createTokenStore, isTokenExpired } from "../src/gm"
+export { createMemoryStore, createTokenStore } from "../src/gm"

@@ -1,24 +1,18 @@
 #!/usr/bin/env node
 // =============================================================================
-// packages/userscript/build.mjs — 油猴脚本构建（W3d-08 协议层先行）
+// packages/userscript/build.mjs — 油猴脚本构建
 //
-// 用法与产物（默认绝不覆盖 public 产物）：
-//   node packages/userscript/build.mjs              → packages/userscript/dist/jufe-algo-sync.user.js
-//   node packages/userscript/build.mjs --release    → public/userscript/jufe-algo-sync.user.js
-//                                                     + public/userscript/jufe-algo-sync.meta.js
-//   node packages/userscript/build.mjs --check      → 构建到临时文件 + 断言，不碰 public、不留产物
-//
-// 为什么默认不写 public：
-//   public/userscript/ 是已发布产物（当前 0.4.5）；默认构建留在 packages/userscript/dist/，
-//   只有显式 --release 才覆盖 public 产物，避免本地构建误发布。
-//
-// 版本与 API 基址的单一配置源是 packages/userscript/package.json：
-//   · version              → banner 的 @version + 请求体 client_version
-//   · userscript.apiOrigin → banner 的 @namespace/@updateURL/@downloadURL/@connect + 默认 API 基址
-// 二者通过 esbuild define 注入源码（src/config.ts），不把 package.json 打进产物。
+// 职责：用 esbuild 把 src/index.ts 打成单文件 IIFE，注入版本/API 基址并跑产物断言。
+// 不负责：源码与测试（src/、tests/）；不写 public 除非显式 --release。
+// 依赖：根目录 node_modules/esbuild、packages/userscript/package.json 的 version/apiOrigin。
+// 约束：
+//   · 单一配置源是 packages/userscript/package.json（version + userscript.apiOrigin）；
+//   · 默认只写 packages/userscript/dist/；--release 覆盖 public/userscript/ 前过版本闸门；
+//   · --check 不落盘（逐字节比对 public 仅在版本相同时做）；
+//   · 断言必须锁住 banner/IIFE/关键端点与头/授权消息/隐私红线/新 401 码。
 //
 // 实现说明：用 esbuild 的 CLI 可执行文件 + stdio:"inherit"，不用 JS API。
-//   JS API 会用管道 stdio 拉起原生二进制，在受限环境（本机 Windows 沙箱）会 spawn EPERM；
+//   JS API 会用管道 stdio 拉起原生二进制，在受限环境会 spawn EPERM；
 //   CLI + inherit 既避开该限制，也让编译器告警直接落到终端。
 // =============================================================================
 import { execFileSync } from "node:child_process"
@@ -120,7 +114,7 @@ const banner = [
   "// @name:en      JUFE Algo Sync Plugin",
   "// @namespace    " + apiOrigin,
   "// @version      " + version,
-  "// @description  在当前洛谷、QOJ 或 AtCoder 登录态下手动同步提交记录到 JUFE Algo",
+  "// @description  在当前洛谷、QOJ 或 AtCoder 登录态下同步提交记录到 JUFE Algo（只读取提交元数据）",
   "// @match        https://www.luogu.com.cn/*",
   "// @match        https://luogu.com.cn/*",
   "// @match        https://qoj.ac/*",
@@ -187,13 +181,20 @@ const checks = [
   ["含 X-Plugin-Session-Token", output.includes("X-Plugin-Session-Token")],
   ["含授权页 PKCE 消息类型", output.includes("jufe-algo:plugin-pkce")],
   ["含授权页领取码消息类型", output.includes("jufe-algo:plugin-claim")],
+  ["含 401 授权失效码", output.includes("PLUGIN_AUTHORIZATION_INVALID")],
+  ["含 401 会话失效码", output.includes("PLUGIN_SYNC_SESSION_INVALID")],
   ["含注入的 API 基址", output.includes(apiOrigin)],
   [
     "覆盖 AtCoder 页面",
     output.includes("https://atcoder.jp/*") && output.includes("// @connect      atcoder.jp"),
   ],
+  [
+    "不含旧凭据有效期文案",
+    !output.includes("90 天") && !output.includes("凭据有效至") && !output.includes("忘记授权"),
+  ],
   ["无 localStorage 读写", !/localStorage\s*\.\s*(?:get|set|remove)Item/.test(output)],
   ["无 document.cookie 写入", !/document\s*\.\s*cookie\s*=/.test(output)],
+  ["无 console 日志", !/console\s*\.\s*(?:log|debug|info|warn|error)\s*\(/.test(output)],
 ]
 const passed = checks.filter(([, ok]) => ok).map(([label]) => label)
 const failed = checks.filter(([, ok]) => !ok).map(([label]) => label)
@@ -204,7 +205,7 @@ console.log("[userscript] API 基址   " + apiOrigin)
 console.log("[userscript] 产物断言   " + passed.join(" / "))
 if (failed.length > 0) fail("产物断言未通过：" + failed.join("、"))
 
-// public 产物若存在，必须仍是 IIFE + @version（W0-08 的行为 oracle 不能被写坏）
+// public 产物若存在，必须仍是 IIFE + @version（避免坏产物被当成发布基线）
 function readPublicVersion(label) {
   if (!existsSync(publicUserPath)) {
     console.warn("[userscript] 提示：public 产物不存在（" + label + "会重新生成）")
