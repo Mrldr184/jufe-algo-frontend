@@ -355,10 +355,6 @@ watch(
 </script>
 
 <style scoped>
-.article-body {
-  padding-top: 16px;
-}
-
 .head-main {
   min-width: 0;
   flex: 1;
@@ -424,7 +420,6 @@ watch(
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding-top: 12px;
 }
 
 .reject-body .bad {
@@ -437,7 +432,6 @@ watch(
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding-top: 12px;
 }
 
 .action-error {

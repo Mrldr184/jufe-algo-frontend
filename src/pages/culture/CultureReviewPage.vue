@@ -350,7 +350,6 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  padding-top: 12px;
 }
 
 .list {

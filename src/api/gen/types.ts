@@ -2177,8 +2177,9 @@ export interface paths {
      * 我的导出任务列表
      * @description 只返回当前用户发起（export.export_jobs.requester_id=me）的导出作业，按 created_at DESC, id DESC 游标分页，
      *     不返回 total（《接口怎么走》 #5）；未知查询参数或非法游标 400 INVALID_ARGUMENT。
+     *     只返回进行中（QUEUED/RUNNING）与终态后未满 24 小时的作业（finished_at + 24h > now）；终态满 24 小时已清理的不返回。
      *     导出在创建后异步执行：客户端按创建响应的 Retry-After 轮询本列表或 GET /api/export-jobs/{id}；
-     *     downloadable=true 表示文件已生成且未过期，此时才可下载。
+     *     downloadable=true 表示文件已生成、未满 24 小时且文件仍在，此时才可下载。
      */
     get: operations["getExportJobs"]
     put?: never
@@ -2197,6 +2198,7 @@ export interface paths {
      *     请求指纹 = 规范化后的请求体（按字段语义而非原始字节比较；同一 JSON 的不同空白/键序视为同一指纹）。相同键：
      *     · 记录已完成（作业已创建）且指纹相同 → 返回**同一作业**：202 + 相同 Location + Retry-After
      *       （不新建、不占业务配额；重放优先于「1 个进行中」限制与配额，即使原作业仍在运行也返回同一作业）；
+     *       若结果作业已满 24 小时被清理，则该 key 视为失效并按新请求执行（清掉旧结果后重新创建）；
      *     · 指纹不同 → 422 IDEMPOTENCY_KEY_REUSED；
      *     · 首次请求仍在途（并发同键）→ 409 IDEMPOTENCY_IN_PROGRESS；
      *     · 超过 24h → 视为新请求，创建新作业。
@@ -2235,9 +2237,10 @@ export interface paths {
     }
     /**
      * 导出作业详情
-     * @description 返回本人发起的导出作业；非本人、不存在或已随删号清除一律 404 NOT_FOUND（不返回 403，避免泄露存在性）。
-     *     轮询间隔取创建响应的 Retry-After；downloadable=true 表示文件已生成且未过期，可调用下载接口。
-     *     作业行在文件过期后仍保留（《数据长什么样》：job 记录保留 30 天），此时 downloadable=false、下载返回 410 GONE。
+     * @description 返回本人发起的导出作业；非本人、不存在、已随删号清除或终态作业已满 24 小时（finished_at <= now - 24h，含已清理）
+     *     一律 404 NOT_FOUND（不返回 403，避免泄露存在性）。
+     *     轮询间隔取创建响应的 Retry-After；downloadable=true 表示文件已生成、未满 24 小时且文件仍在，可调用下载接口。
+     *     记录与文件在终态 finished_at 后只保留 24 小时，到期由清理任务删除记录、文件与作业目录。
      */
     get: operations["getExportJob"]
     put?: never
@@ -2260,10 +2263,10 @@ export interface paths {
     }
     /**
      * 下载导出文件
-     * @description 下载本人导出作业生成的文件（《接口怎么走》 #8/#9、《导出》 #3）。仅发起人可下载；非本人、不存在或已随删号清除
-     *     一律 404 NOT_FOUND（不返回 403，避免泄露存在性）。
-     *     状态语义：未完成（QUEUED/RUNNING）或作业失败无文件 → 409 FAILED_PRECONDITION；
-     *     已过期（expires_at <= now）或文件已被清理 → 410 GONE；成功 → 200 完整文件。
+     * @description 下载本人导出作业生成的文件（《接口怎么走》 #8/#9、《导出》 #3）。仅发起人可下载；非本人、不存在、已随删号清除、
+     *     终态作业已满 24 小时（finished_at <= now - 24h）或已清理一律 404 NOT_FOUND（不返回 403，避免泄露存在性）。
+     *     状态语义：未完成（QUEUED/RUNNING）或作业失败无文件（仍在 24h 保留期内）→ 409 FAILED_PRECONDITION；
+     *     已完结（SUCCEEDED）但文件缺失 → 404 NOT_FOUND；成功 → 200 完整文件。
      *     Content-Type 由作业内层格式决定：CSV=text/csv; charset=utf-8、TXT=text/plain; charset=utf-8（TSV）、
      *     ZIP=application/zip。
      *     响应头固定：Content-Disposition（RFC 6266 attachment，同时给 ASCII filename 与 RFC 5987 filename*；
@@ -5170,14 +5173,17 @@ export interface components {
     ExportPackageFormat: "SINGLE_FILE" | "ZIP"
     /**
      * @description 导出作业状态（export.export_jobs.status CHECK）：QUEUED→RUNNING→SUCCEEDED/FAILED，终态不可逆。
-     *     「过期」不是状态值：文件 24h 后由 expires_at 判定，下载返回 410；作业行保留 30 天（《数据长什么样》）。
+     *     「过期」不是状态值：记录与文件在终态 finished_at 后只保留 24h，满 24h 由清理任务删除记录、文件与作业目录，
+     *     查询与下载统一 404 NOT_FOUND（《导出》、《数据长什么样》）。
      * @example SUCCEEDED
      * @enum {string}
      */
     ExportJobStatus: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED"
     /**
      * @description 导出作业（export.export_jobs）。不返回 file_path 与 error_message（内部排查信息）；
-     *     downloadable 由服务端按「status=SUCCEEDED 且 expires_at > now 且文件仍在」实时计算。
+     *     记录与文件在终态 finished_at 后只保留 24h，满 24h 后查询返回 404；
+     *     downloadable 由服务端按「status=SUCCEEDED 且 finished_at + 24h > now 且文件仍在」实时计算。
+     *     expires_at 为 deprecated 只读兼容计算字段（不落库、不参与任何判定）；新客户端不得据此判断有效性。
      */
     ExportJob: {
       /** Format: uuid */
@@ -5209,15 +5215,18 @@ export interface components {
       created_at: string
       /**
        * Format: date-time
-       * @description 进入终态的时间；未终态为 null。
+       * @description 进入终态的时间；未终态为 null。记录与文件从此时间起只保留 24h。
        */
       finished_at: string | null
       /**
        * Format: date-time
-       * @description 下载截止时间（终态时 = finished_at + 24h）；未终态为 null。
+       * @deprecated
+       * @description 历史兼容字段（仅为不破坏旧客户端与契约门禁保留，不落库、不参与任何判定）；
+       *     终态时由服务端按 finished_at + 24h 实时计算，未终态为 null。
+       *     记录与文件满 24h 已不可见/返回 404，新客户端不得据此判断有效性。
        */
       expires_at: string | null
-      /** @description true 当且仅当 status=SUCCEEDED 且未过期且文件仍在；false 时下载返回 409/410/404。 */
+      /** @description true 当且仅当 status=SUCCEEDED、未满 24h（finished_at + 24h > now）且文件仍在；false 时下载返回 409/404。 */
       downloadable: boolean
     }
     /** @description 游标分页页对象（items 已具体化，link 六字段复用 Page）。 */
@@ -9698,15 +9707,6 @@ export interface operations {
       401: components["responses"]["Unauthenticated"]
       404: components["responses"]["NotFound"]
       409: components["responses"]["FailedPrecondition"]
-      /** @description 导出文件已过期或已被清理（410 GONE）；过期不是作业状态值，按 expires_at 判定（《导出》 */
-      410: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/problem+json": components["schemas"]["Problem"]
-        }
-      }
     }
   }
   getOperationLogs: {

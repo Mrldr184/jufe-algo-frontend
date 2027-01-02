@@ -48,9 +48,7 @@ const emit = defineEmits<{ switchTab: [tab: UsersRosterTab] }>()
 </script>
 
 <style scoped>
-/* .card-b 不带内上边距（靠 40px 卡头撑开）；这页的 tab 卡没有 .card-h，需要自己补上 */
 .tabs-bar {
-  padding-top: 12px;
   min-width: 0;
 }
 </style>

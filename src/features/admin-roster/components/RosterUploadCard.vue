@@ -51,7 +51,7 @@
         @retry="download"
       />
 
-      <div class="form-row">
+      <div class="filter-bar">
         <label class="fld">
           <span>名单类型</span>
           <select v-model="kind" data-testid="roster-kind" :disabled="busy">
@@ -82,7 +82,7 @@
           </span>
         </label>
 
-        <div class="acts">
+        <div class="filter-actions">
           <AppButton size="sm" :disabled="busy" data-testid="download-template" @click="download">
             下载模板
           </AppButton>
@@ -365,45 +365,26 @@ const download = async (): Promise<void> => {
   gap: 12px;
   min-width: 0;
 }
-/* 表单行：与全局列表行 .row（44px + 分隔线）区分开，避免撞名导致控件被压线 */
-.form-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  min-width: 0;
-}
 .fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
   min-width: 160px;
 }
 .fld.grow {
   flex: 1;
   min-width: 240px;
 }
-/* 三种控件统一 34px 高：标签顶边、控件底边才会齐 */
-select,
+/* 文件选择框与 select/input 共用控件高度，标签与控件底边才能对齐 */
 .file-ctl {
   box-sizing: border-box;
-  height: 34px;
-  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  height: var(--ctl-h-md);
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: var(--r-ctl);
   background: var(--card);
   color: var(--ink);
   font-family: var(--font);
-  font-size: 13px;
-}
-select {
-  min-width: 0;
-}
-.file-ctl {
-  display: flex;
-  align-items: center;
+  font-size: var(--fs-base);
   min-width: 0;
   overflow: hidden;
 }

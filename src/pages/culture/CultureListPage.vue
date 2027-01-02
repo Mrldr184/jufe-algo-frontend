@@ -35,7 +35,7 @@
             {{ item.label }}
           </button>
         </div>
-        <span class="muted note">荣誉长文（HONOR）只在荣誉墙展示，不进入普通列表</span>
+        <span class="muted">荣誉长文（HONOR）只在荣誉墙展示，不进入普通列表</span>
       </div>
     </div>
 
@@ -154,11 +154,6 @@ useActivationRefresh(refresh)
   flex-wrap: wrap;
 }
 
-.note {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -175,11 +170,6 @@ useActivationRefresh(refresh)
 .bad {
   margin: 0;
   color: var(--bad);
-  font-size: 12px;
-}
-
-.muted {
-  color: var(--ink-3);
   font-size: 12px;
 }
 

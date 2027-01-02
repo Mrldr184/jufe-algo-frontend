@@ -23,9 +23,9 @@
 
       <p v-if="triggerError" class="bad" data-testid="trigger-error">{{ triggerError }}</p>
 
-      <div class="card">
+      <div class="card" data-testid="jobs-filter-card">
         <div class="card-b">
-          <form class="filters" data-testid="jobs-filters" @submit.prevent="applyUserFilter">
+          <form class="filter-bar" data-testid="jobs-filters" @submit.prevent="applyUserFilter">
             <label class="fld">
               <span>状态</span>
               <select :value="query.status ?? ''" data-testid="jobs-status" @change="onStatus">
@@ -48,7 +48,7 @@
                 autocomplete="off"
               />
             </label>
-            <div class="acts">
+            <div class="filter-actions">
               <AppButton
                 size="sm"
                 variant="primary"
@@ -77,15 +77,15 @@
       </div>
 
       <div class="card">
-        <div class="card-b">
-          <SyncJobsTable
-            :rows="rows as unknown as Record<string, unknown>[]"
-            :loading="loading"
-            :error-text="errorText"
-            @refresh="refresh"
-            @detail="openDetail"
-            @retry="retryJob"
-          />
+        <SyncJobsTable
+          :rows="rows as unknown as Record<string, unknown>[]"
+          :loading="loading"
+          :error-text="errorText"
+          @refresh="refresh"
+          @detail="openDetail"
+          @retry="retryJob"
+        />
+        <div class="card-foot">
           <CursorPager
             :has-prev="hasPrev"
             :has-next="hasNext"
@@ -234,47 +234,12 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
 .fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
   min-width: 150px;
 }
 .fld--user {
   flex: 1 1 280px;
   max-width: 420px;
-}
-select,
-input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-input {
-  font-family: var(--font);
-  min-width: 0;
-}
-select:focus-visible,
-input:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-.acts {
-  display: flex;
-  gap: 8px;
 }
 .bad {
   margin: 0;

@@ -5,7 +5,7 @@
       <div class="card-s">每次导入一条记录；解析失败也会留一条失败日志</div>
     </div>
     <div class="card-b">
-      <div class="filters">
+      <div class="filter-bar">
         <label class="fld">
           <span>名单类型</span>
           <select
@@ -30,7 +30,7 @@
             <option value="FAILED">失败</option>
           </select>
         </label>
-        <div class="acts">
+        <div class="filter-actions">
           <AppButton
             size="sm"
             :disabled="loading"
@@ -160,33 +160,8 @@ const setStatus = (status: string): void =>
   flex-direction: column;
   gap: 12px;
 }
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
 .fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
   min-width: 150px;
-}
-select {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-.acts {
-  display: flex;
-  gap: 8px;
 }
 .num-ish {
   font-variant-numeric: tabular-nums;

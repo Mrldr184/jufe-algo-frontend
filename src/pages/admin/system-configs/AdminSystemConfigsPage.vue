@@ -14,15 +14,14 @@
       </p>
 
       <div class="card">
-        <div class="card-b">
-          <SystemConfigTable
-            :rows="rows"
-            :loading="loading"
-            :error-text="errorText"
-            @edit="openEditor"
-            @refresh="load"
-          />
-        </div>
+        <SystemConfigTable
+          :rows="rows"
+          :loading="loading"
+          :error-text="errorText"
+          @edit="openEditor"
+          @refresh="load"
+        />
+        <div class="card-foot config-foot"></div>
       </div>
     </template>
 
@@ -126,6 +125,10 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 配置表没有分页，也保留卡脚底部留白，避免末行边框贴住卡片底边。 */
+.config-foot {
+  padding-top: 0;
+}
 .sensitive {
   margin: 0;
   padding: 8px 12px;

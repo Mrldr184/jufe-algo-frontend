@@ -12,49 +12,47 @@
         >
       </PageHeader>
 
-      <div class="card">
-        <div class="card-b">
-          <div class="filters">
-            <label class="fld">
-              <span>类型</span>
-              <select
-                :value="query.type ?? ''"
-                @change="setType(($event.target as HTMLSelectElement).value)"
-              >
-                <option value="">全部类型</option>
-                <option value="ADMIN">行政班</option>
-                <option value="ELECTIVE">选课班</option>
-              </select>
-            </label>
-            <label class="fld">
-              <span>状态</span>
-              <select
-                :value="query.status ?? ''"
-                @change="setStatus(($event.target as HTMLSelectElement).value)"
-              >
-                <option value="">全部状态</option>
-                <option value="ACTIVE">在用</option>
-                <option value="ARCHIVED">已归档</option>
-              </select>
-            </label>
-            <div class="acts">
-              <AppButton size="sm" :disabled="loading" @click="refresh">刷新</AppButton>
-            </div>
+      <div class="card" data-testid="classes-filter-card">
+        <div class="card-b filter-bar">
+          <label class="fld">
+            <span>类型</span>
+            <select
+              :value="query.type ?? ''"
+              @change="setType(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">全部类型</option>
+              <option value="ADMIN">行政班</option>
+              <option value="ELECTIVE">选课班</option>
+            </select>
+          </label>
+          <label class="fld">
+            <span>状态</span>
+            <select
+              :value="query.status ?? ''"
+              @change="setStatus(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">全部状态</option>
+              <option value="ACTIVE">在用</option>
+              <option value="ARCHIVED">已归档</option>
+            </select>
+          </label>
+          <div class="filter-actions">
+            <AppButton size="sm" :disabled="loading" @click="refresh">刷新</AppButton>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-b">
-          <AdminClassesTable
-            :rows="rows as unknown as Record<string, unknown>[]"
-            :loading="loading"
-            :error="errorText"
-            @refresh="refresh"
-            @members="openMembers"
-            @edit="openEdit"
-            @archive="confirmArchive"
-          />
+        <AdminClassesTable
+          :rows="rows as unknown as Record<string, unknown>[]"
+          :loading="loading"
+          :error="errorText"
+          @refresh="refresh"
+          @members="openMembers"
+          @edit="openEdit"
+          @archive="confirmArchive"
+        />
+        <div class="card-foot">
           <CursorPager
             :has-prev="hasPrev"
             :has-next="hasNext"
@@ -99,6 +97,7 @@ import {
   useAdminClasses,
   type AdminClass,
 } from "@/features/admin-classes"
+import AppButton from "@/shared/ui/AppButton.vue"
 import CursorPager from "@/shared/ui/CursorPager.vue"
 import NoPermission from "@/shared/ui/states/NoPermission.vue"
 import { toast } from "@/shared/utils/toast"
@@ -174,32 +173,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
 .fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
   min-width: 150px;
-}
-select {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-.acts {
-  display: flex;
-  gap: 8px;
 }
 </style>

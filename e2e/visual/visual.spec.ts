@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright"
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { VISUAL_ROUTES, VISUAL_THEMES, openVisualRoute, type VisualTheme } from "./mocks"
@@ -33,6 +33,153 @@ const OVERFLOW_TARGETS = [
   '[data-testid="home-heatmap-scroll"]',
   '[data-testid="stats-heatmap"]',
 ].join(", ")
+
+const FILTER_CARD_IDS: Record<string, string> = {
+  "admin-classes": "classes-filter-card",
+  "admin-teachers": "teachers-filter-card",
+  "admin-sync-jobs": "jobs-filter-card",
+}
+
+/** 轻量几何回归：只锁用户可见的对齐阈值，不锁截图与具体类名。 */
+const assertUiAlignment = async (
+  page: Page,
+  routeName: string,
+  projectName: string,
+): Promise<void> => {
+  const filterCardId = FILTER_CARD_IDS[routeName]
+  if (filterCardId) {
+    const card = page.getByTestId(filterCardId)
+    await expect(card).toBeVisible()
+    const metrics = await card.evaluate((element) => {
+      const cardTop = element.getBoundingClientRect().top
+      const firstLabel = element.querySelector("label")
+      const controls = Array.from(element.querySelectorAll<HTMLElement>("select, input")).filter(
+        (control) => control.getBoundingClientRect().width > 0,
+      )
+      const button = element.querySelector<HTMLElement>("button")
+      const centerY = (rect: DOMRect) => rect.top + rect.height / 2
+      return {
+        cardTop,
+        firstLabelTop: firstLabel ? firstLabel.getBoundingClientRect().top : null,
+        controls: controls.map((control) => {
+          const rect = control.getBoundingClientRect()
+          return { height: rect.height, centerY: centerY(rect) }
+        }),
+        buttonCenterY: button ? centerY(button.getBoundingClientRect()) : null,
+      }
+    })
+    expect(metrics.firstLabelTop, routeName + "：筛选卡应包含字段标签").not.toBeNull()
+    expect(
+      (metrics.firstLabelTop ?? 0) - metrics.cardTop,
+      routeName + "：筛选卡首内容应距卡顶至少 12px",
+    ).toBeGreaterThanOrEqual(12)
+    expect(metrics.controls.length, routeName + "：筛选卡应包含控件").toBeGreaterThan(0)
+    const heights = metrics.controls.map((item) => item.height)
+    expect(
+      Math.max(...heights) - Math.min(...heights),
+      routeName + "：筛选控件高度应一致",
+    ).toBeLessThanOrEqual(1)
+    for (const height of heights) {
+      expect(height, routeName + "：筛选控件高度应走 36px 基线").toBeGreaterThanOrEqual(35)
+      expect(height, routeName + "：筛选控件高度应走 36px 基线").toBeLessThanOrEqual(37)
+    }
+    if (projectName === "desktop") {
+      expect(metrics.buttonCenterY, routeName + "：筛选卡应有动作按钮").not.toBeNull()
+      expect(
+        Math.abs((metrics.buttonCenterY ?? 0) - metrics.controls[0]!.centerY),
+        routeName + "：筛选按钮中心应与控件中心对齐",
+      ).toBeLessThanOrEqual(2)
+    }
+
+    const alignment = await page.evaluate((cardTestId) => {
+      const cardEl = document.querySelector<HTMLElement>('[data-testid="' + cardTestId + '"]')
+      const label = cardEl?.querySelector<HTMLElement>("label")
+      const header = document.querySelector<HTMLElement>('[data-testid="data-header"]')
+      if (!label || !header) return null
+      const paddingLeft = Number.parseFloat(getComputedStyle(header).paddingLeft) || 0
+      return {
+        labelLeft: label.getBoundingClientRect().left,
+        headerTextLeft: header.getBoundingClientRect().left + paddingLeft,
+      }
+    }, filterCardId)
+    expect(alignment, routeName + "：应能测量筛选标签与表头").not.toBeNull()
+    expect(
+      Math.abs((alignment?.headerTextLeft ?? 0) - (alignment?.labelLeft ?? 0)),
+      routeName + "：表头文字左缘应与筛选标签左缘对齐",
+    ).toBeLessThanOrEqual(2)
+  }
+
+  if (routeName === "admin-classes") {
+    const createButton = page.getByRole("button", { name: "新建班级" })
+    const mergeButton = page.getByRole("button", { name: "合并班级" })
+    await expect(createButton).toBeVisible()
+    await expect(mergeButton).toBeVisible()
+    await expect(createButton).toBeEnabled()
+    await expect(mergeButton).toBeEnabled()
+    const boxes = [await createButton.boundingBox(), await mergeButton.boundingBox()]
+    for (const box of boxes) {
+      expect(box, "班级管理：页头按钮应可测量").not.toBeNull()
+      expect(box!.height, "班级管理：页头按钮高度应为 32px 基线").toBeGreaterThanOrEqual(31)
+      expect(box!.height, "班级管理：页头按钮高度应为 32px 基线").toBeLessThanOrEqual(33)
+    }
+    if (projectName === "desktop") {
+      const headingBox = await page.getByTestId("crumb-current").boundingBox()
+      expect(headingBox, "班级管理：页面标题应可测量").not.toBeNull()
+      const headingCenter = headingBox!.y + headingBox!.height / 2
+      for (const box of boxes) {
+        const center = box!.y + box!.height / 2
+        expect(
+          Math.abs(center - headingCenter),
+          "班级管理：页头按钮中心应与页面标题中心对齐",
+        ).toBeLessThanOrEqual(2)
+      }
+    }
+  }
+
+  if (routeName === "dashboard-tasks" && projectName === "desktop") {
+    const targets = [
+      page.getByRole("group", { name: "任务状态筛选" }),
+      page.getByTestId("admin-task-creator"),
+      page.getByTestId("admin-task-filter"),
+      page.getByTestId("admin-task-sync-at"),
+    ]
+    const centers: number[] = []
+    for (const target of targets) {
+      await expect(target).toBeVisible()
+      const box = await target.boundingBox()
+      expect(box, "后台任务管理：工具条元素应可测量").not.toBeNull()
+      centers.push(box!.y + box!.height / 2)
+    }
+    expect(
+      Math.max(...centers) - Math.min(...centers),
+      "后台任务管理：状态 tabs / 输入框 / 筛选按钮 / 同步时间中心应对齐",
+    ).toBeLessThanOrEqual(2)
+  }
+
+  if (routeName === "culture") {
+    const tabs = page.getByRole("group", { name: "文化栏目筛选" })
+    const note = page.getByText("荣誉长文（HONOR）只在荣誉墙展示，不进入普通列表")
+    await expect(tabs).toBeVisible()
+    await expect(note).toBeVisible()
+    if (projectName === "desktop") {
+      const tabsBox = await tabs.boundingBox()
+      expect(tabsBox, "文化天地：栏目 tabs 应可测量").not.toBeNull()
+      const noteTextCenter = await note.evaluate((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0)
+        const first = rects[0]
+        return first ? first.top + first.height / 2 : null
+      })
+      expect(noteTextCenter, "文化天地：提示文字应可测量").not.toBeNull()
+      const tabsCenter = tabsBox!.y + tabsBox!.height / 2
+      expect(
+        Math.abs((noteTextCenter ?? 0) - tabsCenter),
+        "文化天地：提示文字中心应与栏目 tabs 中心对齐",
+      ).toBeLessThanOrEqual(2)
+    }
+  }
+}
 
 for (const route of VISUAL_ROUTES) {
   for (const theme of THEMES) {
@@ -98,6 +245,10 @@ for (const route of VISUAL_ROUTES) {
 
         expect(pageErrors, label + "：页面出现未捕获异常：" + pageErrors.join(" | ")).toEqual([])
         expect(serverErrors, label + "：出现 5xx 响应：" + serverErrors.join(" | ")).toEqual([])
+      })
+
+      await test.step("对齐阈值", async () => {
+        await assertUiAlignment(page, route.name, testInfo.project.name)
       })
 
       await test.step("axe 可访问性扫描", async () => {

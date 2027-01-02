@@ -1,5 +1,5 @@
 <template>
-  <div class="filters">
+  <div class="filter-bar">
     <label v-if="!fixedRole" class="fld">
       <span>角色</span>
       <select
@@ -42,7 +42,7 @@
       />
     </label>
 
-    <div class="acts">
+    <div class="filter-actions">
       <AppButton
         size="sm"
         :disabled="loading"
@@ -92,37 +92,11 @@ const applyKeyword = (event: Event): void => {
 </script>
 
 <style scoped>
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
 .fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
   min-width: 150px;
 }
 .fld.grow {
   flex: 1;
   min-width: 220px;
-}
-select,
-input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-.acts {
-  display: flex;
-  gap: 8px;
 }
 </style>

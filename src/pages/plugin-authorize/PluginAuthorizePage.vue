@@ -264,7 +264,6 @@ onUnmounted(stopTimers)
 
 <style scoped>
 .card-b {
-  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -297,7 +296,8 @@ onUnmounted(stopTimers)
   font-size: 12px;
   color: var(--ink-3);
 }
-.tips-block {
+/* 提示卡保留紧凑的上下 12px；四边写全并压过全局首子规则，避免只改 top。 */
+.card > .card-b.tips-block {
   padding: 12px 16px;
 }
 .auth-list-body {

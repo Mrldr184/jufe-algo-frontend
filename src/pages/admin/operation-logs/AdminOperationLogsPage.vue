@@ -7,7 +7,7 @@
 
       <div class="card">
         <div class="card-b">
-          <form class="filters" data-testid="filters" @submit.prevent="apply">
+          <form class="filter-bar" data-testid="filters" @submit.prevent="apply">
             <label class="fld">
               <span>操作者</span>
               <input
@@ -48,7 +48,7 @@
               <input v-model="draft.to" type="datetime-local" data-testid="filter-to" />
             </label>
 
-            <div class="acts">
+            <div class="filter-actions">
               <AppButton
                 variant="primary"
                 size="sm"
@@ -75,14 +75,14 @@
       </div>
 
       <div class="card">
-        <div class="card-b">
-          <OperationLogsTable
-            :rows="rows"
-            :loading="loading"
-            :error-text="errorText"
-            @detail="openDetail"
-            @refresh="refresh"
-          />
+        <OperationLogsTable
+          :rows="rows"
+          :loading="loading"
+          :error-text="errorText"
+          @detail="openDetail"
+          @refresh="refresh"
+        />
+        <div class="card-foot">
           <CursorPager
             :has-prev="hasPrev"
             :has-next="hasNext"
@@ -171,39 +171,8 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
 .fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   min-width: 160px;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-input,
-select {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
-}
-input:focus-visible,
-select:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-.acts {
-  display: flex;
-  gap: 8px;
 }
 .bad {
   margin: 12px 0 0;

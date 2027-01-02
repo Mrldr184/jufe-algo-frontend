@@ -15,34 +15,36 @@
 
       <div class="card">
         <div class="card-b toolbar">
-          <div class="seg-tabs" role="group" aria-label="任务状态筛选">
-            <button
-              class="t"
-              :class="{ on: status === 'ALL' }"
-              type="button"
-              data-testid="admin-tab-all"
-              @click="setStatus('ALL')"
-            >
-              全部
-            </button>
-            <button
-              class="t"
-              :class="{ on: status === 'ACTIVE' }"
-              type="button"
-              data-testid="admin-tab-active"
-              @click="setStatus('ACTIVE')"
-            >
-              进行中
-            </button>
-            <button
-              class="t"
-              :class="{ on: status === 'ARCHIVED' }"
-              type="button"
-              data-testid="admin-tab-archived"
-              @click="setStatus('ARCHIVED')"
-            >
-              已归档
-            </button>
+          <div class="filter-actions seg-wrap">
+            <div class="seg-tabs" role="group" aria-label="任务状态筛选">
+              <button
+                class="t"
+                :class="{ on: status === 'ALL' }"
+                type="button"
+                data-testid="admin-tab-all"
+                @click="setStatus('ALL')"
+              >
+                全部
+              </button>
+              <button
+                class="t"
+                :class="{ on: status === 'ACTIVE' }"
+                type="button"
+                data-testid="admin-tab-active"
+                @click="setStatus('ACTIVE')"
+              >
+                进行中
+              </button>
+              <button
+                class="t"
+                :class="{ on: status === 'ARCHIVED' }"
+                type="button"
+                data-testid="admin-tab-archived"
+                @click="setStatus('ARCHIVED')"
+              >
+                已归档
+              </button>
+            </div>
           </div>
 
           <label class="fld">
@@ -55,14 +57,15 @@
               @keyup.enter="applyCreator"
             />
           </label>
-          <AppButton size="sm" data-testid="admin-task-filter" @click="applyCreator">
-            筛选
-          </AppButton>
-
-          <span class="sync" data-testid="admin-task-sync-at">
-            数据同步至
-            {{ dataSyncedAt ? formatTaskDateTime(dataSyncedAt) : "——（暂无成功同步）" }}
-          </span>
+          <div class="filter-actions">
+            <AppButton size="sm" data-testid="admin-task-filter" @click="applyCreator">
+              筛选
+            </AppButton>
+            <span class="sync" data-testid="admin-task-sync-at">
+              数据同步至
+              {{ dataSyncedAt ? formatTaskDateTime(dataSyncedAt) : "——（暂无成功同步）" }}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -205,32 +208,18 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.sync {
-  margin-left: 8px;
-  font-variant-numeric: tabular-nums;
-}
 .toolbar {
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+/* 分段控件比 36px 控件高，放进同高容器里上下居中，中心线才能和输入框、按钮对齐。 */
+.seg-wrap {
+  height: var(--ctl-h-md);
+  flex-wrap: nowrap;
 }
 .fld {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--ink-2);
   min-width: 220px;
 }
-input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: 12px;
+.sync {
+  font-variant-numeric: tabular-nums;
 }
 </style>
