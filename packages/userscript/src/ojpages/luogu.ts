@@ -1,3 +1,12 @@
+// =============================================================================
+// packages/userscript/src/ojpages/luogu.ts — 洛谷页面解析（账号 / 状态 / 记录页）
+//
+// 职责：解析 _feInjection 取当前登录 UID 与记录列表；状态码 → verdict；记录页 → 统一记录。
+// 不负责：网络请求、分页缓存、重试（source.ts 负责）、语言名映射（luoguLanguages.ts）。
+// 依赖：protocol 的记录/判题类型、luoguLanguages、OjPageError。
+// 约束：账号必须匹配当前登录 UID（正整数）；未登录/他人页/结构变化/重复提交号直接抛错；
+//       语言只经 luoguLanguages 映射，未知 ID 回落 Others；不读代码内容。
+// =============================================================================
 import type { PluginSyncRecord, PluginVerdict } from "../protocol"
 import { luoguLanguageName } from "../luoguLanguages"
 import {

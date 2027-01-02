@@ -1,3 +1,11 @@
+// =============================================================================
+// packages/userscript/src/ojpages/qoj/page.ts — QOJ 页面级判定与值转换
+//
+// 职责：QOJ 风控挑战/登录页判定、用户名解码、判题文本 → verdict、时间 → UTC ISO、分页判定。
+// 不负责：整页记录解析（record.ts）、单元格/字段提取（cells.ts / fields.ts）、网络。
+// 依赖：protocol 的判题类型、html 工具、OjPageError。
+// 约束：遵循 QOJ UTC+8 时间口径；无法识别的判题保守记 UNKNOWN；风控/登录抛明确错误。
+// =============================================================================
 import type { PluginVerdict } from "../../protocol"
 import { decodeHtmlEntities, htmlRawText, safeDecodeUriComponent } from "../html"
 import { OjPageError } from "../types"

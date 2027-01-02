@@ -1,3 +1,12 @@
+// =============================================================================
+// packages/userscript/src/ojpages/types.ts — 页面抓取端口类型与 OjPageError
+//
+// 职责：定义 OjResponse / OjRecordPage 与统一错误码 OjPageError。
+// 不负责：任何平台解析、网络请求或重试（在各自平台模块与 source 里）。
+// 依赖：protocol 的 PluginSyncRecord 类型。
+// 约束：错误码固定为 LOGIN_REQUIRED / CHALLENGE / LAYOUT_CHANGED / ACCOUNT_MISMATCH /
+//       PAGE_UNAVAILABLE / PAGE_LIMIT，sync.ts 与 copy.ts 按这些码给用户下一步。
+// =============================================================================
 import type { PluginSyncRecord } from "../protocol"
 
 /** 抓取一页 HTML 的最小响应（便于单测/模拟注入）。 */

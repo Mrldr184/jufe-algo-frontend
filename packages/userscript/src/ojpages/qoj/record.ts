@@ -1,3 +1,12 @@
+// =============================================================================
+// packages/userscript/src/ojpages/qoj/record.ts — QOJ 提交记录页解析
+//
+// 职责：解析 /submissions 页面为新旧模板兼容的统一记录页（账号校验、空页、记录列表、has_next）。
+// 不负责：抓取/重试/缓存（source.ts）、当前账号发现（discover.ts）、判题字段细节（fields.ts）。
+// 依赖：protocol 类型、html、OjPageError、qoj/page、qoj/cells、qoj/fields。
+// 约束：必须校验当前登录账号与预期一致；首屏空表/单格 None 返回空页，其它页结构异常抛错；
+//       行顺序即页面顺序，不读代码内容。
+// =============================================================================
 import type { PluginSyncRecord, PluginVerdict } from "../../protocol"
 import { htmlText, sameQojUsername } from "../html"
 import { OjPageError, type OjRecordPage } from "../types"

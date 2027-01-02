@@ -1,3 +1,11 @@
+// =============================================================================
+// packages/userscript/src/ojpages/qoj/cells.ts — QOJ 表格行/单元格语义解析
+//
+// 职责：容错解析表格行、表头映射、单元格文本/链接与用户名提取、空行/非数据行判定。
+// 不负责：判题/时间/语言字段含义（fields.ts / page.ts）、整页校验（record.ts）。
+// 依赖：html 工具、qoj/page。
+// 约束：按语义锚点而非固定列号解析，兼容新旧模板与缺失 tbody；不执行脚本、不依赖 DOM。
+// =============================================================================
 import { decodeHtmlEntities, htmlText } from "../html"
 import {
   decodeQojDisplayUsername,

@@ -1,3 +1,11 @@
+// =============================================================================
+// packages/userscript/src/ojpages/urls.ts — 平台 origin 白名单与记录页 URL 固定模板
+//
+// 职责：校验平台 origin 属于共享协议白名单；按平台/账号/页码拼记录页地址。
+// 不负责：发请求、解析页面或判断登录态。
+// 依赖：共享协议 PLUGIN_SITE_ORIGINS、protocol 的平台类型、OjPageError。
+// 约束：只接受白名单 https origin；URL 用固定模板构造，不跟随用户输入访问任意地址。
+// =============================================================================
 import { PLUGIN_SITE_ORIGINS } from "../../../oj-protocol/src"
 import type { PluginPlatform } from "../protocol"
 import { OjPageError } from "./types"

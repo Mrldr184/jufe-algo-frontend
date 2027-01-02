@@ -1,3 +1,12 @@
+// =============================================================================
+// packages/userscript/src/ojpages/discover.ts — 识别当前登录的 OJ 账号
+//
+// 职责：按平台识别当前登录账号（洛谷当前页/_uid/首页兜底；QOJ 提交页；AtCoder 用户页/首页）。
+// 不负责：分页抓取、提交记录解析、token 存储。
+// 依赖：各平台 parser、白名单 urls、OjPageError。
+// 约束：只请求白名单 origin，不把用户输入拼进地址；登录失效/风控挑战/账号不符抛明确错误，
+//       风控（CHALLENGE）不自动重试。
+// =============================================================================
 import type { PluginPlatform } from "../protocol"
 import { OjPageError, type OjPageFetcher } from "./types"
 import { assertOjOrigin } from "./urls"

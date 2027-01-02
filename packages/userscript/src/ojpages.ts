@@ -1,9 +1,12 @@
 // =============================================================================
 // packages/userscript/src/ojpages.ts — 洛谷 / QOJ / AtCoder 提交页面抓取入口
 //
-// 实现按平台与职责拆在 ./ojpages/ 下；这里保留原有导出面，调用方无需改动。
-// 红线：只请求白名单 origin，URL 固定模板；不解析/上传代码内容；
-// 风控/人机验证抛 CHALLENGE，由 UI 提示用户先手动验证，绝不自动重试。
+// 职责：装配各平台的账号识别、页面解析与分页数据源（PluginPageSource 端口实现）。
+// 不负责：同步状态机（sync.ts）、HTTP 插件接口（protocol.ts）、面板与文案（ui.ts / copy.ts）。
+// 依赖：./ojpages/ 下按平台与职责拆分的实现、共享协议配额。
+// 约束：只请求白名单 origin，URL 固定模板；只读提交元数据，不解析/上传代码内容；
+//       登录失效/风控/账号不符/结构变化抛明确错误，风控（CHALLENGE）绝不自动重试。
+// 这里保留原有导出面，调用方无需改动。
 // =============================================================================
 
 export type { OjPageErrorCode, OjPageFetcher, OjPageResponse, OjRecordPage } from "./ojpages/types"
