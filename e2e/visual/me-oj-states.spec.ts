@@ -1,5 +1,6 @@
+import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page } from "@playwright/test"
-import { mkdir, readFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { OJ_OVERVIEW_SCENARIOS, type OjOverviewScenario } from "./ojOverviewFixtures"
 import { VISUAL_ROUTES, VISUAL_THEMES, openVisualRoute, type VisualTheme } from "./mocks"
@@ -7,14 +8,23 @@ import { VISUAL_ROUTES, VISUAL_THEMES, openVisualRoute, type VisualTheme } from 
 /**
  * /me/oj 统一同步行多状态矩阵：真实 Chromium × 三主题 × 1440/390。
  * 每个场景都断言六行骨架、可见动作与后端 actions 完全一致、无溢出/重叠、
- * 同步中断中性提示与真失败红字区分、共享授权详情无有效期且说明永久有效、页内引导弹窗，
- * 以及按平台解绑的确认/请求路径；
+ * 同步中断中性提示与真失败红字区分、共享授权详情无有效期且按状态给说明、页内引导弹窗，
+ * 打开的授权弹层与引导弹窗均做 axe 可访问性扫描，以及按平台解绑的确认/请求路径；
  * 完整页面截图写入 test-results/acceptance-screens/me-oj/（visual workflow 的 acceptance-screenshots artifact）。
  */
 const ROUTE = VISUAL_ROUTES.find((item) => item.name === "me-oj")
 if (!ROUTE) throw new Error("missing visual route: me-oj")
 const THEMES: VisualTheme[] = [...VISUAL_THEMES]
 const SHOT_DIR = ["test-results", "acceptance-screens", "me-oj"]
+const STRICT = process.env.AXE_STRICT === "1"
+const EXCLUDED_RULES: string[] = STRICT ? [] : ["color-contrast"]
+
+interface VisualTestInfo {
+  config: { rootDir: string }
+  project: { name: string }
+  attach: (name: string, options: { path: string; contentType: string }) => Promise<void>
+  annotations: Array<{ type: string; description?: string }>
+}
 
 const AUTH_TEXT: Record<string, string> = {
   ACTIVE: "已生效",
@@ -31,7 +41,7 @@ const PLATFORM_LABEL: Record<string, string> = {
 
 const FAILURE_TEXT: Record<string, string> = {
   FETCH_HANDLE_NOT_FOUND: "平台账号不存在或已改名，请检查绑定的用户名。",
-  restart_exceeded: "页面变化过于频繁，本轮同步已停止；下次打开页面会自动重新开始。",
+  restart_exceeded: "页面变化过于频繁，本轮同步已停止；请稍后重试，或在插件面板点「同步」重试。",
 }
 
 const REVOKED_HINT = "授权已撤销，同步已停止；重新连接即可恢复，已同步数据保留。"
@@ -181,7 +191,7 @@ const assertSyncPresentation = async (page: Page, scenario: OjOverviewScenario) 
       expectedHint = REVOKED_HINT
     } else if (item.channel === "PLUGIN" && item.sync.interrupted) {
       const platformLabel = PLATFORM_LABEL[item.platform] ?? item.platform
-      expectedHint = `上次同步未完成，不影响授权；下次打开${platformLabel}时插件会自动同步。`
+      expectedHint = `上次同步未完成，不影响授权；下次打开${platformLabel}页面时，如已开启自动同步且到达设定间隔，插件会自动同步；也可在插件面板点「同步」立即继续。`
     }
     if (!expectedHint) {
       await expect(hint, label + "：无中断不显示 hint").toHaveCount(0)
@@ -201,7 +211,99 @@ const assertSyncPresentation = async (page: Page, scenario: OjOverviewScenario) 
   }
 }
 
-const assertAuthorizationDialogs = async (page: Page, scenario: OjOverviewScenario) => {
+const runAxeScan = async (
+  page: Page,
+  reportName: string,
+  label: string,
+  testInfo: VisualTestInfo,
+): Promise<void> => {
+  await page.evaluate(async () => {
+    await Promise.all(
+      document.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+    )
+  })
+  const results = await new AxeBuilder({ page }).analyze()
+  const serialize = (items: typeof results.violations) =>
+    items.map((violation) => ({
+      id: violation.id,
+      impact: violation.impact,
+      help: violation.help,
+      helpUrl: violation.helpUrl,
+      tags: violation.tags,
+      nodes: violation.nodes.map((node) => ({
+        target: node.target,
+        html: node.html,
+        failureSummary: node.failureSummary,
+      })),
+    }))
+  const blocking = results.violations.filter(
+    (violation) =>
+      (violation.impact === "serious" || violation.impact === "critical") &&
+      !EXCLUDED_RULES.includes(violation.id),
+  )
+  const knownExcluded = results.violations.filter(
+    (violation) =>
+      (violation.impact === "serious" || violation.impact === "critical") &&
+      EXCLUDED_RULES.includes(violation.id),
+  )
+  const reportDir = path.resolve(testInfo.config.rootDir, "..", "..", "test-results", "axe")
+  await mkdir(reportDir, { recursive: true })
+  const reportPath = path.join(reportDir, reportName + ".json")
+  const report = {
+    route: "me-oj",
+    path: "/me/oj",
+    context: reportName,
+    url: page.url(),
+    generated_at: new Date().toISOString(),
+    axe_version: results.testEngine.version,
+    blocking_rules: EXCLUDED_RULES,
+    counts: {
+      violations: results.violations.length,
+      blocking: blocking.length,
+      incomplete: results.incomplete.length,
+      passes: results.passes.length,
+    },
+    blocking: serialize(blocking),
+    known_excluded: serialize(knownExcluded),
+    violations: serialize(results.violations),
+  }
+  await writeFile(reportPath, JSON.stringify(report, null, 2) + "\n", "utf8")
+  await testInfo.attach(reportName + ".json", {
+    path: reportPath,
+    contentType: "application/json",
+  })
+  if (knownExcluded.length) {
+    testInfo.annotations.push({
+      type: "a11y-known-excluded",
+      description:
+        "已知但暂不阻断：" +
+        knownExcluded
+          .map((violation) => violation.id + "(" + violation.nodes.length + " 节点)")
+          .join("，"),
+    })
+  }
+  expect(
+    blocking.map(
+      (violation) =>
+        violation.id +
+        "[" +
+        String(violation.impact) +
+        "] " +
+        violation.help +
+        "（" +
+        String(violation.nodes.length) +
+        " 节点）",
+    ),
+    label + "：存在 serious/critical 可访问性违规，详见 " + reportPath,
+  ).toEqual([])
+}
+
+const assertAuthorizationDialogs = async (
+  page: Page,
+  scenario: OjOverviewScenario,
+  theme: VisualTheme,
+  testInfo: VisualTestInfo,
+) => {
   for (const item of scenario.overview.items) {
     if (!item.actions.includes("MANAGE_AUTHORIZATION")) continue
     expect(
@@ -215,22 +317,36 @@ const assertAuthorizationDialogs = async (page: Page, scenario: OjOverviewScenar
     const dialog = page.locator('[role="dialog"]')
     await expect(dialog).toBeVisible()
     await expect(dialog.locator('[data-testid="oj-auth-dialog"]')).toBeVisible()
+    const effective = item.authorization!.effective_status
     await expect(dialog.locator('[data-testid="auth-detail-status"]')).toHaveText(
-      AUTH_TEXT[item.authorization!.effective_status]!,
+      AUTH_TEXT[effective]!,
     )
     await expect(dialog).not.toContainText("有效期")
     await expect(dialog.locator('[data-testid="auth-detail-scope"]')).toContainText("oj.sync")
     await expect(dialog.locator('[data-testid="auth-detail-scope"]')).toContainText("同步提交记录")
     await expect(dialog.locator('[data-testid="auth-detail-client"]')).toContainText("0.1.5")
-    if (item.authorization!.effective_status === "REVOKED") {
+    if (effective === "REVOKED") {
       await expect(dialog.locator('[data-testid="auth-detail-revoked-note"]')).toContainText(
         "已同步的数据仍保留",
       )
       await expect(dialog.locator('[data-testid="revoke-auth"]')).toHaveCount(0)
+    } else if (effective === "EXPIRED") {
+      await expect(dialog.locator('[data-testid="auth-detail-expired-note"]')).toHaveText(
+        "授权已失效，请重新连接授权。",
+      )
+      await expect(dialog.locator('[data-testid="auth-detail-permanent"]')).toHaveCount(0)
+      await expect(dialog).not.toContainText("授权一直有效，直到你撤销或解绑")
+      await expect(dialog.locator('[data-testid="revoke-auth"]')).toHaveCount(0)
+    } else if (effective === "PENDING") {
+      await expect(dialog.locator('[data-testid="auth-detail-permanent"]')).toContainText(
+        "领取码 2 分钟内有效；授权生效后一直有效，直到你撤销或解绑。",
+      )
+      await expect(dialog.locator('[data-testid="revoke-auth"]')).toBeVisible()
     } else {
       await expect(dialog.locator('[data-testid="auth-detail-permanent"]')).toContainText(
         "授权一直有效，直到你撤销或解绑",
       )
+      await expect(dialog.locator('[data-testid="revoke-auth"]')).toBeVisible()
     }
     await expect(dialog.locator('[data-testid="oj-auth-guide"]')).toContainText("发起授权")
     await expect(dialog.locator('[data-testid="oj-auth-guide"]')).toContainText(
@@ -241,12 +357,30 @@ const assertAuthorizationDialogs = async (page: Page, scenario: OjOverviewScenar
       "href",
       "/userscript",
     )
+    await runAxeScan(
+      page,
+      "me-oj-auth-" +
+        scenario.name +
+        "-" +
+        item.platform.toLowerCase() +
+        "-" +
+        theme +
+        "-" +
+        testInfo.project.name,
+      scenario.name + " / 授权弹层 " + item.platform,
+      testInfo,
+    )
     await dialog.locator('button[aria-label="关闭"]').click()
     await expect(dialog).toHaveCount(0)
   }
 }
 
-const assertGuideDialog = async (page: Page, scenario: OjOverviewScenario) => {
+const assertGuideDialog = async (
+  page: Page,
+  scenario: OjOverviewScenario,
+  theme: VisualTheme,
+  testInfo: VisualTestInfo,
+) => {
   if (!scenario.guide) return
   const item = scenario.overview.items.find((entry) => entry.platform === scenario.guide)
   expect(item, scenario.name + "：缺少引导平台 fixture").toBeTruthy()
@@ -268,6 +402,8 @@ const assertGuideDialog = async (page: Page, scenario: OjOverviewScenario) => {
   expect(text).toContain("连接 JUFE Algo")
   expect(text).toContain("发起授权")
   expect(text).toContain("不打开 OJ 页面时不会同步")
+  expect(text).toContain("如已开启自动同步且到达设定间隔")
+  expect(text).toContain("在插件面板点「同步」")
   expect(text).toContain("30 分钟")
   expect(text).toContain("不影响授权")
   expect(text).toContain("只读取提交记录")
@@ -301,6 +437,12 @@ const assertGuideDialog = async (page: Page, scenario: OjOverviewScenario) => {
   expect(metrics.docScrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 1)
   expect(metrics.closeHeight).toBeGreaterThanOrEqual(31)
   expect(metrics.closeWidth).toBeGreaterThan(0)
+  await runAxeScan(
+    page,
+    "me-oj-guide-" + scenario.name + "-" + theme + "-" + testInfo.project.name,
+    scenario.name + " / 插件引导弹窗",
+    testInfo,
+  )
   await dialog.locator('[data-testid="plugin-guide-close"]').click()
   await expect(page.locator('[role="dialog"]')).toHaveCount(0)
   expect(new URL(page.url()).pathname).toBe("/me/oj")
@@ -333,11 +475,7 @@ const captureScreenshot = async (
   page: Page,
   scenario: OjOverviewScenario,
   theme: VisualTheme,
-  testInfo: {
-    config: { rootDir: string }
-    project: { name: string }
-    attach: (name: string, options: { path: string; contentType: string }) => Promise<void>
-  },
+  testInfo: VisualTestInfo,
 ) => {
   const content = page.locator("main.content .page").first()
   await expect(content).toBeVisible()
@@ -397,8 +535,8 @@ for (const scenario of OJ_OVERVIEW_SCENARIOS) {
       assertLayout(scenario, await collectLayout(page))
       await assertSyncPresentation(page, scenario)
       await captureScreenshot(page, scenario, theme, testInfo)
-      await assertAuthorizationDialogs(page, scenario)
-      await assertGuideDialog(page, scenario)
+      await assertAuthorizationDialogs(page, scenario, theme, testInfo)
+      await assertGuideDialog(page, scenario, theme, testInfo)
       await assertUnbindCommand(page, scenario)
 
       expect(pageErrors, scenario.name + "：未捕获异常 " + pageErrors.join(" | ")).toEqual([])
