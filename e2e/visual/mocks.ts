@@ -281,6 +281,14 @@ export const VISUAL_ROUTES: VisualRoute[] = [
     ready: (page) => page.getByTestId("report-section").first(),
   },
   {
+    name: "culture",
+    path: "/culture",
+    session: "student",
+    note: "文化天地列表：栏目 tabs + 提示 + 文章卡片（置顶/长标题/标签）+ 底部加载状态",
+    landmark: byHeading("文化天地"),
+    ready: (page) => page.getByTestId("culture-card").first(),
+  },
+  {
     name: "dashboard-culture",
     path: "/dashboard/culture",
     session: "admin",
