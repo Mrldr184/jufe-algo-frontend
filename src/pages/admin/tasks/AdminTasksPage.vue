@@ -15,34 +15,36 @@
 
       <div class="card">
         <div class="card-b toolbar">
-          <div class="seg-tabs" role="group" aria-label="任务状态筛选">
-            <button
-              class="t"
-              :class="{ on: status === 'ALL' }"
-              type="button"
-              data-testid="admin-tab-all"
-              @click="setStatus('ALL')"
-            >
-              全部
-            </button>
-            <button
-              class="t"
-              :class="{ on: status === 'ACTIVE' }"
-              type="button"
-              data-testid="admin-tab-active"
-              @click="setStatus('ACTIVE')"
-            >
-              进行中
-            </button>
-            <button
-              class="t"
-              :class="{ on: status === 'ARCHIVED' }"
-              type="button"
-              data-testid="admin-tab-archived"
-              @click="setStatus('ARCHIVED')"
-            >
-              已归档
-            </button>
+          <div class="filter-actions seg-wrap">
+            <div class="seg-tabs" role="group" aria-label="任务状态筛选">
+              <button
+                class="t"
+                :class="{ on: status === 'ALL' }"
+                type="button"
+                data-testid="admin-tab-all"
+                @click="setStatus('ALL')"
+              >
+                全部
+              </button>
+              <button
+                class="t"
+                :class="{ on: status === 'ACTIVE' }"
+                type="button"
+                data-testid="admin-tab-active"
+                @click="setStatus('ACTIVE')"
+              >
+                进行中
+              </button>
+              <button
+                class="t"
+                :class="{ on: status === 'ARCHIVED' }"
+                type="button"
+                data-testid="admin-tab-archived"
+                @click="setStatus('ARCHIVED')"
+              >
+                已归档
+              </button>
+            </div>
           </div>
 
           <label class="fld">
@@ -206,24 +208,16 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* 单行工具栏：字段标签与控件同行，整行按中心线对齐。 */
 .toolbar {
-  align-items: center;
   gap: var(--sp-4);
 }
+/* 分段控件比 36px 控件高，放进同高容器里上下居中，中心线才能和输入框、按钮对齐。 */
+.seg-wrap {
+  height: var(--ctl-h-md);
+  flex-wrap: nowrap;
+}
 .fld {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-}
-.fld > span {
-  white-space: nowrap;
-}
-.fld input {
-  flex: 0 1 220px;
-  width: 220px;
-  min-width: 0;
+  min-width: 220px;
 }
 .sync {
   font-variant-numeric: tabular-nums;
