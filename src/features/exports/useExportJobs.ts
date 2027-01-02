@@ -4,7 +4,7 @@
  * - 列表：keyset 游标 + 「加载更多」追加（契约不返回 total）
  * - 轮询：只轮询 QUEUED/RUNNING（以及下载返回 409 后强制补轮询的作业），默认 3s；
  *   页面隐藏暂停、重新可见恢复；持续超过 2 分钟停止并给提示
- * - 下载：状态不是 SUCCEEDED 不发请求；409=尚未完成（继续轮询）、410=已过期、404=行级错误
+ * - 下载：状态不是 SUCCEEDED 不发请求；409=尚未完成（继续轮询）、404=记录不存在或已清理（行级阻断）
  */
 import { computed, onBeforeUnmount, ref } from "vue"
 import { problemMessage, type Problem } from "@/shared/api/problem"
@@ -16,7 +16,7 @@ import {
   type ExportJob,
   type ExportJobsPage,
 } from "./api"
-import { isActiveExportJob, isJobExpired } from "./format"
+import { isActiveExportJob } from "./format"
 
 export interface ExportNotice {
   tone: "warn" | "bad"
@@ -34,6 +34,7 @@ export interface UseExportJobsOptions {
 
 const DEFAULT_INTERVAL_MS = 3000
 const DEFAULT_MAX_POLL_MS = 2 * 60 * 1000
+const MISSING_JOB_NOTICE = "导出记录不存在或已清理（记录与文件仅保留 24 小时）"
 
 export const useExportJobs = (options: UseExportJobsOptions = {}) => {
   const intervalMs = Math.max(100, Math.floor(options.intervalMs ?? DEFAULT_INTERVAL_MS))
@@ -47,11 +48,9 @@ export const useExportJobs = (options: UseExportJobsOptions = {}) => {
   const errorText = ref("")
   const forbidden = ref(false)
 
-  /** 行级提示：409 尚未完成 / 410 已过期 / 404 不存在等 */
+  /** 行级提示：409 尚未完成 / 404 不存在或已清理等 */
   const notices = ref<Record<string, ExportNotice>>({})
-  /** 已被 410 判定的作业 */
-  const expiredIds = ref<Record<string, true>>({})
-  /** 已被 404 判定的作业（行内错误，停止轮询） */
+  /** 已被 404 判定的作业（行内提示，停止轮询） */
   const blockedIds = ref<Record<string, true>>({})
 
   const polling = ref(false)
@@ -82,11 +81,6 @@ export const useExportJobs = (options: UseExportJobsOptions = {}) => {
     if (notice) next[id] = notice
     else delete next[id]
     notices.value = next
-  }
-
-  const markExpired = (id: string): void => {
-    if (expiredIds.value[id]) return
-    expiredIds.value = { ...expiredIds.value, [id]: true }
   }
 
   const markBlocked = (id: string): void => {
@@ -198,12 +192,6 @@ export const useExportJobs = (options: UseExportJobsOptions = {}) => {
       })
       return
     }
-    if (isJobExpired(updated, now())) {
-      markExpired(updated.id)
-      clearForced(updated.id)
-      setNotice(updated.id, { tone: "bad", text: "已过期，请重新导出" })
-      return
-    }
     if (updated.downloadable) {
       clearForced(updated.id)
       setNotice(updated.id, null)
@@ -238,11 +226,7 @@ export const useExportJobs = (options: UseExportJobsOptions = {}) => {
         if (result.problem.status === 404) {
           markBlocked(job.id)
           clearForced(job.id)
-          setNotice(job.id, { tone: "bad", text: "导出任务不存在或已删除" })
-        } else if (result.problem.status === 410) {
-          markExpired(job.id)
-          clearForced(job.id)
-          setNotice(job.id, { tone: "bad", text: "已过期，请重新导出" })
+          setNotice(job.id, { tone: "bad", text: MISSING_JOB_NOTICE })
         } else if (!failed) {
           failed = result.problem
         }
@@ -299,7 +283,6 @@ export const useExportJobs = (options: UseExportJobsOptions = {}) => {
     page.value = data
     if (mode === "reset") {
       notices.value = {}
-      expiredIds.value = {}
       blockedIds.value = {}
       forcedIds.value = {}
       pollTimedOut.value = false
@@ -320,16 +303,13 @@ export const useExportJobs = (options: UseExportJobsOptions = {}) => {
     return load("more", cursor)
   }
 
-  const expiredOf = (job: ExportJob): boolean =>
-    Boolean(expiredIds.value[job.id]) || isJobExpired(job, now())
-
   const blockedOf = (job: ExportJob): boolean => Boolean(blockedIds.value[job.id])
 
   const canDownload = (job: ExportJob): boolean =>
-    !blockedOf(job) && !expiredOf(job) && job.status === "SUCCEEDED" && job.downloadable
+    !blockedOf(job) && job.status === "SUCCEEDED" && job.downloadable
 
   /**
-   * 下载：409 → 「尚未完成」并继续轮询；410 → 标记过期并禁用；404 → 行级错误。
+   * 下载：409 → 「尚未完成」并继续轮询；404 → 记录不存在或已清理并阻断该行。
    * 返回 true 表示已触发下载（页面据此 toast）。
    */
   const download = async (job: ExportJob): Promise<boolean> => {
@@ -344,16 +324,10 @@ export const useExportJobs = (options: UseExportJobsOptions = {}) => {
         ensurePolling(true)
         return false
       }
-      if (status === 410) {
-        markExpired(job.id)
-        clearForced(job.id)
-        setNotice(job.id, { tone: "bad", text: "已过期，请重新导出" })
-        return false
-      }
       if (status === 404) {
         markBlocked(job.id)
         clearForced(job.id)
-        setNotice(job.id, { tone: "bad", text: "导出任务不存在或已删除" })
+        setNotice(job.id, { tone: "bad", text: MISSING_JOB_NOTICE })
         return false
       }
       setNotice(job.id, { tone: "bad", text: problemMessage(result.problem) })
@@ -388,7 +362,6 @@ export const useExportJobs = (options: UseExportJobsOptions = {}) => {
     errorText,
     forbidden,
     notices,
-    expiredIds,
     blockedIds,
     polling,
     pausedByHidden,
@@ -399,7 +372,6 @@ export const useExportJobs = (options: UseExportJobsOptions = {}) => {
     refresh,
     loadMore,
     download,
-    expiredOf,
     blockedOf,
     canDownload,
   }

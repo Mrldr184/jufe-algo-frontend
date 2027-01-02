@@ -316,11 +316,14 @@ test("② 导出：学生 /me/exports 创建 USER/CSV → 轮询 SUCCEEDED → �
   await uiLogin(page, STUDENT.username, STUDENT.finalPassword)
   await page.goto("/me/exports")
   await expect(page.getByRole("heading", { name: "我的导出" })).toBeVisible()
+  await expect(page.getByText(/导出记录与文件保留 24 小时/)).toBeVisible()
+  await expect(page.getByText(/到期自动清理/)).toBeVisible()
 
   // ---- 段 1：新建导出（模态框默认 USER/CSV，学生本人记录） ----
   await page.getByTestId("exports-new").click()
   const dialog = page.getByRole("dialog", { name: "新建导出" })
   await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText("导出记录与文件保留 24 小时，到期自动清理")
   await expect(page.getByTestId("export-target-type")).toHaveValue("USER")
   await page.getByTestId("export-submit").click()
   await expect(dialog).toHaveCount(0, { timeout: 20_000 })
@@ -331,6 +334,8 @@ test("② 导出：学生 /me/exports 创建 USER/CSV → 轮询 SUCCEEDED → �
   const doneStatus = page.getByTestId("export-status").filter({ hasText: "已完成" }).first()
   await expect(doneStatus).toBeVisible()
   await expect(doneStatus).toHaveText("已完成")
+  await expect(page.getByRole("columnheader", { name: "过期时间" })).toHaveCount(0)
+  await expect(page.getByRole("columnheader", { name: "完成时间" })).toBeVisible()
 
   // ---- 段 3：后端事实：作业 SUCCEEDED、可下载、字节数 > 0 ----
   interface ExportJobRow {

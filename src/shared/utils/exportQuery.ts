@@ -15,7 +15,7 @@ export type ExportScope = "self" | "user" | "class" | "team"
 /** 导出格式：CSV（逗号）/ TXT（Tab 分隔，TSV 改名） */
 export type ExportFormat = "csv" | "txt"
 
-/** 异步任务状态（《代码怎么组织》）；「已过期」是前端展示态，不在后端状态机里 */
+/** 异步任务状态（《代码怎么组织》） */
 export type ExportJobStatus = "queued" | "running" | "success" | "failed"
 
 /**
@@ -217,9 +217,8 @@ const EXPORT_STATUS_DISPLAY: Record<ExportJobStatus, ExportStatusDisplay> = {
   failed: { label: "失败", tone: "bad" },
 }
 
-/** 异步任务状态文案（《代码怎么组织》）：终态后到期展示「已过期」优先 */
-export const formatExportStatus = (status: unknown, expired = false): ExportStatusDisplay => {
-  if (expired) return { label: "已过期", tone: "none" }
+/** 异步任务状态文案（《代码怎么组织》） */
+export const formatExportStatus = (status: unknown): ExportStatusDisplay => {
   const key = String(status || "") as ExportJobStatus
   return EXPORT_STATUS_DISPLAY[key] || { label: "未知", tone: "none" }
 }

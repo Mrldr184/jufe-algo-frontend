@@ -5,7 +5,7 @@
  * - GET  /api/export-jobs              我的导出任务列表（游标分页，不返回 total）
  * - POST /api/export-jobs              创建导出（202 + Location + Retry-After；**Idempotency-Key 必填**）
  * - GET  /api/export-jobs/{id}         作业详情（轮询；非本人 404）
- * - GET  /api/export-jobs/{id}/file    下载（200/206；未完成 409；过期 410；非本人 404）
+ * - GET  /api/export-jobs/{id}/file    下载（200/206；未完成 409；不存在或已清理 404）
  *
  * 本文件只做「调用生成客户端 + 归一成 {data, problem}」，不写页面展示文案。
  * 下载走生成客户端（parseAs: "blob"）→ a[download]；文件名优先取 Content-Disposition
@@ -199,7 +199,7 @@ export const exportFilenameFromDisposition = (
 /**
  * 下载导出文件。
  * 防御点：status 不是 SUCCEEDED 时**不发行请求**（页面只在 downloadable 时展示按钮，
- * 这里再兜一层，避免 409/410 的无效往返）。
+ * 这里再兜一层，避免 409 的无效往返）。
  */
 export const downloadExportJobFile = async (job: ExportJob): Promise<DownloadExportResult> => {
   const fallback = fallbackExportFilename(job.id, job.package_format, job.format)
