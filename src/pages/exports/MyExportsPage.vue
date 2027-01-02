@@ -93,6 +93,7 @@
                           : 'tone-warn'
                         : ''
                     "
+                    :title="noticeOf(row)?.text"
                   >
                     {{ statusInfo(row).text
                     }}<template v-if="noticeOf(row)"> · {{ noticeOf(row)?.text }}</template>
@@ -356,6 +357,10 @@ onMounted(() => {
   }
   .target .cell-sub.only-640 {
     flex-basis: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
   }
 }
 </style>

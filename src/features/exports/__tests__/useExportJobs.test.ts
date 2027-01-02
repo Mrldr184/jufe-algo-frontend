@@ -103,6 +103,7 @@ describe("useExportJobs（W5-11）", () => {
   })
 
   it("页面隐藏时暂停轮询，恢复可见后继续", async () => {
+    const originalVisibility = Object.getOwnPropertyDescriptor(document, "visibilityState")
     const setVisibility = (state: DocumentVisibilityState): void => {
       Object.defineProperty(document, "visibilityState", { value: state, configurable: true })
       document.dispatchEvent(new Event("visibilitychange"))
@@ -115,18 +116,24 @@ describe("useExportJobs（W5-11）", () => {
         return json(baseJob)
       }),
     )
-    const { wrapper, api } = mountProbe({ intervalMs: 80, maxPollMs: 5000 })
+    const { wrapper, api } = mountProbe({ intervalMs: 300, maxPollMs: 5000 })
     try {
       await vi.waitFor(() => expect(api.polling.value).toBe(true))
       setVisibility("hidden")
       await vi.waitFor(() => expect(api.pausedByHidden.value).toBe(true))
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await new Promise((resolve) => setTimeout(resolve, 400))
       expect(polls).toBe(0)
       setVisibility("visible")
       await vi.waitFor(() => expect(polls).toBeGreaterThan(0), { timeout: 2000 })
     } finally {
       setVisibility("visible")
       wrapper.unmount()
+      if (originalVisibility) {
+        Object.defineProperty(document, "visibilityState", originalVisibility)
+      } else {
+        delete (document as unknown as { visibilityState?: DocumentVisibilityState })
+          .visibilityState
+      }
     }
   })
 
