@@ -26,6 +26,7 @@ interface LoadingFrame {
 declare global {
   interface Window {
     __motionFrames?: LoadingFrame[]
+    __motionMountedAt?: number | null
     __loadingAdds?: number
   }
 }
@@ -87,6 +88,24 @@ const observeLoadingAnimation = async (page: Page): Promise<void> => {
   await page.addInitScript(() => {
     const frames: LoadingFrame[] = []
     window.__motionFrames = frames
+    // 揭示阈值从组件挂载开始计时；rAF 首帧可能因调度晚到，用插入时刻而不是首帧作为基准。
+    window.__motionMountedAt = null
+    const recordMount = (node: Node): void => {
+      if (window.__motionMountedAt !== null || !(node instanceof Element)) return
+      const states = [
+        ...(node.matches('[data-testid="loading-state"]') ? [node] : []),
+        ...Array.from(node.querySelectorAll('[data-testid="loading-state"]')),
+      ]
+      if (states.some((state) => state.closest("table") !== null)) {
+        window.__motionMountedAt = Math.round(performance.now() * 10) / 10
+      }
+    }
+    new MutationObserver((mutations) => {
+      if (window.__motionMountedAt !== null) return
+      for (const mutation of mutations) {
+        for (const node of Array.from(mutation.addedNodes)) recordMount(node)
+      }
+    }).observe(document, { childList: true, subtree: true })
     const nameOf = (animation: Animation): string => {
       const named = animation as Animation & { animationName?: string; transitionProperty?: string }
       try {
@@ -533,13 +552,14 @@ test("正常动态：LoadingState 未满 300ms 时 spinner/skeleton 暂停，揭
     expect(frame.spinPlayState).toBe("paused")
     expect(frame.skeletonPlayState).toBe("paused")
   }
-  const firstFrameAt = frames[0]?.t ?? 0
+  const mountedAt = await page.evaluate(() => window.__motionMountedAt ?? null)
+  expect(mountedAt, "应记录 LoadingState 挂载时刻").not.toBeNull()
+  if (mountedAt === null) throw new Error("应记录 LoadingState 挂载时刻")
   const firstVisibleAt = visible[0]?.t ?? 0
-  expect(
-    firstVisibleAt - firstFrameAt,
-    "揭示不应早于 300ms（留 50ms 容差）",
-  ).toBeGreaterThanOrEqual(250)
-  expect(firstVisibleAt - firstFrameAt, "揭示应在 300ms 后很快发生").toBeLessThanOrEqual(550)
+  expect(firstVisibleAt - mountedAt, "揭示不应早于 300ms（留 50ms 容差）").toBeGreaterThanOrEqual(
+    250,
+  )
+  expect(firstVisibleAt - mountedAt, "揭示应在 300ms 后很快发生").toBeLessThanOrEqual(550)
 
   const runningFrames = visible.filter(
     (frame) => frame.spinPlayState === "running" && frame.skeletonPlayState === "running",
