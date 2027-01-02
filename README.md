@@ -7,6 +7,8 @@
 
 枫零社算法训练数据平台的前端（Vue 3 + TypeScript + Vite）。学生绑定 OJ 账号后查看刷题统计、热力图、排行榜、班级与团队、任务、比赛与后台管理；前端不抓任何 OJ，数据全部来自后端接口。
 
+后端仓库：[Mrldr184/jufe-algo-backend](https://github.com/Mrldr184/jufe-algo-backend)（Go + PostgreSQL）。
+
 ## 看界面
 
 本地 `npm ci && npm run dev` 后打开 <http://127.0.0.1:3000>（需后端在 `127.0.0.1:8000`）。
