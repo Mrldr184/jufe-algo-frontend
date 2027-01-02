@@ -14,15 +14,13 @@
       </p>
 
       <div class="card">
-        <div class="card-b">
-          <SystemConfigTable
-            :rows="rows"
-            :loading="loading"
-            :error-text="errorText"
-            @edit="openEditor"
-            @refresh="load"
-          />
-        </div>
+        <SystemConfigTable
+          :rows="rows"
+          :loading="loading"
+          :error-text="errorText"
+          @edit="openEditor"
+          @refresh="load"
+        />
       </div>
     </template>
 

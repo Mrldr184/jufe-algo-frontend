@@ -6,6 +6,7 @@ import { http } from "msw"
 import { server } from "@/test/msw/server"
 import { createTestPinia, mountPage } from "@/test/helpers"
 import AdminClassesPage from "@/pages/admin/classes/AdminClassesPage.vue"
+import AppButton from "@/shared/ui/AppButton.vue"
 import {
   ADMIN_CLASS,
   CLASS_MEMBER,
@@ -25,6 +26,17 @@ vi.mock("vue-router", async (importOriginal) => {
 describe("班级管理页（W2-18）", () => {
   beforeEach(() => {
     createTestPinia()
+  })
+
+  it("页头操作以按钮组件渲染", async () => {
+    server.use(http.get("/api/classes", () => json(classesPage())))
+    const wrapper = mountPage(AdminClassesPage)
+    await vi.waitFor(() => expect(wrapper.findAll('[data-testid="data-row"]')).toHaveLength(1))
+    const headerButtons = wrapper.get('[data-testid="page-header"]').findAllComponents(AppButton)
+    expect(headerButtons.map((button) => button.text())).toEqual(
+      expect.arrayContaining(["新建班级", "合并班级"]),
+    )
+    wrapper.unmount()
   })
 
   it("成功：列出班级（名称/类型/状态/成员数）", async () => {

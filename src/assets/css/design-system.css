@@ -407,6 +407,10 @@ select {
   padding: 0 var(--pad-card-x) var(--pad-card-y);
   min-width: 0;
 }
+/* 没有卡头的卡片正文自己补上内边距，顶部和底部保持对称。 */
+.card > .card-b:first-child {
+  padding-top: var(--pad-card-y);
+}
 
 /* ---- 分段控件：.seg / .seg-item；.seg-tabs / .t 为兼容别名 ---- */
 .seg,
@@ -1193,7 +1197,22 @@ select {
   white-space: nowrap;
 }
 
-/* ---- 认证 / 输入控件 ---- */
+/* ---- 筛选栏 / 认证 / 输入控件 ---- */
+/* 筛选栏用全局 .fld 字段与 36px 控件；动作组跟控件底对齐并垂直居中，按钮中心与控件中心一致。 */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--ctl-h-md);
+}
 .auth-brand {
   display: flex;
   align-items: center;
@@ -1248,8 +1267,15 @@ select {
   border-color: var(--bad);
 }
 .fld input:focus,
-.fld textarea:focus {
+.fld textarea:focus,
+.fld select:focus {
   border-color: var(--accent);
+}
+.fld input:focus-visible,
+.fld textarea:focus-visible,
+.fld select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 .inp::placeholder {
   color: var(--ink-3);
@@ -1368,6 +1394,9 @@ select:focus {
   }
   .card-b {
     padding: 0 var(--pad-card-x) 12px;
+  }
+  .card > .card-b:first-child {
+    padding-top: 12px;
   }
   .inp,
   select,

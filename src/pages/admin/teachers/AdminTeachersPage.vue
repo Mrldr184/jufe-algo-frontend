@@ -5,7 +5,7 @@
     <template v-else>
       <PageHeader :crumbs="crumbs" />
 
-      <div class="card">
+      <div class="card" data-testid="teachers-filter-card">
         <div class="card-b">
           <UserFilterBar
             :filters="filters"
@@ -19,17 +19,17 @@
       </div>
 
       <div class="card">
-        <div class="card-b">
-          <AdminUsersTable
-            :rows="rows as unknown as Record<string, unknown>[]"
-            :loading="loading"
-            :error="errorText"
-            empty-title="还没有教师账号"
-            empty-description="教师用邀请码自助注册后会出现在这里"
-            @refresh="refresh"
-            @edit="openEdit"
-            @reset="askReset"
-          />
+        <AdminUsersTable
+          :rows="rows as unknown as Record<string, unknown>[]"
+          :loading="loading"
+          :error="errorText"
+          empty-title="还没有教师账号"
+          empty-description="教师用邀请码自助注册后会出现在这里"
+          @refresh="refresh"
+          @edit="openEdit"
+          @reset="askReset"
+        />
+        <div class="card-foot">
           <CursorPager
             :has-prev="hasPrev"
             :has-next="hasNext"

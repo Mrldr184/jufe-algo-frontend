@@ -55,14 +55,15 @@
               @keyup.enter="applyCreator"
             />
           </label>
-          <AppButton size="sm" data-testid="admin-task-filter" @click="applyCreator">
-            筛选
-          </AppButton>
-
-          <span class="sync" data-testid="admin-task-sync-at">
-            数据同步至
-            {{ dataSyncedAt ? formatTaskDateTime(dataSyncedAt) : "——（暂无成功同步）" }}
-          </span>
+          <div class="filter-actions">
+            <AppButton size="sm" data-testid="admin-task-filter" @click="applyCreator">
+              筛选
+            </AppButton>
+            <span class="sync" data-testid="admin-task-sync-at">
+              数据同步至
+              {{ dataSyncedAt ? formatTaskDateTime(dataSyncedAt) : "——（暂无成功同步）" }}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -205,32 +206,26 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.sync {
-  margin-left: 8px;
-  font-variant-numeric: tabular-nums;
-}
+/* 单行工具栏：字段标签与控件同行，整行按中心线对齐。 */
 .toolbar {
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
 }
 .fld {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--ink-2);
-  min-width: 220px;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
 }
-input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: 12px;
+.fld > span {
+  white-space: nowrap;
+}
+.fld input {
+  flex: 0 1 220px;
+  width: 220px;
+  min-width: 0;
+}
+.sync {
+  font-variant-numeric: tabular-nums;
 }
 </style>

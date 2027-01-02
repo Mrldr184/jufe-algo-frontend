@@ -12,17 +12,17 @@
   </div>
 
   <div class="card">
-    <div class="card-b">
-      <AdminUsersTable
-        :rows="ctx.rows as unknown as Record<string, unknown>[]"
-        :loading="ctx.loading"
-        :error="ctx.errorText"
-        :can-delete="ctx.canDelete"
-        @refresh="ctx.refresh"
-        @edit="ctx.openUserEdit"
-        @reset="ctx.askReset"
-        @delete="ctx.askUserDelete"
-      />
+    <AdminUsersTable
+      :rows="ctx.rows as unknown as Record<string, unknown>[]"
+      :loading="ctx.loading"
+      :error="ctx.errorText"
+      :can-delete="ctx.canDelete"
+      @refresh="ctx.refresh"
+      @edit="ctx.openUserEdit"
+      @reset="ctx.askReset"
+      @delete="ctx.askUserDelete"
+    />
+    <div class="card-foot">
       <CursorPager
         :has-prev="ctx.hasPrev"
         :has-next="ctx.hasNext"

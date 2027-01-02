@@ -15,7 +15,7 @@
       </div>
     </div>
     <div class="card-b">
-      <div class="filters">
+      <div class="filter-bar">
         <label class="fld">
           <span>名单类型</span>
           <select
@@ -59,7 +59,7 @@
             @change="applyKeyword"
           />
         </label>
-        <div class="acts">
+        <div class="filter-actions">
           <AppButton
             size="sm"
             :disabled="loading"
@@ -258,23 +258,12 @@ const applyKeyword = (event: Event): void => {
   flex-direction: column;
   gap: 12px;
 }
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
-.filters .fld {
+.fld {
   min-width: 150px;
 }
 .fld.grow {
   flex: 1;
   min-width: 200px;
-}
-.acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 .row-acts {
   display: flex;

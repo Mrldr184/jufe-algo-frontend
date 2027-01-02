@@ -10,7 +10,7 @@
       </PageHeader>
 
       <div class="card">
-        <div class="card-b filters">
+        <div class="card-b filter-bar">
           <label class="fld">
             <span>状态</span>
             <select
@@ -32,7 +32,7 @@
               @keyup.enter="search"
             />
           </label>
-          <div class="acts">
+          <div class="filter-actions">
             <AppButton size="sm" :disabled="loading" data-testid="admin-search" @click="search">
               搜索
             </AppButton>
@@ -44,68 +44,68 @@
         <div class="card-h">
           <div class="card-t">团队列表</div>
         </div>
-        <div class="card-b">
-          <AppTable
-            :columns="columns"
-            :rows="tableRows"
-            :loading="loading"
-            :error="errorText"
-            :row-key="(row) => String(row.id ?? '')"
-            empty-title="没有团队"
-            empty-description="换个状态或关键词试试"
-            @retry="refresh"
-          >
-            <template #cell-name="{ row }">
-              <LongText :text="String(row.name ?? '')" />
-              <span class="cell-sub only-640">
-                组长 {{ leaderNameOf(row) }} · {{ teamMemberCountText(row.member_count) }} 人
-              </span>
-            </template>
-            <template #cell-leader="{ row }">
-              <LongText :text="leaderNameOf(row)" />
-            </template>
-            <template #cell-members="{ row }">
-              <span class="num">{{ teamMemberCountText(row.member_count) }}</span>
-            </template>
-            <template #cell-status="{ row }">
-              <span class="st" :class="teamStatusClass(row.status)">
-                {{ teamStatusLabel(row.status) }}
-              </span>
-            </template>
-            <template #cell-created="{ row }">
-              <span class="muted">{{ formatTeamDate(String(row.created_at ?? "")) }}</span>
-            </template>
-            <template #cell-actions="{ row }">
-              <div class="acts">
-                <AppButton
-                  size="sm"
-                  variant="ghost"
-                  data-testid="admin-view-team"
-                  @click="viewTeam(row)"
-                >
-                  详情
-                </AppButton>
-                <AppButton
-                  size="sm"
-                  variant="ghost"
-                  data-testid="admin-members"
-                  @click="openMembers(row)"
-                >
-                  成员
-                </AppButton>
-                <AppButton
-                  v-if="row.status === 'ACTIVE'"
-                  size="sm"
-                  variant="ghost"
-                  class="text-danger"
-                  data-testid="admin-disband"
-                  @click="openDisband(row)"
-                >
-                  强制解散
-                </AppButton>
-              </div>
-            </template>
-          </AppTable>
+        <AppTable
+          :columns="columns"
+          :rows="tableRows"
+          :loading="loading"
+          :error="errorText"
+          :row-key="(row) => String(row.id ?? '')"
+          empty-title="没有团队"
+          empty-description="换个状态或关键词试试"
+          @retry="refresh"
+        >
+          <template #cell-name="{ row }">
+            <LongText :text="String(row.name ?? '')" />
+            <span class="cell-sub only-640">
+              组长 {{ leaderNameOf(row) }} · {{ teamMemberCountText(row.member_count) }} 人
+            </span>
+          </template>
+          <template #cell-leader="{ row }">
+            <LongText :text="leaderNameOf(row)" />
+          </template>
+          <template #cell-members="{ row }">
+            <span class="num">{{ teamMemberCountText(row.member_count) }}</span>
+          </template>
+          <template #cell-status="{ row }">
+            <span class="st" :class="teamStatusClass(row.status)">
+              {{ teamStatusLabel(row.status) }}
+            </span>
+          </template>
+          <template #cell-created="{ row }">
+            <span class="muted">{{ formatTeamDate(String(row.created_at ?? "")) }}</span>
+          </template>
+          <template #cell-actions="{ row }">
+            <div class="acts">
+              <AppButton
+                size="sm"
+                variant="ghost"
+                data-testid="admin-view-team"
+                @click="viewTeam(row)"
+              >
+                详情
+              </AppButton>
+              <AppButton
+                size="sm"
+                variant="ghost"
+                data-testid="admin-members"
+                @click="openMembers(row)"
+              >
+                成员
+              </AppButton>
+              <AppButton
+                v-if="row.status === 'ACTIVE'"
+                size="sm"
+                variant="ghost"
+                class="text-danger"
+                data-testid="admin-disband"
+                @click="openDisband(row)"
+              >
+                强制解散
+              </AppButton>
+            </div>
+          </template>
+        </AppTable>
+        <div class="card-foot">
           <CursorPager
             :has-prev="hasPrev"
             :has-next="hasNext"
@@ -243,35 +243,12 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.filters {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-top: 16px;
-}
 .fld {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
   min-width: 150px;
 }
 .fld.grow {
   flex: 1;
   min-width: 200px;
-}
-select,
-input {
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--card);
-  color: var(--ink);
-  font-family: var(--font);
-  font-size: 13px;
 }
 .acts {
   display: flex;

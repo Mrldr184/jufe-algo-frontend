@@ -45,6 +45,7 @@ export default [
       ],
       "no-empty": ["error", { allowEmptyCatch: true }],
       "vue/multi-word-component-names": "off",
+      "vue/no-undef-components": "error",
     },
   },
   {

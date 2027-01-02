@@ -117,7 +117,7 @@
  * - 团队：UserTeamCard（有队/无队/错误重试）。
  */
 import { computed, onMounted, ref, watch } from "vue"
-import { useRoute, useRouter } from "vue-router"
+import { RouterLink, useRoute, useRouter } from "vue-router"
 import { useAuthStore } from "@/shared/stores/auth"
 import { useUserStats } from "@/features/stats"
 import {

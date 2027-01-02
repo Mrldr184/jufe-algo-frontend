@@ -308,7 +308,6 @@ const printScopeLine = computed(() =>
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  padding-top: var(--sp-3);
 }
 .control-line {
   display: flex;
